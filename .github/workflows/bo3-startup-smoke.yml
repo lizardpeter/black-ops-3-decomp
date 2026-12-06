@@ -148,6 +148,8 @@ jobs:
           log="$RUNNER_TEMP/t7-run-baseline/wine.log"
           # the game's console (P0030 mirrors it to the debugger output), its last lines
           grep -o 'OutputDebugStringA "[^"]*' "$log" | sed 's/^OutputDebugStringA "//' | grep -v 'T7GDK:QUERY_' | tail -40 || true
+          # Wine's own errors (renderer, loader), deduplicated
+          grep -E ':err:' "$log" | sed -E 's/^[0-9.]+:[0-9a-f]+:[0-9a-f]+://' | sort | uniq -c | sort -rn | head -25 || true
           grep -q 'T7GDK:REDIRECTS_INSTALLED' "$log" || { echo "FAIL: loader redirects not installed"; exit 1; }
           grep -q 'T7GDK:SAVE_FOLDER=00000000' "$log" || { echo "FAIL: game-folder save folder not set"; exit 1; }
           for zone in core_pre_gfx core_patch core_gfx core_post_gfx; do
