@@ -79,6 +79,10 @@ jobs:
       - name: Stage original FastFiles beside the enhanced EXE without altering binaries
         run: |
           python3 tools/enhanced/stage_assets.py --game .work/originals --package .work/enhanced-package
+      - name: Resolve the runner's own host name locally
+        # The game looks up the machine's own name at startup (engine networking, docs/network.md section 4). On a PC
+        # that resolves locally; on the runner it needs DNS, which the socket sandbox refuses, and the lookup hangs.
+        run: grep -qw "$(hostname)" /etc/hosts || echo "127.0.1.1 $(hostname)" | sudo tee -a /etc/hosts
       - name: Initialize disposable Wine prefix on a private display
         env:
           WINEARCH: win64
@@ -149,7 +153,7 @@ jobs:
           # the game's console (P0030 mirrors it to the debugger output), its last lines
           grep -o 'OutputDebugStringA "[^"]*' "$log" | sed 's/^OutputDebugStringA "//' | grep -v 'T7GDK:QUERY_' | tail -40 || true
           # Wine's own errors (renderer, loader), deduplicated
-          grep -E ':err:' "$log" | sed -E 's/^[0-9.]+:[0-9a-f]+:[0-9a-f]+://' | sort | uniq -c | sort -rn | head -25 || true
+          grep -oE ':err:[a-z0-9_]+:[a-zA-Z0-9_]+ .{0,100}' "$log" | sort | uniq -c | sort -rn | head -25 || true
           grep -q 'T7GDK:REDIRECTS_INSTALLED' "$log" || { echo "FAIL: loader redirects not installed"; exit 1; }
           grep -q 'T7GDK:SAVE_FOLDER=00000000' "$log" || { echo "FAIL: game-folder save folder not set"; exit 1; }
           for zone in core_pre_gfx core_patch core_gfx core_post_gfx; do
