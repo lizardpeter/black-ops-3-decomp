@@ -46,7 +46,11 @@ def load_manifest(path):
                       (parts[1].startswith("core_") or
                        parts[1].startswith("en_core_") or
                        parts[1] in ("en_base.xpak", "en_initial.xpak")) and
-                      parts[1].endswith((".ff", ".xpak"))))):
+                      parts[1].endswith((".ff", ".xpak"))) or
+                     # the startup zones' sound banks: zone/snd/<en|all>/core_<zone>.<en|all>.<sabs|sabl>
+                     (len(parts) == 4 and parts[:2] == ("zone", "snd") and parts[2] in ("en", "all") and
+                      parts[3].startswith("core_") and
+                      parts[3].endswith((f".{parts[2]}.sabs", f".{parts[2]}.sabl"))))):
             raise ValueError("Unrecognized startup asset path: " + key)
         size = int(r["bytes"])
         if size <= 0 or size > 2_000_000_000:

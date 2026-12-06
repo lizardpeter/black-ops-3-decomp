@@ -105,6 +105,23 @@ static void TryLoadEnhancedRecon()
     observedCount = count;
     OutputDebugStringA("T7GDK:RECON_PROBE_OK");
     OutputDebugStringA("T7GDK:RECON_IN_PROCESS");
+
+    // The game's save folder is its own folder (P0022): set before the filesystem's startup looks for it.
+    using PrepareSaveFolder = unsigned int (*)();
+    auto prepareSaveFolder = (PrepareSaveFolder)GetProcAddress(module, "T7EnhancedPrepareSaveFolder");
+    const unsigned int saveError = prepareSaveFolder ? prepareSaveFolder() : 0xFFFFFFFFU;
+    char saveLine[] = "T7GDK:SAVE_FOLDER=00000000";
+    Hex(saveError, saveLine + sizeof("T7GDK:SAVE_FOLDER=") - 1, 8);
+    OutputDebugStringA(saveLine);
+
+    // The game-folder loader (runtime/loader, XINPUT9_1_0.dll) checked recon.dll's redirects when the process
+    // started; they are written now, after the exe's TLS callbacks and before WinMain initializes the game.
+    void *loader = GetModuleHandleW(L"XINPUT9_1_0.dll");
+    using InstallRedirects = int (*)();
+    auto install = loader ? (InstallRedirects)GetProcAddress(loader, "T7LoaderInstallRedirects") : nullptr;
+    if (!install) { OutputDebugStringA("T7GDK:LOADER_ABSENT"); return; }
+    install();  // ends the process itself on any failure
+    OutputDebugStringA("T7GDK:REDIRECTS_INSTALLED");
 }
 static bool MainImageRange(const void *address, U64 bytes)
 {
@@ -280,6 +297,8 @@ T7_EXPORT HRESULT QueryApiImpl(const T7Guid *classId, const T7Guid *interfaceId,
     }
     return static_cast<HRESULT>(0x80070032U); // documented HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED)
 }
+// The loader checks for this export: the xgameruntime.dll in the game folder is the offline runtime.
+T7_EXPORT int T7OfflineGameRuntime() { return 1; }
 T7_EXPORT unsigned int T7EnhancedCapabilities() { return 7U; }
 T7_EXPORT int T7EnhancedEngineIntegrated() { return 0; } // no game packet/menu hook
 T7_EXPORT int T7EnhancedReconLoaded() { return reconstruction && observeDispatch ? 1 : 0; }

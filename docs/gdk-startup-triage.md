@@ -1,5 +1,8 @@
 # BO3 GDK dispatch and pre-menu startup triage
 
+> Superseded for the startup stall: it was the save-folder error and the CI sandbox, not a GDK service
+> (docs/native-launch.md, "The stall after run 3, explained"). The notes below are kept as the record of the search.
+
 **Build:** pinned `BlackOps3_MSStore` EXE, byte-identical, private isolated Wine only.
 **Goal:** get the first authentic BO3 FastFiles and menu loaded, without invoking
 Xbox/MS Store/Demonware services. Nothing in this note claims a menu has rendered.

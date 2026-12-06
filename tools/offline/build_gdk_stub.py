@@ -29,7 +29,7 @@ def build(out):
     # Stable enhanced-local ABI. BO3's original packet entrypoints are not hooked.
     local_api = (
         "T7EnhancedCapabilities", "T7EnhancedEngineIntegrated",
-        "T7EnhancedReconLoaded",
+        "T7EnhancedReconLoaded", "T7OfflineGameRuntime",
         "T7DirectPlayerConfigure", "T7DirectPlayerId",
         "T7DirectPlayerIdText", "T7DirectPlayerName",
         "T7DirectLoadStartupProfile", "T7DirectWireVersion", "T7DirectSetKey",

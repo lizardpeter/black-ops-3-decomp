@@ -7,8 +7,8 @@
 
 The exe must be one this repo knows: an original listed in target.toml (verified by sha256) or a package built by
 tools/offline/package.py (verified against its manifest.json). It runs with the game directory as working
-directory. Every process in the tree may create only AF_UNIX sockets (Wine's own IPC, the X display); IPv4, IPv6
-and netlink sockets and io_uring are refused by an inherited seccomp policy, so the game cannot reach any server,
+directory. Every process in the tree may create only AF_UNIX sockets (Wine's own IPC, the X display) and netlink
+sockets (the local kernel's interface list); IPv4, IPv6, packet sockets and io_uring are refused by an inherited seccomp policy, so the game cannot reach any server,
 official or custom. The approach is ghosts-decomp's tools/offline/wine_smoke.py.
 
 Writes to --output: wine.log (Wine's stderr with +loaddll,+seh and timestamps), stdout.log, shot-NNNs.png
@@ -43,7 +43,8 @@ def deny_ip_sockets():
     lib.seccomp_init.argtypes = [ctypes.c_uint32]
     lib.seccomp_init.restype = ctypes.c_void_p
     lib.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
-    lib.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
+    lib.seccomp_rule_add_array.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint,
+                                           ctypes.c_void_p]
     lib.seccomp_load.argtypes = [ctypes.c_void_p]
     lib.seccomp_release.argtypes = [ctypes.c_void_p]
 
@@ -54,10 +55,15 @@ def deny_ip_sockets():
     if not ctx:
         raise RuntimeError("seccomp_init failed")
     try:
-        # socket(family != AF_UNIX) -> EPERM (SCMP_ACT_ERRNO(1)); io_uring_setup -> EPERM
-        for name, cmps in (("socket", (Compare(0, 1, 1, 0),)), ("io_uring_setup", ())):
+        # socket(family other than AF_UNIX (1) and AF_NETLINK (16)) -> EPERM (SCMP_ACT_ERRNO(1)); io_uring_setup ->
+        # EPERM. Netlink stays: it talks to the local kernel only, and Wine's network-interface list (nsiproxy, behind
+        # gethostbyname) needs it; without it the game's local host lookup at startup never returns.
+        # Compare ops: SCMP_CMP_EQ = 4, SCMP_CMP_GT = 6.
+        denied = [("socket", (Compare(0, 4, family, 0),)) for family in [0] + list(range(2, 16))]
+        for name, cmps in denied + [("socket", (Compare(0, 6, 16, 0),)), ("io_uring_setup", ())]:
             nr = lib.seccomp_syscall_resolve_name(name.encode())
-            if nr < 0 or lib.seccomp_rule_add(ctx, 0x50001, nr, len(cmps), *cmps):
+            array = (Compare * max(1, len(cmps)))(*cmps)  # by pointer: structs through C varargs are not portable
+            if nr < 0 or lib.seccomp_rule_add_array(ctx, 0x50001, nr, len(cmps), array):
                 raise RuntimeError("cannot install socket policy: " + name)
         if lib.seccomp_load(ctx):
             raise RuntimeError("seccomp_load failed")
@@ -67,14 +73,15 @@ def deny_ip_sockets():
 
 def self_test():
     prog = """import socket, subprocess, sys
-for fam in (socket.AF_INET, socket.AF_INET6, socket.AF_NETLINK):
+for fam in (socket.AF_INET, socket.AF_INET6, socket.AF_PACKET):
     try: socket.socket(fam)
     except PermissionError: pass
     else: raise AssertionError(fam)
 socket.socket(socket.AF_UNIX).close()
 r = subprocess.run([sys.executable, '-c', 'import socket; socket.socket(socket.AF_INET)'], capture_output=True)
 assert r.returncode == 1, 'child not covered'
-print('PASS: IP/netlink sockets denied, AF_UNIX allowed, children inherit the policy')
+socket.socket(socket.AF_NETLINK, socket.SOCK_RAW).close()
+print('PASS: IP and packet sockets denied, AF_UNIX and netlink allowed, children inherit the policy')
 """
     subprocess.run([sys.executable, "-c", prog], preexec_fn=deny_ip_sockets, check=True)
 
@@ -166,7 +173,7 @@ def main():
     report = {"exe": exe.name, "kind": kind, "build": build, "exe_sha256": digest, "exit_code": code,
               "timed_out": timed_out, "elapsed_seconds": round(time.monotonic() - start, 1),
               "arguments": redact_args(args), "screenshots": shots,
-              "socket_policy": "AF_UNIX only; IPv4/IPv6/netlink sockets and io_uring_setup refused",
+              "socket_policy": "AF_UNIX and netlink only; IPv4/IPv6/packet sockets and io_uring_setup refused",
               "renderer": "Wine on a virtual X display with a software GPU (Mesa llvmpipe/lavapipe)"}
     # The log may be truncated on abrupt termination; never infer missing milestones.
     trace = reduce_log((a.output / "wine.log").read_text(errors="replace"))

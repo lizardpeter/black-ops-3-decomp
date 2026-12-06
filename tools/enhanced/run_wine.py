@@ -57,26 +57,18 @@ def run(package, game, prefix, out, seconds, name, wine, trace_files=False, loca
     manifest = audit(package)
     if manifest["type"] != "local-Wine-diagnostic-with-reconstructed-enhancements":
         raise ValueError("A full canonical enhanced package is required")
-    system32 = validate_prefix(prefix)
-    gdk = package / "wine-system32/xgameruntime.dll"
-    destination = system32 / "xgameruntime.dll"
-    if destination.is_symlink():
-        raise ValueError("Refusing symlinked GDK destination")
-    if destination.exists() and sha256(destination) != sha256(gdk):
-        raise FileExistsError("Different xgameruntime.dll already exists in the private Wine prefix")
+    validate_prefix(prefix)
+    # Everything the package needs is in its own folder (docs/enhanced-build.md); the prefix's system32 must not
+    # hold another xgameruntime.dll, which would mean an earlier harness installed one there.
+    if (prefix / "drive_c/windows/system32/xgameruntime.dll").exists():
+        raise FileExistsError("A system32 xgameruntime.dll is in the Wine prefix; the package must not rely on one")
     # A private prefix may be used by only one enhanced diagnostic at a time.
     lock = prefix / ".t7-enhanced-session.lock"
     fd = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    installed = False
     try:
         with os.fdopen(fd, "w") as lock_file:
             lock_file.write("Private offline Wine diagnostic\n")
         profile = load_or_create(prefix / "t7-enhanced-player.json", name)
-        if not destination.exists():
-            shutil.copyfile(gdk, destination)
-            installed = True
-        if sha256(destination) != sha256(gdk):
-            raise IOError("Private Wine GDK shim hash changed")
         command = [
             sys.executable, str(ROOT / "tools/offline/wine_run.py"),
             "--exe", str(package / "BlackOps3.exe"),
@@ -85,7 +77,8 @@ def run(package, game, prefix, out, seconds, name, wine, trace_files=False, loca
             "--output", str(out),
             "--seconds", str(seconds),
             "--shot-every", str(shot_every),
-            "--dlloverrides", "mscoree,mshtml=;xgameruntime=n;xcurl=n;winhttp=n;gamechat2=n;libscepad=n",
+            # Wine prefers its own builtin xinput9_1_0 and winhttp to a native DLL in the game folder; Windows does not.
+            "--dlloverrides", "mscoree,mshtml=;xinput9_1_0=n,b;winhttp=n,b;xcurl=n;gamechat2=n;libscepad=n",
             "--",
             "+direct_player", profile["id"], profile["name"],
         ]
@@ -110,8 +103,6 @@ def run(package, game, prefix, out, seconds, name, wine, trace_files=False, loca
         print("Diagnostic complete. Inspect local result.json and startup.json; game startup is not verified.")
         return out
     finally:
-        if installed and destination.is_file() and sha256(destination) == sha256(gdk):
-            destination.unlink()
         lock.unlink(missing_ok=True)
 
 

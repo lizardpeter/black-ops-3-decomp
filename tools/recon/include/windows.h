@@ -129,6 +129,12 @@ BOOL PeekMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax,
 BOOL TranslateMessage(const MSG *lpMsg);
 long long DispatchMessageA(const MSG *lpMsg);
 BOOL SetEvent(HANDLE hEvent);
+DWORD GetCurrentThreadId(void);
+DWORD GetModuleFileNameW(HMODULE hModule, wchar_t *lpFilename, DWORD nSize);
+BOOL CreateDirectoryW(const wchar_t *lpPathName, void *lpSecurityAttributes);
+DWORD GetFileAttributesW(const wchar_t *lpFileName);
+int WideCharToMultiByte(UINT CodePage, DWORD dwFlags, const wchar_t *lpWideCharStr, int cchWideChar,
+                        char *lpMultiByteStr, int cbMultiByte, const char *lpDefaultChar, BOOL *lpUsedDefaultChar);
 
 #ifdef __cplusplus
 }

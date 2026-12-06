@@ -91,10 +91,10 @@ def nm(obj, *flags):
     return [line.split() for line in out.splitlines() if line.strip()]
 
 
-def compile_unit(src, obj):
+def compile_unit(src, obj, extra=()):
     """src -> obj through assembly: obj.s is kept, since exe_relative_asm may rewrite it and reassemble."""
     asm = obj.with_suffix(".s")
-    run("clang++", "-std=c++17", *CFLAGS, "-S", src, "-o", asm)
+    run("clang++", "-std=c++17", *CFLAGS, *extra, "-S", src, "-o", asm)
     for line in asm.read_text().splitlines():
         if re.match(r"\s*\.(?:quad|long)\s+[.\w$@?\"]+\s*-\s*[.\w$@?\"]+\s*$", line):
             sys.exit(f"{asm}: a label-difference table ({line.strip()}): truncated to 32 bits across COFF sections")
@@ -249,14 +249,19 @@ def main():
     # packager and CI consume build/<build-id>/enhanced/recon.dll.
     BUILD = recon_output_dir(build, enhanced)
     BUILD.mkdir(parents=True, exist_ok=True)
-    objs, sources = [], []
+    # The enhanced DLL is the one loaded into the game (tools/runtime_link.py): one section per function, so the src/
+    # copies an exe-first thunk replaces are dropped from the DLL, not left as unnamed code.
+    unit_flags = ["-ffunction-sections"] if enhanced else []
+    objs, sources, src_defs = [], [], set()
     for src in sorted((ROOT / "src").rglob("*.cpp")):
         rel = src.relative_to(ROOT / "src")
         obj = BUILD / "obj" / rel.with_suffix(".obj")
         obj.parent.mkdir(parents=True, exist_ok=True)
-        compile_unit(src, obj)
+        compile_unit(src, obj, unit_flags)
         objs.append(obj)
         sources.append(obj)
+        src_defs |= {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3 and p[1] in ("T", "t")}
+    src_objs = list(objs)
     if not objs:
         sys.exit("no sources")
     enhanced_defs = set()
@@ -268,7 +273,7 @@ def main():
                 continue  # the standalone offline DLL, built by tools/offline/build_dll.py
             obj = BUILD / "obj" / "enhanced" / rel.with_suffix(".obj")
             obj.parent.mkdir(parents=True, exist_ok=True)
-            compile_unit(src, obj)
+            compile_unit(src, obj, unit_flags)
             enhanced_objs.append(obj)
             enhanced_defs |= {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3 and p[1] in ("T", "t")}
         objs = enhanced_objs + objs  # first definition wins: enhanced/ replaces src/
@@ -408,6 +413,23 @@ def main():
         for off, q in sorted(tls):
             asm += [f"\t.skip {off} - (. - hybrid_tls_start)", f"\t.globl {q}", f"{q}:"]
         asm += [f"\t.skip {tls_hi - tls_lo} - (. - hybrid_tls_start)"]
+    redirects = []
+    if enhanced:
+        # exe first: a function src/ defines that the build identifies runs the exe's own copy (a thunk ahead of
+        # src/'s definition); the enhanced/ replacements are what the loader points the exe at (t7_redirects).
+        import pefile
+        import runtime_link
+        for u in sorted(src_defs - enhanced_defs):
+            if u in orig and orig[u][1] and u not in other_file:
+                asm += function_thunk('"' + u + '"', slot(orig[u][0]), gadget_slot, len(asm),
+                                      gadget[1] if gadget else 0)
+                hybrid.append(f"{u}\texe-first\t{orig[u][0]:09X}")
+        redirects = sorted((orig[u][0], u) for u in enhanced_defs if u in orig and orig[u][1])
+        exe_path = Path(os.environ.get("T7_ORIGINALS", ROOT / ".work" / "originals")) / f"{build}.exe"
+        pe = pefile.PE(str(exe_path), fast_load=True)
+        runtime_link.check_targets(build, exe_path, pe, redirects)
+        asm += runtime_link.redirect_asm(pe, redirects)
+        asm += ["\t.text"]
     exe_base, exe_size = exe_preferred_base(build)
     asm += hybrid_entry(exe_base)
     asm += ["\t.data", "\t.p2align 3", "\t.globl t7_exe_slots_start", "t7_exe_slots_start:"]
@@ -435,11 +457,18 @@ def main():
     # differential DLL keeps its fixed layout.
     image_link = ("/base:0x400000000", "/dynamicbase") if enhanced else (
         "/base:0x180000000", "/fixed")
+    # exe first: hybrid.obj's thunks come before src/'s definitions (/force:multiple keeps the first)
+    ordered = ([o for o in objs if o not in src_objs] + [BUILD / "hybrid.obj"] + src_objs if enhanced
+               else objs + [BUILD / "hybrid.obj"])
     run("lld-link", "/dll", "/entry:t7_hybrid_entry", "/nodefaultlib", *image_link, f"/out:{dll}",
         *[f"/export:{e}" for e in exports],  # x64: no leading underscore on C names
+        *(["/export:t7_redirects,DATA", "/export:t7_redirects_identity,DATA"] if enhanced else []),
         *(["/force:multiple", f"/map:{BUILD / 'recon.map'}"] if enhanced else []),
-        *objs, *env_objs, BUILD / "hybrid.obj", quiet_duplicates=enhanced)
+        *ordered, *env_objs, quiet_duplicates=enhanced)
     check_no_exe_addresses(dll, exe_base, exe_size)
+    if enhanced:
+        n = runtime_link.check_reachable(dll, BUILD / "recon.map", hybrid[1:], [u for _, u in redirects])
+        print(f"runtime: {len(redirects)} exe functions replaced; {n} functions reachable from them, no trap")
     (BUILD / "recon.symbols.tsv").write_text("symbol\tsource\tva\n" + "\n".join(rows) + "\n")
     unresolved = sum(1 for h in hybrid if "\tunresolved" in h)
     if unresolved and reference:

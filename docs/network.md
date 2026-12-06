@@ -136,6 +136,14 @@ to talk to. Low priority, but the DLL ships only with the GDK, so the stubs also
 
 ## Order of work
 
+**In the game.** The game-folder loader (docs/enhanced-build.md) writes every override below into the running exe
+(42 redirects), so the cut is live, not only tested in the emulator. Together with the offline GDK runtime (no Xbox
+runtime is loaded: XUser, XAL, XGameSave, Store and multiplayer services all fail at `QueryApiImpl`) and the
+fail-closed XCurl, WinHTTP and GameChat2 stand-ins in the game folder, nothing on Activision's or Microsoft's side
+is reachable. Observed under Wine with every Winsock call traced and sockets allowed, through the whole startup to
+the core fastfile loads: `WSAStartup`, `gethostname`, `gethostbyname`/`getaddrinfo` of the machine's own name
+(answered locally), `inet_addr`/`inet_ntop` — no socket created, no connect, no send.
+
 1. **Telemetry** (1423B9DE0, 1423B87C0, 1423B8BA0, then 142360D50): the crash reporter in section 3, the only
    traffic that leaves the machine with no online play at all, and it carries a hardware identifier.
    **Done for the reporter:** 1423B9DE0 is its only entry and the only caller of both senders, so it was

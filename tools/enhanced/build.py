@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Canonical BO3 enhanced package. The only supported enhanced packaging entrypoint.
 
-Builds and audits the in-process local GDK runtime and no-network XCurl shim,
-then bundles the pinned, byte-identical Store EXE and the reconstructed enhanced
-recon.dll. No .text edits, import rewrites, fake Xbox users, or vendor services.
+Builds and audits the game-folder loader (runtime/loader: XINPUT9_1_0.dll), the
+offline GDK runtime (xgameruntime.dll) and the no-network vendor shims, then
+bundles the pinned, byte-identical Store EXE and the reconstructed enhanced
+recon.dll. No file on disk is patched, no system file is installed or changed,
+no fake Xbox users, no vendor services.
 
 FULL (requires the user's original files; does not generate copyrighted binaries):
   python3 tools/enhanced/build.py --original .work/originals/BlackOps3_MSStore.exe \
@@ -13,10 +15,11 @@ FULL (requires the user's original files; does not generate copyrighted binaries
 COMPONENTS ONLY (CI; no original game files):
   python3 tools/enhanced/build.py --components-only --out /tmp/t7-components
 
-GDK imports xgameruntime.dll from Windows system32. The bundled copy is
-ONLY for a private Wine prefix's system32: NEVER install in native Windows.
-The GDK shim now attempts a narrow in-process recon probe and GDK callback;\nits success and gameplay integration require actual runtime evidence.
-This distinction is mandatory and encoded in manifest.json.
+Everything goes in the game folder, beside BlackOps3.exe (docs/enhanced-build.md):
+the exe imports XINPUT9_1_0.dll, which Windows looks for in the game folder
+first; the loader preloads the game folder's xgameruntime.dll (so the exe's
+own system32-only load of it gets that one) and recon.dll, and writes recon.dll's
+redirects (t7_redirects) when the offline runtime initializes.
 """
 import argparse
 import csv
@@ -105,11 +108,46 @@ def verify_reconstruction(path):
         raise ValueError("Enhanced reconstruction has no exported functions")
     exports = {e.name.decode("ascii") for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
     required = {"T7EnhancedReconProbe", "T7EnhancedObserveGdkDispatch",
-                "T7EnhancedObservedGdkCalls"}
+                "T7EnhancedObservedGdkCalls", "T7EnhancedPrepareSaveFolder", "t7_redirects", "t7_redirects_identity"}
     if not required <= exports:
         raise ValueError("Enhanced reconstruction is missing GDK bridge exports: " +
                          repr(sorted(required - exports)))
     return path
+
+
+def check_redirects(original, recon):
+    """recon.dll's redirect table, the way the loader checks it (runtime/loader): it names this exe (timestamp and image
+    size) and its length matches its count; every entry's RVA is inside the exe, its first 16 bytes are the exe's
+    own there, and its target is one of recon.dll's exports. Returns ["<va> -> <export>"]."""
+    import pefile
+    import struct
+    exe = pefile.PE(str(original), fast_load=True)
+    dll = pefile.PE(str(recon))
+    base, size = exe.OPTIONAL_HEADER.ImageBase, exe.OPTIONAL_HEADER.SizeOfImage
+    dbase = dll.OPTIONAL_HEADER.ImageBase
+    exports = {}
+    for e in dll.DIRECTORY_ENTRY_EXPORT.symbols:
+        if e.name:
+            exports.setdefault(dbase + e.address, e.name.decode())
+    table = next(dbase + e.address for e in dll.DIRECTORY_ENTRY_EXPORT.symbols if e.name == b"t7_redirects")
+    identity = next(dbase + e.address for e in dll.DIRECTORY_ENTRY_EXPORT.symbols
+                    if e.name == b"t7_redirects_identity")
+    count = struct.unpack("<Q", dll.get_data(table - dbase, 8))[0]
+    if identity != table + 8 + 32 * count:
+        raise ValueError("recon.dll redirect table length disagrees with its count")
+    if struct.unpack("<II", dll.get_data(identity - dbase, 8)) != (exe.FILE_HEADER.TimeDateStamp, size):
+        raise ValueError("recon.dll redirect table names another executable")
+    # at the DLL's preferred base the targets are its exports' addresses (the loader sees them relocated with it)
+    lines = []
+    for i in range(count):
+        rva, target = struct.unpack("<QQ", dll.get_data(table - dbase + 8 + 32 * i, 16))
+        head = dll.get_data(table - dbase + 8 + 32 * i + 16, 16)
+        if rva + 16 > size or exe.get_data(rva, 16) != head:
+            raise ValueError(f"redirect {i}: {base + rva:X} does not start with the bytes the build saw")
+        if target not in exports:
+            raise ValueError(f"redirect {i}: target {target:#x} is not a recon.dll export")
+        lines.append(f"{base + rva:X} -> {exports[target]}")
+    return lines
 
 
 def reconstruction_metrics(recon):
@@ -135,6 +173,27 @@ def reconstruction_metrics(recon):
                                           if row["kind"].startswith("unresolved")),
         "engine_hooks_verified": False,
     }
+
+def build_loader(work):
+    """runtime/loader -> XINPUT9_1_0.dll (clang + lld-link, no CRT, kernel32 only)."""
+    loader = ROOT / "runtime" / "loader"
+    triple = "--target=x86_64-pc-windows-msvc"
+    out = work / "_loader"
+    out.mkdir()
+
+    def run(*args):
+        subprocess.run([str(a) for a in args], check=True)
+    run("clang", triple, "-O2", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-Wall", "-Werror",
+        "-c", loader / "xinput_proxy.c", "-o", out / "xinput_proxy.obj")
+    run("clang", triple, "-c", loader / "xinput_stubs.s", "-o", out / "xinput_stubs.obj")
+    run("llvm-dlltool", "-m", "i386:x86-64", "-d", loader / "kernel32.def", "-l", out / "kernel32.lib")
+    run("lld-link", "/dll", "/Brepro", "/nodefaultlib", "/entry:ProxyMain", f"/def:{loader / 'xinput.def'}",
+        f"/out:{out / 'XINPUT9_1_0.dll'}", out / "xinput_proxy.obj", out / "xinput_stubs.obj", out / "kernel32.lib")
+    sys.path.insert(0, str(ROOT / "tests" / "direct"))
+    from loader import audit as audit_loader
+    audit_loader(out / "XINPUT9_1_0.dll")
+    return out / "XINPUT9_1_0.dll"
+
 
 def build_components(work):
     # The component builders consume the *same* enhanced/direct source tree
@@ -173,9 +232,11 @@ def components_manifest(artifacts, *, full):
         "type": "local-Wine-diagnostic-with-reconstructed-enhancements" if full
                 else "enhanced-components-only",
         "original_executable_modified": False,
+        "system_files_installed": False,
         "legacy_patched_pe_used": False,
         "components": artifacts,
         "compiled_features": {
+            "game_folder_loader": True,
             "offline_gdk_compatibility": True,
             "offline_xcurl_failure_boundary": True,
             "offline_winhttp_failure_boundary": True,
@@ -201,8 +262,9 @@ def components_manifest(artifacts, *, full):
             "direct_multiplayer_join": False,
             "whole_process_network_isolation": False,
         },
-        "warning": "GDK shim is only for a private Wine prefix, never native Windows system32. "
-                   "The shim can call recon.dll through the GDK factory; COM feature and local XPackage locale interfaces are opt-in. Native menus, engine hooks and network isolation remain unverified.",
+        "warning": "Every file goes in the game folder; nothing is installed in system32. COM feature and local "
+                   "XPackage locale interfaces are opt-in. Native Windows startup, menus and whole-process "
+                   "network isolation remain unverified.",
     }
 
 
@@ -219,12 +281,15 @@ def package(output, original=None, reconstruction=None, components_only=False):
         validate_original(Path(original))
         verify_reconstruction(Path(reconstruction))
         layout = validate_image_layout(Path(original), Path(reconstruction))
+        redirects = check_redirects(Path(original), Path(reconstruction))
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=".t7-enhanced-", dir=output.parent))
     try:
         gdk, xcurl, winhttp, gamechat, pad = build_components(temporary)
+        loader = build_loader(temporary)
         binaries = {
-            "wine-system32/xgameruntime.dll": gdk,
+            "XINPUT9_1_0.dll": loader,
+            "xgameruntime.dll": gdk,
             "xcurl.dll": xcurl,
             "winhttp.dll": winhttp,
             "gamechat2.dll": gamechat,
@@ -264,9 +329,11 @@ def package(output, original=None, reconstruction=None, components_only=False):
         # clearly inventoried set of runtime binaries.
         shutil.rmtree(temporary / "_gdk")
         shutil.rmtree(temporary / "_xcurl")
+        shutil.rmtree(temporary / "_loader")
         manifest = components_manifest(recorded, full=not components_only)
         if not components_only:
             manifest["image_layout"] = layout
+            manifest["redirects"] = redirects
         manifest["metadata"] = recorded_metadata
         manifest["reconstruction_metrics"] = metrics
         (temporary / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

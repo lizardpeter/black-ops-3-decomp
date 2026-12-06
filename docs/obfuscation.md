@@ -1,7 +1,8 @@
 # Obfuscation in the Store build
 
-The Store build (`BlackOps3_MSStore`) has no Arxan: its code is plaintext on disk and nothing checks the image at
-run time. But the game's own source carries obfuscation that every build compiled in, and the Store rebuild kept it.
+The Store build (`BlackOps3_MSStore`) has no Arxan: its code is plaintext on disk and nothing seen so far checks the
+image at run time (a modified exe on disk does fault in its TLS callback, and a thread tests for a debugger:
+docs/native-launch.md). But the game's own source carries obfuscation that every build compiled in, and the Store rebuild kept it.
 This is what reconstructing and testing code around it needs to know.
 
 ## Encrypted pointers

@@ -9,23 +9,48 @@ security corrections belong in `enhanced/`, with entries in
 `records/patches.tsv`. Original game files are never committed or
 distributed.
 
-## Current architecture
+## How it gets in
 
-| Component | Packaged into enhanced output | Live in the game? |
-|---|---|---|
-| Pinned original `BlackOps3.exe` | Yes, byte-identical | Yes, when run under Wine |
-| GDK shim `wine-system32/xgameruntime.dll` | Yes | Yes, **only** when installed into a private Wine prefix |
-| Local profile and authenticated v3 UDP | Compiled into the GDK shim | Code loaded; engine does not yet call local transport |
-| App-local XCurl and WinHTTP failure providers | Yes | Subject to actual game DLL resolution; requires native log verification |
-| `recon.dll` faithful+enhanced reconstruction | Yes | GDK shim **attempts to load** it and call a probe/observer; no gameplay hooks |
-| Differential/enhanced tests and source symbol provenance | Tested in CI; source records bundled | Not proof of gameplay |
+Everything goes in the game folder, beside `BlackOps3.exe`. Nothing is installed in `system32` or anywhere else,
+no Windows setting is changed, and the exe stays byte-identical; deleting the added files restores the game.
 
-The Store binary loads GDK through `LOAD_LIBRARY_SEARCH_SYSTEM32`.
-This is why an app-local GDK DLL alone is insufficient on native Windows.
-Do **not** copy the replacement into an actual Windows system folder,
-disable system services, or misrepresent a Wine diagnostic as a finished
-Windows game. Earlier modified-PE packaging failed in a Store TLS integrity
-callback, so the canonical builder does not use it.
+| File in the game folder | What it is |
+|---|---|
+| `XINPUT9_1_0.dll` | the loader (`runtime/loader`). The exe imports `XInputGetState`/`XInputSetState` from it, and Windows looks in the game folder first. It forwards all four of xinput9_1_0's exports to the system DLL, so controllers work as before. |
+| `xgameruntime.dll` | the offline GDK runtime (`enhanced/offline/xgameruntime_stub.cpp`): no Xbox user, licence, entitlement, cloud save or service |
+| `recon.dll` | the enhanced build (`tools/build_recon.py --enhanced`) with its redirect table, `t7_redirects` (`tools/runtime_link.py`) |
+| `xcurl.dll`, `winhttp.dll`, `gamechat2.dll`, `libScePad.dll` | fail-closed stand-ins for the other vendor DLLs the exe imports |
+
+What happens at startup:
+
+1. **Before any game code** (the loader's `DllMain`, as a static import of the exe): it checks the exe (PE
+   timestamp `0x67363F2A`, image size `0x1A53F000`; another `BlackOps3.exe` stops, any other program only gets
+   forwarding), opens `t7_enhanced.log` in the game folder, and loads the game folder's `xgameruntime.dll` by full
+   path. The exe later asks for `xgameruntime.dll` with `LoadLibraryExA(..., LOAD_LIBRARY_SEARCH_SYSTEM32)`
+   (14291FC80); a module of that name is already loaded, so the loader hands back this one and the system's Xbox
+   runtime is never loaded (Windows' rule for already-loaded modules; confirmed under Wine with no `xgameruntime`
+   anywhere but the game folder). Then it loads `recon.dll` and checks its redirect table: the exe identity, the
+   table's length, and every replaced function's first 16 bytes. Nothing is written yet.
+2. **WinMain's GDK initialization** (`InitializeApiImpl` in the offline runtime, after the exe's TLS callbacks and
+   before the game initializes): the game's save folder is set to `<game folder>\save` (P0029), then the loader
+   writes the redirects (`T7LoaderInstallRedirects`): a 14-byte `jmp [rip]` at each replaced function's entry.
+3. From then on the game runs its own code except the replaced functions. In `recon.dll` a function `src/`
+   reconstructs and the exe has runs the **exe's** copy (exe first); only the `enhanced/` replacements run from
+   the DLL, and they reach the exe through the hybrid link's exe-return thunks (docs/obfuscation.md).
+
+Any failure (unknown exe, missing or wrong DLL, a replaced function that changed) ends the process with
+`ERROR_DLL_INIT_FAILED` and says why in `t7_enhanced.log`.
+
+Checks before anything ships (the build fails otherwise): each replaced function is long enough for the jump
+(`.pdata`, or a leaf function and its int3 padding), no branch in the exe lands inside its first 14 bytes, nothing
+reachable from a replacement is a trap (an exe function or datum the build doesn't identify yet), and the package's
+table matches the pinned exe (`tools/enhanced/build.py` `check_redirects`, again in `verify.py`).
+`tests/direct/loader.py` checks the loader's exports, imports and exe identity.
+
+**Anti-tamper.** A modified exe on disk faults in the Store build's TLS callback (docs/native-launch.md, run 2). The
+loader changes nothing on disk, and the in-memory jumps are written after the TLS callbacks have run; a test that
+patched an unused function before them (from the loader's `DllMain`) did not trip it either. The Store build does
+have run-time anti-debugging (a thread that tests `ThreadHideFromDebugger`); see docs/native-launch.md.
 
 ## Build
 
@@ -69,55 +94,44 @@ python3 tools/enhanced/build.py --components-only --out /tmp/t7-components
 python3 tools/enhanced/verify.py /tmp/t7-components
 ```
 
-## Isolated Wine diagnostic (current supported launch experiment)
+## Isolated Wine diagnostic
 
-Initialize a **private** Wine prefix, make the complete original game
-installation available, and use:
+Stage the startup assets beside the exe in the package (`tools/enhanced/fetch_startup.py`, then
+`tools/enhanced/stage_assets.py`) and run the package folder as the game folder:
 
 ```sh
 python3 tools/enhanced/run_wine.py \
     --package build/BlackOps3_MSStore/enhanced-package \
-    --game /path/to/authentic/BO3-installation \
+    --game build/BlackOps3_MSStore/enhanced-package \
     --prefix .work/t7-private-wine \
     --out .work/t7-enhanced-run \
-    --seconds 90 --player-name LocalPlayer
+    --seconds 120 --player-name LocalPlayer
 ```
 
-The launcher verifies the entire package, refuses unrecognized or symlinked
-Wine system directories, installs its GDK shim only for the bounded run,
-persists a random self-asserted local ID in the private prefix, and launches
-through `tools/offline/wine_run.py` with its inherited IP-socket-denying
-seccomp policy. It does not automatically host or join. It cleans up its
-temporary GDK shim and session lock, preserving logs locally. It does not
-claim coverage of host IPC brokers, injected code, or subprocess egress
-outside the runner's documented restrictions.
+The launcher verifies the package, refuses a prefix whose `system32` holds an `xgameruntime.dll`, and launches through
+`tools/offline/wine_run.py`, whose inherited seccomp policy refuses IPv4, IPv6 and packet sockets (AF_UNIX and netlink
+stay: Wine's own IPC and its interface list, which the game's local host lookup at startup needs; without netlink
+that lookup never returns). Under Wine the loader and `winhttp.dll` need `xinput9_1_0=n,b;winhttp=n,b`, because Wine
+prefers its own builtin copies; Windows doesn't.
 
-This is a **diagnostic**, not a validated playable BO3 release.
+The console goes to the debugger output (P0030): `+debugstr` in the Wine log shows the whole startup.
 
-## Critical remaining integration
+This is a **diagnostic** on a software GPU, not a validated playable release.
 
-1. **GDK startup:** identify which specific `QueryApiImpl` requests are
-   mandatory for offline initialization without manufacturing Xbox user,
-   licensing, or online entitlements. Observe actual file-open, FastFile,
-   renderer and menu milestones with a complete authorized installation.
-2. **Engine hosting:** map the Store binary's original multiplayer message,
-   command, identity, client, server, and initialization layouts. Establish
-   a controlled source-aware way to activate reconstructed enhancements.
-   A loaded shim or bundled `recon.dll` is not engine integration.
-3. **Network safety:** route BO3's actual packet operations through audited
-   transport and admission rules; verify malformed packet and replay
-   resistance end-to-end. Static leaf-function tests are not sufficient.
-4. **Security parity:** compare vulnerabilities and community fixes against
-   BO3's exact Store implementation. The separate Steam/BOIII/t7patch
-   mitigations cannot be assumed to share addresses, data structures,
-   or complete coverage.
-5. **Native Windows:** create a verified native integration route that does
-   not depend on overwriting a Microsoft system DLL. The optional read-only
-   `tools/offline/ProbeNative.ps1` is a baseline, not the enhanced client.
+## Where it stands
 
-Neither process-wide vendor detachment nor a rendered BO3 enhanced menu,
-loaded map, direct multiplayer join, or successful local match is yet
-verified. Keep these gates false until measured on an actual runtime.
+Measured under Wine (local runs and the CI probe), with the loader and the 42 redirects active:
+
+- the GDK fatal gate, the save-folder error and the old "pre-fastfile stall" are gone. That stall had two causes:
+  the save-folder error's dialog (P0029), and the CI sandbox refusing netlink, which hung Wine's `gethostbyname`;
+- FS_Startup, then `en_core_pre_gfx`, `core_pre_gfx`, `en_core_patch`, `core_patch`, `en_core_gfx`, `core_gfx`,
+  `en_core_post_gfx`, `core_post_gfx`, `en_core_ui` and `core_ui` load (their sound banks too);
+- startup then stops on missing files, not code: `zone/snd/en/core_post_gfx.en.sabs` and
+  `zone/snd/all/core_post_gfx.all.sabs` are not in the R2 upload (`Com_ERROR: sound bank - name: core_post_gfx.en ...
+  failed to load`). The menu needs the complete install's `zone/snd`.
+
+Still open: the menu itself, native Windows, engine hosting for local play, and the security parity work in
+docs/security.md.
 
 ## Source-linked in-process bridge
 

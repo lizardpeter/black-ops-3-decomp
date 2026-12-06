@@ -78,11 +78,29 @@ Result, with the **unmodified** `BlackOps3.exe` and this stub in the prefix's sy
 So the decision is settled: don't modify the exe. Get our code and the no-network behaviour in through replacement
 DLLs (the GDK stub, a proxy for `recon.dll`, socket stubs), not through `.text`/import patches.
 
-### Current stall
+### The stall after run 3, explained
 
-Startup then reaches localization loading (`localization_*.txt` all open) and stalls there, black, before any
-`zone/*.ff` fastfile is opened — so it is a startup/GDK stall, not a missing map. The likely cause is
-`QueryApiImpl` returning `E_NOTIMPL`: the game waits on a GDK service (user, storage or presence) that never
-initialises. Next: give the stub enough of the GDK API dispatch for startup to proceed, then fastfile loading and
-the renderer (the latter needs the full game install, which is being uploaded). The `tools/offline/package.py`
-`.text`/import path is kept for reference but is not the route to a running build.
+Startup was not waiting on a GDK service. Two things stopped it:
+
+- **The save folder.** The filesystem's startup (1423862B0) needs the folder the GDK returns for the signed-in Xbox
+  user's saves; offline the request fails and the game stops with "GDK save directory not initialized!" in a message
+  box (hidden behind the black window in the earlier runs). The enhanced build sets it to `<game folder>\save` (P0029).
+- **The CI sandbox.** Its seccomp policy refused netlink sockets, and Wine's `gethostbyname` (the game looks up its
+  own host name at startup) never returned without them. The policy now allows netlink and still refuses every IP
+  socket (tools/offline/wine_run.py).
+
+## Run 4 — the game-folder loader (docs/enhanced-build.md)
+
+`XINPUT9_1_0.dll` in the game folder preloads the offline `xgameruntime.dll` from the same folder (the exe's
+system32-only load then gets it: nothing in the prefix's system32, no `xgameruntime` DLL override) and `recon.dll`,
+and writes the 42 redirects from WinMain's GDK initialization. The TLS callback stays quiet. Startup now runs through
+FS_Startup and the core fastfile loads (`core_pre_gfx` to `core_ui`) and stops at the first sound bank the R2 upload
+lacks (`zone/snd/en/core_post_gfx.en.sabs`).
+
+**Anti-debugging under Wine.** Some runs end within seconds with Wine itself crashing: a game thread tests
+`ThreadHideFromDebugger` (set with a wrong length, with a bogus handle, then for real; then reads it back) and queries
+`ProcessExecuteFlags`, and when the answers are not what Windows gives it continues at address 0 with a zero stack.
+Wine 9.0 answers the read-back with 0 instead of 1 after the set. This is a Wine difference, not a game or package
+fault; rerunning gets past it. Attaching Wine's debugger ends the process the same way.
+
+Neither establishes the menu yet; docs/enhanced-build.md "Where it stands" has the current state.

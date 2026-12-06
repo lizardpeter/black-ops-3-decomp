@@ -11,7 +11,7 @@ def audit(path):
     exports = {s.name.decode() for s in pe.DIRECTORY_ENTRY_EXPORT.symbols if s.name}
     required = {"InitializeApiImpl", "InitializeApiImplEx", "UninitializeApiImpl",
                 "XErrorReport", "QueryApiImpl", "T7EnhancedCapabilities",
-                "T7EnhancedEngineIntegrated", "T7EnhancedReconLoaded", "T7DirectPlayerConfigure",
+                "T7EnhancedEngineIntegrated", "T7EnhancedReconLoaded", "T7OfflineGameRuntime", "T7DirectPlayerConfigure",
                 "T7DirectPlayerId", "T7DirectPlayerIdText", "T7DirectPlayerName",
                 "T7DirectLoadStartupProfile", "T7DirectWireVersion", "T7DirectSetKey",
                 "T7DirectOpen", "T7DirectClose", "T7DirectSelectPeer",

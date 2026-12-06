@@ -15,14 +15,15 @@ sys.path.insert(0, str(ROOT / "tools" / "enhanced"))
 # Avoid shadowing production stage_wine with the same-named test module.
 sys.path.append(str(ROOT / "tests" / "direct"))
 
-from build import sha256, pinned_exe_hash, verify_reconstruction, reconstruction_metrics, validate_image_layout
+from build import sha256, pinned_exe_hash, verify_reconstruction, reconstruction_metrics, validate_image_layout, check_redirects
 from gdk_stub import audit as audit_gdk
+from loader import audit as audit_loader
 from vendor_stubs import audit as audit_xcurl
 from winhttp_stub import audit as audit_winhttp
 from gamechat_stub import audit as audit_gamechat
 from scepad_stub import audit as audit_pad
 
-COMPONENT_ONLY = {"wine-system32/xgameruntime.dll", "xcurl.dll", "winhttp.dll", "gamechat2.dll", "libScePad.dll"}
+COMPONENT_ONLY = {"XINPUT9_1_0.dll", "xgameruntime.dll", "xcurl.dll", "winhttp.dll", "gamechat2.dll", "libScePad.dll"}
 FULL = COMPONENT_ONLY | {"BlackOps3.exe", "recon.dll"}
 UNVERIFIED = (
     "game_engine_hooks_installed", "in_process_recon_bridge_observed", "native_windows_startup",
@@ -49,6 +50,8 @@ def audit(directory):
         raise ValueError("Not a canonical BO3 enhanced manifest")
     if manifest.get("original_executable_modified") is not False:
         raise ValueError("Original executable was not proven byte-identical")
+    if manifest.get("system_files_installed") is not False:
+        raise ValueError("The enhanced package installs nothing outside the game folder")
     if manifest.get("legacy_patched_pe_used") is not False:
         raise ValueError("Legacy modified-PE path is forbidden")
     entries = manifest.get("components")
@@ -82,7 +85,8 @@ def audit(directory):
             raise ValueError(f"Missing enhanced component {name}")
         if path.stat().st_size != properties["bytes"] or sha256(path) != properties["sha256"]:
             raise ValueError(f"Modified component {name}")
-    audit_gdk(directory / "wine-system32/xgameruntime.dll")
+    audit_loader(directory / "XINPUT9_1_0.dll")
+    audit_gdk(directory / "xgameruntime.dll")
     audit_xcurl(directory / "xcurl.dll")
     audit_winhttp(directory / "winhttp.dll")
     audit_gamechat(directory / "gamechat2.dll")
@@ -112,10 +116,12 @@ def audit(directory):
         if sha256(directory / "BlackOps3.exe") != pinned_exe_hash():
             raise ValueError("BO3 original EXE hash mismatch")
         verify_reconstruction(directory / "recon.dll")
+        if manifest.get("redirects") != check_redirects(directory / "BlackOps3.exe", directory / "recon.dll"):
+            raise ValueError("recon.dll redirects disagree with the package inventory")
         observed_layout = validate_image_layout(directory / "BlackOps3.exe", directory / "recon.dll")
         if manifest.get("image_layout") != observed_layout:
             raise ValueError("Enhanced loader image layout disagrees with signed package inventory")
-    elif "image_layout" in manifest:
+    elif "image_layout" in manifest or "redirects" in manifest:
         raise ValueError("Components-only cannot claim an original/recon image layout")
     print("PASS: one canonical BO3 enhanced inventory; hashes/exports verified, original unmodified")
     print("NOT VERIFIED: BO3 engine hooks, playable startup, game sessions or process-wide isolation")

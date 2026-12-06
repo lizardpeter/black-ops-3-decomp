@@ -1,0 +1,7 @@
+; runtime/loader/xinput.def: the exports of the system xinput9_1_0.dll
+LIBRARY XINPUT9_1_0.dll
+EXPORTS
+XInputGetCapabilities
+XInputGetDSoundAudioDeviceGuids
+XInputGetState
+XInputSetState

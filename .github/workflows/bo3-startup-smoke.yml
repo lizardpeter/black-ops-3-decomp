@@ -1,6 +1,6 @@
 # Evidence-gathering only. The downloaded EXE is pinned by target.toml and
 # never packaged into workflow artifacts. The job does NOT claim a menu launch.
-# Rerun corrected XPackage COM test against verified real BO3 R2 startup assets.
+# The game-folder loader (runtime/loader) with the startup assets and their sound banks staged beside the exe.
 name: BO3 enhanced GDK startup probe
 on:
   workflow_dispatch:
@@ -93,14 +93,14 @@ jobs:
         continue-on-error: true
         run: |
           python3 tools/enhanced/run_wine.py --package .work/enhanced-package \
-            --game .work/originals --prefix "$RUNNER_TEMP/t7-private-prefix" \
-            --out "$RUNNER_TEMP/t7-run-baseline" --seconds 45 --trace-files --shot-every 15
+            --game .work/enhanced-package --prefix "$RUNNER_TEMP/t7-private-prefix" \
+            --out "$RUNNER_TEMP/t7-run-baseline" --seconds 120 --trace-files --shot-every 15
       - name: Probe the same package with offline-only XPackage COM
         continue-on-error: true
         run: |
           python3 tools/enhanced/run_wine.py --package .work/enhanced-package \
-            --game .work/originals --prefix "$RUNNER_TEMP/t7-private-prefix" \
-            --out "$RUNNER_TEMP/t7-run-package" --seconds 45 --trace-files --shot-every 15 --local-package-interface
+            --game .work/enhanced-package --prefix "$RUNNER_TEMP/t7-private-prefix" \
+            --out "$RUNNER_TEMP/t7-run-package" --seconds 120 --trace-files --shot-every 15 --local-package-interface
       - name: Compare observed startup evidence only
         if: always()
         run: |
@@ -140,6 +140,16 @@ jobs:
           print("PASS: both observed Wine runs entered source-linked enhanced recon")
           print("NOTE: menus, FastFile opens and game engine hooks remain unverified")
           PY
+      - name: Require the game-folder loader, its redirects and the core fastfile loads
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/t7-run-baseline/wine.log"
+          grep -q 'T7GDK:REDIRECTS_INSTALLED' "$log" || { echo "FAIL: loader redirects not installed"; exit 1; }
+          grep -q 'T7GDK:SAVE_FOLDER=00000000' "$log" || { echo "FAIL: game-folder save folder not set"; exit 1; }
+          for zone in core_pre_gfx core_patch core_gfx core_post_gfx; do
+            grep -q "FastFileLoad: Setting $zone to XZONE_LOADED" "$log" || { echo "FAIL: $zone not loaded"; exit 1; }
+          done
+          echo "PASS: loader active, save folder in the game folder, core fastfiles loaded (menu not verified)"
       - name: Upload privacy-reduced result summaries (never executable or raw Wine log)
         if: always()
         uses: actions/upload-artifact@v4
