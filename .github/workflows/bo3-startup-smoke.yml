@@ -37,6 +37,7 @@ jobs:
             /analysis/*/net/
             /analysis/*/map/
             /analysis/*/pdb/
+            /analysis/*/functions.tsv
       - name: Install offline native toolchain and Wine
         run: |
           sudo apt-get update -qq
