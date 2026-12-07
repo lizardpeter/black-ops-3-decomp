@@ -116,6 +116,12 @@ prefers its own builtin copies; Windows doesn't.
 
 The console goes to the debugger output (P0030): `+debugstr` in the Wine log shows the whole startup.
 
+Two more things the Wine host needs, both because the game uses them at startup: its own host name must resolve
+locally (`/etc/hosts`; the sandbox refuses DNS), and Wine's Media Foundation needs GStreamer's H.264 decoder
+(`gstreamer1.0-libav`) for the intro video, or startup waits after FS_Startup. The CI probe
+(`.github/workflows/bo3-startup-smoke.yml`) sets up both and fails unless the redirects are written, the save
+folder is set and the core fastfiles load.
+
 This is a **diagnostic** on a software GPU, not a validated playable release.
 
 ## Where it stands
