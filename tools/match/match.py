@@ -47,6 +47,46 @@ def read_tsv(path):
         return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
+def load_image(path):
+    """(image base, image size, memory-mapped image bytes from the base, [(va, bytes) of the data sections]).
+
+    PE: the mapped image; data sections .rdata/.data. Sections by name can repeat (the Arxan-protected Steam build
+    has two .text sections), so function bytes are read from the mapped image, not from a section picked by name.
+    ELF (the PS4 reference builds): PT_LOAD segments mapped at their virtual addresses (base 0); data sections
+    .rodata, .data.rel.ro and .data. Their pointer tables are filled by load-time relocations, so the data-table
+    method finds little there; strings, constants and the call graph carry the match."""
+    with open(path, "rb") as f:
+        magic = f.read(4)
+    if magic != b"\x7fELF":
+        pe = pefile.PE(str(path), fast_load=True)
+        base = pe.OPTIONAL_HEADER.ImageBase
+        secs = [(base + s.VirtualAddress, s.get_data()) for s in pe.sections
+                if s.Name.rstrip(b"\0") in (b".rdata", b".data")]
+        return base, pe.OPTIONAL_HEADER.SizeOfImage, pe.get_memory_mapped_image(), secs
+    raw = Path(path).read_bytes()
+    phoff, = struct.unpack_from("<Q", raw, 0x20)
+    shoff, = struct.unpack_from("<Q", raw, 0x28)
+    phentsize, phnum, shentsize, shnum, shstrndx = struct.unpack_from("<HHHHH", raw, 0x36)
+    loads = []
+    for i in range(phnum):
+        p_type, _, p_off, p_va, _, p_filesz, p_memsz, _ = struct.unpack_from("<IIQQQQQQ", raw, phoff + i * phentsize)
+        if p_type == 1:  # PT_LOAD
+            loads.append((p_va, p_off, p_filesz, p_memsz))
+    top = max(va + mem for va, _, _, mem in loads)
+    # .bss is huge on these builds: map only what the file holds
+    image = bytearray(max(va + fs for va, _, fs, _ in loads))
+    for va, off, fs, _ in loads:
+        image[va:va + fs] = raw[off:off + fs]
+    sh = [struct.unpack_from("<IIQQQQ", raw, shoff + i * shentsize) for i in range(shnum)]
+    names = sh[shstrndx][4]
+    secs = []
+    for name_off, _, flags, addr, off, sz in sh:
+        name = raw[names + name_off:raw.index(b"\0", names + name_off)]
+        if name in (b".rodata", b".data.rel.ro", b".data") and flags & 2:  # SHF_ALLOC
+            secs.append((addr, raw[off:off + sz]))
+    return 0, top, bytes(image), secs
+
+
 class Build:
     def __init__(self, build_id, exe):
         self.id = build_id
@@ -81,18 +121,12 @@ class Build:
         immediates. x64 code reaches data RIP-relatively (lea rcx, [rip+disp]), so references are resolved from
         the decoded operands rather than by scanning for absolute addresses as on x86."""
         import capstone
-        pe = pefile.PE(str(exe), fast_load=True)
-        base = pe.OPTIONAL_HEADER.ImageBase
-        size = pe.OPTIONAL_HEADER.SizeOfImage
-        # Sections by name can repeat (the Arxan-protected Steam build has two .text sections), so keep every one
-        # and read function bytes from the mapped image instead of from a section picked by name.
-        data_secs = [s for s in pe.sections if s.Name.rstrip(b"\0") in (b".rdata", b".data")]
+        base, size, tdata, data_secs = load_image(exe)
         strs = {}
-        for s in data_secs:
-            d, va = s.get_data(), base + s.VirtualAddress
+        for va, d in data_secs:
             for m in re.finditer(rb"[\x20-\x7e\t\n\r]{5,}\x00", d):
                 strs[va + m.start()] = m.group()[:-1]
-        tva, tdata = base, pe.get_memory_mapped_image()
+        tva = base
         md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
         md.detail = True
         rip = capstone.x86.X86_REG_RIP
@@ -128,7 +162,12 @@ class Build:
                                 recent = []
                     elif op.type == capstone.x86.X86_OP_IMM:
                         v = op.imm & 0xFFFFFFFFFFFFFFFF
-                        if v < 0x10000 or v > 0xFFFFFFFFFFFF0000 or base <= v < base + size:
+                        if v < 0x10000 or v > 0xFFFFFFFFFFFF0000:
+                            continue
+                        # an absolute address, not a constant: on a PE anything inside the image; the PS4 ELFs load
+                        # at 0, where that test would drop every constant below the image size, so there only a
+                        # value naming a string or a function counts as an address
+                        if (base <= v < base + size) if base else (v in strs or v in self.fn):
                             continue
                         if 0xFFFF0000 <= v <= 0xFFFFFFFF:
                             continue  # small negative 32-bit values
@@ -137,8 +176,7 @@ class Build:
                         self.const_refs[v].add(va)
                         self.fn_consts[va].add(v)
         # data tables of {const char *name; ...; function pointer} (script built-ins, command and callback tables)
-        for sec in data_secs:
-            d = sec.get_data()
+        for _, d in data_secs:
             for i in range(0, len(d) - 32, 8):
                 sv = struct.unpack_from("<Q", d, i)[0]
                 st = strs.get(sv)

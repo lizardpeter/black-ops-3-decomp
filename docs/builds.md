@@ -100,15 +100,15 @@ address 0, entry point in `.text`; no encryption (these are the decrypted execut
 
 | Build | File | Functions | Tree | sha256 |
 |---|---|---|---|---|
-| PS4_Beta_Debug | cod_Debug.elf | 129,493 | `Q:\t7\beta` | `1dc083de…04906cff5a` |
-| PS4_Beta_Profile | cod_Profile.elf | 47,303 | `Q:\t7\beta` | `bb594ef2…3c13ad72773` |
-| PS4_Beta_Release | cod_Release.elf | 69,972 | `Q:\t7\beta` | `dbb3e44b…6adac5d51907` |
-| PS4_Beta_Release_experimental | cod_Release_experimental.elf | 66,476 | `Q:\t7\beta` | `5d5a0de3…3c13ad72773` |
-| PS4_Beta_SDTProfile | cod_SDTProfile.elf | 60,833 | `Q:\t7\beta` | `f5ea6585…9a14b4c18e80` |
-| PS4_Beta_Ship | cod_Ship.elf | 45,921 | `Q:\t7\beta` | `6553a5b2…5b63e94555c862` |
-| PS4_Main_Debug | cod_Debug.elf | 118,942 | `Q:\t7\main` | `9b91a6b8…04906cff5a` |
-| PS4_Main_Profile | cod_Profile.elf | 57,808 | `Q:\t7\main` | `b3cb3831…13d26bd6093a` |
-| PS4_Main_Release | cod_Release.elf | 62,054 | `Q:\t7\main` | `2a55ad21…154ddcb9e89` |
+| PS4_Beta_Debug | cod_Debug.elf | 129,493 | `Q:\t7\beta` | `1dc083de…5b4f8919` |
+| PS4_Beta_Profile | cod_Profile.elf | 47,303 | `Q:\t7\beta` | `bb594ef2…d19a6794` |
+| PS4_Beta_Release | cod_Release.elf | 69,972 | `Q:\t7\beta` | `dbb3e44b…c5d51907` |
+| PS4_Beta_Release_experimental | cod_Release_experimental.elf | 66,476 | `Q:\t7\beta` | `5d5a0de3…3ad72773` |
+| PS4_Beta_SDTProfile | cod_SDTProfile.elf | 60,833 | `Q:\t7\beta` | `f5ea6585…9af0ade4` |
+| PS4_Beta_Ship | cod_Ship.elf | 45,921 | `Q:\t7\beta` | `6553a5b2…805b4e6f` |
+| PS4_Main_Debug | cod_Debug.elf | 118,942 | `Q:\t7\main` | `9b91a6b8…906cff5a` |
+| PS4_Main_Profile | cod_Profile.elf | 57,808 | `Q:\t7\main` | `b3cb3831…6bd6093a` |
+| PS4_Main_Release | cod_Release.elf | 62,054 | `Q:\t7\main` | `2a55ad21…ddcb9e89` |
 
 (target.toml has the full hashes.) Ids name the source branch, not the date: the 2015-08-11 builds were compiled
 from `Q:\t7\beta\code` (the August 2015 multiplayer beta branch), the 2015-04-13 ones from `Q:\t7\main\code`
