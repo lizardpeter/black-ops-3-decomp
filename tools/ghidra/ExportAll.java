@@ -51,6 +51,7 @@ public class ExportAll extends GhidraScript {
 		out.mkdirs();
 		Listing listing = currentProgram.getListing();
 		Memory mem = currentProgram.getMemory();
+		AddressSetView initialized = mem.getLoadedAndInitializedAddressSet();
 
 		// functions.tsv + disasm.jsonl + callgraph.tsv in one pass
 		try (Writer fw = new BufferedWriter(new FileWriter(new File(out, "functions.tsv")));
@@ -68,7 +69,9 @@ public class ExportAll extends GhidraScript {
 				}
 				AddressSetView body = f.getBody();
 				MessageDigest md = MessageDigest.getInstance("SHA-256");
-				for (AddressRange r : body) {
+				// only bytes the file holds: the ELF loader puts imported symbols in an uninitialized EXTERNAL
+				// block past the image (the PS4 builds' imports), where their "functions" have no bytes
+				for (AddressRange r : body.intersect(initialized)) {
 					byte[] b = new byte[(int) r.getLength()];
 					mem.getBytes(r.getMinAddress(), b);
 					md.update(b);

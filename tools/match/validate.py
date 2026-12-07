@@ -45,6 +45,8 @@ ref_id, tgt_id = sys.argv[1], sys.argv[2]
 truth, refn = names(tgt_id), names(ref_id)
 res = collections.defaultdict(lambda: [0, 0, 0])
 for m in rd(ROOT / "analysis" / tgt_id / "match" / "functions.tsv"):
+    if m["ref_build"] != ref_id:
+        continue
     t, r = truth.get(m["target_va"], set()), refn.get(m["ref_va"], set())
     res[m["method"]][2 if not (t and r) else (0 if t & r else 1)] += 1
 tot = [sum(v[i] for v in res.values()) for i in range(3)]

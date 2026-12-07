@@ -11,7 +11,8 @@ Reads analysis/<build>/functions.tsv and ghidra/callgraph.tsv for both builds, a
 unpacked image) and disassembles every function (x64) to find its references to strings and its distinctive
 immediates.
 
-Writes analysis/<target>/match/functions.tsv (generated; never hand-edit):
+Writes analysis/<target>/match/functions.tsv (generated; never hand-edit), one file for every reference build:
+a run replaces the rows of its own reference and keeps the others':
   target_va  ref_va  ref_name  source  method  confidence  evidence
 
 Methods, in the order they run:
@@ -323,13 +324,21 @@ def main():
 
     out = ROOT / "analysis" / tgt_id / "match"
     out.mkdir(parents=True, exist_ok=True)
+    # one file for every reference: this run replaces only its own reference's rows
+    header = "target_va\tref_build\tref_va\tref_name\tsource\tmethod\tconfidence\tevidence"
+    rows = []
+    if (out / "functions.tsv").exists():
+        with open(out / "functions.tsv") as f:
+            next(f, None)
+            rows = [line.rstrip("\n") for line in f if line.split("\t", 2)[1] != ref_id]
+    for t in sorted(match):
+        r, method, conf, ev = match[t]
+        rf = ref.fn[r]
+        rows.append(f"{t:09X}\t{ref_id}\t{r:09X}\t{rf['name']}\t{rf['source']}\t{method}\t{conf:.2f}\t"
+                    f"{ev.replace(chr(9), ' ').replace(chr(10), ' ')}")
+    rows.sort(key=lambda line: tuple(line.split("\t", 2)[:2]))
     with open(out / "functions.tsv", "w", newline="\n") as f:
-        f.write("target_va\tref_build\tref_va\tref_name\tsource\tmethod\tconfidence\tevidence\n")
-        for t in sorted(match):
-            r, method, conf, ev = match[t]
-            rf = ref.fn[r]
-            f.write(f"{t:09X}\t{ref_id}\t{r:09X}\t{rf['name']}\t{rf['source']}\t{method}\t{conf:.2f}\t"
-                    f"{ev.replace(chr(9), ' ').replace(chr(10), ' ')}\n")
+        f.write(header + "\n" + "".join(r + "\n" for r in rows))
     methods = collections.Counter(m[1] for m in match.values())
     print(f"{tgt_id} <- {ref_id}: {len(match):,} of {len(tgt.fn):,} target functions matched "
           f"({100 * len(match) / len(tgt.fn):.1f}%); by method {dict(methods)}; propagation rounds {rounds}")

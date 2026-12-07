@@ -8,8 +8,9 @@ For every pair in analysis/<target>/match/functions.tsv whose reference function
 method `<reference method>+match:<match method>`, confidence the lower of the two, and evidence naming the
 reference function, how it was named and how it was matched.
 
-Names a reference build has from its own PDB/MAP need no carrying (tools/symbols.py reads those directly); this is
-for references named only by identification. A target function that already has a name in names.tsv from any
+A reference build with its own symbols (the PS4 ELFs' analysis/<ref>/pdb/functions.tsv) gives its names too, method
+`<ref> symbols+match:<match method>`. Such a name is the original one, so it wins over a name carried from a
+reference named only by identification (the Steam build's community names) for the same target function. A target function that already has a name in names.tsv from any
 other method keeps it. Rows this tool wrote before for the target are replaced.
 
 Without --write, prints the counts only.
@@ -51,11 +52,39 @@ def main():
     # match behind the carried name is then wrong (e.g. callee propagation pairing a neighbour)
     authored_names = {r["name"] for r in names if r["build"] == target and not carried(r)}
 
-    rows, stats = [], Counter()
+    # names from reference builds' own symbol tables
+    sym_refs = {p["ref_build"] for p in pairs}
+    for ref in sym_refs:
+        table = ROOT / "analysis" / ref / "pdb" / "functions.tsv"
+        if not (ROOT / "analysis" / ref / "pdb" / "inputs.tsv").exists() or not table.exists():
+            continue
+        by_va = {}
+        for r in read_tsv(table):
+            by_va.setdefault(r["va"], []).append(r)
+        for va, rs in by_va.items():
+            plain = {r["name"] for r in rs}
+            if len(plain) != 1:
+                continue  # one body under several names (folded): no single name to carry
+            r = rs[0]
+            ref_name[(ref, va)] = {"symbol": "", "name": r["name"], "source": r["module_source"] or r["line_source"],
+                                   "method": f"{ref} symbols", "confidence": "1.0"}
+
+    # several references may pair the same target function: an original symbol beats an identification
+    best = {}
     for p in pairs:
         n = ref_name.get((p["ref_build"], p["ref_va"]))
         if n is None:
             continue
+        rank = (n["method"].endswith(" symbols"), float(p["confidence"] or 0))
+        if p["target_va"] not in best or rank > best[p["target_va"]][0]:
+            best[p["target_va"]] = (rank, p, n)
+    disagree = sum(1 for p in pairs if p["target_va"] in best and ref_name.get((p["ref_build"], p["ref_va"]))
+                   and ref_name[(p["ref_build"], p["ref_va"])]["name"] != best[p["target_va"]][2]["name"])
+    if disagree:
+        print(f"{target}: {disagree} pair(s) name a function differently from the name kept for it")
+
+    rows, stats = [], Counter()
+    for _, p, n in sorted(best.values(), key=lambda x: x[1]["target_va"]):
         if p["target_va"] in already:
             stats["target already named"] += 1
             continue
