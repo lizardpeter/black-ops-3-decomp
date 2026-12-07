@@ -16,6 +16,7 @@ other method keeps it. Rows this tool wrote before for the target are replaced.
 Without --write, prints the counts only.
 """
 import csv
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -69,13 +70,27 @@ def main():
             ref_name[(ref, va)] = {"symbol": "", "name": r["name"], "source": r["module_source"] or r["line_source"],
                                    "method": f"{ref} symbols", "confidence": "1.0"}
 
-    # several references may pair the same target function: an original symbol beats an identification
+    # several references may pair the same target function: an original symbol beats an identification, then the
+    # higher confidence, then the reference function closest in size. Two symbol builds differ in what they inline
+    # (Release keeps CG_AddPlayerWeapon_ViewModel separate, Ship inlines it into CG_AddPlayerWeapon), and a string
+    # then pairs the target with whichever function holds it; the one of similar size is the same function.
+    sizes = {}
+
+    def size(build, va):
+        if build not in sizes:
+            sizes[build] = {r["va"]: int(r["size"] or 0) for r in read_tsv(ROOT / "analysis" / build / "functions.tsv")}
+        return sizes[build].get(va, 0)
+
+    def closeness(p):
+        a, b = size(target, p["target_va"]), size(p["ref_build"], p["ref_va"])
+        return -abs(math.log(a / b)) if a and b else -99.0
+
     best = {}
     for p in pairs:
         n = ref_name.get((p["ref_build"], p["ref_va"]))
         if n is None:
             continue
-        rank = (n["method"].endswith(" symbols"), float(p["confidence"] or 0))
+        rank = (n["method"].endswith(" symbols"), float(p["confidence"] or 0), closeness(p))
         if p["target_va"] not in best or rank > best[p["target_va"]][0]:
             best[p["target_va"]] = (rank, p, n)
     disagree = sum(1 for p in pairs if p["target_va"] in best and ref_name.get((p["ref_build"], p["ref_va"]))

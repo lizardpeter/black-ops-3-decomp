@@ -16,13 +16,13 @@
     },
     {
       "file": "t7/sourcefiles.jsonl",
-      "sha256": "a4cbc04c9f59c123aeedb169ae0f47e0b8aeb25b577fa9de912547514c8aaeb6",
-      "rows": 2472,
+      "sha256": "03dd1dc7c4428e804633489bcde825bc81ce8666ea116df223925ebbeb250341",
+      "rows": 2475,
       "cypher": "UNWIND {{ROWS}} AS r MERGE (s:Subsystem {name:r.subsystem}) MERGE (f:SourceFile {path:r.path}) MERGE (f)-[:PART_OF]->(s)"
     },
     {
       "file": "t7/functions-BlackOps3_MSStore.jsonl",
-      "sha256": "6d5a0b487c801766fb7d6504743fa8c0c5ae5ebf626d1a6d82bb692da5166b1e",
+      "sha256": "37d21c1160eaedc2850154b3cfeed69338aa10be36340184e69209807e6995f9",
       "rows": 42221,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },
@@ -40,8 +40,8 @@
     },
     {
       "file": "t7/functions-PS4_Beta_Ship.jsonl",
-      "sha256": "985aadde7b2109c9787999d106018e2a33c710442f27da85375ab2ea350157af",
-      "rows": 44557,
+      "sha256": "897f3ca461ce905cfdc744b17ccee720262b213b34d888f60eb9a42842182824",
+      "rows": 43849,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },
     {
