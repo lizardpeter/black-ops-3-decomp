@@ -5255,7 +5255,7 @@ BlackOps3_MSStore	1423BF460	function		Sys_GetEvent		behaviour	0.7	pops the next 
 BlackOps3_MSStore	1423BF210	function		Sys_QueEvent		behaviour	0.7	appends a sysEvent_t under critical section 0x31 (head incremented before the entry is written, both inside the lock); dropping the oldest when 256 are queued
 BlackOps3_MSStore	1413EFC50	function		CL_KeyEvent		behaviour	0.6	(localClientNum, key, down): key state counts, console keys, key catchers, the two binding slots per key (indexes executed by 1413C0020, "+cmd" strings through Cbuf); Com_EventLoop calls it for every type-1 event
 BlackOps3_MSStore	1413C0020	function		CL_ExecBinding		behaviour	0.6	(localClientNum, binding, key, scale): the switch over binding indexes 1..0x81 named by the table at 142EC40F0 (+attack ... acceptLastGameInvite); kbutton down/up for held bindings
-BlackOps3_MSStore	1422174C0	function		Com_Frame		behaviour	0.6	the main loop body: Com_EventLoop at 1422175C8, client frame 141402E70 at 142217CE3, sub_1413ED0D0, Com_EventLoop again at 142217CEF, Cbuf execution per local client, then the command step 141403040 (IN_Frame and the usercmd) at 142217DD4
+BlackOps3_MSStore	1422174C0	function		Com_Frame	qcommon/common.cpp	behaviour	0.6	the main loop body: Com_EventLoop at 1422175C8, client frame 141402E70 at 142217CE3, sub_1413ED0D0, Com_EventLoop again at 142217CEF, Cbuf execution per local client, then the command step 141403040 (IN_Frame and the usercmd) at 142217DD4
 BlackOps3_MSStore	141477550	function		CL_CGameRendering		behaviour	0.5	per local client in game (from the screen draw 141485BF0): starts the client's frame jobs, calls CG_DrawActiveFrame (1411C01A0), then the renderer's per-client steps; IW CL_CGameRendering has this place
 BlackOps3_MSStore	1411C01A0	function		CG_DrawActiveFrame		behaviour	0.6	(localClientNum, serverTime, ...): decodes cg, stores the frame times, calls 1413BFDE0 (IN_Frame and the usercmd), prediction, fills the refdef at cg+0x131CF0 and builds its view parms (141DE3D00), adds the scene and calls CL_RenderScene through 1406E82D0; the cgame's per-frame draw
 BlackOps3_MSStore	141D81B90	function		R_CellForPoint		behaviour	0.6	walks the world BSP's planes (frontend globals 1486EFDA0 +0x230/+0x238) with a point and returns the leaf cell index; called with the view origin (view parms +0x240), stored at view parms +0x288
@@ -5371,3 +5371,70 @@ BlackOps3_MSStore	1423A97E0	function		Dvar_RegisterLinearColorRGB	universal/dvar
 BlackOps3_MSStore	1423A98C0	function		Dvar_RegisterColorXYZ	universal/dvar.h	behaviour	0.8	registers through Dvar_RegisterVariant (1423A6AE0) with dvar type 13 (the T7 type list: 9 color, 12 linear color RGB, 13 color XYZ, 14 color LAB); three floats and a min/max, as Dvar_RegisterVec3
 BlackOps3_MSStore	1423A9990	function		Dvar_RegisterColorLAB	universal/dvar.h	behaviour	0.8	registers through Dvar_RegisterVariant (1423A6AE0) with dvar type 14 (the T7 type list: 9 color, 12 linear color RGB, 13 color XYZ, 14 color LAB); three floats and a min/max, as Dvar_RegisterVec3
 BlackOps3_MSStore	141D91AF0	function		sub_141D91AF0	gfx_d3d/r_dvars.cpp	unnamed	0	name unknown: registers 75 renderer dvars (texture filtering and debug views, LOD, r_zfar, r_fog, r_vsync, r_clearColor, limits, PVS, collision display, r_lockFrameRateTo30Hz*); one of several chunks of the renderer dvar registration
+BlackOps3_MSStore	148DEE390	data		com_maxfps	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterInt (default from the hardware detection, 141DA9620: the refresh rate; max 1000) of hash 0x29B732E8; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEE448	data		com_smoothFrames	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterBool of hash 0x4FCFFCBB; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEE4E0	data		com_forceSVLockStep	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterBool of hash 0x6E661818; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEE2E8	data		com_statmon	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterBool of hash 0xE803BC09; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEF608	data		sv_running	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterBool of hash 0xEFD7CA2E; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEE2B8	data		sv_paused	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterInt of hash 0x6D2B2CAF; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEE320	data		cl_paused	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterInt of hash 0x762396D1; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEF570	data		allowTaskManagerRSU	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterBool of hash 0xF8A48826; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEE3D8	data		ui_level_sv	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterBool of hash 0xD1EFF758; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	1491000E8	data		fs_game	qcommon/common.cpp	dvar hash	0.9	dvar_t*, registered with Dvar_RegisterVariant (string) of hash 0x5BF97A95; hash matches the dvar name in the community dvar lists (boiii-free data/lookup_tables)
+BlackOps3_MSStore	148DEE568	data		dvar_DC3DB9C4	qcommon/common.cpp	dvar hash	0.5	dvar_t*, registered with Dvar_RegisterInt of hash 0xDC3DB9C4 (no name with this hash in the community lists); Com_Frame calls sub_142325D00 after the client frame when it is 2
+BlackOps3_MSStore	148DEE418	data		com_frameTime	qcommon/common.cpp	behaviour	0.6	int: Sys_Milliseconds at the start of the last frame; Com_Frame waits until minMsec have passed since it and then sets it (as com_frameTime in IW engines)
+BlackOps3_MSStore	158BAAEB8	data		com_lastFrameIndex	qcommon/common.cpp	behaviour	0.5	int: incremented every Com_Frame; % 3 picks the com_smoothFrames slot (BO2 has the same counter)
+BlackOps3_MSStore	14A333F90	data		com_rawFrameSeconds	qcommon/common.cpp	behaviour	0.5	float: the frame msec Com_Frame measured, times 0.001, before clamping; name unknown
+BlackOps3_MSStore	158FAB2C0	data		com_smoothMsec	qcommon/common.cpp	behaviour	0.5	int[3]: com_smoothFrames running msec sums (Com_Frame); name unknown
+BlackOps3_MSStore	158FAB3F8	data		com_smoothSeconds	qcommon/common.cpp	behaviour	0.5	float[3]: the same in seconds; name unknown
+BlackOps3_MSStore	14A333F48	data		com_frameEndTime	qcommon/common.cpp	behaviour	0.5	int: set to com_smoothMsec[slot] each frame; Com_Frame Sleeps at its end until Sys_Milliseconds reaches it; name unknown
+BlackOps3_MSStore	14930F080	data		com_msecPerTick	qcommon/common.cpp	behaviour	0.5	double: 1 / (QueryPerformanceFrequency / 1000), set at 1423xxxx init; Com_Frame converts counter deltas with it; name unknown
+BlackOps3_MSStore	159B46700	data		com_frameTimes	qcommon/common.cpp	behaviour	0.5	FrameTimeHistory {float times[32]; float total; int index}: whole Com_Frame durations in ms; name unknown
+BlackOps3_MSStore	159B46670	data		com_clientFrameTimes	qcommon/common.cpp	behaviour	0.5	FrameTimeHistory: the client part of Com_Frame (sub_141402E70 to the Cbuf loop), ms; name unknown
+BlackOps3_MSStore	159B40D30	data		com_deferredCalls	qcommon/common.cpp	behaviour	0.5	DeferredCall[] {bool pending; void (*fn)(void*); void *arg}, stride 0x18, dword_1599E7624 of them: Com_Frame runs pending ones for up to 10 ms; name unknown
+BlackOps3_MSStore	159A00CD8	data		com_deferredCallsBusy	qcommon/common.cpp	behaviour	0.5	long, interlocked: incremented while Com_Frame runs deferred calls (decremented around each call); name unknown
+BlackOps3_MSStore	159A00CDC	data		com_deferredCallsHold	qcommon/common.cpp	behaviour	0.5	int: Com_Frame Sleep(0)s while it is set before and after each deferred call; name unknown
+BlackOps3_MSStore	143B13A60	data		dword_143B13A60	qcommon/common.cpp	behaviour	0.3	int: cleared first thing in Com_Frame; name unknown
+BlackOps3_MSStore	148DEE508	data		com_pendingTime	qcommon/common.cpp	behaviour	0.3	long long: Com_Frame adds it to qword_154896EA8 and qword_154896EB0 under critical section 6 and clears it; name unknown
+BlackOps3_MSStore	154896EA8	data		qword_154896EA8	qcommon/common.cpp	behaviour	0.3	long long: accumulates com_pendingTime; name unknown
+BlackOps3_MSStore	154896EB0	data		qword_154896EB0	qcommon/common.cpp	behaviour	0.3	long long: accumulates com_pendingTime; name unknown
+BlackOps3_MSStore	158BAAAAC	data		sv_pausedTime	qcommon/common.cpp	behaviour	0.5	int: Com_Frame adds the frame msec while sv_paused is set; name unknown
+BlackOps3_MSStore	148D06420	data		qword_148D06420	qcommon/common.cpp	behaviour	0.5	XTaskQueueHandle: Com_Frame dispatches its completion port until empty every frame; created at GDK startup (141EEB900); name unknown
+BlackOps3_MSStore	1433614D0	data		ptr_1433614D0	qcommon/common.cpp	behaviour	0.3	two pointers to 64-bit ids; Com_Frame finds which one equals qword_1548F7458 for Live_GetConnectivityInformation; name unknown
+BlackOps3_MSStore	1548F7458	data		qword_1548F7458	qcommon/common.cpp	behaviour	0.3	64-bit id compared with *ptr_1433614D0[i] in Com_Frame; name unknown
+BlackOps3_MSStore	1548F76B8	data		byte_1548F76B8	qcommon/common.cpp	behaviour	0.3	bool: when set and Live_GetConnectivityInformation succeeds, Com_Frame calls sub_141EEB3C0(unk_1548F7688) and clears it; name unknown
+BlackOps3_MSStore	1548F7688	data		unk_1548F7688	qcommon/common.cpp	behaviour	0.3	argument of sub_141EEB3C0 in Com_Frame; name unknown
+BlackOps3_MSStore	1548FD0EF	data		byte_1548FD0EF	qcommon/common.cpp	behaviour	0.3	bool: gates the fs_game mod load in Com_Frame; set when the server is killed (EXE_SERVERKILLED); name unknown
+BlackOps3_MSStore	158A58664	data		byte_158A58664	qcommon/common.cpp	behaviour	0.4	char[]: the fs_game whose mod is loaded; Com_Frame compares fs_game with it; name unknown
+BlackOps3_MSStore	148F8D69A	data		sv_frameLockStep	qcommon/common.cpp	behaviour	0.5	bool: Com_Frame sets it when the server runs in step with the client frame; name unknown
+BlackOps3_MSStore	148F8D690	data		sv_frameStartTime	qcommon/common.cpp	behaviour	0.5	int: Sys_Milliseconds when the lock-step server frame starts; name unknown
+BlackOps3_MSStore	148FA109C	data		sv_killServer	qcommon/common.cpp	behaviour	0.5	bool: Com_Frame kills the server (sub_14220FCF0 with sv_killServerReason or "EXE_SERVERKILLED") when set; name unknown
+BlackOps3_MSStore	148FA10A0	data		sv_killServerReason	qcommon/common.cpp	behaviour	0.5	const char*: the reason Com_Frame passes; name unknown
+BlackOps3_MSStore	1491000E4	data		dword_1491000E4	qcommon/common.cpp	behaviour	0.3	int: with com_statmon, Com_Frame calls sub_142247130(11) once when set and clears it; name unknown
+BlackOps3_MSStore	15A3C93D0	data		com_statmonTime	qcommon/common.cpp	behaviour	0.5	int: Sys_Milliseconds stored by Com_Frame while com_statmon is set; name unknown
+BlackOps3_MSStore	1440E38F8	data		clientUIActives	qcommon/common.cpp	behaviour	0.5	clientUIActive_t[2], stride 0x1078: connectionState at +0 (Com_Frame: 4..9 connecting, 11 active); BO2 name
+BlackOps3_MSStore	14100E130	function		Com_GetClientFpsLimit	qcommon/common.cpp	behaviour	0.4	name unknown: decodes cgs (149B25A28) and returns cgs[controller].+0x2D50, which 14100C570 parses from the server info key "sv_clientFpsLimit"; only caller Com_Frame, which caps com_maxfps with it
+BlackOps3_MSStore	141DCD4D0	function		sub_141DCD4D0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: called while a local client is connecting and allowTaskManagerRSU is set
+BlackOps3_MSStore	141DCD590	function		sub_141DCD590	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: the counterpart after sub_14238FA70
+BlackOps3_MSStore	14238FA70	function		sub_14238FA70	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: called for local clients 0 and 1 each frame
+BlackOps3_MSStore	142218A60	function		sub_142218A60	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: called each frame before the deferred calls
+BlackOps3_MSStore	1421F0750	function		sub_1421F0750	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: bool(localClientNum 0), gates the fs_game mod load
+BlackOps3_MSStore	142218640	function		sub_142218640	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: bool, gates the fs_game mod load
+BlackOps3_MSStore	142218730	function		sub_142218730	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: bool, gates the fs_game mod load
+BlackOps3_MSStore	142205310	function		sub_142205310	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: (controller, localClientNum or -1) for the primary controller and for 0 and 1; likely the command buffer step
+BlackOps3_MSStore	141EEB3C0	function		sub_141EEB3C0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: called with unk_1548F7688 after Live_GetConnectivityInformation
+BlackOps3_MSStore	142216EB0	function		sub_142216EB0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: (msec) -> the server frame msec
+BlackOps3_MSStore	1426D4810	function		sub_1426D4810	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: (msec, server msec)
+BlackOps3_MSStore	14220FCF0	function		sub_14220FCF0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: kills the server with a reason string (EXE_SERVERKILLED)
+BlackOps3_MSStore	142325D00	function		sub_142325D00	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: int, the server frame path test
+BlackOps3_MSStore	1423269F0	function		sub_1423269F0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: server frame
+BlackOps3_MSStore	142327140	function		sub_142327140	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: server frame (-1)
+BlackOps3_MSStore	142327390	function		sub_142327390	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: server frame with the server msec when not in lock step
+BlackOps3_MSStore	141402E70	function		sub_141402E70	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: the client frame (controller, msec, frame seconds)
+BlackOps3_MSStore	1422417C0	function		sub_1422417C0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: called after the second Com_EventLoop
+BlackOps3_MSStore	1422170E0	function		sub_1422170E0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: called before Scr_UpdateScreen
+BlackOps3_MSStore	1423BB860	function		sub_1423BB860	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: per local client in state 11 when cl_paused is 0
+BlackOps3_MSStore	1423BB7E0	function		sub_1423BB7E0	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: per local client otherwise
+BlackOps3_MSStore	142247130	function		sub_142247130	qcommon/common.cpp	unnamed	0	name unknown: Com_Frame: (11) with com_statmon
+BlackOps3_MSStore	142396F80	function		sub_142396F80	qcommon/common.cpp	unnamed	0	name unknown: returns a string dvar variant value (dvar type 7); Com_Frame reads fs_game with it
+BlackOps3_MSStore	142921B7C	function		XTaskQueueDispatch	qcommon/common.cpp	behaviour	0.6	GDK static wrapper: (queue, port, timeout) called by Com_Frame as (qword_148D06420, 1 = XTaskQueuePort::Completion, 0) until it returns false

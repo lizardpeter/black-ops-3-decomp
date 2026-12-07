@@ -26,21 +26,7 @@
 
 extern const dvar_t *r_fullscreen;
 
-struct InputDeviceState
-{
-	int controllerIndex;
-	int localClientNum;
-	int localClientNum2;
-	int unknown0C;
-	int unknown10;
-	int lastDevice;
-	int lastDeviceTime;
-	int unknown1C;
-	int unknown20;
-};
-
-extern InputDeviceState cl_inputDevice[];
-extern int cl_inputDeviceController;
+#include "client/cl_input_device.h"
 extern int unk_1494B2DC8;
 extern unsigned int com_sessionModeState;
 struct SessionModeInfo

@@ -62,3 +62,19 @@ refused detection): set it once in the menu, or with `r_refreshRate <rate>` in t
   first: on AMD with vsync on, during a loading screen, 141D46720 sleeps `1000 / r_refreshRate - 2` ms before each
   present (B0015, docs/presentation.md), which would be undefined for 0; the enhanced flip-model path drops it (P0019).
 - The comparator that never returns 0 (B0014).
+
+## The frame rate limit (com_maxfps)
+
+`com_maxfps` goes from 0 (no limit) to 1000, and the first-run hardware detection (141DA9620) sets it to the monitor's
+refresh rate. A multiplayer server can lower it for its clients with `sv_clientFpsLimit` (sent in the server info,
+read back per client by 14100E130; 0, the default, is no limit). There is no separate menu or loading-screen limit in
+BO3 (unlike BO2's 62.5/30), and `r_lockFrameRateTo30Hz` stays off on PC unless `r_lockFrameRateTo30Hz_enable` is set.
+
+The original wait is not exact (B0052): Com_Frame (1422174C0) waits for `1000 / limit` whole milliseconds polled with
+`Sleep(1)`, so 144 gives about 166 fps and 240 gives 250. The enhanced build replaces only that wait (P0034,
+enhanced/qcommon/common.cpp): a cadence of exactly `1 / limit` on the performance counter, a high-resolution waitable
+timer with a short final spin, the event loop at least once a millisecond. The rest of Com_Frame is the
+reconstruction (src/qcommon/common.cpp, verified against the original), which the game runs from the DLL through
+`T7_REDIRECT` (tools/recon/include/t7_redirect.h).
+
+V-Sync (`r_vsync`) is off by default in the enhanced build (P0033); the option stays in the game.

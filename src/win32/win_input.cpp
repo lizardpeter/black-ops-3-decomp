@@ -14,23 +14,7 @@
 
 extern const dvar_t *r_fullscreen;
 
-// Client side of the input device switch (keyboard and mouse vs. gamepad). Names unknown.
-struct InputDeviceState
-{
-	int controllerIndex;
-	int localClientNum;
-	int localClientNum2;
-	int unknown0C;
-	int unknown10;
-	int lastDevice;      // 1 = keyboard and mouse
-	int lastDeviceTime;  // Sys_Milliseconds of the last switch
-	int unknown1C;
-	int unknown20;
-};
-static_assert(sizeof(InputDeviceState) == 0x24, "InputDeviceState");
-
-extern InputDeviceState cl_inputDevice[];
-extern int cl_inputDeviceController;  // the controller index keyboard and mouse input belongs to
+#include "client/cl_input_device.h"
 extern int unk_1494B2DC8;             // compared with 2 before the device-switch notification; meaning unknown
 extern unsigned int com_sessionModeState;  // low 4 bits (signed): the session mode
 struct SessionModeInfo

@@ -1,0 +1,117 @@
+// qcommon/common.h (reconstructed: what Com_Frame uses). Names marked "unknown" are descriptive.
+#pragma once
+
+struct dvar_t;
+struct ScopedCriticalSection;
+
+// A running window of the last 32 frame times, in milliseconds (QueryPerformanceCounter ticks times
+// com_msecPerTick): times[index] is replaced each frame, total keeps their sum. Names unknown.
+struct FrameTimeHistory
+{
+	float times[32];
+	float total;
+	int index;
+};
+
+// Deferred calls the main thread makes at the top of the frame for up to 10 ms (159B40D30, stride 0x18). Name unknown.
+struct DeferredCall
+{
+	bool pending;
+	void (*function)(void *argument);
+	void *argument;
+};
+
+// clientUIActive_t (1440E38F8, stride 0x1078 per local client): only the connection state is used here.
+struct clientUIActive_t
+{
+	int connectionState;
+	char unknown004[0x1074];
+};
+static_assert(sizeof(clientUIActive_t) == 0x1078, "clientUIActive_t");
+extern clientUIActive_t clientUIActives[2];
+
+extern const dvar_t *com_maxfps;
+extern const dvar_t *com_smoothFrames;
+extern const dvar_t *com_forceSVLockStep;
+extern const dvar_t *com_statmon;
+extern const dvar_t *sv_running;
+extern const dvar_t *sv_paused;
+extern const dvar_t *cl_paused;
+extern const dvar_t *allowTaskManagerRSU;
+extern const dvar_t *ui_level_sv;
+extern const dvar_t *fs_game;
+extern const dvar_t *dvar_DC3DB9C4;  // int; at 2 the frame calls sub_142325D00 after the client frame
+
+extern int com_frameTime;            // Sys_Milliseconds at the start of the last frame
+extern int com_lastFrameIndex;       // frame counter: the frame's smoothing slot is com_lastFrameIndex % 3
+extern float com_rawFrameSeconds;    // the frame's measured time in seconds, before clamping
+extern int com_smoothMsec[3];        // com_smoothFrames: running sums of frame msec, one per slot
+extern float com_smoothSeconds[3];   // the same in seconds
+extern int com_frameEndTime;         // 14A333F48: the frame waits at its end until Sys_Milliseconds reaches this
+extern double com_msecPerTick;       // milliseconds per QueryPerformanceCounter tick
+extern FrameTimeHistory com_frameTimes;        // whole frames
+extern FrameTimeHistory com_clientFrameTimes;  // the client part of the frame
+extern DeferredCall com_deferredCalls[];
+extern volatile long com_deferredCallsBusy;   // 159A00CD8: the main thread is running deferred calls
+extern volatile int com_deferredCallsHold;    // 159A00CDC: another thread holds them off while set
+extern int dword_1599E7624;                   // how many deferred call slots there are
+extern unsigned char byte_158835226;          // deferred calls are run
+extern int dword_143B13A60;
+extern long long com_pendingTime;             // 148DEE508: added to qword_154896EA8 and qword_154896EB0
+extern long long qword_154896EA8;
+extern long long qword_154896EB0;
+extern int sv_pausedTime;                     // 158BAAAAC: msec added while sv_paused
+extern void *qword_148D06420;                 // the GDK task queue whose completions the frame dispatches
+extern unsigned long long *const ptr_1433614D0[2];
+extern unsigned long long qword_1548F7458;
+extern unsigned char byte_1548F76B8;
+extern unsigned char unk_1548F7688[];
+extern unsigned char byte_1548FD0EF;
+extern char byte_158A58664[];                 // the fs_game whose mod is loaded
+extern unsigned char sv_frameLockStep;        // 148F8D69A
+extern int sv_frameStartTime;                 // 148F8D690
+extern unsigned char sv_killServer;           // 148FA109C
+extern const char *sv_killServerReason;       // 148FA10A0
+extern int dword_1491000E4;
+extern int com_statmonTime;                   // 15A3C93D0
+extern int unk_1494B2DC8;
+
+int Com_GetClientFpsLimit(int controller);    // 14100E130: sv_clientFpsLimit from the client's server info
+void Com_EventLoop(bool poll);
+void sub_141DCD4D0();
+void sub_141DCD590();
+void sub_14238FA70(int localClientNum);
+void sub_142218A60();
+bool sub_1421F0750(int localClientNum);
+bool sub_142218640();
+bool sub_142218730();
+void UGC_LoadModByPublisherId(int localClientNum, const char *publisherId, bool a3);
+void sub_142205310(int controller, int localClientNum);
+bool XTaskQueueDispatch(void *queue, int port, unsigned int timeoutInMs);
+bool Live_GetConnectivityInformation(int index, int *info, int a3);
+void sub_141EEB3C0(void *a1);
+int sub_142216EB0(int msec);
+void sub_1426D4810(int msec, int serverMsec);
+void sub_14220FCF0(const char *reason);
+int sub_142325D00();
+void sub_1423269F0();
+void sub_142327140(int a1);
+void sub_142327390(int msec);
+void sub_141402E70(int controller, int msec, float frameSeconds);
+void sub_1413ED0D0();
+void sub_1422417C0();
+void BG_Cache_CheckForChecksumMismatchForClient(int localClientNum, int msec);
+void sub_1422170E0();
+void Scr_UpdateScreen();
+void sub_1423BB860(int localClientNum);
+void sub_1423BB7E0(int localClientNum);
+void sub_142247130(int a1);
+const dvar_t *sub_142396BB0(const dvar_t *dvar, int sessionMode);
+const char *sub_142396F80(const dvar_t *dvar);
+extern unsigned int com_sessionModeState;
+
+// Com_Frame's parts (src/qcommon/common.cpp). The split is the reconstruction's, so the enhanced build can replace
+// only the wait (enhanced/qcommon/common.cpp).
+int Com_FrameMaxFps(int controller);
+int Com_FrameWait(int maxFps, int minMsec);
+void Com_Frame();

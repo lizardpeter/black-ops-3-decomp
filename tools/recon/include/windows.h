@@ -122,6 +122,18 @@ HWND CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWin
                      int nWidth, int nHeight, HWND hWndParent, HMENU hMenu, HINSTANCE hInstance, void *lpParam);
 UINT GetRawInputBuffer(RAWINPUT *pData, UINT *pcbSize, UINT cbSizeHeader);
 void Sleep(DWORD dwMilliseconds);
+typedef union _LARGE_INTEGER
+{
+	struct
+	{
+		DWORD LowPart;
+		LONG HighPart;
+	};
+	long long QuadPart;
+} LARGE_INTEGER;
+BOOL QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount);
+BOOL QueryPerformanceFrequency(LARGE_INTEGER *lpFrequency);
+DWORD WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds);
 DWORD timeGetTime(void);
 HMODULE GetModuleHandleA(const char *lpModuleName);
 FARPROC GetProcAddress(HMODULE hModule, const char *lpProcName);

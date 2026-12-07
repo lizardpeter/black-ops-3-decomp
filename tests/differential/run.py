@@ -109,6 +109,21 @@ def read_tsv(path):
         return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
+def first_global_difference(want, got):
+    """The first few addresses whose final bytes differ, as qwords: address original recon."""
+    out = []
+    for a in sorted(set(want) | set(got)):
+        if want.get(a) != got.get(a):
+            q = a & ~7
+            fmt = lambda w: "".join(f"{w.get(q + i, b'?')[0] if isinstance(w.get(q + i), bytes) else 0:02x}" for i in range(8))  # noqa: E731
+            line = f"{q:#x} original {fmt(want)} recon {fmt(got)}"
+            if line not in out:
+                out.append(line)
+        if len(out) >= 4:
+            break
+    return "\n       globals: " + "; ".join(out)
+
+
 def main():
     only = sys.argv[sys.argv.index("-k") + 1] if "-k" in sys.argv else None
     mapsyms = {name: va for name, (va, kind) in symbols.table(BUILD).items()}
@@ -186,7 +201,9 @@ def main():
                 if not (same(want[0], got[0]) and want[1] == got[1] and want_w == got_w and want[3] == got[3]):
                     verdict = (f"FAIL args={args!r}\n       original={want[0]!r} bufs_equal={want[1] == got[1]} "
                                f"globals_equal={want_w == got_w} calls_equal={want[3] == got[3]}"
-                               + ("" if want[3] == got[3] else first_call_difference(want[3], got[3])) + f"\n       recon   ={got[0]!r}")
+                               + ("" if want[3] == got[3] else first_call_difference(want[3], got[3]))
+                               + ("" if want_w == got_w else first_global_difference(want_w, got_w))
+                               + f"\n       recon   ={got[0]!r}")
                     break
             if verdict == "pass" and used < min(MIN_USABLE, len(case["inputs"])):
                 verdict = f"untestable: original faults on {len(case['inputs']) - used}/{len(case['inputs'])} inputs"

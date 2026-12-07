@@ -265,6 +265,7 @@ def main():
     if not objs:
         sys.exit("no sources")
     enhanced_defs = set()
+    redirect_src = set()
     if enhanced:
         enhanced_objs = []
         for src in sorted((ROOT / "enhanced").rglob("*.cpp")):
@@ -276,7 +277,13 @@ def main():
             compile_unit(src, obj, unit_flags)
             enhanced_objs.append(obj)
             enhanced_defs |= {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3 and p[1] in ("T", "t")}
+            # T7_REDIRECT (tools/recon/include/t7_redirect.h): src/ functions the game runs from the DLL
+            redirect_src |= {p[2][4:] for p in nm(obj, "--defined-only", "--extern-only")
+                             if len(p) == 3 and p[2].startswith("t7r@")}
         objs = enhanced_objs + objs  # first definition wins: enhanced/ replaces src/
+        missing = sorted(redirect_src - src_defs)
+        if missing:
+            sys.exit("T7_REDIRECT names functions src/ does not define: " + ", ".join(missing))
         sources = enhanced_objs + sources
 
     # build environment: the MSVC float marker
@@ -419,12 +426,12 @@ def main():
         # src/'s definition); the enhanced/ replacements are what the loader points the exe at (t7_redirects).
         import pefile
         import runtime_link
-        for u in sorted(src_defs - enhanced_defs):
+        for u in sorted(src_defs - enhanced_defs - redirect_src):
             if u in orig and orig[u][1] and u not in other_file:
                 asm += function_thunk('"' + u + '"', slot(orig[u][0]), gadget_slot, len(asm),
                                       gadget[1] if gadget else 0)
                 hybrid.append(f"{u}\texe-first\t{orig[u][0]:09X}")
-        redirects = sorted((orig[u][0], u) for u in enhanced_defs if u in orig and orig[u][1])
+        redirects = sorted((orig[u][0], u) for u in enhanced_defs | redirect_src if u in orig and orig[u][1])
         exe_path = Path(os.environ.get("T7_ORIGINALS", ROOT / ".work" / "originals")) / f"{build}.exe"
         pe = pefile.PE(str(exe_path), fast_load=True)
         runtime_link.check_targets(build, exe_path, pe, redirects)

@@ -1,0 +1,341 @@
+// qcommon/common.cpp (reconstructed: Com_Frame). Source path from the engine lineage (IW's qcommon/common.cpp holds
+// Com_Frame); most names here are descriptive, see include/qcommon/common.h.
+//
+// Com_Frame (1422174C0) is one function in the Store build. The reconstruction splits off two parts, the frame rate
+// limit (Com_FrameMaxFps) and the wait for it (Com_FrameWait), so the enhanced build can replace the wait alone
+// (enhanced/qcommon/common.cpp); the behaviour is the original's, verified as one function.
+
+#include <windows.h>
+
+#include "client/cl_input_device.h"
+#include "qcommon/common.h"
+#include "universal/dvar.h"
+#include "universal/sys_critsect.h"
+#include "win32/win_input.h"
+
+// The frame rate limit: com_maxfps, lowered to the server's sv_clientFpsLimit when that is set and lower. 0 or less:
+// no limit.
+int Com_FrameMaxFps(int controller)
+{
+	int maxFps = Dvar_GetInt(com_maxfps);
+	int serverLimit = Com_GetClientFpsLimit(controller);
+	if (serverLimit > 0 && (!maxFps || maxFps > serverLimit))
+		return serverLimit;
+	return maxFps;
+}
+
+// Waits until minMsec whole milliseconds have passed since the last frame started (com_frameTime), running the event
+// loop and sleeping a millisecond at a time, at most 50 times. Returns the milliseconds that passed; com_frameTime is
+// the new frame's start. maxFps (Com_FrameMaxFps, minMsec's source) is passed for the enhanced build's wait; the
+// original waits on minMsec alone.
+int Com_FrameWait(int maxFps, int minMsec)
+{
+	int now;
+	int msec;
+	int tries = 0;
+	do
+	{
+		Com_EventLoop(false);
+		now = Sys_Milliseconds();
+		int last = com_frameTime;
+		if (now - last < 0)
+			last = now;
+		com_frameTime = last;
+		msec = now - last;
+		if (msec >= minMsec)
+			break;
+		Sleep(1);
+		++tries;
+	} while (tries < 50);
+	com_frameTime = now;
+	return msec;
+}
+
+static float Com_TicksToMsec(long long ticks)
+{
+	return (float)((double)(unsigned long long)ticks * com_msecPerTick);
+}
+
+static void Com_AddFrameTime(FrameTimeHistory *history, float msec)
+{
+	int index = history->index;
+	history->total = msec - history->times[index] + history->total;
+	history->times[index] = msec;
+	history->index = index + 1;
+	if ((unsigned int)history->index >= 32)
+		history->index = 0;
+}
+
+// 1422174C0  qcommon/common.cpp
+void Com_Frame()
+{
+	const int controller = cl_inputDeviceController;
+	FrameTimeHistory *frameTimes = &com_frameTimes;
+	LARGE_INTEGER frameStart;
+	QueryPerformanceCounter(&frameStart);
+	dword_143B13A60 = 0;
+
+	int minMsec = 1;
+	int maxFps = Com_FrameMaxFps(cl_inputDeviceController);
+	if (maxFps > 0)
+	{
+		minMsec = 1000u / (unsigned int)maxFps;
+		if (!minMsec)
+			minMsec = 1;
+	}
+
+	long long pending = com_pendingTime;
+	if (pending)
+	{
+		ScopedCriticalSection lock;
+		ScopedCriticalSection_Construct(&lock, 6, SCOPED_CRITSECT_NORMAL);
+		qword_154896EA8 += pending;
+		qword_154896EB0 += pending;
+		ScopedCriticalSection_Destruct(&lock);
+		com_pendingTime = 0;
+	}
+
+	const int slot = com_lastFrameIndex % 3;
+	com_lastFrameIndex++;
+
+	int msec = Com_FrameWait(maxFps, minMsec);
+	com_rawFrameSeconds = (float)msec * 0.001f;
+	if (msec < 1)
+		msec = 1;
+	unsigned int maxMsec = Dvar_GetBool(sv_running) ? 100 : 5000;
+	if ((unsigned int)msec <= maxMsec)
+		maxMsec = (unsigned int)msec;
+	int frameMsec = (int)maxMsec;
+	float frameSeconds = (float)frameMsec * 0.001f;
+
+	if (Dvar_GetBool(com_smoothFrames))
+	{
+		if ((unsigned int)frameMsec <= 40)
+		{
+			com_smoothMsec[0] += frameMsec;
+			com_smoothMsec[1] += frameMsec;
+			com_smoothMsec[2] += frameMsec;
+			int oldest = com_smoothMsec[slot];
+			if (oldest < minMsec)
+				oldest = minMsec;
+			com_smoothMsec[slot] = (com_smoothMsec[1] + com_smoothMsec[2] + com_smoothMsec[0] - 2 * oldest) * 2 / 6;
+			frameMsec = (slot + oldest) / 3;
+			if (!frameMsec)
+				frameMsec = 1;
+			com_smoothSeconds[0] += frameSeconds;
+			com_smoothSeconds[1] += frameSeconds;
+			com_smoothSeconds[2] += frameSeconds;
+			float minSeconds = (float)minMsec * 0.001f;
+			float oldestSeconds = com_smoothSeconds[slot];
+			if (!(oldestSeconds - minSeconds >= 0.0f))
+				oldestSeconds = minSeconds;
+			float sum = com_smoothSeconds[0] + 0.0f + com_smoothSeconds[1] + com_smoothSeconds[2];
+			frameSeconds = oldestSeconds / 3.0f;
+			com_smoothSeconds[slot] = (sum + sum - oldestSeconds * 4.0f) / 6.0f;
+		}
+		else
+		{
+			com_smoothMsec[0] += 40;
+			com_smoothSeconds[0] += 40 * 0.001f;  // 0x3D23D70B: the 40 ms cap in seconds, as the engine writes it
+			com_smoothMsec[1] += 40;
+			com_smoothSeconds[1] += 40 * 0.001f;  // 0x3D23D70B: the 40 ms cap in seconds, as the engine writes it
+			com_smoothMsec[2] += 40;
+			com_smoothSeconds[2] += 40 * 0.001f;  // 0x3D23D70B: the 40 ms cap in seconds, as the engine writes it
+			com_smoothMsec[slot] = 0;
+			com_smoothSeconds[slot] = 0.0f;
+		}
+	}
+	else
+	{
+		com_smoothMsec[0] = frameMsec;
+		com_smoothSeconds[0] = frameSeconds;
+		com_smoothMsec[1] = frameMsec;
+		com_smoothSeconds[1] = frameSeconds;
+		com_smoothMsec[2] = frameMsec;
+		com_smoothSeconds[2] = frameSeconds;
+	}
+
+	bool connecting = false;
+	for (int i = 0; i < 2; ++i)
+	{
+		if ((unsigned int)(clientUIActives[i].connectionState - 4) <= 5)
+		{
+			connecting = true;
+			if (Dvar_GetBool(allowTaskManagerRSU))
+				sub_141DCD4D0();
+			break;
+		}
+	}
+	for (int i = 0; i < 2; ++i)
+		sub_14238FA70(i);
+	if (connecting && Dvar_GetBool(allowTaskManagerRSU))
+		sub_141DCD590();
+	sub_142218A60();
+
+	if (byte_158835226)
+	{
+		int start = Sys_Milliseconds();
+		__atomic_fetch_add(&com_deferredCallsBusy, 1, __ATOMIC_SEQ_CST);
+		while (com_deferredCallsHold)
+			Sleep(0);
+		for (int i = 0; i < dword_1599E7624; ++i)
+		{
+			DeferredCall *call = &com_deferredCalls[i];
+			if (call->pending)
+			{
+				__atomic_fetch_sub(&com_deferredCallsBusy, 1, __ATOMIC_SEQ_CST);
+				call->function(call->argument);
+				__atomic_fetch_add(&com_deferredCallsBusy, 1, __ATOMIC_SEQ_CST);
+				while (com_deferredCallsHold)
+					Sleep(0);
+				call->pending = false;
+			}
+			if (Sys_Milliseconds() - start >= 10)
+				break;
+		}
+		__atomic_fetch_sub(&com_deferredCallsBusy, 1, __ATOMIC_SEQ_CST);
+	}
+
+	if (!controller && !sub_1421F0750(0) && clientUIActives[0].connectionState >= 11 && Dvar_GetBool(ui_level_sv) &&
+	    byte_1548FD0EF)
+	{
+		const char *game;
+		const dvar_t *dvar = fs_game;
+		if (!dvar)
+			game = "";
+		else
+		{
+			if (*(const int *)((const char *)dvar + 0x1C) == 0xF)
+				dvar = sub_142396BB0(dvar, (int)(com_sessionModeState << 28) >> 28);
+			if (*(const int *)((const char *)dvar + 0x1C) == 7)
+				game = sub_142396F80(dvar);
+			else
+				game = *(const char *const *)((const char *)dvar + 0x28);
+		}
+		int differs;
+		if (!game)
+			differs = -(int)(unsigned long long)byte_158A58664;
+		else
+		{
+			differs = 0;
+			const char *loaded = byte_158A58664;
+			const char *s = game;
+			for (long long n = 0x7FFFFFFF;; --n)
+			{
+				char c0 = *loaded++;
+				char c1 = *s++;
+				if (!n)
+					break;
+				if (c0 != c1)
+				{
+					differs = c0 < c1 ? -1 : 1;
+					break;
+				}
+				if (!c0)
+					break;
+			}
+		}
+		if (differs && !sub_142218640() && !sub_142218730())
+			UGC_LoadModByPublisherId(0, game, true);
+	}
+
+	sub_142205310(controller, cl_inputDevice[controller].controllerIndex == controller
+	                              ? cl_inputDevice[controller].localClientNum : -1);
+	if (Dvar_GetInt(sv_paused))
+		sv_pausedTime += frameMsec;
+
+	while (XTaskQueueDispatch(qword_148D06420, 1, 0))
+		;
+	int connectivityIndex;
+	for (connectivityIndex = 0; connectivityIndex < 2; ++connectivityIndex)
+	{
+		if (*ptr_1433614D0[connectivityIndex] == qword_1548F7458)
+			break;
+	}
+	if (connectivityIndex == 2)
+		connectivityIndex = -1;
+	int connectivity = 0;
+	if (Live_GetConnectivityInformation(connectivityIndex, &connectivity, 0) && byte_1548F76B8)
+	{
+		sub_141EEB3C0(unk_1548F7688);
+		byte_1548F76B8 = 0;
+	}
+
+	if (unk_1494B2DC8 == 2 && frameMsec > 200)
+		frameMsec = 200;
+	int serverMsec = sub_142216EB0(frameMsec);
+	sub_1426D4810(frameMsec, serverMsec);
+	if (unk_1494B2DC8 == 2 || serverMsec != frameMsec || Dvar_GetBool(com_forceSVLockStep))
+	{
+		sv_frameLockStep = 0;
+		sub_142327390(serverMsec);
+	}
+	else
+	{
+		sv_frameLockStep = 1;
+		sv_frameStartTime = Sys_Milliseconds();
+		if (sv_killServer)
+		{
+			sv_frameLockStep = 0;
+			const char *reason = sv_killServerReason;
+			if (!reason || !*reason)
+				reason = "EXE_SERVERKILLED";
+			byte_1548FD0EF = 1;
+			sub_14220FCF0(reason);
+			sv_killServer = 0;
+			sv_killServerReason = nullptr;
+		}
+		else if (Dvar_GetBool(sv_running))
+		{
+			if (sub_142325D00())
+				sub_1423269F0();
+			else
+				sub_142327140(-1);
+		}
+	}
+
+	com_frameEndTime = com_smoothMsec[slot];
+	LARGE_INTEGER clientStart;
+	QueryPerformanceCounter(&clientStart);
+	sub_141402E70(controller, serverMsec, frameSeconds);
+	sub_1413ED0D0();
+	Com_EventLoop(true);
+	sub_1422417C0();
+	for (int i = 0; i < 2; ++i)
+		sub_142205310(i, cl_inputDevice[i].controllerIndex == i ? cl_inputDevice[i].localClientNum : -1);
+	LARGE_INTEGER clientEnd;
+	QueryPerformanceCounter(&clientEnd);
+	Com_AddFrameTime(&com_clientFrameTimes, Com_TicksToMsec(clientEnd.QuadPart - clientStart.QuadPart));
+
+	if (Dvar_GetInt(dvar_DC3DB9C4) == 2)
+		sub_142325D00();
+	for (int i = 0; i < 2; ++i)
+		BG_Cache_CheckForChecksumMismatchForClient(i, serverMsec);
+	sub_1422170E0();
+	Scr_UpdateScreen();
+	long long paused = Dvar_GetInt(cl_paused);
+	for (int i = 0; i < 2; ++i)
+	{
+		if (cl_inputDevice[i].controllerIndex == i && cl_inputDevice[i].localClientNum != -1)
+		{
+			if (clientUIActives[i].connectionState == 11 && !paused)
+				sub_1423BB860(cl_inputDevice[i].localClientNum);
+			else
+				sub_1423BB7E0(cl_inputDevice[i].localClientNum);
+		}
+	}
+	if (Dvar_GetBool(com_statmon))
+	{
+		if (dword_1491000E4)
+		{
+			sub_142247130(11);
+			dword_1491000E4 = 0;
+		}
+		com_statmonTime = Sys_Milliseconds();
+	}
+	while (Sys_Milliseconds() - com_frameEndTime < 0)
+		Sleep(1);
+	LARGE_INTEGER frameEnd;
+	QueryPerformanceCounter(&frameEnd);
+	Com_AddFrameTime(frameTimes, Com_TicksToMsec(frameEnd.QuadPart - frameStart.QuadPart));
+}
