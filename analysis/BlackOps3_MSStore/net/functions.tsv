@@ -3,8 +3,8 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 140050D70	33	FUN_140050d70	0					auth3.dev.demonware.net,auth3.prod.demonware.net		
 140050DA0	33	FUN_140050da0	0					ops3-pc-qbl.prod.demonware.net,t7-pc-qbl.dev.demonware.net		
 141364180	175	FUN_141364180	1					http://support.activision.com/articles/en_US/FAQ/Updating-the-Windows-Media-Feature-Pack-for-Call-of-Duty-Black-Ops-III		
-14149E620	175	FUN_14149e620	1	htons,inet_addr,sendto						
-14149E870	590	FUN_14149e870	1	WSAGetLastError,WSAStartup,ioctlsocket,recvfrom,socket						
+14149E620	175	DB_SendDevKeyRequest	1	htons,inet_addr,sendto						
+14149E870	590	DB_PollDevKeyServer	1	WSAGetLastError,WSAStartup,ioctlsocket,recvfrom,socket						
 1414F7F00	1586	FUN_1414f7f00	3	setsockopt				stun.au.demonware.net,stun.eu.demonware.net,stun.jp.demonware.net,stun.us.demonware.net		
 1414F9E80	501	FUN_1414f9e80	1	ntohl						
 1414FA080	768	FUN_1414fa080	5	ntohl						
