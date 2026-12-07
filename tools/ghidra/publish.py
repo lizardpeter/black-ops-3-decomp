@@ -46,7 +46,7 @@ def group_of(va, pdb, mapobj):
     if p and p["module_source"]:
         return safe(p["module_source"]), p
     m = mapobj.get(va)
-    if m:
+    if m and m["obj"]:  # an ELF symbol outside every compile unit (SDK code without debug info) has no obj
         lib = Path(m["lib"]).stem if m["lib"] else ""
         obj = Path(m["obj"]).stem
         return safe((f"_lib/{lib}/{obj}" if lib else f"_obj/{obj}").lower()), p

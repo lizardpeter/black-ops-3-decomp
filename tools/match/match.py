@@ -48,6 +48,22 @@ def read_tsv(path):
         return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
+def full_reg(name):
+    """x64 register name -> its 64-bit register ('eax' -> 'rax', 'r8d' -> 'r8', 'sil' -> 'rsi')."""
+    m = re.fullmatch(r"r(\d+)[dwb]?", name)
+    if m:
+        return "r" + m.group(1)
+    base = {"al": "ax", "ah": "ax", "bl": "bx", "bh": "bx", "cl": "cx", "ch": "cx", "dl": "dx", "dh": "dx",
+            "sil": "si", "dil": "di", "bpl": "bp", "spl": "sp"}.get(name)
+    if base:
+        return "r" + base
+    if len(name) == 3 and name[0] in "re":
+        return "r" + name[1:]
+    if len(name) == 2:
+        return "r" + name
+    return name
+
+
 def load_image(path):
     """(image base, image size, memory-mapped image bytes from the base, [(va, bytes) of the data sections]).
 
@@ -108,6 +124,8 @@ class Build:
             if c in self.fn and d in self.fn and c != d:
                 self.callees[c].add(d)
                 self.callers[d].add(c)
+        with open(exe, "rb") as f:
+            self.elf = f.read(4) == b"\x7fELF"
         self._scan(exe)
 
     def owner(self, addr):
@@ -123,6 +141,7 @@ class Build:
         the decoded operands rather than by scanning for absolute addresses as on x86."""
         import capstone
         base, size, tdata, data_secs = load_image(exe)
+        elf = base == 0
         strs = {}
         for va, d in data_secs:
             for m in re.finditer(rb"[\x20-\x7e\t\n\r]{5,}\x00", d):
@@ -140,27 +159,82 @@ class Build:
             off = va - tva
             if off < 0 or off >= len(tdata) or f["size"] <= 0:
                 continue
-            recent = []  # last few RIP-relative targets: ("s", string) or ("f", function)
+            # Registrations pair a name string with a function. Two shapes:
+            #  - call arguments: the string and the function are loaded between two calls; the pair is taken at the
+            #    call, from what was loaded and not stored to memory (one string, one function).
+            #  - static initializers (clang's dynamic init of {name, func} statics on the PS4 builds): each value is
+            #    stored to a static, and the string's static and the function's static are neighbours. Loads there
+            #    run ahead of their stores (the next entry's string is loaded before this entry's function is
+            #    stored), so pairing by load order gets entries off by one; pairing by store address does not.
+            callee_saved = {"rbx", "rbp", "r12", "r13", "r14", "r15"}
+            if not elf:
+                callee_saved |= {"rsi", "rdi"}  # Microsoft x64 ABI; System V clobbers them
+            recent = []  # RIP-relative loads since the last call: ("s", string) or ("f", function)
+            regval = {}  # register -> the ("s"|"f", value) its latest lea produced
+            stores = []  # (static address, kind, value)
+
+            stack = []   # (stack offset, kind, value) stored since the last call: {name, func} arrays built on the
+            #              stack for one call (MSVC's Lua/script registration tables)
+
+            def pair_by_address(entries):
+                entries.sort()
+                for i, (dest, kind, value) in enumerate(entries):
+                    if kind != "s":
+                        continue
+                    for dest2, kind2, value2 in entries[i + 1:]:
+                        if dest2 - dest > 0x18 or kind2 == "s":
+                            break
+                        if kind2 == "f":
+                            self.named[value].add(value2)
+                            break
+
+            def take_call_args():
+                names = [x for k, x in recent[-4:] if k == "s"]
+                funcs = [x for k, x in recent[-4:] if k == "f"]
+                if len(names) == 1 and len(funcs) == 1:
+                    self.named[names[0]].add(funcs[0])
+                pair_by_address(stack)
+
             for ins in md.disasm(tdata[off:off + f["size"]], va):
-                if ins.mnemonic.startswith("call") or ins.mnemonic.startswith("j"):
-                    recent = []  # a registration's arguments are loaded between two calls
-                for op in ins.operands:
+                ops = ins.operands
+                if ins.mnemonic.startswith("call"):
+                    take_call_args()
+                    recent, stack = [], []
+                    regval = {r: v for r, v in regval.items() if r in callee_saved}
+                elif ins.mnemonic.startswith("j"):
+                    recent, stack = [], []
+                else:
+                    # a register keeps its lea'd value across branches until something writes it
+                    for r in ins.regs_access()[1]:
+                        regval.pop(full_reg(md.reg_name(r)), None)
+                if (ins.mnemonic == "mov" and len(ops) == 2 and ops[0].type == capstone.x86.X86_OP_MEM
+                        and ops[0].mem.index == 0 and ops[1].type == capstone.x86.X86_OP_REG
+                        and full_reg(md.reg_name(ops[1].reg)) in regval):
+                    item = regval[full_reg(md.reg_name(ops[1].reg))]
+                    if ops[0].mem.base == rip:
+                        stores.append((ins.address + ins.size + ops[0].mem.disp, *item))
+                    elif ops[0].mem.base in (capstone.x86.X86_REG_RSP, capstone.x86.X86_REG_RBP):
+                        stack.append((ops[0].mem.disp, *item))
+                    else:
+                        continue
+                    if item in recent:
+                        recent.remove(item)  # stored, not passed to the next call
+                    continue
+                for op in ops:
                     if op.type == capstone.x86.X86_OP_MEM and op.mem.base == rip and op.mem.index == 0:
                         target = ins.address + ins.size + op.mem.disp
                         s = strs.get(target)
+                        item = None
                         if s is not None:
                             self.str_refs[s].add(va)
                             self.fn_strs[va].add(s)
-                            recent.append(("s", s))
+                            item = ("s", s)
                         elif ins.mnemonic == "lea" and target in self.fn:
-                            recent.append(("f", target))
-                        kinds = {k for k, _ in recent[-4:]}
-                        if kinds == {"s", "f"}:
-                            names = [x for k, x in recent[-4:] if k == "s"]
-                            funcs = [x for k, x in recent[-4:] if k == "f"]
-                            if len(names) == 1 and len(funcs) == 1:
-                                self.named[names[0]].add(funcs[0])
-                                recent = []
+                            item = ("f", target)
+                        if item:
+                            recent.append(item)
+                            if ins.mnemonic == "lea" and ops[0].type == capstone.x86.X86_OP_REG:
+                                regval[full_reg(md.reg_name(ops[0].reg))] = item
                     elif op.type == capstone.x86.X86_OP_IMM:
                         v = op.imm & 0xFFFFFFFFFFFFFFFF
                         if v < 0x10000 or v > 0xFFFFFFFFFFFF0000:
@@ -176,6 +250,7 @@ class Build:
                             continue  # powers of two and low-bit masks are everywhere
                         self.const_refs[v].add(va)
                         self.fn_consts[va].add(v)
+            pair_by_address(stores)
         # data tables of {const char *name; ...; function pointer} (script built-ins, command and callback tables)
         for _, d in data_secs:
             for i in range(0, len(d) - 32, 8):
@@ -203,6 +278,12 @@ def main():
     matched_ref = {}  # ref va -> tgt va
 
     size_lo, size_hi = (0.5, 2.0) if "--same-compiler" in sys.argv else (0.15, 6.0)
+    # A reference from another compiler family (the PS4 builds: clang, against MSVC) inlines different callees, so
+    # the callee/caller left over after the strong matches is often a different function. Propagation from such a
+    # reference must also be close in size. (Checked on the Store build against its authored names: the loose
+    # window let I_stricmp pair with MOTD_PushFileID, twice its size.)
+    other_family = ref.elf != tgt.elf
+    prop_lo, prop_hi = (0.5, 2.0) if other_family else (size_lo, size_hi)
 
     def compatible(t, r):
         """Cheap structural checks a propagated pair must pass."""
@@ -211,6 +292,9 @@ def main():
             return False  # both reference strings, none in common
         if ts and not rs:
             return False  # target has strings the reference function never references
+        if other_family and rs and not ts and len(rs) > 1:
+            return False  # the reference has several strings and the target none (one can be an assert the target
+            # build compiled out)
         tz, rz = tgt.fn[t]["size"], ref.fn[r]["size"]
         if tz and rz and not (size_lo <= tz / rz <= size_hi):
             return False
@@ -224,6 +308,19 @@ def main():
             return False
         if method != "string" and not compatible(t, r):
             return False
+        if method in ("callee", "caller"):
+            tz, rz = tgt.fn[t]["size"], ref.fn[r]["size"]
+            if tz and rz and not (prop_lo <= tz / rz <= prop_hi):
+                return False
+            tk, rk = tgt.fn_consts.get(t, set()), ref.fn_consts.get(r, set())
+            if tk and rk and not (tk & rk):
+                return False  # both use distinctive constants, none in common
+            if other_family:
+                # a helper one compiler inlines everywhere survives in the other with many callers; it is then the
+                # leftover callee of many functions and pairs with whatever the reference left over
+                tc, rc = len(tgt.callers[t]), len(ref.callers[r])
+                if max(tc, rc) >= 4 and min(tc, rc) * 4 < max(tc, rc):
+                    return False
         match[t] = (r, method, conf, ev)
         matched_ref[r] = t
         return True
