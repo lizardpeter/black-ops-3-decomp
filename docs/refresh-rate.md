@@ -7,7 +7,7 @@ the enhanced build changes. Addresses are the Store build's; names in `records/n
 
 BO3 asks for a rate; it does not take the desktop's.
 
-- **`r_refreshRate`** is a latched float dvar, registered by `sub_141D976E0` (141D976E0) next to `r_monitor` and
+- **`r_refreshRate`** is a latched float dvar, registered by `R_RegisterDvars7` (141D976E0) next to `r_monitor` and
   `r_mode`: default 60, **domain [1, 240]**.
 - **First run.** The hardware detection (141DA9620, reached from 141DA9940 when the config is new) sets `r_mode` to
   the largest enumerated mode and `r_refreshRate` to that mode's rate, and `com_maxfps` to the rate rounded.

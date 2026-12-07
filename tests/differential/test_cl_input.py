@@ -12,9 +12,9 @@ pointer (tests/differential/obfuscation.py encrypts with the game's own code), s
 and the reconstruction's decode copy must agree; cases also cover no cgame (pointer 0: the tangent is read from the
 null cg_t's offset 0x131D6C, as the original does), a localClientNum past cg_localClientCount, zero speed and NaN.
 
-sub_141405E50: every Dvar_Register* is faked and records its arguments and returns a pointer per hash and salt, as
+CL_RegisterDvars: every Dvar_Register* is faked and records its arguments and returns a pointer per hash and salt, as
 in test_r_dvars.py; the inlined player_name registration (Dvar_RegisterVariant with type 8 and an empty domain) is
-recorded as the Dvar_RegisterString it is; sub_141410080 is faked and recorded.
+recorded as the Dvar_RegisterString it is; CL_Project_RegisterDvars is faked and recorded.
 
 Mutation check: see the commit adding this file.
 """
@@ -29,7 +29,7 @@ from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RSP, UC_X86_REG_XMM0
 
 GET_MOVEMENT = "?CL_GetMouseMovement@@YAXHPEAM0_N@Z"
 SCALE = "?sub_1413ACDF0@@YAXHPEAM0@Z"
-REGISTER = "?sub_141405E50@@YAXXZ"
+REGISTER = "?CL_RegisterDvars@@YAXXZ"
 GET_BOOL = "?Dvar_GetBool@@YA_NPEBUdvar_t@@@Z"
 GET_FLOAT = "?Dvar_GetFloat@@YAMPEBUdvar_t@@@Z"
 CG_BASE = 0x2000_0000
@@ -154,7 +154,7 @@ def register_inputs():
     for salt in (0x11, 0x22, 0x33, 0xA5):
         fakes = {name: regs.fake(name, salt) for name in regs.SPECS}
         fakes["Dvar_RegisterVariant"] = variant(salt)
-        fakes["sub_141410080"] = lambda mu: _MACHINES[id(mu)].observed.append(("sub_141410080",))
+        fakes["CL_Project_RegisterDvars"] = lambda mu: _MACHINES[id(mu)].observed.append(("CL_Project_RegisterDvars",))
         out.append({"args": [], "fakes": fakes})
     return out
 

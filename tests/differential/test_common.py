@@ -26,7 +26,7 @@ DVARS = ["com_maxfps", "com_smoothFrames", "com_forceSVLockStep", "com_statmon",
 SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
 RECORDED = ["sub_141DCD4D0", "sub_141DCD590", "sub_14238FA70", "sub_142218A60", "sub_1421F0750", "sub_142218640",
             "sub_142218730", "UGC_LoadModByPublisherId", "sub_142205310", "sub_141EEB3C0", "sub_142216EB0",
-            "sub_1426D4810", "sub_14220FCF0", "sub_142325D00", "sub_1423269F0", "sub_142327140", "sub_142327390",
+            "sub_1426D4810", "sub_14220FCF0", "sub_142325D00", "sub_1423269F0", "SV_Frame", "sub_142327390",
             "?sub_1413ED0D0@@YAXXZ", "sub_1422417C0", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
             "Scr_UpdateScreen", "sub_1423BB860", "sub_1423BB7E0", "sub_142247130", "ScopedCriticalSection_Construct",
             "ScopedCriticalSection_Destruct", "Com_EventLoop"]
@@ -64,7 +64,7 @@ ARGS = {
     "sub_141EEB3C0": lambda n: (lambda mu: record(mu, n, regs(mu)[0])),
     "sub_1426D4810": lambda n: int_args(n, 0, 1),
     "sub_14220FCF0": lambda n: (lambda mu: record(mu, n, _MACHINES[id(mu)].read_cstr(regs(mu)[0]))),
-    "sub_142327140": lambda n: int_args(n, 0),
+    "SV_Frame": lambda n: int_args(n, 0),
     "sub_142327390": lambda n: int_args(n, 0),
     "BG_Cache_CheckForChecksumMismatchForClient": lambda n: int_args(n, 0, 1),
     "sub_1423BB860": lambda n: int_args(n, 0),
@@ -137,7 +137,7 @@ def fakes(state):
     def client_frame(mu):
         a = regs(mu)
         xmm2 = mu.reg_read(UC_X86_REG_XMM2) & 0xFFFFFFFF
-        record(mu, "sub_141402E70", s32(a[0]), s32(a[1]), xmm2)
+        record(mu, "CL_RunOncePerClientFrame", s32(a[0]), s32(a[1]), xmm2)
 
     def dispatch(mu):
         a = regs(mu)
@@ -163,7 +163,7 @@ def fakes(state):
         "KERNEL32.dll!QueryPerformanceCounter": qpc,
         "Dvar_GetInt": dvar_get("Dvar_GetInt"), "Dvar_GetBool": dvar_get("Dvar_GetBool"),
         "Com_GetClientFpsLimit": recorder("Com_GetClientFpsLimit", 1, lambda a: state.limit),
-        "sub_141402E70": client_frame, "XTaskQueueDispatch": dispatch,
+        "CL_RunOncePerClientFrame": client_frame, "XTaskQueueDispatch": dispatch,
         "Live_GetConnectivityInformation": live, "sub_142396BB0": variant, "sub_142396F80": string_value,
         state.deferred_fn: lambda mu: record(mu, "deferred", regs(mu)[0]),
     }

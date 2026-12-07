@@ -5,9 +5,9 @@ callee	callee_name	caller	caller_name	caller_listed
 1414F7F00	dwNetStart	141ED45A0	LiveAntiCheat_ReportConsoleDetails_Init	
 1414F7F00	dwNetStart	141F45550	FUN_141f45550	
 1414F7F00	dwNetStart	141FE1D70	FUN_141fe1d70	
-1414F9E80	dwRecvFrom	1423F2450	Sys_GetPacket	yes
+1414F9E80	FUN_1414f9e80	1423F2450	Sys_GetPacket	yes
 1414FA080	FUN_1414fa080	141FD6110	LobbyHost_PromoteClientToHost	
-1414FA080	FUN_1414fa080	141FE4120	LobbyJoin_ConnectToHost	
+1414FA080	FUN_1414fa080	141FE4120	FUN_141fe4120	
 1414FA080	FUN_1414fa080	141FE72F0	FUN_141fe72f0	
 1414FA080	FUN_1414fa080	142000580	FUN_142000580	
 1414FA080	FUN_1414fa080	1420038E0	FUN_1420038e0	
@@ -15,9 +15,9 @@ callee	callee_name	caller	caller_name	caller_listed
 1414FA380	FUN_1414fa380	1414F9CC0	FUN_1414f9cc0	
 1414FA380	FUN_1414fa380	1414FA700	FUN_1414fa700	
 1414FA380	FUN_1414fa380	142241300	NetAdr_ToString	
-1414FA820	dwNetadrToCommonAddr	14194F770	PlayerCmd_GetIpAddress	
-1414FA820	dwNetadrToCommonAddr	141FCF980	FUN_141fcf980	
-1414FA820	dwNetadrToCommonAddr	14231A180	SV_UserinfoChanged	
+1414FA820	FUN_1414fa820	14194F770	PlayerCmd_GetIpAddress	
+1414FA820	FUN_1414fa820	141FCF980	FUN_141fcf980	
+1414FA820	FUN_1414fa820	14231A180	SV_UserinfoChanged	
 1414FABA0	dwPrintAddrGroups	1414F9630	RegisterEndpoint	
 1414FABA0	dwPrintAddrGroups	1414F9B20	dwRegisterSecIDAndKey	
 141507FE0	FUN_141507fe0	1429A7DB0	FUN_1429a7db0	yes
@@ -348,7 +348,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142976EB0	bdByteBuffer::write	1429A4F50	FUN_1429a4f50	
 142976EB0	bdByteBuffer::write	1429A5A70	bdRemoteTaskManager::startLSGTask	
 142976EB0	bdByteBuffer::write	1429B5AF0	bdLobbyConnection::process210ExpectedServerHeader	yes
-142976EB0	bdByteBuffer::write	1429B7080	FUN_1429b7080	
+142976EB0	bdByteBuffer::write	1429B7080	bdLobbyConnection::send210ClientHeader	
 142976EB0	bdByteBuffer::write	142D05510	bdMessage::bdMessage	
 142976F80	FUN_142976f80	141508F70	FUN_141508f70	
 142976F80	FUN_142976f80	142990C20	FUN_142990c20	
@@ -431,13 +431,13 @@ callee	callee_name	caller	caller_name	caller_listed
 14297CDE0	FUN_14297cde0	142978270	bdCommonAddr::serialize	
 14297CDE0	FUN_14297cde0	142978840	bdAddr::getHash	
 14297CDE0	FUN_14297cde0	142978930	bdAddr::serialize	
-14297CDE0	FUN_14297cde0	14297B1E0	FUN_14297b1e0	
+14297CDE0	FUN_14297cde0	14297B1E0	bdInetAddr::serialize	
 14297CDE0	FUN_14297cde0	1429B02B0	bdBandwidthTestClient::finalizeTest	yes
 14297CDE0	FUN_14297cde0	1429B1360	bdBandwidthTestClient::pumpUploadSend	yes
 14297CDE0	FUN_14297cde0	1429B1800	bdBandwidthTestClient::start	yes
 14297CDE0	FUN_14297cde0	1429B1CF0	FUN_1429b1cf0	
 14297CDE0	FUN_14297cde0	1429B5AF0	bdLobbyConnection::process210ExpectedServerHeader	yes
-14297CDE0	FUN_14297cde0	1429B69B0	FUN_1429b69b0	
+14297CDE0	FUN_14297cde0	1429B69B0	bdLobbyConnection::recvEncryptType	
 14297CDE0	FUN_14297cde0	1429B73E0	bdLobbyConnection::sendTask210	yes
 14297CDE0	FUN_14297cde0	1429CC7E0	FUN_1429cc7e0	
 14297CDE0	FUN_14297cde0	1429CC920	FUN_1429cc920	
@@ -476,7 +476,7 @@ callee	callee_name	caller	caller_name	caller_listed
 14297CDE0	FUN_14297cde0	142D06400	bdPacket::serialize	yes
 14297CDE0	FUN_14297cde0	142D07160	FUN_142d07160	
 14297CDE0	FUN_14297cde0	142D07750	FUN_142d07750	
-14297CDE0	FUN_14297cde0	142D07810	FUN_142d07810	
+14297CDE0	FUN_14297cde0	142D07810	bdDataChunk::serialize	
 14297CDE0	FUN_14297cde0	142D07AA0	FUN_142d07aa0	
 14297CDE0	FUN_14297cde0	142D09730	FUN_142d09730	
 14297CDE0	FUN_14297cde0	142D09C50	FUN_142d09c50	
@@ -492,7 +492,7 @@ callee	callee_name	caller	caller_name	caller_listed
 14297CDE0	FUN_14297cde0	142D0BA20	FUN_142d0ba20	
 14297CDE0	FUN_14297cde0	142D0C030	FUN_142d0c030	
 14297CDE0	FUN_14297cde0	142D0C1C0	FUN_142d0c1c0	
-14297CEA0	FUN_14297cea0	142D07810	FUN_142d07810	
+14297CEA0	FUN_14297cea0	142D07810	bdDataChunk::serialize	
 14297D040	FUN_14297d040	142975F50	FUN_142975f50	yes
 14297D040	FUN_14297d040	1429762D0	FUN_1429762d0	yes
 14297D040	FUN_14297d040	1429763A0	bdByteBuffer::readAndAllocateCompressedMsg	yes
@@ -519,7 +519,7 @@ callee	callee_name	caller	caller_name	caller_listed
 14297D040	FUN_14297d040	1429B6BD0	FUN_1429b6bd0	yes
 14297D040	FUN_14297d040	1429BB380	FUN_1429bb380	
 14297D040	FUN_14297d040	1429C96F0	FUN_1429c96f0	
-14297D040	FUN_14297d040	1429C9770	FUN_1429c9770	
+14297D040	FUN_14297d040	1429C9770	bdDataReader::read	
 14297D040	FUN_14297d040	1429C9880	FUN_1429c9880	
 14297D040	FUN_14297d040	1429CC670	bdTurnDTLSHeader::deserialize	yes
 14297D040	FUN_14297d040	1429CCB70	bdTurnDTLSInitAck::deserialize	
@@ -612,7 +612,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142980340	bdEventLog::initializeFiltering	1414FC1F0	FUN_1414fc1f0	
 142980460	bdEventLog::isFiltered	142980570	bdEventLog::recordEventsMixed	yes
 142980570	bdEventLog::recordEventsMixed	1414FBB90	FUN_1414fbb90	
-142980570	bdEventLog::recordEventsMixed	1414FBDC0	dwRecordEvents	
+142980570	bdEventLog::recordEventsMixed	1414FBDC0	FUN_1414fbdc0	
 142980B40	FUN_142980b40	1414F1010	FUN_1414f1010	
 142980DA0	FUN_142980da0	1414F0DE0	FUN_1414f0de0	
 142981390	bdRewardEventJSON::set	1414F4660	FUN_1414f4660	
@@ -638,7 +638,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429838A0	FUN_1429838a0	1414F5070	FUN_1414f5070	
 142983E10	FUN_142983e10	1415088C0	FUN_1415088c0	
 142983F70	bdMatchMakingInfo::getHostAddrAsCommonAddr	141FFF5B0	LobbySearch_GetResults	
-142984210	bdRelayService::getCredentials	1414F61A0	FUN_1414f61a0	
+142984210	bdRelayService::getCredentials	1414F61A0	dwMessageRelayGetRelayCredentials	
 142984450	FUN_142984450	142984C70	FUN_142984c70	
 142984520	FUN_142984520	142984C70	FUN_142984c70	
 1429845F0	FUN_1429845f0	142984C70	FUN_142984c70	
@@ -673,7 +673,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142987E00	FUN_142987e00	141F18920	FUN_141f18920	
 142987E00	FUN_142987e00	141F8FC80	FUN_141f8fc80	
 142987EB0	FUN_142987eb0	141507180	FUN_141507180	
-142988100	FUN_142988100	1414F61A0	FUN_1414f61a0	
+142988100	FUN_142988100	1414F61A0	dwMessageRelayGetRelayCredentials	
 1429881B0	FUN_1429881b0	1414F4660	FUN_1414f4660	
 142988390	FUN_142988390	141506860	FUN_141506860	
 142988390	FUN_142988390	141EF5E10	FUN_141ef5e10	
@@ -722,7 +722,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142990060	FUN_142990060	141F44180	FUN_141f44180	
 142990180	bdPublisherVariables::setData	1429B9690	bdPublisherVariablesInfo::deserialize	yes
 1429907A0	bdContentStreaming::_batchDownloadFile	142990A70	FUN_142990a70	
-1429907A0	bdContentStreaming::_batchDownloadFile	1429932F0	FUN_1429932f0	
+1429907A0	bdContentStreaming::_batchDownloadFile	1429932F0	bdContentStreaming::pump	
 142993FC0	bdContentStreamingBase::_extractFileInfo	142994960	bdContentStreamingBase::exitHTTP	yes
 142993FC0	bdContentStreamingBase::_extractFileInfo	142995070	bdContentStreamingBase::exitHTTPFailed	yes
 142993FC0	bdContentStreamingBase::_extractFileInfo	142995AF0	bdContentStreamingBase::initHTTP	yes
@@ -745,7 +745,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142996730	bdContentStreamingBase::initThrottled	142994960	bdContentStreamingBase::exitHTTP	yes
 142996730	bdContentStreamingBase::initThrottled	142995070	bdContentStreamingBase::exitHTTPFailed	yes
 142996C80	bdContentStreamingBase::pumpThrottled	141ED4250	LiveConnect_LobbyPump	
-142996C80	bdContentStreamingBase::pumpThrottled	1429932F0	FUN_1429932f0	
+142996C80	bdContentStreamingBase::pumpThrottled	1429932F0	bdContentStreaming::pump	
 1429970D0	bdContentStreamingBase::pumpPreHTTP	142996C80	bdContentStreamingBase::pumpThrottled	yes
 142997360	bdContentStreamingBase::setState	142993FC0	bdContentStreamingBase::_extractFileInfo	yes
 142997360	bdContentStreamingBase::setState	142994960	bdContentStreamingBase::exitHTTP	yes
@@ -760,7 +760,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429978B0	FUN_1429978b0	1414FD920	FUN_1414fd920	
 142997AC0	FUN_142997ac0	1414FDD10	FUN_1414fdd10	
 142997AC0	FUN_142997ac0	141FBBC50	FUN_141fbbc50	
-142997C30	bdStorage::listAllPublisherFiles	141FBBEF0	LiveStorage_GetPubStorageSemaphore	
+142997C30	FUN_142997c30	141FBBEF0	FUN_141fbbef0	
 142997E50	FUN_142997e50	1414FD2D0	FUN_1414fd2d0	
 142998080	FUN_142998080	1414FE0C0	FUN_1414fe0c0	
 142998240	FUN_142998240	1414FDB00	FUN_1414fdb00	
@@ -796,7 +796,7 @@ callee	callee_name	caller	caller_name	caller_listed
 14299F410	bdSingleIdentityBase::readyForRequest	1429A20B0	bdUno::authenticateUmbrellaToken	yes
 14299F410	bdSingleIdentityBase::readyForRequest	1429A24E0	bdUno::authenticateUser	yes
 14299F410	bdSingleIdentityBase::readyForRequest	1429A2A40	bdUno::createAccount	yes
-14299F410	bdSingleIdentityBase::readyForRequest	1429A32D0	bdUno::subscribeUserToEmailMarketing	yes
+14299F410	bdSingleIdentityBase::readyForRequest	1429A32D0	FUN_1429a32d0	yes
 14299F410	bdSingleIdentityBase::readyForRequest	1429AD2A0	FUN_1429ad2a0	yes
 14299F410	bdSingleIdentityBase::readyForRequest	1429AD680	FUN_1429ad680	yes
 14299F410	bdSingleIdentityBase::readyForRequest	1429AD9F0	FUN_1429ad9f0	yes
@@ -815,14 +815,14 @@ callee	callee_name	caller	caller_name	caller_listed
 1429A24E0	bdUno::authenticateUser	141505E50	FUN_141505e50	
 1429A2A40	bdUno::createAccount	141505FA0	FUN_141505fa0	
 1429A2FF0	bdLobbyService::pumpDNSLookup	1429A2FC0	FUN_1429a2fc0	
-1429A32D0	bdUno::subscribeUserToEmailMarketing	141F1E940	dwSubscribeToMarketingEmails	
+1429A32D0	FUN_1429a32d0	141F1E940	dwSubscribeToMarketingEmails	
 1429A3840	bdUno::validateFields	1429A24E0	bdUno::authenticateUser	yes
 1429A3840	bdUno::validateFields	1429A2A40	bdUno::createAccount	yes
 1429A39E0	FUN_1429a39e0	141ED50D0	FUN_141ed50d0	
 1429A4530	FUN_1429a4530	14298D710	bdLobbyService::pump	yes
 1429A48D0	bdRemoteTaskManager::handleAsyncResult	14298AB90	FUN_14298ab90	yes
 1429A4DC0	bdRemoteTaskManager::handleTaskReply	14298D710	bdLobbyService::pump	yes
-1429A5830	bdRemoteTaskManager::sendWithTaskParams	1429A5D10	FUN_1429a5d10	
+1429A5830	bdRemoteTaskManager::sendWithTaskParams	1429A5D10	bdRemoteTaskManager::startTask	
 1429A5FA0	bdEnvironmentString::get	141ED4750	FUN_141ed4750	
 1429A5FA0	bdEnvironmentString::get	1429A0500	bdAuth::makeAuth	yes
 1429A5FA0	bdEnvironmentString::get	1429A0DB0	bdLoginQueue::_updateJoinUrlString	yes
@@ -866,7 +866,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429A6EE0	bdBufferParams::addString	142997730	FUN_142997730	yes
 1429A6EE0	bdBufferParams::addString	1429978B0	FUN_1429978b0	yes
 1429A6EE0	bdBufferParams::addString	142997AC0	FUN_142997ac0	yes
-1429A6EE0	bdBufferParams::addString	142997C30	bdStorage::listAllPublisherFiles	yes
+1429A6EE0	bdBufferParams::addString	142997C30	FUN_142997c30	yes
 1429A6EE0	bdBufferParams::addString	142997E50	FUN_142997e50	yes
 1429A6EE0	bdBufferParams::addString	142998080	FUN_142998080	yes
 1429A6EE0	bdBufferParams::addString	142998240	FUN_142998240	yes
@@ -888,7 +888,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429AA690	bdTeamInfo::deserialize	1429AAF50	FUN_1429aaf50	yes
 1429AC1C0	FUN_1429ac1c0	141F079C0	FUN_141f079c0	
 1429AC400	FUN_1429ac400	141F07790	FUN_141f07790	
-1429AC7F0	FUN_1429ac7f0	141F15870	LivePlayerCount_GetCounts	
+1429AC7F0	FUN_1429ac7f0	141F15870	FUN_141f15870	
 1429AC9C0	FUN_1429ac9c0	141F154D0	FUN_141f154d0	
 1429ACD20	FUN_1429acd20	141F17930	FUN_141f17930	
 1429ACD20	FUN_1429acd20	141F8FC80	FUN_141f8fc80	
@@ -939,7 +939,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429B36D0	bdTaskParams::bdTaskParams	142997730	FUN_142997730	yes
 1429B36D0	bdTaskParams::bdTaskParams	1429978B0	FUN_1429978b0	yes
 1429B36D0	bdTaskParams::bdTaskParams	142997AC0	FUN_142997ac0	yes
-1429B36D0	bdTaskParams::bdTaskParams	142997C30	bdStorage::listAllPublisherFiles	yes
+1429B36D0	bdTaskParams::bdTaskParams	142997C30	FUN_142997c30	yes
 1429B36D0	bdTaskParams::bdTaskParams	142997E50	FUN_142997e50	yes
 1429B36D0	bdTaskParams::bdTaskParams	142998080	FUN_142998080	yes
 1429B36D0	bdTaskParams::bdTaskParams	142998240	FUN_142998240	yes
@@ -1010,7 +1010,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429B39A0	bdTaskParams::addContext	142997730	FUN_142997730	yes
 1429B39A0	bdTaskParams::addContext	1429978B0	FUN_1429978b0	yes
 1429B39A0	bdTaskParams::addContext	142997AC0	FUN_142997ac0	yes
-1429B39A0	bdTaskParams::addContext	142997C30	bdStorage::listAllPublisherFiles	yes
+1429B39A0	bdTaskParams::addContext	142997C30	FUN_142997c30	yes
 1429B39A0	bdTaskParams::addContext	142997E50	FUN_142997e50	yes
 1429B39A0	bdTaskParams::addContext	142998080	FUN_142998080	yes
 1429B39A0	bdTaskParams::addContext	142998240	FUN_142998240	yes
@@ -1083,7 +1083,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429B3A70	FUN_1429b3a70	14299DAD0	FUN_14299dad0	
 1429B3A70	FUN_1429b3a70	14299DC10	FUN_14299dc10	
 1429B3C80	bdTaskByteBuffer::adjustPayload	1429B56F0	bdLobbyConnection::process210ExpectedRecord	yes
-1429B4AC0	bdLobbyConnection::callListenersConnect	1429B4C60	FUN_1429b4c60	
+1429B4AC0	bdLobbyConnection::callListenersConnect	1429B4C60	bdLobbyConnection::connect	
 1429B4AC0	bdLobbyConnection::callListenersConnect	1429B64C0	bdLobbyConnection::pump	yes
 1429B4F60	bdLobbyConnection::extract210ExpectedServerError	1429B4FF0	bdLobbyConnection::getMessageToDispatch210	yes
 1429B4FF0	bdLobbyConnection::getMessageToDispatch210	1429B56B0	thunk_FUN_1429b4ff0	
@@ -1102,7 +1102,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429BC390	bdLoginQueueTicket::encrypt	1429A17E0	bdLoginQueue::setTicketHeaders	yes
 1429BDAA0	bdNetImpl::bindRandPort	1429BF180	bdNetImpl::start	yes
 1429BDDD0	bdNetImpl::pump	1414F8F50	Live_Qos_DedicatedInit	
-1429BDDD0	bdNetImpl::pump	141506C10	FUN_141506c10	
+1429BDDD0	bdNetImpl::pump	141506C10	dwGetLocalCommonAddr	
 1429BDDD0	bdNetImpl::pump	141506DF0	FUN_141506df0	
 1429BF180	bdNetImpl::start	1414F7F00	dwNetStart	yes
 1429BF180	bdNetImpl::start	1429BDDD0	bdNetImpl::pump	yes
@@ -1306,7 +1306,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429C3A20	bdLogMessage	142997730	FUN_142997730	yes
 1429C3A20	bdLogMessage	1429978B0	FUN_1429978b0	yes
 1429C3A20	bdLogMessage	142997AC0	FUN_142997ac0	yes
-1429C3A20	bdLogMessage	142997C30	bdStorage::listAllPublisherFiles	yes
+1429C3A20	bdLogMessage	142997C30	FUN_142997c30	yes
 1429C3A20	bdLogMessage	142997E50	FUN_142997e50	yes
 1429C3A20	bdLogMessage	142998080	FUN_142998080	yes
 1429C3A20	bdLogMessage	142998240	FUN_142998240	yes
@@ -1351,7 +1351,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429C3A20	bdLogMessage	1429A2A40	bdUno::createAccount	yes
 1429C3A20	bdLogMessage	1429A2F40	bdUno::getUrl	yes
 1429C3A20	bdLogMessage	1429A2FF0	bdLobbyService::pumpDNSLookup	yes
-1429C3A20	bdLogMessage	1429A32D0	bdUno::subscribeUserToEmailMarketing	yes
+1429C3A20	bdLogMessage	1429A32D0	FUN_1429a32d0	yes
 1429C3A20	bdLogMessage	1429A3840	bdUno::validateFields	yes
 1429C3A20	bdLogMessage	1429A39E0	FUN_1429a39e0	yes
 1429C3A20	bdLogMessage	1429A3B20	bdAuthPS4::getEnvironment	yes
@@ -1587,7 +1587,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429C3A20	bdLogMessage	1429E72D0	FUN_1429e72d0	yes
 1429C3A20	bdLogMessage	1429E76B0	bdDTLSAssociation::sendCookieAck	yes
 1429C3A20	bdLogMessage	1429E7840	bdDTLSAssociation::sendCookieEcho	yes
-1429C3A20	bdLogMessage	1429E7A10	FUN_1429e7a10	yes
+1429C3A20	bdLogMessage	1429E7A10	bdDTLSAssociation::sendError	yes
 1429C3A20	bdLogMessage	1429E7AF0	bdDTLSAssociation::sendInit	yes
 1429C3A20	bdLogMessage	1429E7C60	bdDTLSAssociation::sendInitAck	yes
 1429C3A20	bdLogMessage	1429E7EB0	FUN_1429e7eb0	yes
@@ -1730,24 +1730,24 @@ callee	callee_name	caller	caller_name	caller_listed
 1429C3A20	bdLogMessage	142D16F40	bdPlatformStreamSocket::close	yes
 1429C3A20	bdLogMessage	142D17A50	bdAddrHandleRefWrapper::operator==	yes
 1429C3E70	FUN_1429c3e70	1429784E0	FUN_1429784e0	
-1429C3E70	FUN_1429c3e70	1429789F0	FUN_1429789f0	
-1429C3ED0	bdInetAddr::set	14297AED0	bdInetAddr::bdInetAddr	
-1429C3ED0	bdInetAddr::set	14297AFC0	FUN_14297afc0	
-1429C3ED0	bdInetAddr::set	14297B2A0	thunk_FUN_1429c3ed0	
-1429C3F60	bdPlatformSocket::bind	14297B430	FUN_14297b430	
+1429C3E70	FUN_1429c3e70	1429789F0	bdAddr::set	
+1429C3ED0	bdSockAddr::fromString	14297AED0	bdInetAddr::bdInetAddr	
+1429C3ED0	bdSockAddr::fromString	14297AFC0	bdInetAddr::Any	
+1429C3ED0	bdSockAddr::fromString	14297B2A0	thunk_FUN_1429c3ed0	
+1429C3F60	bdPlatformSocket::bind	14297B430	bdSocket::bind	
 1429C3F60	bdPlatformSocket::bind	14297B520	bdSocket::bind	
-1429C4290	bdPlatformSocket::close	14297B3A0	FUN_14297b3a0	
+1429C4290	bdPlatformSocket::close	14297B3A0	bdSocket::~bdSocket	
 1429C4290	bdPlatformSocket::close	14297B3C0	FUN_14297b3c0	
 1429C4290	bdPlatformSocket::close	14297B650	FUN_14297b650	
 1429C4320	bdPlatformSocket::create	1429C4600	bdPlatformSocket::create	
 1429C4620	bdPlatformSocket::getHostByName	141ED4750	FUN_141ed4750	
 1429C4620	bdPlatformSocket::getHostByName	1429C0550	bdGetHostByName::run	yes
 1429C4790	bdPlatformSocket::receiveFrom	14297B7B0	bdSocket::receiveFrom	
-1429C4AC0	bdPlatformSocket::sendTo	14297B8B0	FUN_14297b8b0	
+1429C4AC0	bdPlatformSocket::sendTo	14297B8B0	bdSocket::sendTo	
 1429C4FE0	bdPlatformInfo::getConsoleId	142979780	FUN_142979780	
 1429C6670	bdMessageRelayImpl::addRelay	141F11250	LiveMessageRelay_ConnectRelayCmd	
 1429C6890	bdMessageRelayImpl::addRelayInner	1429C6670	bdMessageRelayImpl::addRelay	yes
-1429C7430	bdMessageRelayImpl::getLocalTurnSocket	1429C7190	FUN_1429c7190	
+1429C7430	bdMessageRelayImpl::getLocalTurnSocket	1429C7190	bdMessageRelayImpl::createRelay	
 1429C7430	bdMessageRelayImpl::getLocalTurnSocket	1429C8130	bdMessageRelayImpl::pump	yes
 1429C78A0	bdMessageRelayImpl::getOurAddrOnRelay	141F10E00	FUN_141f10e00	
 1429C7C10	bdMessageRelayImpl::onMessageReceivedImpl	1429CC5F0	FUN_1429cc5f0	
@@ -1853,7 +1853,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429E00C0	bdQoSProbe::handleReply	1429DF190	bdQoSProbe::acceptPacket	yes
 1429E0370	bdQoSProbe::handleRequest	1429DF190	bdQoSProbe::acceptPacket	yes
 1429E0590	bdQoSProbe::init	1429DA980	bdSocketRouter::init	yes
-1429E0710	bdQoSProbe::listen	141F988F0	Session_QoSListenStart_Platform	
+1429E0710	bdQoSProbe::listen	141F988F0	FUN_141f988f0	
 1429E0710	bdQoSProbe::listen	141FD5740	FUN_141fd5740	
 1429E07C0	bdQoSProbe::logProbeReplys	1429E25F0	bdQoSProbe::sendReply	yes
 1429E0890	bdQoSProbe::logProbeRequests	1429E0370	bdQoSProbe::handleRequest	yes
@@ -1903,7 +1903,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429E76B0	bdDTLSAssociation::sendCookieAck	1429E5DB0	bdDTLSAssociation::handleCookieEcho	yes
 1429E7840	bdDTLSAssociation::sendCookieEcho	1429E6D00	bdDTLSAssociation::handleInitAck	yes
 1429E7840	bdDTLSAssociation::sendCookieEcho	1429E7020	bdDTLSAssociation::pump	yes
-1429E7A10	FUN_1429e7a10	1429E5DB0	bdDTLSAssociation::handleCookieEcho	yes
+1429E7A10	bdDTLSAssociation::sendError	1429E5DB0	bdDTLSAssociation::handleCookieEcho	yes
 1429E7AF0	bdDTLSAssociation::sendInit	1429E5990	bdDTLSAssociation::connect	
 1429E7AF0	bdDTLSAssociation::sendInit	1429E7020	bdDTLSAssociation::pump	yes
 1429E7C60	bdDTLSAssociation::sendInitAck	1429E72D0	FUN_1429e72d0	yes
@@ -2010,7 +2010,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429F16C0	bdJSONSerializer::checkObject	1429F1C30	bdJSONSerializer::writeString	
 1429F16C0	bdJSONSerializer::checkObject	1429F1D30	bdJSONSerializer::writeUInt32	
 1429F16C0	bdJSONSerializer::checkObject	1429F1E30	bdJSONSerializer::writeUInt64	
-1429F1780	FUN_1429f1780	1429A1E90	bdUnoSubscription::serializeToJSON	
+1429F1780	FUN_1429f1780	1429A1E90	bdUnoSubscriptionChannel::serializeToJSON	
 1429F1780	FUN_1429f1780	1429A2A40	bdUno::createAccount	yes
 1429F1780	FUN_1429f1780	1429AD9F0	FUN_1429ad9f0	yes
 1429F1780	FUN_1429f1780	1429AFB30	bdUnoTermsOfService::serializeToJSON	
@@ -2020,16 +2020,16 @@ callee	callee_name	caller	caller_name	caller_listed
 1429F18F0	bdJSONSerializer::writeBeginObject	1429A20B0	bdUno::authenticateUmbrellaToken	yes
 1429F18F0	bdJSONSerializer::writeBeginObject	1429A24E0	bdUno::authenticateUser	yes
 1429F18F0	bdJSONSerializer::writeBeginObject	1429A2A40	bdUno::createAccount	yes
-1429F18F0	bdJSONSerializer::writeBeginObject	1429A32D0	bdUno::subscribeUserToEmailMarketing	yes
+1429F18F0	bdJSONSerializer::writeBeginObject	1429A32D0	FUN_1429a32d0	yes
 1429F18F0	bdJSONSerializer::writeBeginObject	1429AD9F0	FUN_1429ad9f0	yes
 1429F1AE0	bdJSONSerializer::writeEndObject	14299DD60	bdUmbrella::authenticate	yes
 1429F1AE0	bdJSONSerializer::writeEndObject	14299E220	FUN_14299e220	yes
 1429F1AE0	bdJSONSerializer::writeEndObject	1429A0500	bdAuth::makeAuth	yes
-1429F1AE0	bdJSONSerializer::writeEndObject	1429A1E90	bdUnoSubscription::serializeToJSON	
+1429F1AE0	bdJSONSerializer::writeEndObject	1429A1E90	bdUnoSubscriptionChannel::serializeToJSON	
 1429F1AE0	bdJSONSerializer::writeEndObject	1429A20B0	bdUno::authenticateUmbrellaToken	yes
 1429F1AE0	bdJSONSerializer::writeEndObject	1429A24E0	bdUno::authenticateUser	yes
 1429F1AE0	bdJSONSerializer::writeEndObject	1429A2A40	bdUno::createAccount	yes
-1429F1AE0	bdJSONSerializer::writeEndObject	1429A32D0	bdUno::subscribeUserToEmailMarketing	yes
+1429F1AE0	bdJSONSerializer::writeEndObject	1429A32D0	FUN_1429a32d0	yes
 1429F1AE0	bdJSONSerializer::writeEndObject	1429AD9F0	FUN_1429ad9f0	yes
 1429F1AE0	bdJSONSerializer::writeEndObject	1429AFB30	bdUnoTermsOfService::serializeToJSON	
 1429F2400	bdJSONUtility::getCodePointFromJSON	1429F1F30	bdJSONUtility::deescapeString	
@@ -2087,7 +2087,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142D091E0	bdReliableReceiveWindow::getDataToSend	142D02500	bdUnicastConnection::getDataToSend	yes
 142D092A0	bdReliableReceiveWindow::getNextToRead	142D02BE0	bdUnicastConnection::getMessageToDispatch	
 142D09F40	bdCookie::deserialize	142D0A5B0	bdCookieEchoChunk::deserialize	yes
-142D0BE20	FUN_142d0be20	1429939F0	FUN_1429939f0	
+142D0BE20	FUN_142d0be20	1429939F0	bdContentStreamingBase::bdContentStreamingBase	
 142D0BE20	FUN_142d0be20	1429B2470	FUN_1429b2470	
 142D0BF10	bdHashMD5::hash	1429B2470	FUN_1429b2470	
 142D0C0C0	bdCryptoUtils::encrypt	1429BC390	bdLoginQueueTicket::encrypt	yes
@@ -2139,7 +2139,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142D0D290	bdHashSHA1::hash	1429B5AF0	bdLobbyConnection::process210ExpectedServerHeader	yes
 142D0D8A0	bdStreamSocket::close	1429B48C0	bdLobbyConnection::~bdLobbyConnection	
 142D0D8A0	bdStreamSocket::close	1429B4BE0	FUN_1429b4be0	
-142D0D8A0	bdStreamSocket::close	1429B4C60	FUN_1429b4c60	
+142D0D8A0	bdStreamSocket::close	1429B4C60	bdLobbyConnection::connect	
 142D0D8A0	bdStreamSocket::close	1429B6BD0	FUN_1429b6bd0	yes
 142D0D8A0	bdStreamSocket::close	1429C1AA0	bdUPnPDevice::cleanup	
 142D0D8A0	bdStreamSocket::close	1429C2380	bdUPnPDevice::init	yes
@@ -2180,7 +2180,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142D0FBE0	FUN_142d0fbe0	1429A20B0	bdUno::authenticateUmbrellaToken	yes
 142D0FBE0	FUN_142d0fbe0	1429A24E0	bdUno::authenticateUser	yes
 142D0FBE0	FUN_142d0fbe0	1429A2A40	bdUno::createAccount	yes
-142D0FBE0	FUN_142d0fbe0	1429A32D0	bdUno::subscribeUserToEmailMarketing	yes
+142D0FBE0	FUN_142d0fbe0	1429A32D0	FUN_1429a32d0	yes
 142D0FBE0	FUN_142d0fbe0	1429AD2A0	FUN_1429ad2a0	yes
 142D0FBE0	FUN_142d0fbe0	1429AD680	FUN_1429ad680	yes
 142D0FBE0	FUN_142d0fbe0	1429AD9F0	FUN_1429ad9f0	yes
@@ -2199,7 +2199,7 @@ callee	callee_name	caller	caller_name	caller_listed
 142D10050	FUN_142d10050	1429A20B0	bdUno::authenticateUmbrellaToken	yes
 142D10050	FUN_142d10050	1429A24E0	bdUno::authenticateUser	yes
 142D10050	FUN_142d10050	1429A2A40	bdUno::createAccount	yes
-142D10050	FUN_142d10050	1429A32D0	bdUno::subscribeUserToEmailMarketing	yes
+142D10050	FUN_142d10050	1429A32D0	FUN_1429a32d0	yes
 142D10050	FUN_142d10050	1429AD2A0	FUN_1429ad2a0	yes
 142D10050	FUN_142d10050	1429AD680	FUN_1429ad680	yes
 142D10050	FUN_142d10050	1429AD9F0	FUN_1429ad9f0	yes
@@ -2245,12 +2245,12 @@ callee	callee_name	caller	caller_name	caller_listed
 142D16EC0	bdPlatformStreamSocket::checkSocketException	142D17530	bdPlatformStreamSocket::receive	yes
 142D16EC0	bdPlatformStreamSocket::checkSocketException	142D176F0	bdPlatformStreamSocket::send	yes
 142D16F40	bdPlatformStreamSocket::close	142D0D8A0	bdStreamSocket::close	yes
-142D17050	bdPlatformStreamSocket::connect	142D0D900	FUN_142d0d900	
+142D17050	bdPlatformStreamSocket::connect	142D0D900	bdStreamSocket::connect	
 142D171E0	bdPlatformStreamSocket::create	142D172C0	bdPlatformStreamSocket::create	
 142D172D0	bdPlatformStreamSocket::isWritable	142D0DA10	FUN_142d0da10	
 142D173A0	bdPlatformStreamSocket::isWritable	142D0DA20	FUN_142d0da20	
-142D17530	bdPlatformStreamSocket::receive	142D0DA30	FUN_142d0da30	
-142D176F0	bdPlatformStreamSocket::send	142D0DA40	FUN_142d0da40	
+142D17530	bdPlatformStreamSocket::receive	142D0DA30	bdStreamSocket::recv	
+142D176F0	bdPlatformStreamSocket::send	142D0DA40	bdStreamSocket::send	
 142D17A50	bdAddrHandleRefWrapper::operator==	142CFFCC0	bdConnectionStore::flushAll	yes
 142D17A50	bdAddrHandleRefWrapper::operator==	142D00880	FUN_142d00880	
 142D17A50	bdAddrHandleRefWrapper::operator==	142D00AA0	bdConnectionStore::receiveAll	yes

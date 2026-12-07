@@ -290,14 +290,14 @@ void Com_Frame()
 			if (sub_142325D00())
 				sub_1423269F0();
 			else
-				sub_142327140(-1);
+				SV_Frame(-1);
 		}
 	}
 
 	com_frameEndTime = com_smoothMsec[slot];
 	LARGE_INTEGER clientStart;
 	QueryPerformanceCounter(&clientStart);
-	sub_141402E70(controller, serverMsec, frameSeconds);
+	CL_RunOncePerClientFrame(controller, serverMsec, frameSeconds);
 	sub_1413ED0D0();
 	Com_EventLoop(true);
 	sub_1422417C0();

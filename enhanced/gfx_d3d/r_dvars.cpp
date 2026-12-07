@@ -1,5 +1,5 @@
 // P0009: r_refreshRate accepts up to 1000 Hz (B0012). P0021: registers r_lateLatch (docs/late-latch.md).
-// P0033: V-Sync is off by default (sub_141D91AF0, at the end of this file).
+// P0033: V-Sync is off by default (R_RegisterDvars3, at the end of this file).
 //
 // The original registers r_refreshRate with the domain [1, 240]. Dvar_SetVariant rejects anything outside a dvar's
 // domain and keeps the old value, so on a monitor faster than 240 Hz: the first-run hardware detection (141DA9620)
@@ -35,7 +35,7 @@ T7_STATIC const char *s_showCollisionPolyTypeNames[] T7_AT("", "s_showCollisionP
 T7_STATIC const char *s_forceLodNames[] T7_AT("", "s_forceLodNames");
 
 // 141D976E0  gfx_d3d/r_dvars.cpp
-void sub_141D976E0()
+void R_RegisterDvars7()
 {
 	r_exposureTweak = Dvar_RegisterBool(0x0488B535, "", false, 0x40, "", false);
 	r_exposureValue = Dvar_RegisterFloat(0x9E388F86, "", 3.0f, -32.0f, 31.0f, 0x40, "", false);
@@ -109,7 +109,7 @@ void sub_141D976E0()
 // rate. The enhanced build registers it off; the setting stays in the game, and a value the profile or a config file
 // sets (the menu's V-Sync option, "r_vsync 1") still wins. Everything else is the original's (src/gfx_d3d/r_dvars.cpp).
 // 141D91AF0  gfx_d3d/r_dvars.cpp
-void sub_141D91AF0()
+void R_RegisterDvars3()
 {
 	r_asyncCompute = Dvar_RegisterBool(0x8193C08F, "", false, 0x100, "", false);
 	r_gbufferDepthSort = Dvar_RegisterBool(0xEBE44F58, "", false, 0x0, "", false);

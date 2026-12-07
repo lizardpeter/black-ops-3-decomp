@@ -48,7 +48,7 @@ T7_STATIC const char *s_forceLodNames[] T7_AT("", "s_forceLodNames")
 	T7_INIT(= { "LOD 0", "LOD 1", "LOD 2", "LOD 3", "LOD 4", "LOD 5", "LOD 6", "LOD 7", "none", nullptr });
 
 // 141D976E0  gfx_d3d/r_dvars.cpp
-void sub_141D976E0()
+void R_RegisterDvars7()
 {
 	r_exposureTweak = Dvar_RegisterBool(0x0488B535, "", false, 0x40, "", false);
 	r_exposureValue = Dvar_RegisterFloat(0x9E388F86, "", 3.0f, -32.0f, 31.0f, 0x40, "", false);
@@ -117,7 +117,7 @@ void sub_141D976E0()
 
 // 141D91AF0  gfx_d3d/r_dvars.cpp
 // Texture, LOD, debug-view and frame dvars, r_vsync among them (default on: present with sync interval 1).
-void sub_141D91AF0()
+void R_RegisterDvars3()
 {
 	r_asyncCompute = Dvar_RegisterBool(0x8193C08F, "", false, 0x100, "", false);
 	r_gbufferDepthSort = Dvar_RegisterBool(0xEBE44F58, "", false, 0x0, "", false);

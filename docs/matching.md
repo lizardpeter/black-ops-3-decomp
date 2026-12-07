@@ -65,11 +65,11 @@ with Treyarch's name. Both analysed configurations are references:
 with the ELFs in `.work/originals/` as `<build>.exe` (the matcher reads PE and ELF alike). Each run replaces only
 its own reference's rows in `analysis/BlackOps3_MSStore/match/functions.tsv`.
 
-| reference | pairs | string | constant | named | callee | caller |
-|---|---:|---:|---:|---:|---:|---:|
-| BlackOps3_Steam | 12,846 | 2,920 | 204 | 2,439 | 3,482 | 3,801 |
-| PS4_Beta_Ship | 4,427 | 1,911 | 78 | 1,297 | 610 | 531 |
-| PS4_Beta_Release | 4,038 | 2,457 | 40 | 403 | 594 | 544 |
+| reference | pairs | name | string | constant | named | callee | caller | order |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BlackOps3_Steam | 14,178 | | 2,920 | 204 | 2,439 | 2,716 | 3,710 | 2,189 |
+| PS4_Beta_Ship | 5,022 | 58 | 1,909 | 78 | 1,297 | 652 | 660 | 368 |
+| PS4_Beta_Release | 4,453 | 63 | 2,452 | 40 | 403 | 617 | 587 | 291 |
 
 The three references together cover 13,700+ Store functions; the PS4 builds add about 880 the Steam reference
 does not reach.
@@ -87,6 +87,13 @@ does not reach.
   paired with whatever the PS4 function left over). From a reference of the other family, a propagated pair must
   be within 2x in size, have a similar number of callers, and share a constant when both use distinctive ones.
   That took callee/caller precision on the checkable pairs from about 60% to 15 of 18.
+- **Seeds from authored names** (`name`): a Store function named in records/names.tsv by an authored method pairs
+  with the symbol reference's function of the same name when exactly one has it, and propagation starts from
+  there. Seeds skip the structural checks: the identification is the evidence (PC `Com_Frame` references a string
+  the PS4 one does not).
+- **Call order** (`order`, every reference): inside a matched pair, an unmatched call that sits alone between two
+  matched calls (or a matched call and the start or end) on both sides pairs with its counterpart. Against the
+  Store's non-PS4 names: 114 of 117 for PS4_Beta_Ship.
 - **Constants on a base-0 image.** The PS4 ELFs load at 0, so "an immediate inside the image is an address"
   dropped every constant below 264 MB; there, only an immediate naming a string or function counts as an address.
 
@@ -103,7 +110,8 @@ inlines `CG_AddPlayerWeapon_ViewModel` into `CG_AddPlayerWeapon`; Release does n
 `carry_names.py` carries a symbol reference's names as `<ref> symbols+match:<method>`. An original symbol wins over
 a BOIII name carried from the Steam build for the same function; between two symbol references, the higher
 confidence, then the function closest in size (the same function, not the one that inlined it). Authored rows
-always win. Result: **6,110 carried names; 6,311 named Store functions**, 4,570 of them with Treyarch's own name.
+always win. Result: **6,666 carried names; 6,782 named Store functions**, 5,083 of them with
+Treyarch's own name from a PS4 symbol.
 
 Three identifications the reconstruction calls through (`hks_obj_tonumber`, `R_StoreWindowSettings`,
 `Live_GetConnectivityInformation`) were carried names that the stricter matcher no longer reproduces; their
@@ -112,4 +120,23 @@ reconstruction now resolves every symbol it uses (no traps).
 
 Many BOIII names differ from Treyarch's: `DB_RegisterDevKeyServerDvars` is `DB_KeyFetch_Frame` in the PS4
 symbols, `Dvar_RegisterBool` is `Dvar_RegisterBool_f`, Lua method names are lower camel case
-(`UI_LuaCall_UIElement_setBlur`). Renaming the reconstructed functions to the original names is follow-up work.
+(`UI_LuaCall_UIElement_setBlur`).
+
+### Reconstructed functions renamed
+
+Six reconstructed or called functions had placeholder names and now have Treyarch's, each checked beyond the
+matcher (records/names.tsv has the evidence):
+
+| va | was | now | how |
+|---|---|---|---|
+| 141405E50 | sub_141405E50 | CL_RegisterDvars (moved to `src/client/cl_main.cpp`) | 23 of its 27 dvar hashes registered by the PS4 function in the same order |
+| 141410080 | sub_141410080 | CL_Project_RegisterDvars | CL_RegisterDvars' first call on both builds |
+| 141D91AF0 | sub_141D91AF0 | R_RegisterDvars3 | its dvars the PS4 build has (41 of 48) are all R_RegisterDvars3's, same order |
+| 141D976E0 | sub_141D976E0 | R_RegisterDvars7 | the same for R_RegisterDvars7 (15 of 23) |
+| 142327140 | sub_142327140 | SV_Frame (returns int, as on the PS4) | Com_Frame calls it just before CL_RunOncePerClientFrame, as the PS4 one does |
+| 141402E70 | sub_141402E70 | CL_RunOncePerClientFrame | same position and prototype |
+
+The other placeholder functions in src/ are PC-only (D3D11 device and swap chain, raw input, window and monitor
+handling, the crash reporter): the PS4 builds have no counterpart, so they keep their address names. The
+community names on the rest of src/ (`I_*`, `Dvar_Init`, `CL_GetMouseMovement`, `CL_MouseMove`, `IN_Frame`,
+`CL_RenderScene`, `R_GetCodeMatrix`, `Com_Frame`) are the PS4 names too.

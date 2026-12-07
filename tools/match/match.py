@@ -119,11 +119,27 @@ class Build:
         self.starts = sorted(self.fn)
         self.callees = collections.defaultdict(set)
         self.callers = collections.defaultdict(set)
+        sites = collections.defaultdict(list)
         for e in read_tsv(a / "ghidra" / "callgraph.tsv"):
             c, d = int(e["caller"], 16), int(e["callee"], 16)
             if c in self.fn and d in self.fn and c != d:
                 self.callees[c].add(d)
                 self.callers[d].add(c)
+                sites[c].append((int(e["site"], 16), d))
+        # each function's callees in the order of their first call site
+        self.call_seq = {}
+        for c, ss in sites.items():
+            seen, seq = set(), []
+            for _, d in sorted(ss):
+                if d not in seen:
+                    seen.add(d)
+                    seq.append(d)
+            self.call_seq[c] = seq
+        # names the build has from its own symbols (the PS4 ELFs), for seeding from authored identifications
+        self.symbol_names = collections.defaultdict(set)
+        if (a / "pdb" / "inputs.tsv").exists():
+            for r in read_tsv(a / "pdb" / "functions.tsv"):
+                self.symbol_names[r["name"]].add(int(r["va"], 16))
         with open(exe, "rb") as f:
             self.elf = f.read(4) == b"\x7fELF"
         self._scan(exe)
@@ -306,9 +322,9 @@ def main():
     def accept(t, r, method, conf, ev):
         if t in match or r in matched_ref:
             return False
-        if method != "string" and not compatible(t, r):
+        if method not in ("string", "name") and not compatible(t, r):
             return False
-        if method in ("callee", "caller"):
+        if method in ("callee", "caller", "order"):
             tz, rz = tgt.fn[t]["size"], ref.fn[r]["size"]
             if tz and rz and not (prop_lo <= tz / rz <= prop_hi):
                 return False
@@ -324,6 +340,19 @@ def main():
         match[t] = (r, method, conf, ev)
         matched_ref[r] = t
         return True
+
+    # 0. authored identifications: a target function named in records/names.tsv by a method other than a carried match
+    # pairs with the reference function of that name, when the reference has its own symbols and exactly one
+    # function of that name. A wrong authored name is then visible as a disagreement downstream.
+    if ref.symbol_names:
+        for r in read_tsv(ROOT / "records" / "names.tsv"):
+            if r["build"] != tgt_id or r["kind"] != "function" or "+match:" in r["method"] or r["name"].startswith("sub_"):
+                continue
+            hits = ref.symbol_names.get(r["name"], set())
+            t = int(r["va"], 16)
+            if len(hits) == 1 and t in tgt.fn:
+                accept(t, next(iter(hits)), "name", 0.9,
+                       f"authored identification ({r['method']}) and the reference symbol share the name {r['name']}")
 
     # 1. unique strings
     votes = collections.defaultdict(lambda: collections.defaultdict(list))  # tgt -> ref -> [strings]
@@ -416,6 +445,28 @@ def main():
                                   f"{direction} of {ref.fn[r]['name']} with the same {len(sig[0])} matched callees "
                                   f"and {len(sig[1])} matched callers"):
                             added += 1
+        # call order: inside a matched pair, the unmatched callees between two matched calls (or a sequence end)
+        # pair up when there is exactly one on each side
+        for t, (r, *_rest) in list(match.items()):
+            ts, rs = tgt.call_seq.get(t, []), ref.call_seq.get(r, [])
+            if not ts or not rs:
+                continue
+            rpos = {v: i for i, v in enumerate(rs)}
+            anchors = [(-1, -1)]
+            for i, v in enumerate(ts):
+                if v in match and match[v][0] in rpos:
+                    j = rpos[match[v][0]]
+                    if j > anchors[-1][1]:
+                        anchors.append((i, j))
+            anchors.append((len(ts), len(rs)))
+            for (i0, j0), (i1, j1) in zip(anchors, anchors[1:]):
+                tg = [x for x in ts[i0 + 1:i1] if x not in match]
+                rg = [x for x in rs[j0 + 1:j1] if x not in matched_ref]
+                if len(tg) == 1 and len(rg) == 1 and i1 - i0 == 2 and j1 - j0 == 2:
+                    after = ref.fn[rs[j0]]["name"] if j0 >= 0 else "the start"
+                    if accept(tg[0], rg[0], "order", 0.8,
+                              f"the only call of {ref.fn[r]['name']} after {after}, in the same position"):
+                        added += 1
         if not added:
             break
 

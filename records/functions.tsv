@@ -34,7 +34,7 @@ BlackOps3_MSStore	141DA7A00	matches	src/gfx_d3d/r_init.cpp
 BlackOps3_MSStore	1420E7490	matches	src/ui/lua_cod_luacalls.cpp	
 BlackOps3_MSStore	1413ACBD0	matches	src/client/cl_input.cpp	
 BlackOps3_MSStore	1413ACDF0	matches	src/client/cl_input.cpp	
-BlackOps3_MSStore	141405E50	matches	src/client/cl_input.cpp	
+BlackOps3_MSStore	141405E50	matches	src/client/cl_main.cpp	
 BlackOps3_MSStore	1413AE730	matches	src/client/cl_input.cpp	
 BlackOps3_MSStore	1423ABE50	matches	src/universal/dvar.cpp	
 BlackOps3_MSStore	1405B6690	matches	src/cgame/cg_view.cpp	

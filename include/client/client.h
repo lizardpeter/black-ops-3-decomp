@@ -105,5 +105,5 @@ extern unsigned int com_sessionModeState;  // 158AE65C4; the low 4 bits, sign-ex
 void CL_MouseMove(int localClientNum, usercmd_s *cmd);
 void CL_GetMouseMovement(int localClientNum, float *mx, float *my, bool consume);
 void sub_1413ACDF0(int localClientNum, float *mx, float *my);
-void sub_141405E50();
-void sub_141410080();
+void CL_RegisterDvars();
+void CL_Project_RegisterDvars();

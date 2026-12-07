@@ -84,5 +84,5 @@ extern const dvar_t *r_zfar;
 extern const dvar_t *r_zombieNameAllowDevList;
 extern const dvar_t *r_zombieNameAllowFriendsList;
 
-void sub_141D976E0();
-void sub_141D91AF0();
+void R_RegisterDvars7();
+void R_RegisterDvars3();

@@ -6,10 +6,10 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 14149E620	175	DB_SendDevKeyRequest	1	htons,inet_addr,sendto						
 14149E870	590	DB_PollDevKeyServer	1	WSAGetLastError,WSAStartup,ioctlsocket,recvfrom,socket						
 1414F7F00	1586	dwNetStart	3	setsockopt				stun.au.demonware.net,stun.eu.demonware.net,stun.jp.demonware.net,stun.us.demonware.net		
-1414F9E80	501	dwRecvFrom	1	ntohl						
+1414F9E80	501	FUN_1414f9e80	1	ntohl						
 1414FA080	768	FUN_1414fa080	5	ntohl						
 1414FA380	501	FUN_1414fa380	4	htonl						
-1414FA820	478	dwNetadrToCommonAddr	3	htonl						
+1414FA820	478	FUN_1414fa820	3	htonl						
 1414FABA0	653	dwPrintAddrGroups	2	ntohl						
 141507FE0	156	FUN_141507fe0	2						bdLobby/bdLobbyCommon/bdBufferParams.inl	bdBufferParams
 1415081F0	1739	FUN_1415081f0	0						bdLobby/bdLobbyCommon/bdBufferParams.inl	bdBufferParams
@@ -209,7 +209,7 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 142997730	376	FUN_142997730	1						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
 1429978B0	523	FUN_1429978b0	1						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
 142997AC0	358	FUN_142997ac0	2						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
-142997C30	528	bdStorage::listAllPublisherFiles	1						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
+142997C30	528	FUN_142997c30	1						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
 142997E50	544	FUN_142997e50	1						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
 142998080	440	FUN_142998080	1						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
 142998240	627	FUN_142998240	1						bdLobby/bdLobbyCommon/bdTaskParams.inl,bdLobby/bdStorage/bdStorage.cpp	bdStorage,bdTaskParams
@@ -254,7 +254,7 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 1429A2A40	1255	bdUno::createAccount	1						bdLobby/bdSingleIdentity/bdUno.cpp	bdUno
 1429A2F40	126	bdUno::getUrl	0					https://cert.uno.demonware.net/v1.0,https://dev.uno.demonware.net/v1.0,https://prod.uno.demonware.net/v1.0	bdLobby/bdSingleIdentity/bdUno.cpp	bdUno
 1429A2FF0	709	bdLobbyService::pumpDNSLookup	1						bdLobby/bdSingleIdentity/bdUno.cpp	bdUno
-1429A32D0	1391	bdUno::subscribeUserToEmailMarketing	1						bdLobby/bdSingleIdentity/bdUno.cpp	bdUno
+1429A32D0	1391	FUN_1429a32d0	1						bdLobby/bdSingleIdentity/bdUno.cpp	bdUno
 1429A3840	215	bdUno::validateFields	2						bdLobby/bdSingleIdentity/bdUno.cpp	bdUno
 1429A39E0	208	FUN_1429a39e0	1						bdLobby/bdAuth/bdAuthXboxOne.cpp	bdAuthXboxOne
 1429A3B20	354	bdAuthPS4::getEnvironment	0						bdLobby/bdAuth/bdAuthXboxOne.cpp	bdAuthXboxOne
@@ -369,7 +369,7 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 1429C3750	312	bdUPnPDevice::prepareCreatePortMappingRequest	1						bdNet/bdUPnP/bdUPnPDevice.cpp	bdUPnPDevice
 1429C3A20	858	bdLogMessage	589						bdPlatform/bdPlatformLog/bdPlatformLog.cpp	
 1429C3E70	50	FUN_1429c3e70	2	inet_pton						
-1429C3ED0	47	bdInetAddr::set	3	inet_pton						
+1429C3ED0	47	bdSockAddr::fromString	3	inet_pton						
 1429C3F60	616	bdPlatformSocket::bind	2	WSAGetLastError,bind,htons					bdPlatform/bdPlatformSocket/bdPlatformSocket-xboxone.cpp	bdPlatformSocket
 1429C4290	59	bdPlatformSocket::close	3	closesocket						
 1429C4320	471	bdPlatformSocket::create	1	WSAGetLastError,WSASocketA,ioctlsocket,setsockopt,socket					bdPlatform/bdPlatformSocket/bdPlatformSocket-xboxone.cpp	bdPlatformSocket
@@ -495,7 +495,7 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 1429E72D0	814	FUN_1429e72d0	1						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation
 1429E76B0	390	bdDTLSAssociation::sendCookieAck	1						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation
 1429E7840	460	bdDTLSAssociation::sendCookieEcho	2						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation
-1429E7A10	223	FUN_1429e7a10	1						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation
+1429E7A10	223	bdDTLSAssociation::sendError	1						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation
 1429E7AF0	359	bdDTLSAssociation::sendInit	2						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation
 1429E7C60	592	bdDTLSAssociation::sendInitAck	1						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation
 1429E7EB0	461	FUN_1429e7eb0	0						bdSocket/bdDTLS/bdDTLSAssociation.cpp	bdDTLSAssociation

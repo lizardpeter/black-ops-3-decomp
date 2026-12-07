@@ -1,6 +1,6 @@
 """P0033: r_vsync is registered off by default.
 
-The enhanced sub_141D91AF0 must make every registration exactly as the original does (same calls, same order, same
+The enhanced R_RegisterDvars3 must make every registration exactly as the original does (same calls, same order, same
 arguments, same globals stored), except that r_vsync's default is false instead of true.
 """
 import test_r_dvars as regs

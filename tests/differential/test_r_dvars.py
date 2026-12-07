@@ -1,6 +1,6 @@
 """Hand-written cases for gfx_d3d/r_dvars.cpp (renderer dvar registration).
 
-sub_141D976E0 and sub_141D91AF0 are straight runs of Dvar_Register* calls whose results go to globals. Each register function is faked
+R_RegisterDvars7 and R_RegisterDvars3 are straight runs of Dvar_Register* calls whose results go to globals. Each register function is faked
 (the dvar system is not set up in the emulator) and records its type and every argument: hash, name and description
 (compared as strings), value, domain, flags, the trailing bool, and for enums the value list's strings. A fake returns
 a pointer derived from the hash and the input's salt, so every global the function stores is compared with the
@@ -14,8 +14,8 @@ from harness import _MACHINES
 from unicorn.x86_const import (UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_RSP,
                                UC_X86_REG_XMM2, UC_X86_REG_XMM3)
 
-SYM = "?sub_141D976E0@@YAXXZ"
-SYM_91AF0 = "?sub_141D91AF0@@YAXXZ"
+SYM = "?R_RegisterDvars7@@YAXXZ"
+SYM_91AF0 = "?R_RegisterDvars3@@YAXXZ"
 INT = (UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9)
 XMM = (None, None, UC_X86_REG_XMM2, UC_X86_REG_XMM3)
 # argument kinds by position: i = 32-bit int, s = C string, b = bool, f = float, l = enum value list
