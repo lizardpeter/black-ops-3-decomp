@@ -10,7 +10,12 @@ ghidra = "12.1.4"
 compiler = "Store build: VS2019 16.11 (cl 19.29.30154, linker 14.29), x64, LTCG (POGO debug record). Original 2015 PC builds: to confirm"
 # Original source roots, for turning PDB/MAP paths into repo paths (tools/pdb/extract.py). Filled in from the
 # reference build's PDB.
-source_roots = []
+# Most specific first is not required: tools sort by length. From the PS4 prototype builds' DWARF.
+source_roots = [
+  'Q:\t7\beta\code\src', 'Q:\t7\main\code\src', 'Q:\t7\code\src',
+  'Q:\t7\beta\code', 'Q:\t7\main\code', 'Q:\t7\code',
+  'Q:\Perforce\DLANDAU-BlackOps3\t7\beta\public_sce\code',
+]
 
 # kind: "retail"    = the final target (the build the user names; usually the final retail exe).
 #       "reference" = has symbols (PDB and/or MAP): the build reconstructed first and matched to the target.
@@ -62,3 +67,89 @@ unpacked_sha256 = "0e0536473742a5841ce09c48725c2fd039bffb717603c4c4ed0f8e511c581
 # Arxan's own code (the second .text section): analysed by Ghidra, but kept out of the published tables
 # (tools/ghidra/publish.py). ~333k tiny fragments, none of it game code.
 exclude = [{ name = "arxan", start = "15AAEA000", end = "15FAB7000" }]
+
+# PS4 prototype builds (R2 bo3/exes/), unstripped ELFs with full symbol tables and DWARF: PS4 clang 3.5 (SDK 2.50),
+# x86-64. "Main" = 2015-04-13, built from Q:\t7\main; "Beta" = 2015-08-11, built from Q:\t7\beta. One ELF per
+# configuration (Debug, Profile, Release, Ship, ...). Names, types and source files come from tools/elf/extract.py;
+# Ghidra applies the DWARF itself. docs/builds.md has the details.
+
+[[build]]
+id = "PS4_Beta_Debug"
+kind = "reference"
+format = "elf"
+analyze = false
+timestamp = "2015-08-11"
+original_name = "cod_Debug.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-08-11]/cod_Debug.elf", sha256 = "1dc083de614981eafbbfb876e6ef5eed9994bb4f5c8048d90c9c26c15b4f8919" }
+
+[[build]]
+id = "PS4_Beta_Profile"
+kind = "reference"
+format = "elf"
+analyze = false
+timestamp = "2015-08-11"
+original_name = "cod_Profile.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-08-11]/cod_Profile.elf", sha256 = "bb594ef2d520e7ad13ecbea427cbc480769ea4100a674782c7177134d19a6794" }
+
+[[build]]
+id = "PS4_Beta_Release"
+kind = "reference"
+format = "elf"
+analyze = true
+timestamp = "2015-08-11"
+original_name = "cod_Release.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-08-11]/cod_Release.elf", sha256 = "dbb3e44bed0308ae3d5dc3bb3d687d4489b444fe8c64c1459acb6adac5d51907" }
+
+[[build]]
+id = "PS4_Beta_Release_experimental"
+kind = "reference"
+format = "elf"
+analyze = false
+timestamp = "2015-08-11"
+original_name = "cod_Release_experimental.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-08-11]/cod_Release_experimental.elf", sha256 = "5d5a0de3daf4b6870381e82258aa5960c56d608fea913107a0d2c3c13ad72773" }
+
+[[build]]
+id = "PS4_Beta_SDTProfile"
+kind = "reference"
+format = "elf"
+analyze = false
+timestamp = "2015-08-11"
+original_name = "cod_SDTProfile.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-08-11]/cod_SDTProfile.elf", sha256 = "f5ea65852834744a94a92331c1fc3c1545aa33a0c1b8f7a645574da39af0ade4" }
+
+[[build]]
+id = "PS4_Beta_Ship"
+kind = "reference"
+format = "elf"
+analyze = true
+timestamp = "2015-08-11"
+original_name = "cod_Ship.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-08-11]/cod_Ship.elf", sha256 = "6553a5b2269ee80c2664190c0743fb5b63e94555c862e57a4a0cb281805b4e6f" }
+
+[[build]]
+id = "PS4_Main_Debug"
+kind = "reference"
+format = "elf"
+analyze = false
+timestamp = "2015-04-13"
+original_name = "cod_Debug.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-04-13]/cod_Debug.elf", sha256 = "9b91a6b83f3230edfe66e2f61b241cccb5ec69a14b4c18e80d3fed04906cff5a" }
+
+[[build]]
+id = "PS4_Main_Profile"
+kind = "reference"
+format = "elf"
+analyze = false
+timestamp = "2015-04-13"
+original_name = "cod_Profile.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-04-13]/cod_Profile.elf", sha256 = "b3cb383111728bdfd53c40996786aa30f117167f954650842f6913d26bd6093a" }
+
+[[build]]
+id = "PS4_Main_Release"
+kind = "reference"
+format = "elf"
+analyze = false
+timestamp = "2015-04-13"
+original_name = "cod_Release.elf"
+exe = { key = "bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-04-13]/cod_Release.elf", sha256 = "2a55ad2175a087194638f16facc7f5e6f2501b6f9b14aceaf5159654ddcb9e89" }

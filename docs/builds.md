@@ -88,3 +88,61 @@ fixed tools/graph/sync.py, which now splits big tables into parts.
 Second run, with tools/ghidra/CreateTableFunctions.java: 5,033 data pointers led into game code with no function
 (3 more pointed inside a function); all 5,033 became functions. Now **98,792 game functions**, 84,748 decompiled,
 14,043 thunks, 1 failure.
+
+## PS4_Beta_* and PS4_Main_* (reference): PS4 prototype builds with symbols
+
+R2 `bo3/exes/[PS4] Call of Duty - Black Ops 3 [2015-08-11]/` and `[...] [2015-04-13]/`: one unstripped ELF per
+build configuration. None is stripped: every one has a full `.symtab` (Itanium-mangled C++ names with parameter
+types), complete DWARF 4 (types, struct layouts, parameters, locals, line tables) and Sony's `.snc_linkmap`.
+Compiler: `clang version 3.5.0 (PS4 clang version 2.50.0.2516)`, x86-64, so the code is the same instruction set
+as the PC builds and the matcher compares it directly. ELF type 0xFE10 (`ET_SCE_DYNEXEC`), loaded at virtual
+address 0, entry point in `.text`; no encryption (these are the decrypted executables).
+
+| Build | File | Functions | Tree | sha256 |
+|---|---|---|---|---|
+| PS4_Beta_Debug | cod_Debug.elf | 129,493 | `Q:\t7\beta` | `1dc083de…04906cff5a` |
+| PS4_Beta_Profile | cod_Profile.elf | 47,303 | `Q:\t7\beta` | `bb594ef2…3c13ad72773` |
+| PS4_Beta_Release | cod_Release.elf | 69,972 | `Q:\t7\beta` | `dbb3e44b…6adac5d51907` |
+| PS4_Beta_Release_experimental | cod_Release_experimental.elf | 66,476 | `Q:\t7\beta` | `5d5a0de3…3c13ad72773` |
+| PS4_Beta_SDTProfile | cod_SDTProfile.elf | 60,833 | `Q:\t7\beta` | `f5ea6585…9a14b4c18e80` |
+| PS4_Beta_Ship | cod_Ship.elf | 45,921 | `Q:\t7\beta` | `6553a5b2…5b63e94555c862` |
+| PS4_Main_Debug | cod_Debug.elf | 118,942 | `Q:\t7\main` | `9b91a6b8…04906cff5a` |
+| PS4_Main_Profile | cod_Profile.elf | 57,808 | `Q:\t7\main` | `b3cb3831…13d26bd6093a` |
+| PS4_Main_Release | cod_Release.elf | 62,054 | `Q:\t7\main` | `2a55ad21…154ddcb9e89` |
+
+(target.toml has the full hashes.) Ids name the source branch, not the date: the 2015-08-11 builds were compiled
+from `Q:\t7\beta\code` (the August 2015 multiplayer beta branch), the 2015-04-13 ones from `Q:\t7\main\code`
+(Hidden Palace lists the April one as "Build 764, Pre-Alpha Milestone Build"; both carry the builder string
+`CODBUILD*-764`).
+
+Why these two are analysed (`analyze = true`):
+
+- **PS4_Beta_Ship**: the configuration the PC retail exes are built in (optimized, asserts compiled out), so its code
+  shape is the closest to the Store build: the best matcher reference.
+- **PS4_Beta_Release**: optimized but with asserts and dev code kept, and 50% more named functions than Ship (the
+  dev-only code the Store build may still contain, plus asserts whose strings anchor matches).
+
+The Debug builds are unoptimized (every inline helper is its own function), useful for reading but a poor
+matcher reference; they stay unanalysed until needed.
+
+Source roots (target.toml `source_roots`): `Q:\t7\beta\code\src\qcommon\common.cpp` is `src/qcommon/common.cpp`
+in this repo; `Q:\t7\beta\code\libs\...` is `libs/...`. Havok, Umbra, the PS4 SDK and DevRel samples stay
+`<external>/...`.
+
+### Tables
+
+`tools/elf/extract.py` writes `analysis/<build>/pdb/` and `map/` in the same layout a PDB + MAP get, so every
+tool treats both kinds of reference alike:
+
+- `pdb/functions.tsv`: every FUNC symbol, its compile unit's source file (`module_source`), the file and line of its
+  first statement (`line_source`, `line`) and the full demangled signature (`type`).
+- `map/publics.tsv`: every FUNC/OBJECT symbol (mangled), with its unit's source file as `obj`.
+- Compile units are found from each unit's own `DW_AT_low_pc/high_pc` or `DW_AT_ranges`: `.debug_aranges` covers
+  only 899 of Ship's 2,324 units. An inline or template function emitted in several units (COMDAT) keeps one copy,
+  but every unit that emitted it still claims the range; the unit whose source holds the function's first line is
+  taken.
+- Functions with no unit (about 9,000 in Ship) are PS4 SDK and middleware code compiled without debug info
+  (`sce::GpuAddress::*`, `/PLsce*` stubs).
+
+Ghidra imports the ELF and applies the DWARF itself (types, prototypes, locals); its `types.h` therefore carries
+Treyarch's own struct definitions.

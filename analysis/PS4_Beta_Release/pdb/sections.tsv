@@ -1,0 +1,44 @@
+index	name	va	vsize
+1	.interp		15
+2	.init	000000020	71
+3	.text	0000000A0	16052EB
+4	__TEXT,interpreter_loop	0016053A0	10C54
+5	.fini	001616000	4C
+6	.text_init.init	001616060	8F
+7	.plt	0016160F0	2DF0
+8	.rodata	001618EE0	31FFBA
+9	.gcc_except_table	001938E9C	1E7C
+10	.eh_frame	00193AD18	28808C
+11	.eh_frame_hdr	001BC2DA4	B8D94
+12	.data.rel.ro	001C7C000	A14C0
+13	.got	001D1D4C0	8F0
+14	.got.plt	001D1DDB0	1708
+15	.sce_process_param	001D20000	48
+16	.tdata	001D20048	8
+17	.tbss	001D20050	4308
+18	.data	001D24380	D8378
+19	.ctors	001DFC6F8	8040
+20	.dtors	001E04738	10
+21	.preinit_array	001E04748	0
+22	.init_array	001E04748	0
+23	.fini_array	001E04748	0
+24	.bss	001E04780	11AD1E90
+25	.sce_special		2098F4
+26	.dynamic		F50
+27	.prodg_meta_data		34
+28	.sceversion		554A
+29	.debug_info		7CD4EFC
+30	.debug_line		B6EE04
+31	.debug_abbrev		309E37
+32	.debug_aranges		9D380
+33	.debug_frame		B0
+34	.debug_loc		1C803E9
+35	.debug_ranges		862D30
+36	.debug_str		43E977
+37	.sce_stack_sizes		C9C5D
+38	.snc_linkmap_str		EE1C0
+39	.snc_linkmap		F4050
+40	.note.GNU-stack		0
+41	.shstrtab		1E7
+42	.symtab		60BBE0
+43	.strtab		52DC07
