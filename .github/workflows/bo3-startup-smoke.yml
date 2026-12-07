@@ -42,7 +42,7 @@ jobs:
       - name: Install offline native toolchain and Wine
         run: |
           sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wine64 xvfb libseccomp2 clang llvm lld g++ imagemagick
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wine64 xvfb libseccomp2 clang llvm lld g++ imagemagick gstreamer1.0-libav gstreamer1.0-plugins-base gstreamer1.0-plugins-good
           python3 -m venv .work/venv
           .work/venv/bin/pip install --quiet pefile pillow
           echo "$PWD/.work/venv/bin" >> "$GITHUB_PATH"
