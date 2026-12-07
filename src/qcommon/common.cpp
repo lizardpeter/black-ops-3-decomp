@@ -158,7 +158,7 @@ void Com_Frame()
 	bool connecting = false;
 	for (int i = 0; i < 2; ++i)
 	{
-		if ((unsigned int)(clientUIActives[i].connectionState - 4) <= 5)
+		if ((unsigned int)(clientUIActives[i].connectionState - CA_CONNECTING) <= CA_LOADING - CA_CONNECTING)
 		{
 			connecting = true;
 			if (Dvar_GetBool(allowTaskManagerRSU))
@@ -196,7 +196,7 @@ void Com_Frame()
 		__atomic_fetch_sub(&com_deferredCallsBusy, 1, __ATOMIC_SEQ_CST);
 	}
 
-	if (!controller && !sub_1421F0750(0) && clientUIActives[0].connectionState >= 11 && Dvar_GetBool(ui_level_sv) &&
+	if (!controller && !sub_1421F0750(0) && clientUIActives[0].connectionState >= CA_ACTIVE && Dvar_GetBool(ui_level_sv) &&
 	    byte_1548FD0EF)
 	{
 		const char *game;
@@ -318,7 +318,7 @@ void Com_Frame()
 	{
 		if (cl_inputDevice[i].controllerIndex == i && cl_inputDevice[i].localClientNum != -1)
 		{
-			if (clientUIActives[i].connectionState == 11 && !paused)
+			if (clientUIActives[i].connectionState == CA_ACTIVE && !paused)
 				sub_1423BB860(cl_inputDevice[i].localClientNum);
 			else
 				sub_1423BB7E0(cl_inputDevice[i].localClientNum);

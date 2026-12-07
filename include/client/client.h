@@ -51,6 +51,8 @@ float sub_1427D0FC0(unsigned long long weapon);  // the weapon's ADS sensitivity
 
 // Aim assist's input and output for one command (layout from CL_MouseMove's use; Ghosts' AimInput/AimOutput have the
 // same roles). Padding is left as the original leaves it: unwritten.
+// AimInput/AimOutput field names are Treyarch's (PS4 symbol builds); the PC AimInput has mouseInput and padding
+// before the button bits, which the PS4 one lacks.
 struct AimInput
 {
 	float deltaTime;        // cls_frametime in seconds
@@ -69,9 +71,9 @@ struct AimInput
 	int localClientNum;
 	unsigned int pad3C;
 	const playerState_s *ps;
-	float adsFraction;
-	unsigned short ps99C;
-	unsigned short ps994;
+	float adsFrac;
+	unsigned short meleeChargeEnt;
+	unsigned short meleeChargeDist;
 };
 static_assert(sizeof(AimInput) == 0x50, "AimInput");
 
@@ -79,8 +81,8 @@ struct AimOutput
 {
 	float pitch;
 	float yaw;
-	unsigned short ps99C;
-	unsigned short ps994;
+	unsigned short meleeChargeEnt;
+	unsigned short meleeChargeDist;
 };
 
 struct usercmd_s;

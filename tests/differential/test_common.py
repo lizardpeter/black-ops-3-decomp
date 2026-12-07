@@ -223,7 +223,7 @@ def setup(state, r):
             w.u32(syms.va("cl_inputDevice") + 0x24 * i, ctrl if ctrl != 5 else i)
             w.u32(syms.va("cl_inputDevice") + 0x24 * i + 4, lc)
         for i, st in enumerate(states):
-            w.u32(syms.va("clientUIActives") + 0x1078 * i, st)
+            w.u32(syms.va("clientUIActives") + 0x1078 * i + 8, st)  # connectionState
         w.u32(syms.va("sys_timeInitialized"), v1)
         w.u32(syms.va("sys_timeBase"), base)
         # the first Sys_Milliseconds is the clock step; the last frame started last_gap ms before it

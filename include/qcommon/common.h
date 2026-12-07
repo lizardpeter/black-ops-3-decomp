@@ -21,11 +21,34 @@ struct DeferredCall
 	void *argument;
 };
 
-// clientUIActive_t (1440E38F8, stride 0x1078 per local client): only the connection state is used here.
+// connstate_t and clientUIActive_t: Treyarch's definitions from the PS4 symbol builds (docs/builds.md). The PC
+// element is larger (0x1078); the fields past migrationState are not used here.
+enum connstate_t
+{
+	CA_DISCONNECTED = 0,
+	CA_CINEMATIC = 1,
+	CA_UICINEMATIC = 2,
+	CA_LOGO = 3,
+	CA_CONNECTING = 4,
+	CA_CHALLENGING = 5,
+	CA_CONFIRMLOADING = 6,
+	CA_CONNECTED = 7,
+	CA_SENDINGDATA = 8,
+	CA_LOADING = 9,
+	CA_PRIMED = 10,
+	CA_ACTIVE = 11,
+};
+
+// clientUIActives (1440E38F0, one per local client): the game tests flags as a byte at +0 and reads
+// connectionState at +8, as in the PS4 layout.
 struct clientUIActive_t
 {
-	int connectionState;
-	char unknown004[0x1074];
+	int flags;
+	int keyCatchers;
+	connstate_t connectionState;
+	int nextScrollTime;
+	int migrationState;
+	char unknown014[0x1064];
 };
 static_assert(sizeof(clientUIActive_t) == 0x1078, "clientUIActive_t");
 extern clientUIActive_t clientUIActives[2];

@@ -89,9 +89,9 @@ void sub_1413ACDF0(int localClientNum, float *mx, float *my)
 	float sens = Dvar_GetFloat(m_mouseSensitivity);
 	sens = sens + accel * speed;
 	const char *ps = (const char *)CG_GetPredictedPlayerState(localClientNum);
-	float adsFraction = *(const float *)(ps + 0x2FC);
+	float adsFrac = *(const float *)(ps + 0x2FC);
 	float adsSens = sub_1427D0FC0(*(const unsigned long long *)(ps + 0x2C0));
-	sens = sens * (adsSens * adsFraction + (1.0f - adsFraction));
+	sens = sens * (adsSens * adsFrac + (1.0f - adsFrac));
 	unsigned long long cgArray = sub_141406ED0();
 	unsigned long long cg = cgArray && localClientNum < cg_localClientCount
 	                            ? cgArray + (unsigned long long)(long long)localClientNum * CG_SIZE
@@ -213,9 +213,9 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 	input.localClientNum = localClientNum;
 	const char *ps = (const char *)CG_GetPredictedPlayerState(localClientNum);
 	input.ps = (const playerState_s *)ps;
-	input.ps994 = *(const unsigned short *)(ps + 0x994);
-	input.ps99C = *(const unsigned short *)(ps + 0x99C);
-	input.adsFraction = *(const float *)(ps + 0x2FC);
+	input.meleeChargeDist = *(const unsigned short *)(ps + 0x994);
+	input.meleeChargeEnt = *(const unsigned short *)(ps + 0x99C);
+	input.adsFrac = *(const float *)(ps + 0x2FC);
 	AimOutput output;
 	if (!(*(const unsigned long long *)(ps + 0x10) & 0x20000000000000ULL) || CL_FIELD(int, cl, 0xB8) - 2U <= 1)
 	{
@@ -227,8 +227,8 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 		input.yawAxis = mx;
 		if (CMD_FIELD(int, cmd, 4) < 0)
 			CMD_FIELD(unsigned int, cmd, 8) |= 0x30000000;
-		output.ps994 = input.ps994;
-		output.ps99C = input.ps99C;
+		output.meleeChargeDist = input.meleeChargeDist;
+		output.meleeChargeEnt = input.meleeChargeEnt;
 		output.pitch = input.pitch;
 		output.yaw = input.yaw;
 		if (my != 0.0f || mx != 0.0f)
@@ -269,6 +269,6 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 	}
 	CL_FIELD(float, cl, 0xB8C8) = output.pitch;
 	CL_FIELD(float, cl, 0xB8CC) = output.yaw;
-	CMD_FIELD(unsigned short, cmd, 0x3E) = output.ps99C;
-	CMD_FIELD(unsigned short, cmd, 0x40) = output.ps994;
+	CMD_FIELD(unsigned short, cmd, 0x3E) = output.meleeChargeEnt;  // usercmd_s::meleeChargeEnt
+	CMD_FIELD(unsigned short, cmd, 0x40) = output.meleeChargeDist;  // usercmd_s::meleeChargeDist
 }
