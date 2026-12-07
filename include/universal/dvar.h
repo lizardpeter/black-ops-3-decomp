@@ -22,6 +22,15 @@ const dvar_t *Dvar_RegisterString(unsigned int hash, const char *dvarName, const
                                   const char *description, bool sessionModeBased);
 const dvar_t *Dvar_RegisterVec3(unsigned int hash, const char *dvarName, float x, float y, float z, float min,
                                 float max, unsigned int flags, const char *description, bool sessionModeBased);
+const dvar_t *Dvar_RegisterColor(unsigned int hash, const char *dvarName, float r, float g, float b, float a,
+                                 unsigned int flags, const char *description, bool sessionModeBased);
+const dvar_t *Dvar_RegisterLinearColorRGB(unsigned int hash, const char *dvarName, float r, float g, float b, float min,
+                                          float max, unsigned int flags, const char *description,
+                                          bool sessionModeBased);
+const dvar_t *Dvar_RegisterColorXYZ(unsigned int hash, const char *dvarName, float x, float y, float z, float min,
+                                    float max, unsigned int flags, const char *description, bool sessionModeBased);
+const dvar_t *Dvar_RegisterColorLAB(unsigned int hash, const char *dvarName, float l, float a, float b, float min,
+                                    float max, unsigned int flags, const char *description, bool sessionModeBased);
 const dvar_t *Dvar_RegisterEnum(unsigned int hash, const char *dvarName, const char **valueList, int defaultIndex,
                                 unsigned int flags, const char *description, bool sessionModeBased);
 

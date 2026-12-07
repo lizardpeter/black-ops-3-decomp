@@ -1,4 +1,5 @@
 // P0009: r_refreshRate accepts up to 1000 Hz (B0012). P0021: registers r_lateLatch (docs/late-latch.md).
+// P0033: V-Sync is off by default (sub_141D91AF0, at the end of this file).
 //
 // The original registers r_refreshRate with the domain [1, 240]. Dvar_SetVariant rejects anything outside a dvar's
 // domain and keeps the old value, so on a monitor faster than 240 Hz: the first-run hardware detection (141DA9620)
@@ -19,6 +20,19 @@ T7_STATIC const dvar_t *s_developer T7_AT("", "s_developer");
 T7_STATIC const dvar_t *s_sv_cheats T7_AT("", "s_sv_cheats");
 T7_STATIC const char *s_debugShowNames[] T7_AT("", "s_debugShowNames");
 T7_STATIC const char *s_sizeNames[] T7_AT("", "s_sizeNames");
+T7_STATIC const char *s_textureAnisoNames[] T7_AT("", "s_textureAnisoNames");
+T7_STATIC const char *s_maxTextureSizeNames[] T7_AT("", "s_maxTextureSizeNames");
+T7_STATIC const char *s_colorMapNames[] T7_AT("", "s_colorMapNames");
+T7_STATIC const char *s_specularGlossMapNames[] T7_AT("", "s_specularGlossMapNames");
+T7_STATIC const char *s_alphaMapNames[] T7_AT("", "s_alphaMapNames");
+T7_STATIC const char *s_specularMapNames[] T7_AT("", "s_specularMapNames");
+T7_STATIC const char *s_glossMapNames[] T7_AT("", "s_glossMapNames");
+T7_STATIC const char *s_occlusionMapNames[] T7_AT("", "s_occlusionMapNames");
+T7_STATIC const char *s_showPenetrationNames[] T7_AT("", "s_showPenetrationNames");
+T7_STATIC const char *s_showCollisionNames[] T7_AT("", "s_showCollisionNames");
+T7_STATIC const char *s_showCollisionGroupNames[] T7_AT("", "s_showCollisionGroupNames");
+T7_STATIC const char *s_showCollisionPolyTypeNames[] T7_AT("", "s_showCollisionPolyTypeNames");
+T7_STATIC const char *s_forceLodNames[] T7_AT("", "s_forceLodNames");
 
 // 141D976E0  gfx_d3d/r_dvars.cpp
 void sub_141D976E0()
@@ -88,4 +102,88 @@ void sub_141D976E0()
 	r_fog_disable = Dvar_RegisterBool(0xC690B1E9, "", false, 0x100, "", false);
 	// P0021: the late latch, on unless turned off (r_lateLatch 0); a new dvar, after all of the original's
 	r_lateLatch = Dvar_RegisterBool(0x4113CAB2, "", true, 0x0, "", false);
+}
+
+// P0033: r_vsync defaults to off. The original registers it on, so a first start (no profile yet) presents with sync
+// interval 1: the frame waits for the display's refresh, which adds latency and caps the frame rate at the refresh
+// rate. The enhanced build registers it off; the setting stays in the game, and a value the profile or a config file
+// sets (the menu's V-Sync option, "r_vsync 1") still wins. Everything else is the original's (src/gfx_d3d/r_dvars.cpp).
+// 141D91AF0  gfx_d3d/r_dvars.cpp
+void sub_141D91AF0()
+{
+	r_asyncCompute = Dvar_RegisterBool(0x8193C08F, "", false, 0x100, "", false);
+	r_gbufferDepthSort = Dvar_RegisterBool(0xEBE44F58, "", false, 0x0, "", false);
+	r_gbufferDepthSortStaticModels = Dvar_RegisterBool(0xF8193178, "", false, 0x0, "", false);
+	r_ignorehwgamma = Dvar_RegisterBool(0x976DC398, "", false, 0x10, "", false);
+	r_texFilterQuality = Dvar_RegisterInt(0x055FBDD8, "", 1, 0, 2, 0x10, "", false);
+	Dvar_RegisterEnum(0x95A9C652, "", s_textureAnisoNames, 0, 0x100, "", false);  // r_forceTextureAniso
+	Dvar_RegisterEnum(0x88C02FB1, "", s_maxTextureSizeNames, 0, 0x100, "", false);  // r_forceMaxTextureSize
+	Dvar_RegisterBool(0xB5097332, "", false, 0x0, "", false);  // r_forceGbufferVertexOnly
+	r_autoLodCullRadius = Dvar_RegisterFloat(0x187BB1D0, "", 1.0f, 0.0f, 10000.0f, 0x0, "", false);
+	r_lodScaleRigid = Dvar_RegisterFloat(0x392ADBE6, "", 1.0f, 1.0f, 4.0f, 0x100, "", false);
+	r_lodBiasRigid = Dvar_RegisterFloat(0xB0CB9CD7, "", 0.0f, -1000.0f, 0.0f, 0x100, "", false);
+	Dvar_RegisterBool(0xEAAE8448, "", false, 0x100, "", false);  // r_autoLodScale
+	r_modelLodBias = Dvar_RegisterFloat(0x6BBFB7E7, "", 1.0f, 0.01f, 10.0f, 0x0, "", false);
+	r_modelLodLimit = Dvar_RegisterInt(0xF7A1A581, "", 0, 0, 2, 0x0, "", false);
+	r_lodThresholdPixelArea = Dvar_RegisterFloat(0x017DE7F9, "", 4.0f, 1.0f, 100.0f, 0x100, "", false);
+	r_zfar = Dvar_RegisterFloat(0xD58C7539, "", 0.0f, 0.0f, 3.40282347e+38f, 0x100, "", false);
+	r_fog = Dvar_RegisterBool(0x8450AD98, "", true, 0x100, "", false);
+	r_picmip = Dvar_RegisterInt(0x827C284A, "", 0, 0, 3, 0x0, "", false);
+	dvar_F16300C0 = Dvar_RegisterInt(0xF16300C0, "", 0, 0, 15, 0x10, "", false);
+	dvar_DC4A3483 = Dvar_RegisterInt(0xDC4A3483, "", 128, 4, 4096, 0x10, "", false);
+	r_colorMap = Dvar_RegisterEnum(0x7BFE6BED, "", s_colorMapNames, 1, 0x100, "", false);
+	r_normalMap = Dvar_RegisterFloat(0x1E3F2101, "", 0.0f, 0.0f, 1.0f, 0x100, "", false);
+	Dvar_RegisterEnum(0x208C1C1B, "", s_specularGlossMapNames, 0, 0x100, "", false);  // r_specularGlossMap
+	r_alphaMap = Dvar_RegisterEnum(0x83EC83B6, "", s_alphaMapNames, 0, 0x100, "", false);
+	r_specularMap = Dvar_RegisterEnum(0xA0455E8F, "", s_specularMapNames, 1, 0x100, "", false);
+	r_glossMap = Dvar_RegisterEnum(0xF9116CD4, "", s_glossMapNames, 1, 0x100, "", false);
+	r_occlusionMap = Dvar_RegisterEnum(0x83C7F1B7, "", s_occlusionMapNames, 1, 0x100, "", false);
+	r_clothPrimaryTint = Dvar_RegisterLinearColorRGB(0xFE63E841, "", 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0x100, "", false);
+	r_clothSecondaryTint = Dvar_RegisterLinearColorRGB(0x867A54ED, "", 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 0x100, "", false);
+	r_showTris = Dvar_RegisterInt(0xAD2764A1, "", 0, 0, 2, 0x100, "", false);
+	r_showTriCounts = Dvar_RegisterBool(0xF6FA2502, "", false, 0x100, "", false);
+	r_showSurfCounts = Dvar_RegisterBool(0x09C06B6F, "", false, 0x100, "", false);
+	r_showVertCounts = Dvar_RegisterBool(0x8C9A47A6, "", false, 0x100, "", false);
+	Dvar_RegisterEnum(0xD64B174A, "", s_showPenetrationNames, 0, 0x100, "", false);  // r_showPenetration
+	Dvar_RegisterInt(0x55C3B9C2, "", 0, 0, 3, 0x100, "", false);  // debug_reflection
+	Dvar_RegisterInt(0xBF06EE8C, "", 0, 0, 1, 0x100, "", false);  // debug_reflection_matte
+	Dvar_RegisterInt(0x04392AD0, "", 0, 0, 2, 0x100, "", false);  // debug_color_pallete
+	Dvar_RegisterColorXYZ(0x99F81AEC, "", 3.86f, 3.98f, 4.55f, 0.0f, 100.0f, 0x0, "", false);  // r_materialXYZ
+	Dvar_RegisterColorLAB(0x98270FF0, "", 100.0f, 0.0f, 0.0f, -100.0f, 100.0f, 0x0, "", false);  // r_materialLab
+	r_norefresh = Dvar_RegisterBool(0xC641BDDE, "", false, 0x100, "", false);
+	Dvar_RegisterFloat(0xFA636B74, "", 1.0f, 0.0f, 1.0f, 0x100, "", false);  // r_scaleViewport
+	Dvar_RegisterInt(0xD717A2F5, "", 2, 2, 4, 0x0, "", false);  // name unknown
+	r_smp_worker_threads = Dvar_RegisterInt(0x0C054237, "", 2, 2, 4, 0x0, "", false);
+	// P0033: off by default (the original's default is on); a value from the profile or a config file still wins
+	r_vsync = Dvar_RegisterBool(0x168D7283, "", false, 0x0, "", false);
+	r_clearColor = Dvar_RegisterColor(0xE137C6D8, "", 0.0f, 0.0f, 0.0f, 0.0f, 0x0, "", false);
+	r_clearColor2 = Dvar_RegisterColor(0xCF49EE8A, "", 0.0f, 0.0f, 0.0f, 0.0f, 0x0, "", false);
+	r_viewportBackingColor = Dvar_RegisterColor(0x2669FDF2, "", 0.0f, 0.0f, 0.0f, 1.0f, 0x0, "", false);
+	r_dobjLimit = Dvar_RegisterInt(0x052DAF18, "", 1024, 0, 1024, 0x100, "", false);
+	Dvar_RegisterInt(0x6966BAEC, "", 1536, 0, 2048, 0x100, "", false);  // r_modelLimit
+	r_brushLimit = Dvar_RegisterInt(0x3D264FC1, "", 512, 0, 1024, 0x100, "", false);
+	Dvar_RegisterBool(0x485F884B, "", true, 0x100, "", false);  // r_spotLightShadows
+	Dvar_RegisterBool(0x13988919, "", true, 0x100, "", false);  // r_spotLightSModelShadows
+	Dvar_RegisterBool(0xA1BCA3D4, "", true, 0x100, "", false);  // r_spotLightEntityShadows
+	r_lockPvs = Dvar_RegisterBool(0x6A059212, "", false, 0x100, "", false);
+	r_lockPvsInCode = Dvar_RegisterBool(0xBAE3C620, "", false, 0x100, "", false);
+	Dvar_RegisterBool(0xAAD07092, "", false, 0x100, "", false);  // r_skipPvs
+	r_enableOccluders = Dvar_RegisterBool(0x37D1066F, "", true, 0x100, "", false);
+	r_lockFrameRateTo30Hz = Dvar_RegisterInt(0x53F1A9CA, "", -1, -1, 1, 0x0, "", false);
+	r_lockFrameRateTo30Hz_enable = Dvar_RegisterBool(0xAE65DAE4, "", false, 0x0, "", false);
+	Dvar_RegisterBool(0xAAA26FCF, "", true, 0x0, "", false);  // r_lockFrameRateTo30Hz_dynResOff
+	r_useStrict30HzConditions = Dvar_RegisterBool(0xBDCA1F53, "", true, 0x0, "", false);
+	r_showCollision = Dvar_RegisterEnum(0xE1C72C11, "", s_showCollisionNames, 0, 0x100, "", false);
+	r_showCollisionGroups = Dvar_RegisterEnum(0x9262C8D9, "", s_showCollisionGroupNames, 0, 0x100, "", false);
+	r_showCollisionPolyType = Dvar_RegisterEnum(0x6C233F1B, "", s_showCollisionPolyTypeNames, 0, 0x100, "", false);
+	r_showCollisionDepthTest = Dvar_RegisterBool(0x7CBDF710, "", true, 0x100, "", false);
+	r_showCollisionDist = Dvar_RegisterFloat(0xC90E6511, "", 500.0f, 1.0f, 3.40282347e+38f, 0x100, "", false);
+	r_forceLod = Dvar_RegisterEnum(0x23FF26BA, "", s_forceLodNames, 8, 0x100, "", false);
+	Dvar_RegisterBool(0xBF5F4BA7, "", false, 0x140, "", false);  // sm_sunAlwaysCastsShadow
+	Dvar_RegisterFloat(0xAA439EF9, "", 1.0f, 0.0f, 1.0f, 0x40, "", false);  // r_flameScaler
+	r_zombieNameAllowFriendsList = Dvar_RegisterBool(0xC0DA8E91, "", true, 0x40, "", false);
+	r_zombieNameAllowDevList = Dvar_RegisterBool(0x953186EB, "", true, 0x40, "", false);
+	Dvar_RegisterFloat(0x27C43CDB, "", 1.0f, 0.0f, 5.0f, 0x140, "", false);  // sm_spotShadowLargeRadiusScale
+	Dvar_RegisterBool(0x78D1F77B, "", false, 0x100, "", false);  // sm_strictCull
+	Dvar_RegisterBool(0xDF4F8818, "", true, 0x100, "", false);  // sm_fastSunShadow
 }
