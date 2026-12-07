@@ -34,14 +34,14 @@
     },
     {
       "file": "t7/functions-PS4_Beta_Release.jsonl",
-      "sha256": "e27ac657be9290d1e78af6301b8087e9ee1bc662ab371ac6564be98e70e654a2",
-      "rows": 67604,
+      "sha256": "f4af666eac1bcc8744d2f1518551ee74528b7bd4c0c2818066d13c8da6f1e361",
+      "rows": 68386,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },
     {
       "file": "t7/functions-PS4_Beta_Ship.jsonl",
-      "sha256": "33f50168124bc60d8f5e3cb37b5b3013ef05d0f50ed5a447073da0c73b8ae8c7",
-      "rows": 43839,
+      "sha256": "985aadde7b2109c9787999d106018e2a33c710442f27da85375ab2ea350157af",
+      "rows": 44557,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },
     {
@@ -54,6 +54,18 @@
       "file": "t7/calls-BlackOps3_Steam.jsonl",
       "sha256": "93931a952c94e2626b249af4ad377d8cbeabc848b1d8a043fdc1e01dda2f5327",
       "rows": 158626,
+      "cypher": "UNWIND {{ROWS}} AS r MATCH (a:FunctionInstance {id:r.caller}) MATCH (c:FunctionInstance {id:r.callee}) MERGE (a)-[e:CALLS]->(c) SET e.kind=r.kind"
+    },
+    {
+      "file": "t7/calls-PS4_Beta_Release.jsonl",
+      "sha256": "14a1c372cf5672b69c5bbfaf8d39263de425a2f6deffba9a99d79bb4f698d2ab",
+      "rows": 200435,
+      "cypher": "UNWIND {{ROWS}} AS r MATCH (a:FunctionInstance {id:r.caller}) MATCH (c:FunctionInstance {id:r.callee}) MERGE (a)-[e:CALLS]->(c) SET e.kind=r.kind"
+    },
+    {
+      "file": "t7/calls-PS4_Beta_Ship.jsonl",
+      "sha256": "30c6d5b8ff0df7cbca6c3c1d43c0427f6dfea0335a67a075d5220bfa52abf2d7",
+      "rows": 102289,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (a:FunctionInstance {id:r.caller}) MATCH (c:FunctionInstance {id:r.callee}) MERGE (a)-[e:CALLS]->(c) SET e.kind=r.kind"
     }
   ]

@@ -1,0 +1,12 @@
+2026-12-07 20:12:52 INFO  Decompile.java> shard 1: 1000 ok, 0 failed, 58s  
+2026-12-07 20:13:01 INFO  Decompile.java> shard 1: 2000 ok, 0 failed, 67s  
+2026-12-07 20:14:08 INFO  Decompile.java> shard 1: 3000 ok, 0 failed, 134s  
+2026-12-07 20:14:47 INFO  Decompile.java> shard 1: 4000 ok, 0 failed, 173s  
+2026-12-07 20:15:03 INFO  Decompile.java> shard 1: 5000 ok, 0 failed, 189s  
+2026-12-07 20:15:35 INFO  Decompile.java> shard 1: 6000 ok, 0 failed, 221s  
+2026-12-07 20:16:17 INFO  Decompile.java> shard 1: 6998 ok, 2 failed, 263s  
+2026-12-07 20:16:39 INFO  Decompile.java> shard 1: 7997 ok, 3 failed, 285s  
+2026-12-07 20:16:58 INFO  Decompile.java> shard 1: 8997 ok, 3 failed, 304s  
+2026-12-07 20:17:11 INFO  Decompile.java> shard 1: 9997 ok, 3 failed, 317s  
+2026-12-07 20:17:22 INFO  Decompile.java> shard 1: 10996 ok, 4 failed, 328s  
+2026-12-07 20:17:23 INFO  Decompile.java> shard 1 done: 11147 ok, 4 failed  
