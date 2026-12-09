@@ -4,7 +4,7 @@
 #include "universal/dvar.h"
 
 struct dvar_t;
-struct playerState_s;
+#include "client_mp/client_mp.h"
 
 enum { MAX_MOUSE_HISTORY = 8 };
 
@@ -52,7 +52,7 @@ unsigned long long sub_141406ED0();  // decodes cg_arrayEncoded
 enum { CG_SIZE = 0x342720 };
 
 const playerState_s *CG_GetPredictedPlayerState(int localClientNum);
-float sub_1427D0FC0(unsigned long long weapon);  // the weapon's ADS sensitivity multiplier (attachments override)
+float BG_GetWeaponADSTurnRateScalar(unsigned long long weapon);  // the weapon's ADS sensitivity multiplier (attachments override)
 
 // Aim assist's input and output for one command (layout from CL_MouseMove's use; Ghosts' AimInput/AimOutput have the
 // same roles). Padding is left as the original leaves it: unwritten.
@@ -138,8 +138,8 @@ extern int cls_aimFrametime;             // 149BB4714
 extern int unk_1494B2DC8;               // meaning unknown; CL_MouseMove skips its movement lock when it is 2
 extern const dvar_t *aim_mouseDirection; // 14E418348: a vec2 dvar CL_MouseMove writes the mouse direction to
 
-char *CL_GetLocalClientGlobals(int localClientNum);
-bool sub_142756F90(const playerState_s *ps);
+clientActive_t *CL_GetLocalClientGlobals(int localClientNum);
+bool BG_MeleeChargeShouldLockView(const playerState_s *ps);
 bool sub_1408A5010(int localClientNum);
 void AimAssist_UpdateMouseInput(const AimInput *input, AimOutput *output);
 void sub_140104EA0(unsigned long long direction, const AimInput *input, AimOutput *output);

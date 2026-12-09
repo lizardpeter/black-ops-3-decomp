@@ -170,6 +170,21 @@ What that settled (records/names.tsv has the evidence for each):
 PS4 layout puts `forwardmove`..`yawmove` at 0x38, `meleeChargeEnt`/`meleeChargeDist` at 0x3E/0x40 and the button
 bits at 4, every offset the PC code uses. The reconstruction now uses fields instead of byte offsets there.
 
+### playerState_s and clientActive_t
+
+`CL_MouseMove` reads the client state and the predicted player state through raw offsets. The PS4 DWARF gives
+both structures with member offsets (Ship: `universal/playerstate.h`, `client_mp/client_mp.h`), and every field
+the PC code reads sits where the PS4 layout puts it, after two constant shifts:
+
+- `playerState_s`: identical up to `linkFlags` (0x6E0); from `animMovement` on the PC is 0x30 bytes later
+  (`animMovement.flags` 0x984, `meleeChargeDist`/`meleeChargeEnt` 0x994/0x99C).
+- `clientActive_t`: `snap` 0x20 later (0x90, so `snap.ps` at 0xB0); `cgameMaxPitchSpeed`, `cgameMaxYawSpeed`,
+  `cgameExtraButton_bits` and `viewangles` 0x778 earlier (0xB7D0, 0xB7D4, 0xB8B8, 0xB8C8).
+
+The headers lay out only those parts, each at its PC offset (checked with `static_assert`), and the code reads
+`cl->snap.ps.pm_flags`, `cl->viewangles[1]`, `ps->fWeaponPosFrac` and so on. The same comparison named the two
+calls around them: `BG_GetWeaponADSTurnRateScalar` (1427D0FC0) and `BG_MeleeChargeShouldLockView` (142756F90).
+
 Still unnamed among Com_Frame's callees: the PC-only fs_game/mod check helpers, the time-scale step (142216EB0,
 inline on the PS4), 142218A60 (loads common fast files), and the client-side calls the PS4 build arranges
 differently (1413ED0D0, 1422417C0, 1422170E0, 1423BB860/1423BB7E0).

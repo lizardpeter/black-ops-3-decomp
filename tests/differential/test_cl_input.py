@@ -6,7 +6,7 @@ last result are set per case; m_filter and m_mouseFilter come from faked Dvar_Ge
 last result). Outputs, every global written and the dvar calls are compared.
 
 sub_1413ACDF0: the last movement (s_lastMouseX/Y), cls_frametime, m_mouseSensitivity and m_mouseAcceleration
-(faked, told apart by the dvar pointer), the weapon's ADS sensitivity (sub_1427D0FC0 faked, its argument observed),
+(faked, told apart by the dvar pointer), the weapon's ADS sensitivity (BG_GetWeaponADSTurnRateScalar faked, its argument observed),
 the ADS fraction and the cgame's tan(half vertical FOV). The cgame is real memory reached through the encrypted
 pointer (tests/differential/obfuscation.py encrypts with the game's own code), so the inline decode in the original
 and the reconstruction's decode copy must agree; cases also cover no cgame (pointer 0: the tangent is read from the
@@ -125,7 +125,7 @@ def scale_inputs():
             return None
 
         out.append({"args": [lc, bytes(4), bytes(4)], "setup": setup,
-                    "fakes": {GET_FLOAT: ret_float(values), "sub_1427D0FC0": ads}})
+                    "fakes": {GET_FLOAT: ret_float(values), "BG_GetWeaponADSTurnRateScalar": ads}})
     return out
 
 
@@ -161,7 +161,7 @@ def register_inputs():
 
 CASES = [
     {"symbol": GET_MOVEMENT, "ret": "void", "inputs": movement_inputs()},
-    {"symbol": SCALE, "ret": "void", "inputs": scale_inputs(), "observe": {"sub_1427D0FC0": "q"}},
+    {"symbol": SCALE, "ret": "void", "inputs": scale_inputs(), "observe": {"BG_GetWeaponADSTurnRateScalar": "q"}},
     {"symbol": REGISTER, "ret": "void", "inputs": register_inputs()},
 ]
 
@@ -171,7 +171,7 @@ CASES = [
 # Everything CL_MouseMove reads comes from fakes or per-case state, and everything it writes is compared:
 # - the clientActive entry is a third buffer argument (ignored by the function as a parameter): the faked
 #   CL_GetLocalClientGlobals returns its address, so the harness reads it back and compares it like the command;
-# - the scaled movement (sub_1413ACDF0, faked for both copies), the animation lock (sub_142756F90), aim assist's
+# - the scaled movement (sub_1413ACDF0, faked for both copies), the animation lock (BG_MeleeChargeShouldLockView), aim assist's
 #   gate (sub_1408A5010), and the dvars m_yaw, m_pitch, m_side, m_forward, cl_freelook (faked by pointer);
 # - aim assist (AimAssist_UpdateMouseInput) and the mouse-direction path (sub_140104EA0, Dvar_SetVec2,
 #   Dvar_GetSessionModeSpecificDvarInternal) are faked: they record every AimInput field (not the unwritten padding) and write an output;
@@ -308,7 +308,7 @@ def mouse_move_inputs():
             "CL_GetLocalClientGlobals": lambda mu, a=cl_address: a,
             SCALE: _floats_out(mx, my),
             "CG_GetPredictedPlayerState": lambda mu: PS,
-            "sub_142756F90": lambda mu, v=lock: int(v),
+            "BG_MeleeChargeShouldLockView": lambda mu, v=lock: int(v),
             "sub_1408A5010": lambda mu, v=aim_gate: int(v),
             GET_FLOAT: ret_float(values),
             GET_BOOL: ret_bool(values),
@@ -322,5 +322,5 @@ def mouse_move_inputs():
 
 
 CASES.append({"symbol": MOUSE_MOVE, "ret": "void", "inputs": mouse_move_inputs(),
-              "observe": {GET_FLOAT: "q", GET_BOOL: "q", "sub_1408A5010": "i", "sub_142756F90": "q",
+              "observe": {GET_FLOAT: "q", GET_BOOL: "q", "sub_1408A5010": "i", "BG_MeleeChargeShouldLockView": "q",
                           "api-ms-win-crt-math-l1-1-0.dll!floorf": "f"}})

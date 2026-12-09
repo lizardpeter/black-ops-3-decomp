@@ -15,6 +15,9 @@
 extern const dvar_t *r_fullscreen;
 
 #include "qcommon/com_clients.h"
+#include "universal/playerstate.h"
+
+const playerState_s *CG_GetPredictedPlayerState(int localClientNum);
 extern int unk_1494B2DC8;             // compared with 2 before the device-switch notification; meaning unknown
 extern unsigned int com_sessionModeState;  // low 4 bits (signed): the session mode
 struct SessionModeInfo
@@ -30,7 +33,6 @@ int CL_MouseEvent(int localClientNum, int x, int y, int dx, int dy);
 void sub_1422081C0(int localClientNum, bool gamepadSwitch);
 int sub_141F01050(int localClientNum);
 void sub_141720810(int localClientNum, int mode);
-char *CG_GetPredictedPlayerState(int localClientNum);
 
 static inline int Com_SessionMode_GetMode()
 {
@@ -105,8 +107,8 @@ void IN_MouseMove()
 						if (Com_SessionMode_GetMode() == 2 && sub_141F01050(controllerIndex)
 						    && com_sessionModeInfo[Com_SessionMode_GetMode()].unknown00 == 1)
 						{
-							char *ps = CG_GetPredictedPlayerState(controller);
-							mode = ps && (*(unsigned long long *)(ps + 0x10) & 0x20000000000000ull) ? 1 : 2;
+							const playerState_s *ps = CG_GetPredictedPlayerState(controller);
+							mode = ps && (ps->pm_flags & 0x20000000000000ull) ? 1 : 2;
 						}
 						sub_141720810(controllerIndex, mode);
 					}

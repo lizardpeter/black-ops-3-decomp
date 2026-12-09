@@ -201,11 +201,11 @@ const void *R_LateLatchBeginScene(const char *refdef, const void *viewParms, con
 	int localClientNum = *(const int *)(refdef + REFDEF_LOCAL_CLIENT);
 
 	// does the view follow the client's angles? decided whenever they move
-	char *cl = CL_GetLocalClientGlobals(0);
+	clientActive_t *cl = CL_GetLocalClientGlobals(0);
 	float viewYaw, viewPitch;
 	ForwardAngles((const float *)(refdef + REFDEF_VIEW_AXIS), &viewYaw, &viewPitch);
-	float clientPitch = *(const float *)(cl + 0xB8C8);
-	float clientYaw = *(const float *)(cl + 0xB8CC);
+	float clientPitch = cl->viewangles[0];
+	float clientYaw = cl->viewangles[1];
 	float clientTurn[2] = {AngleDelta(clientYaw, s_lastClientYaw), AngleDelta(clientPitch, s_lastClientPitch)};
 	float viewTurn[2] = {AngleDelta(viewYaw, s_lastViewYaw), viewPitch - s_lastViewPitch};
 	float moved = fabsf(clientTurn[0]) + fabsf(clientTurn[1]);

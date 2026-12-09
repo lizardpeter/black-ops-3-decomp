@@ -72,7 +72,7 @@ def test_scale_ignores_fov_ads_speed(env):
             w.write(faithful.syms.va("s_lastMouseY"), struct.pack("<f", last[1]))
 
         fakes = {faithful.GET_FLOAT: lambda mu, s=sens: (mu.reg_write(faithful.UC_X86_REG_XMM0, f32(s)), None)[1],
-                 "sub_1427D0FC0": lambda mu: (_ for _ in ()).throw(AssertionError("weapon asked"))}
+                 "BG_GetWeaponADSTurnRateScalar": lambda mu: (_ for _ in ()).throw(AssertionError("weapon asked"))}
         value, buffers, writes, observed = env.call(faithful.SCALE, inp["args"], "void", setup, fakes)
         scale = as_float(struct.pack("<f", as_float(struct.pack("<f", sens)) * as_float(struct.pack("<f", 0.0066 / 0.022))))
         assert as_float(buffers[0]) == as_float(struct.pack("<f", scale * last[0])), (sens, last, buffers)
@@ -158,7 +158,7 @@ def test_mouse_move_accumulates_in_double(env):
             fakes[faithful.SCALE] = faithful._floats_out(mx, 0.0)
             fakes[faithful.GET_FLOAT] = faithful.ret_float({**{v: 0.022 for v in faithful.MOUSE_DVARS.values()}})
             fakes[faithful.GET_BOOL] = faithful.ret_bool({v: True for v in faithful.MOUSE_DVARS.values()})
-            fakes["sub_142756F90"] = lambda mu: 0
+            fakes["BG_MeleeChargeShouldLockView"] = lambda mu: 0
             fakes["sub_1408A5010"] = lambda mu: 0
             _, buffers, _, _ = env.call(faithful.MOUSE_MOVE, [0, base["args"][1], bytes(cl)], "void", setup, fakes)
             yaw = struct.unpack_from("<f", buffers[1], 0xB8CC)[0]
