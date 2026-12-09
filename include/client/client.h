@@ -9,11 +9,16 @@ struct playerState_s;
 enum { MAX_MOUSE_HISTORY = 8 };
 
 // Mouse movement in device counts, double-buffered: the input side (CL_MouseEvent, 1413AC9E0) stores this frame's
-// counts at cl_mouseIndex; CL_GetMouseMovement reads them, flips the index and clears the other slot. Globals here
-// (members of clientActive_t in Ghosts).
-extern int cl_mouseDx[2];
-extern int cl_mouseDy[2];
-extern int cl_mouseIndex;
+// counts at mouseIndex; CL_GetMouseMovement reads them, flips the index and clears the other slot. clientMouse_t
+// and mouseIn are Treyarch's names (PS4 symbol builds, client/cl_input.cpp); the PC layout is the same.
+struct clientMouse_t
+{
+	int mouseDx[2];
+	int mouseDy[2];
+	int mouseIndex;
+};
+static_assert(sizeof(clientMouse_t) == 0x14, "clientMouse_t");
+extern clientMouse_t mouseIn;
 extern int cls_frametime;  // milliseconds this client frame
 
 extern const dvar_t *m_pitch;
@@ -85,11 +90,50 @@ struct AimOutput
 	unsigned short meleeChargeDist;
 };
 
-struct usercmd_s;
-struct kbutton_t;
-enum { KB_STRIDE = 0x498 };
-extern unsigned char kb_strafeActive[];  // kbutton_t active flags per local client (stride KB_STRIDE)
-extern unsigned char kb_mlookActive[];
+// usercmd_s and kbutton_t as Treyarch defines them (PS4 symbol builds); every PC offset used here agrees.
+struct usercmd_s
+{
+	int serverTime;
+	unsigned int button_bits[3];  // game_button_bits_t (bitarray<72>)
+	int angles[3];
+	unsigned long long weapon;    // union Weapon
+	unsigned long long offHandWeapon;
+	unsigned long long lastWeaponAltModeSwitch;
+	signed char forwardmove;
+	signed char rightmove;
+	signed char upmove;
+	signed char pitchmove;
+	signed char yawmove;
+	unsigned short meleeChargeEnt;
+	unsigned short meleeChargeDist;
+	union
+	{
+		float rollmove;
+		short damageKick[2];
+	};
+	char selectedLocation[2];
+	unsigned char selectedYaw;
+	unsigned short lastInput;
+	unsigned short streamerState;
+};
+static_assert(sizeof(usercmd_s) == 0x50, "usercmd_s (PS4 size)");
+
+struct kbutton_t
+{
+	int down[2];
+	unsigned int downtime;
+	unsigned int msec;
+	bool active;
+	bool wasPressed;
+	bool mustRelease;
+	float val;
+};
+static_assert(sizeof(kbutton_t) == 0x18, "kbutton_t");
+
+// playersKb (14F2C6B20): kbutton_t[MAX_LOCAL_CLIENTS][49] on the PC ([4][47] on the PS4). Button 8 is the strafe
+// button and 13 mouse look, at the same indices on both (PS4 CL_MouseMove reads playersKb[lc][8] and [13]).
+enum { KB_BUTTON_COUNT = 49, KB_STRAFE = 8, KB_MLOOK = 13 };
+extern kbutton_t playersKb[][KB_BUTTON_COUNT];
 extern int cls_aimFrametime;             // 149BB4714
 extern int unk_1494B2DC8;               // meaning unknown; CL_MouseMove skips its movement lock when it is 2
 extern const dvar_t *aim_mouseDirection; // 14E418348: a vec2 dvar CL_MouseMove writes the mouse direction to

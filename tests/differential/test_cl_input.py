@@ -1,6 +1,6 @@
 """Hand-written cases for client/cl_input.cpp (mouse movement and its scale).
 
-CL_GetMouseMovement: the double-buffered counts (cl_mouseDx/Dy, cl_mouseIndex), the eight-frame history and the
+CL_GetMouseMovement: the double-buffered counts (mouseIn), the eight-frame history and the
 last result are set per case; m_filter and m_mouseFilter come from faked Dvar_GetBool/Dvar_GetFloat (filter values
 0, between, at the 10 maximum, negative); local clients 0 and 1; consume true and false (false only repeats the
 last result). Outputs, every global written and the dvar calls are compared.
@@ -75,9 +75,9 @@ def movement_inputs():
 
         def setup(w, dx=dx, dy=dy, index=index, history=history, last=last):
             dvar_pointers(w)
-            w.write(syms.va("cl_mouseDx"), struct.pack("<2i", *dx))
-            w.write(syms.va("cl_mouseDy"), struct.pack("<2i", *dy))
-            w.u32(syms.va("cl_mouseIndex"), index)
+            w.write(syms.va("mouseIn"), struct.pack("<2i", *dx))  # mouseDx
+            w.write(syms.va("mouseIn") + 8, struct.pack("<2i", *dy))  # mouseDy
+            w.u32(syms.va("mouseIn") + 16, index)  # mouseIndex
             w.write(syms.va("s_mouseHistoryX"), struct.pack("<16f", *history[0], *history[1]))
             w.write(syms.va("s_mouseHistoryY"), struct.pack("<16f", *history[2], *history[3]))
             w.write(syms.va("s_lastMouseX"), struct.pack("<f", last[0]))
@@ -286,8 +286,8 @@ def mouse_move_inputs():
             w.u32(syms.va("cls_frametime"), frametime)
             w.u32(syms.va("cls_aimFrametime"), frametime * 3 + 1)
             w.u32(syms.va("unk_1494B2DC8"), demo)
-            w.write(syms.va("kb_strafeActive") + lc * 0x498, bytes([strafe]))
-            w.write(syms.va("kb_mlookActive") + lc * 0x498, bytes([mlook]))
+            w.write(syms.va("playersKb") + lc * 0x498 + 8 * 0x18 + 0x10, bytes([strafe]))  # playersKb[lc][8].active
+            w.write(syms.va("playersKb") + lc * 0x498 + 13 * 0x18 + 0x10, bytes([mlook]))  # playersKb[lc][13].active
             w.u32(syms.va("clientGameStates") + lc * 0x24 + 0x18, active)  # lastInput
             w.u64(syms.va("aim_mouseDirection"), direction)
             w.u32(syms.va("com_sessionModeState"), session)

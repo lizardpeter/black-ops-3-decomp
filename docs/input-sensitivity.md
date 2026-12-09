@@ -6,7 +6,7 @@ Raw-input collection (the thread that reads the mouse) is in docs/input.md.
 ## Original
 
 1. **Counts.** The raw-input thread adds device counts; IN_MouseMove (1423BD4C0) hands them to `CL_MouseEvent`
-   (1413AC9E0), which stores them in `cl_mouseDx/Dy[cl_mouseIndex]`.
+   (1413AC9E0), which stores them in `mouseIn.mouseDx/Dy[mouseIn.mouseIndex]` (`clientMouse_t mouseIn`, the PS4 name).
 2. **`CL_GetMouseMovement`** (1413ACBD0) takes them each command: `m_filter` halves them (B0017), `m_mouseFilter` > 0
    averages the last eight frames with weights (m_mouseFilter / 20)^i; the result is kept in `s_lastMouseX/Y`.
 3. **`sub_1413ACDF0`** scales the last movement:

@@ -148,7 +148,7 @@ def test_mouse_move_accumulates_in_double(env):
 
             def setup(w, previous=previous):
                 base["setup"](w)
-                w.write(faithful.syms.va("kb_strafeActive"), b"\0")
+                w.write(faithful.syms.va("playersKb") + 8 * 0x18 + 0x10, b"\0")  # playersKb[0][KB_STRAFE].active
                 w.u32(faithful.syms.va("cls_frametime"), 4)
                 w.write(address + 8, struct.pack("<d", previous))            # [0][1]: local client 0's yaw
                 written = env.data("s_viewAnglesWritten")                   # what was last written as float

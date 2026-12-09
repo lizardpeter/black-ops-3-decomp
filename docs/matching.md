@@ -161,6 +161,15 @@ What that settled (records/names.tsv has the evidence for each):
 - `StatMon_Warning` (142247130; the PC one takes only the type), `ProcessInviteJoin` (141EEB3C0) and
   `Dvar_GetSessionModeSpecificDvarInternal` (142396BB0).
 
+### Input types from the PS4 builds
+
+`CL_GetMouseMovement` and `CL_MouseMove` read the same data on both builds, which fixed three guessed layouts:
+`clientMouse_t mouseIn` (1440A88A8: `mouseDx[2]`, `mouseDy[2]`, `mouseIndex`; was three globals),
+`kbutton_t playersKb[][49]` (14F2C6B20; the strafe and mouse-look flags were two loose byte arrays, and are
+`playersKb[lc][8].active` and `[13].active` exactly as the PS4 `CL_MouseMove` indexes them), and `usercmd_s`, whose
+PS4 layout puts `forwardmove`..`yawmove` at 0x38, `meleeChargeEnt`/`meleeChargeDist` at 0x3E/0x40 and the button
+bits at 4, every offset the PC code uses. The reconstruction now uses fields instead of byte offsets there.
+
 Still unnamed among Com_Frame's callees: the PC-only fs_game/mod check helpers, the time-scale step (142216EB0,
 inline on the PS4), 142218A60 (loads common fast files), and the client-side calls the PS4 build arranges
 differently (1413ED0D0, 1422417C0, 1422170E0, 1423BB860/1423BB7E0).

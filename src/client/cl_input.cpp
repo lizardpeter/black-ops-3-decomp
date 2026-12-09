@@ -35,8 +35,8 @@ void CL_GetMouseMovement(int localClientNum, float *mx, float *my, bool consume)
 		return;
 	}
 	bool halve = Dvar_GetBool(m_filter);
-	float y = (float)cl_mouseDy[cl_mouseIndex];
-	float x = (float)cl_mouseDx[cl_mouseIndex];
+	float y = (float)mouseIn.mouseDy[mouseIn.mouseIndex];
+	float x = (float)mouseIn.mouseDx[mouseIn.mouseIndex];
 	if (halve)
 	{
 		y = y * 0.5f;
@@ -68,11 +68,11 @@ void CL_GetMouseMovement(int localClientNum, float *mx, float *my, bool consume)
 		*mx = sumX / total;
 		*my = sumY / total;
 	}
-	cl_mouseIndex ^= 1;
+	mouseIn.mouseIndex ^= 1;
 	s_lastMouseX = *mx;
 	s_lastMouseY = *my;
-	cl_mouseDx[cl_mouseIndex] = 0;
-	cl_mouseDy[cl_mouseIndex] = 0;
+	mouseIn.mouseDx[mouseIn.mouseIndex] = 0;
+	mouseIn.mouseDy[mouseIn.mouseIndex] = 0;
 }
 
 // 1413ACDF0  client/cl_input.cpp
@@ -110,7 +110,6 @@ static inline signed char ClampChar(int i)
 }
 
 #define CL_FIELD(type, cl, offset) (*(type *)((cl) + (offset)))
-#define CMD_FIELD(type, cmd, offset) (*(type *)((char *)(cmd) + (offset)))
 
 // The cgame's limit for one turn, scaled to this frame: max(-cap, min(delta, cap)), cap = limit * frame seconds.
 // With `limited` (cl +0xB8 == 1 and not cl +0x790 bit 0) a limit outside (0, 360] means 360 degrees a second.
@@ -151,21 +150,21 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 		if ((CL_FIELD(unsigned int, cl, 0xD0) & 0x200) && unk_1494B2DC8 != 2)
 		{
 			lockMove = true;
-			CMD_FIELD(unsigned short, cmd, 0x38) = 0;
+			cmd->forwardmove = 0;
+			cmd->rightmove = 0;
 		}
 		if (mx != 0.0f || my != 0.0f)
 		{
 			int yawAmount = 0;
 			int pitchAmount = 0;
 			bool limited = CL_FIELD(int, cl, 0xB8) == 1 && !(CL_FIELD(unsigned char, cl, 0x790) & 1);
-			long long kb = (long long)localClientNum * KB_STRIDE;
-			if (kb_strafeActive[kb])
+			if (playersKb[localClientNum][KB_STRAFE].active)
 			{
 				if (!lockMove)
 				{
 					float side = Dvar_GetFloat(m_side);
 					int moved = (int)floorf(side * mx + 0.5f);
-					CMD_FIELD(signed char, cmd, 0x39) = ClampChar(CMD_FIELD(signed char, cmd, 0x39) + moved);
+					cmd->rightmove = ClampChar(cmd->rightmove + moved);
 				}
 			}
 			else
@@ -176,7 +175,7 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 				float amount = 127.0f - mx >= 0.0f ? mx : 127.0f;
 				yawAmount = -(int)amount;
 			}
-			if ((kb_mlookActive[kb] || Dvar_GetBool(cl_freelook)) && !kb_strafeActive[kb])
+			if ((playersKb[localClientNum][KB_MLOOK].active || Dvar_GetBool(cl_freelook)) && !playersKb[localClientNum][KB_STRAFE].active)
 			{
 				float pitchSpeed = Dvar_GetFloat(m_pitch);
 				float delta = CL_CapTurn(pitchSpeed * my, CL_FIELD(float, cl, 0xB7D0), limited, frameSeconds);
@@ -188,10 +187,10 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 			{
 				float forward = Dvar_GetFloat(m_forward);
 				int moved = (int)floorf(forward * my + 0.5f);
-				CMD_FIELD(signed char, cmd, 0x38) = ClampChar(CMD_FIELD(signed char, cmd, 0x38) - moved);
+				cmd->forwardmove = ClampChar(cmd->forwardmove - moved);
 			}
-			CMD_FIELD(signed char, cmd, 0x3B) = ClampChar(CMD_FIELD(signed char, cmd, 0x3B) + pitchAmount);
-			CMD_FIELD(signed char, cmd, 0x3C) = ClampChar(CMD_FIELD(signed char, cmd, 0x3C) + yawAmount);
+			cmd->pitchmove = ClampChar(cmd->pitchmove + pitchAmount);
+			cmd->yawmove = ClampChar(cmd->yawmove + yawAmount);
 		}
 	}
 	if (clientGameStates[localClientNum].lastInput == LAST_INPUT_GAMEPAD || !sub_1408A5010(localClientNum))
@@ -208,9 +207,9 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 	input.forwardAxis = 0.0f;
 	input.rightAxis = 0.0f;
 	input.mouseInput = 1;
-	input.buttons[0] = CL_FIELD(unsigned int, cl, 0xB8B8) | CMD_FIELD(unsigned int, cmd, 4);
-	input.buttons[1] = CL_FIELD(unsigned int, cl, 0xB8BC) | CMD_FIELD(unsigned int, cmd, 8);
-	input.buttons[2] = CL_FIELD(unsigned int, cl, 0xB8C0) | CMD_FIELD(unsigned int, cmd, 0xC);
+	input.buttons[0] = CL_FIELD(unsigned int, cl, 0xB8B8) | cmd->button_bits[0];
+	input.buttons[1] = CL_FIELD(unsigned int, cl, 0xB8BC) | cmd->button_bits[1];
+	input.buttons[2] = CL_FIELD(unsigned int, cl, 0xB8C0) | cmd->button_bits[2];
 	input.localClientNum = localClientNum;
 	const char *ps = (const char *)CG_GetPredictedPlayerState(localClientNum);
 	input.ps = (const playerState_s *)ps;
@@ -226,8 +225,8 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 	{
 		input.pitchAxis = my;
 		input.yawAxis = mx;
-		if (CMD_FIELD(int, cmd, 4) < 0)
-			CMD_FIELD(unsigned int, cmd, 8) |= 0x30000000;
+		if ((int)cmd->button_bits[0] < 0)
+			cmd->button_bits[1] |= 0x30000000;
 		output.meleeChargeDist = input.meleeChargeDist;
 		output.meleeChargeEnt = input.meleeChargeEnt;
 		output.pitch = input.pitch;
@@ -270,6 +269,6 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 	}
 	CL_FIELD(float, cl, 0xB8C8) = output.pitch;
 	CL_FIELD(float, cl, 0xB8CC) = output.yaw;
-	CMD_FIELD(unsigned short, cmd, 0x3E) = output.meleeChargeEnt;  // usercmd_s::meleeChargeEnt
-	CMD_FIELD(unsigned short, cmd, 0x40) = output.meleeChargeDist;  // usercmd_s::meleeChargeDist
+	cmd->meleeChargeEnt = output.meleeChargeEnt;
+	cmd->meleeChargeDist = output.meleeChargeDist;
 }
