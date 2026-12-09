@@ -185,9 +185,13 @@ The headers lay out only those parts, each at its PC offset (checked with `stati
 `cl->snap.ps.pm_flags`, `cl->viewangles[1]`, `ps->fWeaponPosFrac` and so on. The same comparison named the two
 calls around them: `BG_GetWeaponADSTurnRateScalar` (1427D0FC0) and `BG_MeleeChargeShouldLockView` (142756F90).
 
-Still unnamed among Com_Frame's callees: the PC-only fs_game/mod check helpers, the time-scale step (142216EB0,
-inline on the PS4), 142218A60 (loads common fast files), and the client-side calls the PS4 build arranges
-differently (1413ED0D0, 1422417C0, 1422170E0, 1423BB860/1423BB7E0).
+Also from the side-by-side reading: `NetStats_Frame` (1422417C0, the same body as the PS4 one) and the PS4
+`SCR_UpdateRumble`, which the PC `Com_Frame` has inline: per client, `GPad_UpdateRumbles` (1423BB860) when active
+and unpaused, else `GPad_StopRumbles` (1423BB7E0).
+
+Still unnamed among Com_Frame's callees: the PC-only fs_game/mod check helpers and 142218A60 (loads common fast
+files for a mod; no PS4 function calls the same set), the time-scale step (142216EB0) and the initial-menu block
+(1422170E0), both inline on the PS4, and the bindings writer (1413ED0D0, PC only).
 
 The other placeholder functions in src/ are PC-only (D3D11 device and swap chain, raw input, window and monitor
 handling, the crash reporter): the PS4 builds have no counterpart, so they keep their address names. The

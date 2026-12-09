@@ -300,7 +300,7 @@ void Com_Frame()
 	CL_RunOncePerClientFrame(controller, serverMsec, frameSeconds);
 	sub_1413ED0D0();
 	Com_EventLoop(true);
-	sub_1422417C0();
+	NetStats_Frame();
 	for (int i = 0; i < 2; ++i)
 		Cbuf_Execute(i, clientGameStates[i].localClientNum == i ? clientGameStates[i].controllerIndex : -1);
 	LARGE_INTEGER clientEnd;
@@ -313,15 +313,16 @@ void Com_Frame()
 		BG_Cache_CheckForChecksumMismatchForClient(i, serverMsec);
 	sub_1422170E0();
 	SCR_UpdateScreen();
+	// SCR_UpdateRumble, inline (the PS4 build has it as a function with the same loop)
 	long long paused = Dvar_GetInt(cl_paused);
 	for (int i = 0; i < 2; ++i)
 	{
 		if (clientGameStates[i].localClientNum == i && clientGameStates[i].controllerIndex != -1)
 		{
 			if (clientUIActives[i].connectionState == CA_ACTIVE && !paused)
-				sub_1423BB860(clientGameStates[i].controllerIndex);
+				GPad_UpdateRumbles(clientGameStates[i].controllerIndex);
 			else
-				sub_1423BB7E0(clientGameStates[i].controllerIndex);
+				GPad_StopRumbles(clientGameStates[i].controllerIndex);
 		}
 	}
 	if (Dvar_GetBool(com_statmon))

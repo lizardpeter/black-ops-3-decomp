@@ -2461,6 +2461,7 @@
 {"path": "vehicle/nitrous_vehicle_controller.cpp", "subsystem": "vehicle"}
 {"path": "vehicle/nitrous_vehicle_effects.cpp", "subsystem": "vehicle"}
 {"path": "win32/win_ac.cpp", "subsystem": "win32"}
+{"path": "win32/win_gamepad.cpp", "subsystem": "win32"}
 {"path": "win32/win_input.cpp", "subsystem": "win32"}
 {"path": "xanim/character_load_obj.cpp", "subsystem": "xanim"}
 {"path": "xanim/dobj.cpp", "subsystem": "xanim"}

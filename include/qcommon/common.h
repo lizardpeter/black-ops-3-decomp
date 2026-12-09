@@ -122,12 +122,12 @@ void SV_FrameInternal(int msec);
 int SV_Frame(int msec);
 void CL_RunOncePerClientFrame(int localClientNum, int msec, float sec_base);
 void sub_1413ED0D0();
-void sub_1422417C0();
+void NetStats_Frame();
 void BG_Cache_CheckForChecksumMismatchForClient(int localClientNum, int msec);
-void sub_1422170E0();
+void sub_1422170E0();  // PS4 Com_Frame has this inline: picks the splitscreen primary client and sets the initial menu
 void SCR_UpdateScreen();
-void sub_1423BB860(int controllerIndex);
-void sub_1423BB7E0(int controllerIndex);
+void GPad_UpdateRumbles(int controllerIndex);
+void GPad_StopRumbles(int controllerIndex);
 void StatMon_Warning(int type);  // the PS4 one also takes the duration (3000); the PC one has it built in
 const dvar_t *Dvar_GetSessionModeSpecificDvarInternal(const dvar_t *dvar, int sessionMode);
 const char *sub_142396F80(const dvar_t *dvar);

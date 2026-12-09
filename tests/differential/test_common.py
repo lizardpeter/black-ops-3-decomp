@@ -27,8 +27,8 @@ SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
 RECORDED = ["R_BeginRemoteScreenUpdate", "R_EndRemoteScreenUpdate", "TaskManager2_ProcessTasks", "sub_142218A60", "sub_1421F0750", "sub_142218640",
             "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "sub_142216EB0",
             "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "SV_Frame",
-            "?sub_1413ED0D0@@YAXXZ", "sub_1422417C0", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
-            "SCR_UpdateScreen", "sub_1423BB860", "sub_1423BB7E0", "StatMon_Warning", "ScopedCriticalSection_Construct",
+            "?sub_1413ED0D0@@YAXXZ", "NetStats_Frame", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
+            "SCR_UpdateScreen", "GPad_UpdateRumbles", "GPad_StopRumbles", "StatMon_Warning", "ScopedCriticalSection_Construct",
             "ScopedCriticalSection_Destruct", "Com_EventLoop"]
 
 
@@ -67,8 +67,8 @@ ARGS = {
     "SV_FrameInternal": lambda n: int_args(n, 0),
     "SV_Frame": lambda n: int_args(n, 0),
     "BG_Cache_CheckForChecksumMismatchForClient": lambda n: int_args(n, 0, 1),
-    "sub_1423BB860": lambda n: int_args(n, 0),
-    "sub_1423BB7E0": lambda n: int_args(n, 0),
+    "GPad_UpdateRumbles": lambda n: int_args(n, 0),
+    "GPad_StopRumbles": lambda n: int_args(n, 0),
     "StatMon_Warning": lambda n: int_args(n, 0),
 }
 
