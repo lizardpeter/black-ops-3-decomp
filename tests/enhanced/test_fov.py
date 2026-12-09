@@ -3,10 +3,10 @@
 P0015: the enhanced Dvar_Init registers cg_fov_default with the range 60-120 (original 65-120), default 80, and
 makes every other registration exactly as the original (same calls, order, arguments and stored globals).
 
-P0016: sub_1405B6690 runs with the real CG_CalcFOVfromLens and the real decoders. A cg_t, a cgs_t and a lens table
+P0016: CG_CalcFov runs with the real CG_CalcFOVfromLens and the real decoders. A cg_t, a cgs_t and a lens table
 are laid out in memory mapped for the test; where the decoders leave the cg and cgs pointers (the standalone copy's
 returns, the original's inline copy at 1405B7E4C, CG_CalcFOVfromLens's two at 1405B1226 and 1405B2B21) the test
-puts those addresses, so both copies of sub_1405B6690 see the same state. The lens is set as 1405B2E80 sets it for
+puts those addresses, so both copies of CG_CalcFov see the same state. The lens is set as 1405B2E80 sets it for
 the player's FOV h: focal length 7 / (tan(h/2) * 9/16). Checked:
 - hip fire, depth of field off: the horizontal FOV at 16:9 is h (within 0.01 degrees) for h 60-120, and the vertical
   FOV is the same at 21:9 (Hor+);
@@ -21,7 +21,7 @@ import test_r_dvars as regs
 from unicorn import UcError
 from unicorn.x86_const import UC_X86_REG_RAX, UC_X86_REG_RBP, UC_X86_REG_RCX, UC_X86_REG_XMM0, UC_X86_REG_XMM1
 
-SYM = "?sub_1405B6690@@YAXHM@Z"
+SYM = "?CG_CalcFov@@YAXHM@Z"
 RET_SITE = 0x1405639E0
 CG, CGS, LENS = 0x10000000, 0x10400000, 0x10500000
 DECODER_RETS = [0x1414070A5, 0x141407234, 0x14140738D, 0x141407517, 0x1414076AE, 0x14140780B, 0x1414079A1,

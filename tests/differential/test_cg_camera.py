@@ -1,6 +1,6 @@
-"""Hand-written cases for cgame/cg_view.cpp (the view's field of view).
+"""Hand-written cases for cgame/cg_camera.cpp (the view's field of view).
 
-sub_1405B6690 decodes the cg array pointer (149B25A20) and calls CG_CalcFOVfromLens. The original decodes inline; the
+CG_CalcFov decodes the cg array pointer (149B25A20) and calls CG_CalcFOVfromLens. The original decodes inline; the
 reconstruction calls the standalone decoder 141406ED0 through the exe (tools/recon/include/t7_exe_call.h). Both run
 for real on the same encoded value, with the harness's PEB, and return into the exe (ret_site: the call in 140562000),
 so the test also shows the two decodings agree: where each one's result appears (the original at 1405B7E4C, the copy
@@ -21,7 +21,7 @@ from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RAX, UC_X
 
 import syms
 
-SYM = "?sub_1405B6690@@YAXHM@Z"
+SYM = "?CG_CalcFov@@YAXHM@Z"
 RET_SITE = 0x1405639E0             # after 140562000's call to 1405B6690
 CG = 0x15A3F7DF0 - 0x131D68        # cg+0x131D68..0x131D77 inside .data
 ENCODED = 0x149B25A20

@@ -19,7 +19,7 @@
 static const float LENS_SENSOR_HALF_HEIGHT = 7.0f;   // mm: tan(vertical/2) = 7 / f at infinity focus
 static const float LENS_NEAR_FOCUS = 500.0f;         // mm: the focus CG_CalcFOVfromLens uses without depth of field
 
-void sub_1405B6690(int localClientNum, float fov)
+void CG_CalcFov(int localClientNum, float fov)
 {
 	char *cgArray = T7ExeCall(sub_141406ED0);
 	char *cg = cgArray && localClientNum < cg_localClientCount ? cgArray + (long long)localClientNum * CG_SIZE : 0;
@@ -38,6 +38,6 @@ void sub_1405B6690(int localClientNum, float fov)
 	}
 	*(float *)(cg + CG_TAN_HALF_FOV_X) = tanHalfFovX;
 	*(float *)(cg + CG_TAN_HALF_FOV_Y) = tanHalfFovY;
-	*(float *)(cg + CG_TAN_HALF_FOV_Y_2) = tanHalfFovY;
-	*(float *)(cg + CG_FOV) = fov;
+	*(float *)(cg + CG_MAINCAM_TAN_HALF_FOV_Y) = tanHalfFovY;
+	*(float *)(cg + CG_FOV_X) = fov;
 }

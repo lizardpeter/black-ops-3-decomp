@@ -22,7 +22,8 @@ numbers; only the range and the accuracy of the picture differ (below).
    for focus distance `d`, then `tan(horizontal/2) = tan(vertical/2) · aspect` (cgs+0x10, the window's shape: **Hor+**,
    wider screens see more at the same vertical FOV). It returns the FOV in degrees as `2·atan(tan(vertical/2)/0.75)`,
    the horizontal FOV at 4:3, eased over time by 14056A350.
-3. **Storage.** `sub_1405B6690` (IW's CG_CalcFov) stores tanHalfFovX, tanHalfFovY (twice) and that FOV at
+3. **Storage.** `CG_CalcFov` (1405B6690; PS4 name and file, cgame/cg_camera.cpp) stores refdef.tanHalfFovX, tanHalfFovY,
+   maincamTanHalfFovY and fov_x (that FOV) at
    cg+0x131D68..0x131D74. Scripted cameras call it with a fixed FOV instead (15, 50: horizontal at 4:3).
 
 `cg_fov` (default 65, range 1–160) is a different thing: an FOV in the 4:3 unit used by the cg_drawMinimap lens path and
@@ -63,7 +64,7 @@ Weapon zooms go through the same lens and are narrowed the same way, but those a
 - **P0015** (`enhanced/universal/dvar.cpp`): `cg_fov_default` accepts **60–120**, MW2019's range (B0021). Default
   stays 80. The settings menu's slider is Lua inside the fastfiles and keeps its own range; 60–64 is reachable through
   config.ini (`FOV`) or the console.
-- **P0016** (`enhanced/cgame/cg_view.cpp`): hip fire shows exactly the set FOV. After `CG_CalcFOVfromLens`, for the
+- **P0016** (`enhanced/cgame/cg_camera.cpp`): hip fire shows exactly the set FOV. After `CG_CalcFOVfromLens`, for the
   lens view with depth of field off, `tanHalfFovY` gets `(1 − fWeaponPosFrac) · 7/500` back (focus at infinity when
   not aiming), `tanHalfFovX` keeps the aspect, and the stored FOV moves by the same angle. Fully aimed down sights is
   the original's zoom, so weapon zooms are unchanged; the transition stays continuous. Depth of field on, the
@@ -71,7 +72,7 @@ Weapon zooms go through the same lens and are narrowed the same way, but those a
 
 Tests: `tests/enhanced/test_fov.py` runs the real `CG_CalcFOVfromLens` against both builds (hip FOV exact to 0.01° for
 60–120, Hor+ at 21:9, ADS identical to the original, the other lenses identical). The faithful
-`Dvar_Init` and `sub_1405B6690` pass their differential tests (`tests/differential/test_dvar.py`, `test_cg_view.py`).
+`Dvar_Init` and `CG_CalcFov` pass their differential tests (`tests/differential/test_dvar.py`, `test_cg_camera.py`).
 
 Sensitivity no longer depends on FOV in the enhanced build (the mouse work); in the original, hip-fire sensitivity
 is scaled by tanHalfFovY / 0.4778, so the narrowing of B0020 also lowers it by about 4% at the default 80.
