@@ -14,7 +14,7 @@
 
 extern const dvar_t *r_fullscreen;
 
-#include "client/cl_input_device.h"
+#include "qcommon/com_clients.h"
 extern int unk_1494B2DC8;             // compared with 2 before the device-switch notification; meaning unknown
 extern unsigned int com_sessionModeState;  // low 4 bits (signed): the session mode
 struct SessionModeInfo
@@ -79,16 +79,16 @@ void IN_MouseMove()
 	int dy = __atomic_exchange_n(&win_rawMouseDy, 0, __ATOMIC_SEQ_CST);
 	if (dx || dy)
 	{
-		int controller = cl_inputDeviceController;
-		InputDeviceState *device = &cl_inputDevice[controller];
-		if (device->lastDevice != 1)
+		int controller = primaryLocalClient;
+		ClientGameState *device = &clientGameStates[controller];
+		if (device->lastInput != LAST_INPUT_MOUSEMOVE)
 		{
 			int now = Sys_Milliseconds();
-			if (device->lastDeviceTime + 200 <= now)
+			if (device->lastInputTime + 200 <= now)
 			{
-				device->lastDeviceTime = now;
-				int previous = device->lastDevice;
-				device->lastDevice = 1;
+				device->lastInputTime = now;
+				int previous = device->lastInput;
+				device->lastInput = LAST_INPUT_MOUSEMOVE;
 				if (previous)
 				{
 					sub_1422081C0(controller, false);
@@ -98,15 +98,15 @@ void IN_MouseMove()
 					sub_1422081C0(controller, true);
 					if (unk_1494B2DC8 != 2)
 					{
-						int localClientNum = device->controllerIndex == controller ? device->localClientNum : -1;
+						int controllerIndex = device->localClientNum == controller ? device->controllerIndex : -1;
 						int mode = 0;
-						if (Com_SessionMode_GetMode() == 2 && sub_141F01050(localClientNum)
+						if (Com_SessionMode_GetMode() == 2 && sub_141F01050(controllerIndex)
 						    && com_sessionModeInfo[Com_SessionMode_GetMode()].unknown00 == 1)
 						{
 							char *ps = CG_GetPredictedPlayerState(controller);
 							mode = ps && (*(unsigned long long *)(ps + 0x10) & 0x20000000000000ull) ? 1 : 2;
 						}
-						sub_141720810(localClientNum, mode);
+						sub_141720810(controllerIndex, mode);
 					}
 				}
 			}

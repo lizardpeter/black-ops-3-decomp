@@ -7,7 +7,7 @@
 
 #include <windows.h>
 
-#include "client/cl_input_device.h"
+#include "qcommon/com_clients.h"
 #include "qcommon/common.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
@@ -69,14 +69,14 @@ static void Com_AddFrameTime(FrameTimeHistory *history, float msec)
 // 1422174C0  qcommon/common.cpp
 void Com_Frame()
 {
-	const int controller = cl_inputDeviceController;
+	const int controller = primaryLocalClient;
 	FrameTimeHistory *frameTimes = &com_frameTimes;
 	LARGE_INTEGER frameStart;
 	QueryPerformanceCounter(&frameStart);
 	dword_143B13A60 = 0;
 
 	int minMsec = 1;
-	int maxFps = Com_FrameMaxFps(cl_inputDeviceController);
+	int maxFps = Com_FrameMaxFps(primaryLocalClient);
 	if (maxFps > 0)
 	{
 		minMsec = 1000u / (unsigned int)maxFps;
@@ -162,14 +162,14 @@ void Com_Frame()
 		{
 			connecting = true;
 			if (Dvar_GetBool(allowTaskManagerRSU))
-				sub_141DCD4D0();
+				R_BeginRemoteScreenUpdate();
 			break;
 		}
 	}
 	for (int i = 0; i < 2; ++i)
-		sub_14238FA70(i);
+		TaskManager2_ProcessTasks(i);
 	if (connecting && Dvar_GetBool(allowTaskManagerRSU))
-		sub_141DCD590();
+		R_EndRemoteScreenUpdate();
 	sub_142218A60();
 
 	if (byte_158835226)
@@ -206,7 +206,7 @@ void Com_Frame()
 		else
 		{
 			if (*(const int *)((const char *)dvar + 0x1C) == 0xF)
-				dvar = sub_142396BB0(dvar, (int)(com_sessionModeState << 28) >> 28);
+				dvar = Dvar_GetSessionModeSpecificDvarInternal(dvar, (int)(com_sessionModeState << 28) >> 28);
 			if (*(const int *)((const char *)dvar + 0x1C) == 7)
 				game = sub_142396F80(dvar);
 			else
@@ -239,8 +239,8 @@ void Com_Frame()
 			UGC_LoadModByPublisherId(0, game, true);
 	}
 
-	sub_142205310(controller, cl_inputDevice[controller].controllerIndex == controller
-	                              ? cl_inputDevice[controller].localClientNum : -1);
+	Cbuf_Execute(controller, clientGameStates[controller].localClientNum == controller
+	                              ? clientGameStates[controller].controllerIndex : -1);
 	if (Dvar_GetInt(sv_paused))
 		sv_pausedTime += frameMsec;
 
@@ -257,40 +257,40 @@ void Com_Frame()
 	int connectivity = 0;
 	if (Live_GetConnectivityInformation(connectivityIndex, &connectivity, 0) && byte_1548F76B8)
 	{
-		sub_141EEB3C0(unk_1548F7688);
+		ProcessInviteJoin(unk_1548F7688);
 		byte_1548F76B8 = 0;
 	}
 
 	if (unk_1494B2DC8 == 2 && frameMsec > 200)
 		frameMsec = 200;
 	int serverMsec = sub_142216EB0(frameMsec);
-	sub_1426D4810(frameMsec, serverMsec);
+	Demo_Frame(frameMsec, serverMsec);
 	if (unk_1494B2DC8 == 2 || serverMsec != frameMsec || Dvar_GetBool(com_forceSVLockStep))
 	{
-		sv_frameLockStep = 0;
-		sub_142327390(serverMsec);
+		sv_allowSelfTick = 0;
+		SV_Frame(serverMsec);
 	}
 	else
 	{
-		sv_frameLockStep = 1;
-		sv_frameStartTime = Sys_Milliseconds();
+		sv_allowSelfTick = 1;
+		sv_lastMainTickMS = Sys_Milliseconds();
 		if (sv_killServer)
 		{
-			sv_frameLockStep = 0;
-			const char *reason = sv_killServerReason;
+			sv_allowSelfTick = 0;
+			const char *reason = sv_killReason;
 			if (!reason || !*reason)
 				reason = "EXE_SERVERKILLED";
 			byte_1548FD0EF = 1;
-			sub_14220FCF0(reason);
+			Com_Shutdown(reason);
 			sv_killServer = 0;
-			sv_killServerReason = nullptr;
+			sv_killReason = nullptr;
 		}
 		else if (Dvar_GetBool(sv_running))
 		{
 			if (sub_142325D00())
-				sub_1423269F0();
+				SV_WaitServer();
 			else
-				SV_Frame(-1);
+				SV_FrameInternal(-1);
 		}
 	}
 
@@ -302,7 +302,7 @@ void Com_Frame()
 	Com_EventLoop(true);
 	sub_1422417C0();
 	for (int i = 0; i < 2; ++i)
-		sub_142205310(i, cl_inputDevice[i].controllerIndex == i ? cl_inputDevice[i].localClientNum : -1);
+		Cbuf_Execute(i, clientGameStates[i].localClientNum == i ? clientGameStates[i].controllerIndex : -1);
 	LARGE_INTEGER clientEnd;
 	QueryPerformanceCounter(&clientEnd);
 	Com_AddFrameTime(&com_clientFrameTimes, Com_TicksToMsec(clientEnd.QuadPart - clientStart.QuadPart));
@@ -312,23 +312,23 @@ void Com_Frame()
 	for (int i = 0; i < 2; ++i)
 		BG_Cache_CheckForChecksumMismatchForClient(i, serverMsec);
 	sub_1422170E0();
-	Scr_UpdateScreen();
+	SCR_UpdateScreen();
 	long long paused = Dvar_GetInt(cl_paused);
 	for (int i = 0; i < 2; ++i)
 	{
-		if (cl_inputDevice[i].controllerIndex == i && cl_inputDevice[i].localClientNum != -1)
+		if (clientGameStates[i].localClientNum == i && clientGameStates[i].controllerIndex != -1)
 		{
 			if (clientUIActives[i].connectionState == CA_ACTIVE && !paused)
-				sub_1423BB860(cl_inputDevice[i].localClientNum);
+				sub_1423BB860(clientGameStates[i].controllerIndex);
 			else
-				sub_1423BB7E0(cl_inputDevice[i].localClientNum);
+				sub_1423BB7E0(clientGameStates[i].controllerIndex);
 		}
 	}
 	if (Dvar_GetBool(com_statmon))
 	{
 		if (dword_1491000E4)
 		{
-			sub_142247130(11);
+			StatMon_Warning(11);
 			dword_1491000E4 = 0;
 		}
 		com_statmonTime = Sys_Milliseconds();

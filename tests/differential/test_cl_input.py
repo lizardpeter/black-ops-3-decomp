@@ -174,7 +174,7 @@ CASES = [
 # - the scaled movement (sub_1413ACDF0, faked for both copies), the animation lock (sub_142756F90), aim assist's
 #   gate (sub_1408A5010), and the dvars m_yaw, m_pitch, m_side, m_forward, cl_freelook (faked by pointer);
 # - aim assist (AimAssist_UpdateMouseInput) and the mouse-direction path (sub_140104EA0, Dvar_SetVec2,
-#   sub_142396BB0) are faked: they record every AimInput field (not the unwritten padding) and write an output;
+#   Dvar_GetSessionModeSpecificDvarInternal) are faked: they record every AimInput field (not the unwritten padding) and write an output;
 # - the cgame's speed limits (cl +0xB7D0/0xB7D4) inside and outside (0, 360], the `limited` state, NaN and huge
 #   movement, +strafe, +mlook, the movement lock, demo playback, the player-state flag that picks the path.
 MOUSE_MOVE = "?CL_MouseMove@@YAXHPEAUusercmd_s@@@Z"
@@ -233,7 +233,7 @@ def _set_vec2(mu):
 
 def _session_variant(mu):
     from unicorn.x86_const import UC_X86_REG_RDX
-    _record(mu, "sub_142396BB0", mu.reg_read(UC_X86_REG_RCX), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF)
+    _record(mu, "Dvar_GetSessionModeSpecificDvarInternal", mu.reg_read(UC_X86_REG_RCX), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF)
     return AIM_DVAR + 0x100
 
 
@@ -288,7 +288,7 @@ def mouse_move_inputs():
             w.u32(syms.va("unk_1494B2DC8"), demo)
             w.write(syms.va("kb_strafeActive") + lc * 0x498, bytes([strafe]))
             w.write(syms.va("kb_mlookActive") + lc * 0x498, bytes([mlook]))
-            w.u32(syms.va("cl_localClientActive") + lc * 36, active)
+            w.u32(syms.va("clientGameStates") + lc * 0x24 + 0x18, active)  # lastInput
             w.u64(syms.va("aim_mouseDirection"), direction)
             w.u32(syms.va("com_sessionModeState"), session)
             ps = bytearray(0x1000)
@@ -315,7 +315,7 @@ def mouse_move_inputs():
             "AimAssist_UpdateMouseInput": _aim_assist(r.uniform(-90, 90), r.uniform(-180, 180)),
             "sub_140104EA0": _direction_aim,
             "Dvar_SetVec2": _set_vec2,
-            "sub_142396BB0": _session_variant,
+            "Dvar_GetSessionModeSpecificDvarInternal": _session_variant,
         }
         out.append({"args": [lc, bytes(cmd), bytes(cl)], "setup": setup, "fakes": fakes})
     return out

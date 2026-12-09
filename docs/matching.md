@@ -133,8 +133,37 @@ matcher (records/names.tsv has the evidence):
 | 141410080 | sub_141410080 | CL_Project_RegisterDvars | CL_RegisterDvars' first call on both builds |
 | 141D91AF0 | sub_141D91AF0 | R_RegisterDvars3 | its dvars the PS4 build has (41 of 48) are all R_RegisterDvars3's, same order |
 | 141D976E0 | sub_141D976E0 | R_RegisterDvars7 | the same for R_RegisterDvars7 (15 of 23) |
-| 142327140 | sub_142327140 | SV_Frame (returns int, as on the PS4) | Com_Frame calls it just before CL_RunOncePerClientFrame, as the PS4 one does |
+| 142327140 | sub_142327140 | SV_FrameInternal | first named SV_Frame from Com_Frame's call order; corrected below |
 | 141402E70 | sub_141402E70 | CL_RunOncePerClientFrame | same position and prototype |
+
+### Com_Frame's callees, side by side with the PS4 Com_Frame
+
+PS4_Beta_Ship's `Com_Frame` decompiles with Treyarch's names, so the Store one was read against it call by call.
+What that settled (records/names.tsv has the evidence for each):
+
+- `R_BeginRemoteScreenUpdate` / `R_EndRemoteScreenUpdate` (141DCD4D0 / 141DCD590) around
+  `TaskManager2_ProcessTasks` (14238FA70), only while a client is connecting.
+- `Cbuf_Execute` (142205310): called with `(c, clientGameStates[c].localClientNum == c ?
+  clientGameStates[c].controllerIndex : -1)`, exactly the PS4 expression. That also showed the per-client array
+  was misread: it is `ClientGameState clientGameStates[]` at 148DEE250 (flags at +0, then localClientNum and
+  controllerIndex, the reverse of the old guess), with `lastInput` (LastInput_t) at +0x18. The old
+  `cl_inputDevice`, `cl_localClientActive` (the same lastInput field, seen from CL_MouseMove) and
+  `cl_inputDeviceController` (`primaryLocalClient`) are now one struct in `include/qcommon/com_clients.h`.
+- `Demo_Frame` (1426D4810) with the unscaled and scaled msec.
+- **SV_Frame was misnamed.** The Store `Com_Frame` has `SV_Frame` inline in its self-tick branch (kill-server
+  check, `sv_running`, pause check, then `SV_FrameInternal(-1)`), and calls the out-of-line `SV_Frame`
+  (142327390) in the lock-step branch. The matcher's caller propagation had paired the PS4 `SV_Frame` with
+  142327140, which is `SV_FrameInternal`. Around it: `SV_WaitServer` (1423269F0), `Com_Shutdown` (14220FCF0),
+  and the server fields `sv_allowSelfTick`, `sv_lastMainTickMS`, `sv_killServer`, `sv_killReason`
+  (`server_t` fields on the PS4). The pause check (142325D00) is inline on the PS4 and stays unnamed.
+- `SCR_UpdateScreen` is 14148CF00 (6,623 bytes; PS4 6,468), not 141485BF0: the strings the matcher used sit in
+  141485BF0, which `SCR_UpdateScreen` calls last.
+- `StatMon_Warning` (142247130; the PC one takes only the type), `ProcessInviteJoin` (141EEB3C0) and
+  `Dvar_GetSessionModeSpecificDvarInternal` (142396BB0).
+
+Still unnamed among Com_Frame's callees: the PC-only fs_game/mod check helpers, the time-scale step (142216EB0,
+inline on the PS4), 142218A60 (loads common fast files), and the client-side calls the PS4 build arranges
+differently (1413ED0D0, 1422417C0, 1422170E0, 1423BB860/1423BB7E0).
 
 The other placeholder functions in src/ are PC-only (D3D11 device and swap chain, raw input, window and monitor
 handling, the crash reporter): the PS4 builds have no counterpart, so they keep their address names. The

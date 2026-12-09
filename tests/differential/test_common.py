@@ -24,11 +24,11 @@ SYM = "?Com_Frame@@YAXXZ"
 DVARS = ["com_maxfps", "com_smoothFrames", "com_forceSVLockStep", "com_statmon", "sv_running", "sv_paused",
          "cl_paused", "allowTaskManagerRSU", "ui_level_sv", "dvar_DC3DB9C4"]
 SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
-RECORDED = ["sub_141DCD4D0", "sub_141DCD590", "sub_14238FA70", "sub_142218A60", "sub_1421F0750", "sub_142218640",
-            "sub_142218730", "UGC_LoadModByPublisherId", "sub_142205310", "sub_141EEB3C0", "sub_142216EB0",
-            "sub_1426D4810", "sub_14220FCF0", "sub_142325D00", "sub_1423269F0", "SV_Frame", "sub_142327390",
+RECORDED = ["R_BeginRemoteScreenUpdate", "R_EndRemoteScreenUpdate", "TaskManager2_ProcessTasks", "sub_142218A60", "sub_1421F0750", "sub_142218640",
+            "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "sub_142216EB0",
+            "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "SV_Frame",
             "?sub_1413ED0D0@@YAXXZ", "sub_1422417C0", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
-            "Scr_UpdateScreen", "sub_1423BB860", "sub_1423BB7E0", "sub_142247130", "ScopedCriticalSection_Construct",
+            "SCR_UpdateScreen", "sub_1423BB860", "sub_1423BB7E0", "StatMon_Warning", "ScopedCriticalSection_Construct",
             "ScopedCriticalSection_Destruct", "Com_EventLoop"]
 
 
@@ -58,18 +58,18 @@ ARGS = {
     "Com_EventLoop": byte_arg,
     "ScopedCriticalSection_Construct": lambda n: int_args(n, 1, 2),
     "ScopedCriticalSection_Destruct": lambda n: int_args(n),
-    "sub_14238FA70": lambda n: int_args(n, 0),
+    "TaskManager2_ProcessTasks": lambda n: int_args(n, 0),
     "UGC_LoadModByPublisherId": lambda n: (lambda mu: record(mu, n, s32(regs(mu)[0]), _MACHINES[id(mu)].read_cstr(regs(mu)[1]) if regs(mu)[1] else None, regs(mu)[2] & 0xFF)),
-    "sub_142205310": lambda n: int_args(n, 0, 1),
-    "sub_141EEB3C0": lambda n: (lambda mu: record(mu, n, regs(mu)[0])),
-    "sub_1426D4810": lambda n: int_args(n, 0, 1),
-    "sub_14220FCF0": lambda n: (lambda mu: record(mu, n, _MACHINES[id(mu)].read_cstr(regs(mu)[0]))),
+    "Cbuf_Execute": lambda n: int_args(n, 0, 1),
+    "ProcessInviteJoin": lambda n: (lambda mu: record(mu, n, regs(mu)[0])),
+    "Demo_Frame": lambda n: int_args(n, 0, 1),
+    "Com_Shutdown": lambda n: (lambda mu: record(mu, n, _MACHINES[id(mu)].read_cstr(regs(mu)[0]))),
+    "SV_FrameInternal": lambda n: int_args(n, 0),
     "SV_Frame": lambda n: int_args(n, 0),
-    "sub_142327390": lambda n: int_args(n, 0),
     "BG_Cache_CheckForChecksumMismatchForClient": lambda n: int_args(n, 0, 1),
     "sub_1423BB860": lambda n: int_args(n, 0),
     "sub_1423BB7E0": lambda n: int_args(n, 0),
-    "sub_142247130": lambda n: int_args(n, 0),
+    "StatMon_Warning": lambda n: int_args(n, 0),
 }
 
 
@@ -151,7 +151,7 @@ def fakes(state):
         return state.returns["Live"]
 
     def variant(mu):
-        record(mu, "sub_142396BB0", regs(mu)[0], s32(regs(mu)[1]))
+        record(mu, "Dvar_GetSessionModeSpecificDvarInternal", regs(mu)[0], s32(regs(mu)[1]))
         return state.variant
 
     def string_value(mu):
@@ -164,7 +164,7 @@ def fakes(state):
         "Dvar_GetInt": dvar_get("Dvar_GetInt"), "Dvar_GetBool": dvar_get("Dvar_GetBool"),
         "Com_GetClientFpsLimit": recorder("Com_GetClientFpsLimit", 1, lambda a: state.limit),
         "CL_RunOncePerClientFrame": client_frame, "XTaskQueueDispatch": dispatch,
-        "Live_GetConnectivityInformation": live, "sub_142396BB0": variant, "sub_142396F80": string_value,
+        "Live_GetConnectivityInformation": live, "Dvar_GetSessionModeSpecificDvarInternal": variant, "sub_142396F80": string_value,
         state.deferred_fn: lambda mu: record(mu, "deferred", regs(mu)[0]),
     }
     for name in RECORDED:
@@ -218,10 +218,10 @@ def setup(state, r):
         state.reset(base)
         for name, p in SENTINEL.items():
             w.u64(syms.va(name), p)
-        w.u32(syms.va("cl_inputDeviceController"), controller)
+        w.u32(syms.va("primaryLocalClient"), controller)
         for i, (ctrl, lc) in enumerate(devices):
-            w.u32(syms.va("cl_inputDevice") + 0x24 * i, ctrl if ctrl != 5 else i)
-            w.u32(syms.va("cl_inputDevice") + 0x24 * i + 4, lc)
+            w.u32(syms.va("clientGameStates") + 0x24 * i + 4, ctrl if ctrl != 5 else i)  # localClientNum
+            w.u32(syms.va("clientGameStates") + 0x24 * i + 8, lc)  # controllerIndex
         for i, st in enumerate(states):
             w.u32(syms.va("clientUIActives") + 0x1078 * i + 8, st)  # connectionState
         w.u32(syms.va("sys_timeInitialized"), v1)
@@ -266,7 +266,7 @@ def setup(state, r):
         w.write(syms.va("byte_1548F76B8"), bytes([v13]))
         w.u32(syms.va("unk_1494B2DC8"), v14)
         w.write(syms.va("sv_killServer"), bytes([kill]))
-        w.u64(syms.va("sv_killServerReason"), 0 if reason is None else w.alloc(reason + b"\0"))
+        w.u64(syms.va("sv_killReason"), 0 if reason is None else w.alloc(reason + b"\0"))
         w.u32(syms.va("dword_1491000E4"), v15)
         w.u64(syms.va("qword_154896EA8"), 1)
         w.u64(syms.va("qword_154896EB0"), 2)

@@ -91,45 +91,45 @@ extern unsigned char byte_1548F76B8;
 extern unsigned char unk_1548F7688[];
 extern unsigned char byte_1548FD0EF;
 extern char byte_158A58664[];                 // the fs_game whose mod is loaded
-extern unsigned char sv_frameLockStep;        // 148F8D69A
-extern int sv_frameStartTime;                 // 148F8D690
+extern unsigned char sv_allowSelfTick;        // 148F8D69A
+extern int sv_lastMainTickMS;                 // 148F8D690
 extern unsigned char sv_killServer;           // 148FA109C
-extern const char *sv_killServerReason;       // 148FA10A0
+extern const char *sv_killReason;       // 148FA10A0
 extern int dword_1491000E4;
 extern int com_statmonTime;                   // 15A3C93D0
 extern int unk_1494B2DC8;
 
 int Com_GetClientFpsLimit(int controller);    // 14100E130: sv_clientFpsLimit from the client's server info
 void Com_EventLoop(bool poll);
-void sub_141DCD4D0();
-void sub_141DCD590();
-void sub_14238FA70(int localClientNum);
+void R_BeginRemoteScreenUpdate();
+void R_EndRemoteScreenUpdate();
+void TaskManager2_ProcessTasks(int controllerIndex);
 void sub_142218A60();
 bool sub_1421F0750(int localClientNum);
 bool sub_142218640();
 bool sub_142218730();
 void UGC_LoadModByPublisherId(int localClientNum, const char *publisherId, bool a3);
-void sub_142205310(int controller, int localClientNum);
+void Cbuf_Execute(int localClientNum, int controllerIndex);
 bool XTaskQueueDispatch(void *queue, int port, unsigned int timeoutInMs);
 bool Live_GetConnectivityInformation(int index, int *info, int a3);
-void sub_141EEB3C0(void *a1);
+void ProcessInviteJoin(void *a1);
 int sub_142216EB0(int msec);
-void sub_1426D4810(int msec, int serverMsec);
-void sub_14220FCF0(const char *reason);
-int sub_142325D00();
-void sub_1423269F0();
+void Demo_Frame(int msec, int scaledMsec);
+void Com_Shutdown(const char *reason);
+int sub_142325D00();  // the server pause check: PS4 SV_Frame has it inline (sets sv_paused; nonzero when paused)
+void SV_WaitServer();
+void SV_FrameInternal(int msec);
 int SV_Frame(int msec);
-void sub_142327390(int msec);
 void CL_RunOncePerClientFrame(int localClientNum, int msec, float sec_base);
 void sub_1413ED0D0();
 void sub_1422417C0();
 void BG_Cache_CheckForChecksumMismatchForClient(int localClientNum, int msec);
 void sub_1422170E0();
-void Scr_UpdateScreen();
-void sub_1423BB860(int localClientNum);
-void sub_1423BB7E0(int localClientNum);
-void sub_142247130(int a1);
-const dvar_t *sub_142396BB0(const dvar_t *dvar, int sessionMode);
+void SCR_UpdateScreen();
+void sub_1423BB860(int controllerIndex);
+void sub_1423BB7E0(int controllerIndex);
+void StatMon_Warning(int type);  // the PS4 one also takes the duration (3000); the PC one has it built in
+const dvar_t *Dvar_GetSessionModeSpecificDvarInternal(const dvar_t *dvar, int sessionMode);
 const char *sub_142396F80(const dvar_t *dvar);
 extern unsigned int com_sessionModeState;
 

@@ -125,8 +125,8 @@ def mouse_setup(r, ps_choice):
         w.u32(syms.va("win_rawMouseDx"), dx & 0xFFFFFFFF)
         w.u32(syms.va("win_rawMouseDy"), dy & 0xFFFFFFFF)
         w.u64(syms.va("r_fullscreen"), FULLSCREEN_DVAR)
-        w.u32(syms.va("cl_inputDeviceController"), controller)
-        w.write(syms.va("cl_inputDevice") + 0x24 * controller, struct.pack("<7i", *device))
+        w.u32(syms.va("primaryLocalClient"), controller)
+        w.write(syms.va("clientGameStates") + 0x24 * controller + 4, struct.pack("<7i", *device))
         w.u32(syms.va("com_sessionModeState"), mode_bits)
         mode = (mode_bits << 28 & 0xFFFFFFFF)
         mode = (mode - (1 << 32) if mode >> 31 else mode) >> 28

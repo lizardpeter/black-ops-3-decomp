@@ -13,7 +13,7 @@ in the game. Addresses are the Store build's; the names are the IW names for fun
 
 All of this runs on the main thread up to the hand-off; the render thread does the rest.
 
-1. **Screen draw.** `Scr_UpdateScreen` (14148CF00) → `141485BF0` (the screen draw: per-client views, then UI) →
+1. **Screen draw.** `SCR_UpdateScreen` (14148CF00) → `141485BF0` (the screen draw: per-client views, then UI) →
    `CL_CGameRendering` (141477550) for each local client in game.
 2. **Mouse and usercmd.** `CG_DrawActiveFrame` (1411C01A0) calls `1413BFDE0` partway through: that runs `IN_Frame`
    (which takes the raw-input counts) and `1413BBF50`, the command step, where `CL_MouseMove` (1413AE730) adds the

@@ -12,6 +12,7 @@
 
 #include "universal/dvar.h"
 #include "client/client.h"
+#include "qcommon/com_clients.h"
 
 #define T7_SOURCE "client/cl_input.cpp"
 #include <t7_static.h>
@@ -193,7 +194,7 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 			CMD_FIELD(signed char, cmd, 0x3C) = ClampChar(CMD_FIELD(signed char, cmd, 0x3C) + yawAmount);
 		}
 	}
-	if (!cl_localClientActive[localClientNum * 9] || !sub_1408A5010(localClientNum))
+	if (clientGameStates[localClientNum].lastInput == LAST_INPUT_GAMEPAD || !sub_1408A5010(localClientNum))
 		return;
 	AimInput input;
 	input.deltaTime = frameSeconds;
@@ -246,7 +247,7 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 				const dvar_t *variant = direction;
 				if (*(const int *)((const char *)direction + 0x1C) == 0xF)
 				{
-					variant = sub_142396BB0(direction, (int)(com_sessionModeState << 28) >> 28);
+					variant = Dvar_GetSessionModeSpecificDvarInternal(direction, (int)(com_sessionModeState << 28) >> 28);
 					direction = aim_mouseDirection;
 				}
 				baseX = *(const float *)((const char *)variant + 0x28);
