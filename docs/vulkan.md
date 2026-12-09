@@ -35,7 +35,7 @@ back down. It can keep running from the exe unchanged.
 | Functions that call Direct3D or DXGI | 189 |
 | Their code | 145,211 bytes |
 | Calls | 932: 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
-| Rebuilt and verified so far (`--progress`) | 18 functions (9.5%), 4,386 bytes (3.0%), 50 calls |
+| Rebuilt and verified so far (`--progress`) | 22 functions (11.6%), 5,246 bytes (3.6%), 56 calls |
 
 The exe has 42,221 functions, 1,497 of them in the renderer's address range. So what has to be rebuilt before
 Vulkan can take over is a small share of the renderer, and it is listed function by function. By what each one
@@ -113,19 +113,22 @@ yet), and it is the largest single piece after the device layer.
 
 **The boundary map** (`tools/renderer/d3d11_calls.py`, `analysis/BlackOps3_MSStore/renderer/`).
 
-**Fifteen device-layer functions rebuilt faithfully** in `src/gfx_d3d` (r_state.cpp, r_constantbuffers.cpp,
+**Nineteen device-layer functions rebuilt faithfully** in `src/gfx_d3d` (r_state.cpp, r_constantbuffers.cpp,
 r_state_utils.cpp, and `sub_141DAB1C0` in r_init.cpp): texture and buffer binding, constant buffers and their flush,
-the state objects, viewport, the sampler defaults and compute dispatch.
+the state objects, viewport, dropping the scissor, vertex streams, an image as the render target, the multi-GPU
+clear, the sampler defaults and compute dispatch. With the three rebuilt earlier (present, swap chain creation,
+resize) that is the 22 above.
 - Each passes its differential test against the Store exe (`tests/differential/test_r_device_layer.py`): the
   same Direct3D calls on the same objects with the same arguments in the same order, and the same bytes left in the
-  state.
-- Fifteen deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, swapped
-  stage order, a dropped flush, a half-size copy, ...); all fifteen were caught.
-- Five take their names from PS4 functions of the same shape, at confidence 0.5-0.6 (`records/names.tsv`); the
+  state and in the exe's globals.
+- 27 deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, swapped
+  stage order, a dropped flush, a half-size copy, an off-by-one table bound, swapped stride and offset arrays,
+  ...); all 27 were caught.
+- Seven take their names from PS4 functions of the same shape, at confidence 0.5-0.6 (`records/names.tsv`); the
   rest stay `sub_`.
-- Three things worth fixing went in the ledger: B0053 (unchecked `Map`), B0054 (whole constant buffers uploaded on
-  every flush), B0055 (six binds per constant buffer, nothing remembered). The Vulkan device's ring and per-stage
-  sets are the fix for the last two.
+- Four things worth fixing went in the ledger: B0053 (unchecked `Map`), B0054 (whole constant buffers uploaded on
+  every flush), B0055 (six binds per constant buffer, nothing remembered), B0056 (the scissor set twice in a row).
+  The Vulkan device's ring and per-stage sets are the fix for B0054 and B0055.
 
 **The Vulkan device** (`enhanced/gfx_vk`): loader and function table, instance and device, memory, frames with
 fences, the upload ring, retire lists, the swap chain, shaders with their set layouts, state objects, the pipeline
@@ -145,7 +148,7 @@ samplers, textures, buffers, draws, dispatch).
 
 **Not done or not checked:**
 - **No game function calls the Vulkan device yet,** and none can until the whole boundary has one: a frame is
-  either all Direct3D or all Vulkan. The fifteen rebuilt functions run the exe's own copies in the game, as every
+  either all Direct3D or all Vulkan. The rebuilt functions run the exe's own copies in the game, as every
   faithful function does.
 - The Vulkan device has only run on the software driver, never on a GPU and never on Windows (the Win32 surface
   code in `vk_platform_win32.cpp` is compiled but has not run).
@@ -159,7 +162,7 @@ samplers, textures, buffers, draws, dispatch).
 1. **Rebuild the rest of the boundary in `src/`,** verified function by function, starting with what every draw
    goes through: `R_SetShaderPipeline`, the input layout and vertex streams, render targets, scissor, the five draw
    functions, then the state-object creators (which also give the exact meaning of the game's state bits), then
-   resource creation, then the compute passes. 171 functions to go. Names from the PS4 builds as they are matched.
+   resource creation, then the compute passes. 167 functions to go. Names from the PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter, checked shader by shader with
    `spirv-val` and by running converted shaders against reference results on the software driver.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still

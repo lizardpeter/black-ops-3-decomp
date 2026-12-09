@@ -22,7 +22,14 @@
 // +0x1DD0  the compute shader in use: its thread-group size is three u32 at +0x18
 // +0x23F0  per shader type (7) and slot (64), the GfxTexture bound; +0x31F0 the GfxBuffer bound. A slot holds one or
 //          the other: setting either clears the other's entry
+// +0x1D40  which of a render target's surfaces is in use, for targets that have several (the target's +0xA8A)
+// +0x22C0, +0x22FC-+0x2308  the viewport in force: +0x22FC set, +0x2300 width, +0x2304 height, +0x2308 changed
 // +0x40B8  the device this state draws with (ID3D11DeviceContext: the immediate one, or a worker's deferred one)
+// +0x40D0  the vertex streams bound: three buffers, then three strides (+0x40E8) and three offsets (+0x40F4);
+//          +0x4100 stream 15's buffer, +0x4108 its stride, +0x410C its offset
+// +0x80B8  nonzero while a scissor rectangle is set; +0x80C0 the render target in use (u16 index); +0x80D0 the
+//          image drawn to when the target is an image
+// +0x80F0  the frontend data being drawn
 // +0x5600  per constant buffer (12), the CPU copy of its contents; +0x5660 a dirty byte each
 // +0x80FC  the stencil reference last set
 enum
@@ -33,7 +40,36 @@ enum
 	STATE_COMPUTE_SHADER = 0x1DD0,
 	STATE_TEXTURES = 0x23F0,
 	STATE_BUFFERS = 0x31F0,
+	STATE_TARGET_SURFACE = 0x1D40,
+	STATE_VIEWPORT_X = 0x22C0,
+	STATE_VIEWPORT_SET = 0x22FC,
+	STATE_VIEWPORT_WIDTH = 0x2300,
+	STATE_VIEWPORT_HEIGHT = 0x2304,
+	STATE_VIEWPORT_CHANGED = 0x2308,
 	STATE_DEVICE = 0x40B8,
+	STATE_STREAM_BUFFERS = 0x40D0,
+	STATE_STREAM_STRIDES = 0x40E8,
+	STATE_STREAM_OFFSETS = 0x40F4,
+	STATE_INSTANCE_STREAM_BUFFER = 0x4100,
+	STATE_INSTANCE_STREAM_STRIDE = 0x4108,
+	STATE_INSTANCE_STREAM_OFFSET = 0x410C,
+	STATE_SCISSOR_SET = 0x80B8,
+	STATE_RENDER_TARGET = 0x80C0,
+	STATE_TARGET_COUNT = 0x80C4,
+	STATE_TARGET_IMAGE = 0x80D0,
+	STATE_FRONTEND = 0x80F0,
+	FRONTEND_INSTANCE_STREAM = 0xF9520,   // the buffer bound as vertex stream 15 (4 bytes per element)
+	INSTANCE_STREAM = 15,
+	RENDER_TARGET_SIZE = 0xAE0,           // an entry of gfx_renderTargetState
+	RENDER_TARGET_HAS_SURFACES = 0xA8A,
+	TARGET_SURFACE_SIZE = 0x150,          // +0x00 width, +0x02 height (u16), +0x04 cleared once (multi-GPU), +0x08 view
+	TARGET_SURFACE_CLEARED = 4,
+	TARGET_SURFACE_VIEW = 8,
+	IMAGE_SIZE = 0x178,                   // an entry of unk_150013CC0
+	IMAGE_COUNT = 0x201,
+	IMAGE_WIDTH = 0xC4,
+	IMAGE_HEIGHT = 0xC6,
+	IMAGE_TARGET_VIEW = 0x168,
 	STATE_CONSTANT_DATA = 0x5600,
 	STATE_CONSTANT_DIRTY = 0x5660,
 	STATE_STENCIL_REF = 0x80FC,
@@ -92,3 +128,9 @@ void sub_141DF0B10(void *device);
 void sub_141DF0BB0(void *device);
 void sub_141DF0C50(void *device);
 void sub_141DF1F00(void *device);
+void sub_141DEE430(char *state);
+void sub_141DED680(char *state, int firstStream, int lastStream);
+bool RB_SetImageRenderTarget(char *state, const char *image);
+void RB_ClearRenderTargetForMultiGpu(char *state, unsigned short renderTarget);
+
+extern char unk_150013CC0[];  // 0x201 images of 0x178 bytes; an image's render-target view is at +0x168

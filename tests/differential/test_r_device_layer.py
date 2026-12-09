@@ -17,6 +17,13 @@ by identity.
 - sub_141D451F0: each of the three objects and the stencil reference equal to or different from the state's.
 - sub_141D4A790: rectangles including negative and large coordinates; depth ranges including NaN.
 - sub_141DEFC00, sub_141DAB1C0, the four sampler resets: the one call each makes, with its array's content.
+- sub_141DEE430: scissor set or not, targets with one surface or several (the state's selection), surface sizes.
+- sub_141DED680: first stream negative, 0-2, counts 1-3; stream 15 already bound or differing in buffer, stride or
+  offset. The stream arrays are compared by content, so the position in each array is checked.
+- RB_SetImageRenderTarget: pointers to table entries (first, last, inside an entry), just before and after the
+  table and far away; entries with and without a view. The table is the exe's own, so what is read is compared.
+- RB_ClearRenderTargetForMultiGpu: GPU counts 0-4, surfaces already cleared or not; the target table is put in the
+  exe's writable data so the cleared mark is compared as a global write.
 
 Mutation check: see the commit adding this file.
 """
@@ -233,6 +240,112 @@ def record_sampler(mu):
     return None
 
 
+# ---- targets, scissor, streams -----------------------------------------------------------------------------
+RS_SCISSOR, IA_VERTEX, OM_TARGETS, CLEAR_TARGET = 0x168, 0x90, 0x108, 0x190
+SIGS.update({(CTX, RS_SCISSOR): "ip", (CTX, IA_VERTEX): "iippp", (CTX, OM_TARGETS): "ipp", (CTX, CLEAR_TARGET): "pp"})
+TARGETS_OFFSET = 0x1000   # the target table, inside the exe's image table (writable data both builds share)
+
+
+def targets_base():
+    return syms.va("unk_150013CC0") + TARGETS_OFFSET
+
+
+def write_targets(w, r, several, cleared=None):
+    """Targets 0-7, each with surfaces 0-3 of random sizes; `several`: which targets have more than one surface."""
+    base = targets_base()
+    w.u64(syms.va("gfx_renderTargetState"), base)
+    for t in range(8):
+        w.write(base + t * 0xAE0 + 0xA8A, bytes([several[t]]))
+        for surface in range(4):
+            at = base + t * 0xAE0 + surface * 0x150
+            w.write(at, struct.pack("<HH", r.choice([64, 1280, 1920, 8192, 0xFFFF]), r.choice([64, 720, 1080, 1])))
+            w.write(at + 4, bytes([cleared[t][surface] if cleared else 0]))
+            w.u64(at + 8, OBJ(1 + t * 4 + surface))
+
+
+def scissor_inputs():
+    r = random.Random(0x141DEE430)
+    out = []
+    for i in range(80):
+        fields = {0x80B8: struct.pack("<I", r.choice([0, 1, 1, 0x100])),
+                  0x80C0: struct.pack("<H", r.randrange(8)), 0x1D40: struct.pack("<I", r.randrange(4))}
+        several = [r.choice([0, 1, 0x80]) for _ in range(8)]
+
+        def setup(w, several=several, seed=i):
+            model({(CTX, RS_SCISSOR): {1: 16}}, objects=32, kind="ID3D11View")(w)
+            write_targets(w, random.Random(seed), several)
+
+        out.append({"args": [state_bytes(fields)], "setup": setup})
+    return out
+
+
+def stream_inputs():
+    r = random.Random(0x141DED680)
+    out = []
+    instance_buffer = 0x1D570000
+    for _ in range(120):
+        first = r.choice([-1, -1, 0, 0, 1, 2, -0x80000000])
+        last = r.choice([first, first + 1, 2, 0]) if first >= 0 else r.choice([0, 2, -1])
+        fields = {0x80F0: SCRATCH, 0x4100: r.choice([instance_buffer, instance_buffer, 0, 0x1D570008]),
+                  0x4108: struct.pack("<II", r.choice([4, 4, 0, 8]), r.choice([0, 0, 4]))}
+        for i in range(3):
+            fields[0x40D0 + i * 8] = 0xBF000000 + i * 0x10
+            fields[0x40E8 + i * 4] = struct.pack("<I", 12 + i * 8)
+            fields[0x40F4 + i * 4] = struct.pack("<I", 0x100 * (i + 1))
+
+        def setup(w):
+            model({(CTX, IA_VERTEX): {2: 8, 3: 4, 4: 4}})(w)  # the first element: stream 15 passes one
+            w.u64(SCRATCH + 0xF9520, instance_buffer)
+
+        out.append({"args": [state_bytes(fields), first & 0xFFFFFFFF, last & 0xFFFFFFFF], "setup": setup})
+    return out
+
+
+def image_target_inputs():
+    r = random.Random(0x141DEF480)
+    out = []
+    for _ in range(140):
+        index = r.choice([0, 1, 7, 0x100, 0x200, 0x200, 0x201, 0x202, -1, -2, r.randrange(0x201)])
+        inside = r.choice([0, 0, 0, 1, 0x177, 0xC0])
+        has_view = r.choice([1, 1, 0])
+        fields = {0x22C0: struct.pack("<I", 0x11111111), 0x80C0: struct.pack("<H", 0x2222),
+                  0x80C4: 0x3333333333333333, 0x2300: struct.pack("<II", 0x4444, 0x5555)}
+
+        size = struct.pack("<HH", r.choice([1920, 64, 0xFFFF]), r.choice([1080, 64, 0x8000]))
+
+        def setup(w, index=index, has_view=has_view, size=size):
+            model({(CTX, OM_TARGETS): {1: 8}}, objects=1, kind="ID3D11View")(w)
+            table = syms.va("unk_150013CC0")
+            if 0 <= index <= 0x200:
+                w.u64(table + index * 0x178 + 0x168, OBJ(1) if has_view else 0)
+                w.write(table + index * 0x178 + 0xC4, size)
+                w.write(table + index * 0x178 + 0xC4 + 0x177, size[::-1])  # what a pointer inside the entry reads
+
+        # run.py selects the build before it loads the tests, so the table's address is known here
+        image = (syms.va("unk_150013CC0") + index * 0x178 + inside) & 0xFFFFFFFFFFFFFFFF
+        out.append({"args": [state_bytes(fields), image], "setup": setup})
+    return out
+
+
+def multi_gpu_inputs():
+    r = random.Random(0x141DEF570)
+    out = []
+    for i in range(120):
+        gpus = r.choice([0, 1, 1, 2, 2, 2, 4, -1 & 0xFFFFFFFF])
+        target = r.randrange(8)
+        several = [r.choice([0, 1]) for _ in range(8)]
+        cleared = [[r.choice([0, 0, 1]) for _ in range(4)] for _ in range(8)]
+        fields = {0x1D40: struct.pack("<I", r.randrange(4))}
+
+        def setup(w, gpus=gpus, several=several, cleared=cleared, seed=i):
+            model({(CTX, CLEAR_TARGET): {1: 16}}, objects=32, kind="ID3D11View")(w)
+            write_targets(w, random.Random(seed), several, cleared)
+            w.u32(syms.va("dx_gpuCount"), gpus)
+
+        out.append({"args": [state_bytes(fields), target | r.choice([0, 0x10000])], "setup": setup})
+    return out
+
+
 FLUSH = "?R_FlushConstantBuffers@@YAXPEAD@Z"
 CASES = [
     {"symbol": "?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z", "ret": "void",
@@ -250,6 +363,10 @@ CASES = [
     {"symbol": "?sub_141D4A790@@YAXPEAXPEBHMM@Z", "ret": "void", "inputs": viewport_inputs()},
     {"symbol": "?sub_141DEFC00@@YAXPEAXI@Z", "ret": "void", "inputs": unbind_inputs()},
     {"symbol": "?sub_141DAB1C0@@YAXPEAX@Z", "ret": "void", "inputs": all_buffers_inputs()},
+    {"symbol": "?sub_141DEE430@@YAXPEAD@Z", "ret": "void", "inputs": scissor_inputs()},
+    {"symbol": "?sub_141DED680@@YAXPEADHH@Z", "ret": "void", "inputs": stream_inputs()},
+    {"symbol": "?RB_SetImageRenderTarget@@YA_NPEADPEBD@Z", "ret": "char", "inputs": image_target_inputs()},
+    {"symbol": "?RB_ClearRenderTargetForMultiGpu@@YAXPEADG@Z", "ret": "void", "inputs": multi_gpu_inputs()},
     *({"symbol": f"?{name}@@YAXPEAX@Z", "ret": "void", "inputs": sampler_inputs(offset),
        "fakes": {"sub_141D4A500": record_sampler}}
       for name, offset in (("sub_141DF0B10", 0x50), ("sub_141DF0BB0", 0xD0), ("sub_141DF0C50", 0x208),

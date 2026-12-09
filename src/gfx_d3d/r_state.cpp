@@ -8,6 +8,8 @@
 // shaders get positions relative to the eye), mode 1 drops it (the gun's lists, drawn eye-relative).
 
 #include "gfx_d3d/com_call.h"
+#include "gfx_d3d/r_dx.h"
+#include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_state.h"
 
 #define T7_SOURCE "gfx_d3d/r_state.cpp"
@@ -306,4 +308,108 @@ void sub_141DEFC00(void *device, unsigned int slot)
 {
 	void *none = nullptr;
 	ComCall<void>(device, CTX_CSSetShaderResources, slot, 1u, &none);
+}
+
+// The surface of a render target the state draws to: the target's only one, or, for a target with several
+// (+0xA8A), the one the state has selected.
+static char *TargetSurface(char *targets, const char *state, unsigned long long renderTarget)
+{
+	char *target = targets + renderTarget * RENDER_TARGET_SIZE;
+	unsigned int surface = 0;
+	if (target[RENDER_TARGET_HAS_SURFACES])
+		surface = *(const unsigned int *)(state + STATE_TARGET_SURFACE);
+	return target + (unsigned long long)surface * TARGET_SURFACE_SIZE;
+}
+
+// 141DEE430  gfx_d3d/r_state.cpp
+// Drops the scissor rectangle, if one is set: the scissor is set to the whole of the target in use, then at once
+// to 8192 x 8192 (B0056). Probably the PS4 builds' R_ClearScissorStruct.
+void sub_141DEE430(char *state)
+{
+	if (!*(int *)(state + STATE_SCISSOR_SET))
+		return;
+	unsigned long long renderTarget = *(unsigned short *)(state + STATE_RENDER_TARGET);
+	char *targets = (char *)gfx_renderTargetState;
+	*(int *)(state + STATE_SCISSOR_SET) = 0;
+	void *device = STATE_PTR(state, STATE_DEVICE);
+	const char *surface = TargetSurface(targets, state, renderTarget);
+	int rect[4];
+	rect[0] = 0;
+	rect[1] = 0;
+	rect[2] = *(const unsigned short *)surface;
+	rect[3] = *(const unsigned short *)(surface + 2);
+	ComCall<void>(device, CTX_RSSetScissorRects, 1u, (const int *)rect);
+	rect[0] = 0;
+	rect[1] = 0;
+	rect[2] = 8192;
+	rect[3] = 8192;
+	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_RSSetScissorRects, 1u, (const int *)rect);
+}
+
+// 141DED680  gfx_d3d/r_state.cpp
+// Binds the state's vertex streams firstStream..lastStream (none when firstStream is negative) from its buffer,
+// stride and offset arrays, then makes sure stream 15 is the frontend's per-instance buffer (4 bytes an element,
+// offset 0), binding it only when the state doesn't already have it.
+void sub_141DED680(char *state, int firstStream, int lastStream)
+{
+	if (firstStream >= 0)
+	{
+		long long first = firstStream;
+		ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_IASetVertexBuffers, (unsigned int)firstStream,
+			(unsigned int)(lastStream - firstStream + 1), state + STATE_STREAM_BUFFERS + first * 8,
+			state + STATE_STREAM_STRIDES + first * 4, state + STATE_STREAM_OFFSETS + first * 4);
+	}
+	void *buffer = *(void **)(*(char **)(state + STATE_FRONTEND) + FRONTEND_INSTANCE_STREAM);
+	unsigned int offset = 0;
+	unsigned int stride = 4;
+	if (STATE_PTR(state, STATE_INSTANCE_STREAM_BUFFER) != buffer
+		|| *(int *)(state + STATE_INSTANCE_STREAM_OFFSET) != 0 || *(int *)(state + STATE_INSTANCE_STREAM_STRIDE) != 4)
+	{
+		STATE_PTR(state, STATE_INSTANCE_STREAM_BUFFER) = buffer;
+		*(unsigned long long *)(state + STATE_INSTANCE_STREAM_STRIDE) = 4;  // stride 4, offset 0
+		ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_IASetVertexBuffers, (unsigned int)INSTANCE_STREAM, 1u,
+			&buffer, &stride, &offset);
+	}
+}
+
+// 141DEF480  gfx_d3d/r_state.cpp
+// Makes an image the only render target, with no depth buffer: the image must be one of the 0x201 in the image
+// table and have a render-target view. The state's viewport becomes the image's size and is marked changed. Name
+// from the PS4 builds' function of this shape (RB_SetImageRenderTarget(GfxCmdBufState*, GfxImage const*)).
+bool RB_SetImageRenderTarget(char *state, const char *image)
+{
+	long long index = (image - unk_150013CC0) / IMAGE_SIZE;
+	if (index < 0 || index > IMAGE_COUNT - 1)
+		return false;
+	void *view = *(void **)(unk_150013CC0 + index * IMAGE_SIZE + IMAGE_TARGET_VIEW);
+	if (!view)
+		return false;
+	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_OMSetRenderTargets, 1u, &view, (void *)nullptr);
+	*(state + STATE_VIEWPORT_SET) = 1;
+	*(unsigned int *)(state + STATE_VIEWPORT_WIDTH) = *(const unsigned short *)(image + IMAGE_WIDTH);
+	*(unsigned int *)(state + STATE_VIEWPORT_HEIGHT) = *(const unsigned short *)(image + IMAGE_HEIGHT);
+	*(unsigned short *)(state + STATE_RENDER_TARGET) = 0;
+	*(unsigned int *)(state + STATE_VIEWPORT_X) = 0;
+	*(unsigned long long *)(state + STATE_TARGET_COUNT) = 1;
+	*(const char **)(state + STATE_TARGET_IMAGE) = image;
+	*(state + STATE_VIEWPORT_CHANGED) = 1;
+	return true;
+}
+
+// 141DEF570  gfx_d3d/r_state.cpp
+// With more than one GPU rendering alternate frames, clears a render target's surface to zero the first time it
+// is asked to (so no GPU reads what another one drew), and marks the surface. Nothing with one GPU. Name from the
+// PS4 builds' function of this shape (RB_ClearRenderTargetForMultiGpu(GfxCmdBufState*, GfxRenderTargetId)).
+void RB_ClearRenderTargetForMultiGpu(char *state, unsigned short renderTarget)
+{
+	if (dx_gpuCount < 2)
+		return;
+	char *surface = TargetSurface((char *)gfx_renderTargetState, state, renderTarget);
+	if (surface[TARGET_SURFACE_CLEARED])
+		return;
+	float zero[4];
+	zero[0] = zero[1] = zero[2] = zero[3] = 0.0f;
+	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_ClearRenderTargetView, *(void **)(surface + TARGET_SURFACE_VIEW),
+		(const float *)zero);
+	TargetSurface((char *)gfx_renderTargetState, state, renderTarget)[TARGET_SURFACE_CLEARED] = 1;
 }
