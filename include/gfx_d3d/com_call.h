@@ -66,7 +66,28 @@ enum D3D11DeviceSlot : unsigned int
 // ID3D11DeviceContext
 enum D3D11ContextSlot : unsigned int
 {
-	CTX_OMSetRenderTargets = 33,  // public
-	CTX_OMGetRenderTargets = 89,  // public
-	CTX_Flush = 111,              // 141DAD2A9 `call [rax+0x378]`
+	CTX_VSSetConstantBuffers = 7,    // 141D8001A `call [rax+0x38]`
+	CTX_PSSetShaderResources = 8,    // 141DEE220 `jmp [rax+0x40]`
+	CTX_PSSetSamplers = 10,          // 141DF0B88 `call [rax+0x50]`
+	CTX_Map = 14,                    // 141DF1E8C `call [rax+0x70]`
+	CTX_Unmap = 15,                  // 141DF1EAB `call [rax+0x78]`
+	CTX_PSSetConstantBuffers = 16,   // 141D8002E `call [rax+0x80]`
+	CTX_GSSetConstantBuffers = 22,   // 141D80045 `call [rax+0xb0]`
+	CTX_VSSetShaderResources = 25,   // 141DEE232 `jmp [rax+0xc8]`
+	CTX_VSSetSamplers = 26,          // 141DF0C28 `call [rax+0xd0]`
+	CTX_OMSetRenderTargets = 33,     // public
+	CTX_OMSetBlendState = 35,        // 141D45235 `call [rax+0x118]`
+	CTX_OMSetDepthStencilState = 36, // 141D45268 `call [rax+0x120]`
+	CTX_Dispatch = 41,               // 141DED7E3 `jmp [r10+0x148]`
+	CTX_RSSetState = 43,             // 141D4528D `call [rax+0x158]`
+	CTX_RSSetViewports = 44,         // 141D4A7F3 `call [rax+0x160]`
+	CTX_HSSetConstantBuffers = 62,   // 141D80073 `call [rax+0x1f0]`
+	CTX_DSSetShaderResources = 63,   // 141DEE248 `jmp [rax+0x1f8]`
+	CTX_DSSetSamplers = 65,          // 141DF0CC8 `call [rax+0x208]`
+	CTX_DSSetConstantBuffers = 66,   // 141D8005C `call [rax+0x210]`
+	CTX_CSSetShaderResources = 67,   // 141DEE25E `jmp [rax+0x218]`
+	CTX_CSSetSamplers = 70,          // 141DF1F78 `call [rax+0x230]`
+	CTX_CSSetConstantBuffers = 71,   // 141D80099 `jmp [rax+0x238]`
+	CTX_OMGetRenderTargets = 89,     // public
+	CTX_Flush = 111,                 // 141DAD2A9 `call [rax+0x378]`
 };

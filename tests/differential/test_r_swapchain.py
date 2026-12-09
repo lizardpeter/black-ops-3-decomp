@@ -117,7 +117,7 @@ def create_fakes(c, model_box):
         "sub_141DAC020": lambda mu: record(mu, "sub_141DAC020"),
         "Dvar_SetInt": lambda mu: record(mu, "Dvar_SetInt", *[v & 0xFFFFFFFF for v in regs(mu)[1:3]], regs(mu)[0]),
         "sub_141DAC3E0": lambda mu: record(mu, "sub_141DAC3E0"),
-        "sub_141DAB1C0": lambda mu: record(mu, "sub_141DAB1C0", model_box[0].objects.get(regs(mu)[0], (0, 0))[1]),
+        "?sub_141DAB1C0@@YAXPEAX@Z": lambda mu: record(mu, "sub_141DAB1C0", model_box[0].objects.get(regs(mu)[0], (0, 0))[1]),
     })
     return fakes
 

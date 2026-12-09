@@ -7,6 +7,7 @@
 // switches). The camera-relative mode decides what the translation row holds: mode 0 moves it by the eye offset (the
 // shaders get positions relative to the eye), mode 1 drops it (the gun's lists, drawn eye-relative).
 
+#include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_state.h"
 
 #define T7_SOURCE "gfx_d3d/r_state.cpp"
@@ -170,4 +171,139 @@ const float *R_GetCodeMatrix(char *source, unsigned int sourceIndex, unsigned in
 		}
 	}
 	return (const float *)(source + ((unsigned long long)firstRow + (unsigned long long)u * 4) * 0x10);
+}
+
+#define STATE_PTR(state, offset) (*(void **)((state) + (offset)))
+
+// 141DEE1E0  gfx_d3d/r_state.cpp
+// Binds a texture to one slot of one shader type, unless the state already has it there. A GfxTexture starts with
+// its shader view, so the texture's own address is the one-element view array the device is given. Name from the
+// PS4 builds' function of this shape (R_SetShaderTexture(GfxCmdBufState*, MaterialShaderType, unsigned int,
+// GfxTexture const*)). Other shader types are recorded and not bound.
+void R_SetShaderTexture(char *state, MaterialShaderType type, unsigned int slot, const void *texture)
+{
+	long long index = (long long)type * STATE_SLOTS_PER_SHADER_TYPE + slot;
+	const void **textures = (const void **)(state + STATE_TEXTURES);
+	if (textures[index] == texture)
+		return;
+	textures[index] = texture;
+	((const void **)(state + STATE_BUFFERS))[index] = nullptr;
+	void *device = STATE_PTR(state, STATE_DEVICE);
+	if (type == MTL_PIXEL_SHADER)
+		ComCall<void>(device, CTX_PSSetShaderResources, slot, 1u, texture);
+	else if (type == MTL_VERTEX_SHADER)
+		ComCall<void>(device, CTX_VSSetShaderResources, slot, 1u, texture);
+	else if (type == MTL_DOMAIN_SHADER)
+		ComCall<void>(device, CTX_DSSetShaderResources, slot, 1u, texture);
+	else if (type == MTL_COMPUTE_SHADER)
+		ComCall<void>(device, CTX_CSSetShaderResources, slot, 1u, texture);
+}
+
+// 141DEE270  gfx_d3d/r_state.cpp
+// The same for a buffer (the PS4 builds' R_SetBuffer): the slot's shader view is the GfxBuffer's, at +0x10.
+void R_SetBuffer(char *state, MaterialShaderType type, unsigned int slot, const void *buffer)
+{
+	long long index = (long long)type * STATE_SLOTS_PER_SHADER_TYPE + slot;
+	const void **buffers = (const void **)(state + STATE_BUFFERS);
+	if (buffers[index] == buffer)
+		return;
+	buffers[index] = buffer;
+	((const void **)(state + STATE_TEXTURES))[index] = nullptr;
+	void *device = STATE_PTR(state, STATE_DEVICE);
+	const void *view = (const char *)buffer + GFX_BUFFER_SRV;
+	if (type == MTL_PIXEL_SHADER)
+		ComCall<void>(device, CTX_PSSetShaderResources, slot, 1u, view);
+	else if (type == MTL_VERTEX_SHADER)
+		ComCall<void>(device, CTX_VSSetShaderResources, slot, 1u, view);
+	else if (type == MTL_DOMAIN_SHADER)
+		ComCall<void>(device, CTX_DSSetShaderResources, slot, 1u, view);
+	else if (type == MTL_COMPUTE_SHADER)
+		ComCall<void>(device, CTX_CSSetShaderResources, slot, 1u, view);
+}
+
+// Rounds an element count up to whole thread groups of the compute shader in use; a zero count stays zero (and the
+// shader's group size is not read).
+static unsigned int ThreadGroups(char *state, unsigned int count, unsigned int axis)
+{
+	if (!count)
+		return 0;
+	const unsigned int *groupSize = (const unsigned int *)((char *)STATE_PTR(state, STATE_COMPUTE_SHADER)
+		+ COMPUTE_SHADER_GROUP_SIZE);
+	return (count - 1 + groupSize[axis]) / groupSize[axis];
+}
+
+// 141DED760  gfx_d3d/r_state.cpp
+// Dispatches the compute shader in use over x * y * z elements: each count is rounded up to thread groups, the dirty
+// constant buffers are uploaded, then ID3D11DeviceContext::Dispatch. Name from the PS4 builds' function of this
+// shape; 141DED7F0 is the same code (their R_DispatchComputeShaderAndSyncToGraphics has nothing to sync on PC), and
+// which of the two addresses is which is not known.
+void R_DispatchComputeShader(char *state, unsigned int x, unsigned int y, unsigned int z)
+{
+	x = ThreadGroups(state, x, 0);
+	y = ThreadGroups(state, y, 1);
+	z = ThreadGroups(state, z, 2);
+	R_FlushConstantBuffers(state);
+	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_Dispatch, x, y, z);
+}
+
+// 141DED7F0  gfx_d3d/r_state.cpp
+// Instruction for instruction the same as 141DED760.
+void sub_141DED7F0(char *state, unsigned int x, unsigned int y, unsigned int z)
+{
+	x = ThreadGroups(state, x, 0);
+	y = ThreadGroups(state, y, 1);
+	z = ThreadGroups(state, z, 2);
+	R_FlushConstantBuffers(state);
+	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_Dispatch, x, y, z);
+}
+
+// 141D451F0  gfx_d3d/r_state.cpp
+// Sets the three state objects a draw uses, each only when it differs from what the state last set: the blend state
+// (no blend factor, every sample), the depth-stencil state with its stencil reference (set again when either
+// changes) and the rasterizer state.
+void sub_141D451F0(char *state, void *blendState, void *depthStencilState, void *rasterizerState,
+	unsigned char stencilRef)
+{
+	void *device = STATE_PTR(state, STATE_DEVICE);
+	if (STATE_PTR(state, STATE_BLEND_STATE) != blendState)
+	{
+		ComCall<void>(device, CTX_OMSetBlendState, blendState, (const float *)nullptr, 0xFFFFFFFFu);
+		STATE_PTR(state, STATE_BLEND_STATE) = blendState;
+	}
+	if (STATE_PTR(state, STATE_DEPTH_STENCIL_STATE) != depthStencilState
+		|| *(unsigned int *)(state + STATE_STENCIL_REF) != stencilRef)
+	{
+		ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_OMSetDepthStencilState, depthStencilState,
+			(unsigned int)stencilRef);
+		STATE_PTR(state, STATE_DEPTH_STENCIL_STATE) = depthStencilState;
+		*(unsigned int *)(state + STATE_STENCIL_REF) = stencilRef;
+	}
+	if (STATE_PTR(state, STATE_RASTERIZER_STATE) != rasterizerState)
+	{
+		ComCall<void>(device, CTX_RSSetState, rasterizerState);
+		STATE_PTR(state, STATE_RASTERIZER_STATE) = rasterizerState;
+	}
+}
+
+// 141D4A790  gfx_d3d/r_state.cpp
+// Sets one viewport from an integer rectangle (x, y, width, height) and a depth range. The depth arguments arrive
+// maximum first.
+void sub_141D4A790(void *device, const int *rect, float maxDepth, float minDepth)
+{
+	float viewport[6];
+	viewport[0] = (float)rect[0];
+	viewport[1] = (float)rect[1];
+	viewport[2] = (float)rect[2];
+	viewport[3] = (float)rect[3];
+	viewport[4] = minDepth;
+	viewport[5] = maxDepth;
+	ComCall<void>(device, CTX_RSSetViewports, 1u, (const float *)viewport);
+}
+
+// 141DEFC00  gfx_d3d/r_state.cpp
+// Unbinds one compute-shader resource slot.
+void sub_141DEFC00(void *device, unsigned int slot)
+{
+	void *none = nullptr;
+	ComCall<void>(device, CTX_CSSetShaderResources, slot, 1u, &none);
 }

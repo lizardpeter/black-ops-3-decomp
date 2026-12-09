@@ -25,6 +25,18 @@ T7_STATIC const bool s_constantBufferUsed[12] T7_AT("", "s_constantBufferUsed")
 T7_STATIC const unsigned int s_constantBufferSize[12] T7_AT("", "s_constantBufferSize")
 	T7_INIT(= {0, 3024, 944, 256, 144, 160, 1040, 240, 2016, 65520, 61152, 65472});
 
+// 141DAB1C0  gfx_d3d/r_init.cpp
+// Binds the twelve constant buffers to slots 0-11 of a device's vertex, domain, pixel, geometry and compute stages
+// (not the hull stage).
+void sub_141DAB1C0(void *context)
+{
+	ComCall<void>(context, CTX_VSSetConstantBuffers, 0u, 12u, dx_constantBuffers);
+	ComCall<void>(context, CTX_DSSetConstantBuffers, 0u, 12u, dx_constantBuffers);
+	ComCall<void>(context, CTX_PSSetConstantBuffers, 0u, 12u, dx_constantBuffers);
+	ComCall<void>(context, CTX_GSSetConstantBuffers, 0u, 12u, dx_constantBuffers);
+	ComCall<void>(context, CTX_CSSetConstantBuffers, 0u, 12u, dx_constantBuffers);
+}
+
 // 141DAA730  gfx_d3d/r_init.cpp
 // qsort comparator for a monitor's display modes: by width, then height, then refresh rate, all ascending. Two
 // modes with the same rate compare as 1 both ways (B0014): it never returns 0 once the sizes are equal.

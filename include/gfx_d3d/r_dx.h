@@ -15,6 +15,7 @@ extern void *dx_context;         // ID3D11DeviceContext (immediate)
 extern void *dx_swapChain;       // IDXGISwapChain, made by the window procedure (message 0x8042)
 extern void *dx_backBuffer;      // ID3D11Texture2D, the swap chain's buffer 0 (141DD27B0)
 extern void *dx_constantBuffers[12];
+extern void *dx_samplerStates[];  // ID3D11SamplerState*, by the engine's sampler state index; made on first use (141D4A500)
 extern int dx_vendor;            // 1 NVIDIA, 2 AMD, 3 Intel (141DAA790, from the adapter's VendorId)
 extern int dx_gpuCount;          // GPUs rendering alternate frames (NVIDIA SLI / AMD CrossFire), 1 without
 extern int dx_remoteScreenUpdateNesting;  // > 0 while the render thread draws a loading screen (141DCD4D0)
