@@ -19,7 +19,8 @@ T7_STATIC hkTimerSink *s_hkTimers T7_AT("", "s_hkTimers");
 // hkSocket::s_create, the platform socket factory (hkBsdSocket on Windows)
 extern hkSocket *(*hkSocketCreate)() __asm__("?s_create@hkSocket@@2P6APEAU1@XZEA");
 
-// hkOstream over a caller's buffer, its two operator<< used here, and its destructor
+// hkErrStream (an hkOstream over a caller's buffer), its two operator<< used here, and its destructor
+// (sub_142A28A80 is hkErrStream::~hkErrStream in the PS4 symbols: call-order match in both PS4 builds)
 struct hkOstream
 {
 	unsigned char opaque[0x18];
@@ -28,7 +29,7 @@ void sub_142A289C0(hkOstream *stream, char *buffer, int size);
 hkOstream *sub_142A22450(hkOstream *stream, const char *text);
 hkOstream *sub_142A22520(hkOstream *stream, int value);
 void sub_142A28A80(hkOstream *stream);
-// hkError's report (id, message, file, line)
+// hkErrorFwd::messageReport (id, message, file, line), as the PS4 symbols name it (callee match, both PS4 builds)
 void sub_142A3A300(int id, const char *message, const char *file, int line);
 
 typedef void (*TimerBegin)(hkTimerSink *, unsigned int, const char *);

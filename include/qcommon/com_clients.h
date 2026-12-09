@@ -1,6 +1,7 @@
 // qcommon/com_clients.h (reconstructed): per local client game state. ClientGameState, clientGameStates and the
-// enums are Treyarch's names (PS4 symbol builds: com_clients.cpp). The PC element is 0x24 bytes: the PS4 fields up
-// to networkID at the same offsets, then a field the PS4 lacks before lastInput.
+// enums are Treyarch's names (PS4 symbol builds: com_clients.cpp). The PC element is 0x24 bytes: the PS4 fields in
+// the PS4 order with lastInputModel before lastInput, and lastInputTime added (the PC keeps the 200 ms input-switch
+// delay per client; the PS4 keeps it in a static of Com_LocalClient_LastInput_Set).
 #pragma once
 
 enum LastInput_t
@@ -18,10 +19,10 @@ struct ClientGameState
 	int controllerIndex;  // ControllerIndex_t
 	int uiContextIndex;   // UIContextIndex_t (CL_MouseEvent reads it)
 	int networkID;        // netsrc_t
-	int unknown14;        // PC only
+	int lastInputModel;   // UIModelIndex (a 16-bit index): 1422081C0 notifies it with lastInput
 	LastInput_t lastInput;
 	int lastInputTime;    // PC only: Sys_Milliseconds when lastInput last changed
-	int unknown20;
+	int controllerTypeModel;  // UIModelIndex: 1422081C0 notifies it too
 };
 static_assert(sizeof(ClientGameState) == 0x24, "ClientGameState");
 

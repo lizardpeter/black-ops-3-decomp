@@ -25,7 +25,9 @@ struct SessionModeInfo
 extern SessionModeInfo com_sessionModeInfo[];  // one per session mode
 
 int CL_MouseEvent(int localClientNum, int x, int y, int dx, int dy);
-void sub_1422081C0(int controllerIndex, bool usingKeyboardMouse);
+// The second half of PS4 Com_LocalClient_LastInput_Set, after lastInput has changed: notifies the lastInput and
+// controller-type UI models and, when the switch is to or from the gamepad, updates the vehicle bindings and UI.
+void sub_1422081C0(int localClientNum, bool gamepadSwitch);
 int sub_141F01050(int localClientNum);
 void sub_141720810(int localClientNum, int mode);
 char *CG_GetPredictedPlayerState(int localClientNum);
