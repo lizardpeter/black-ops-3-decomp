@@ -1,55 +1,171 @@
 # Vulkan
 
-The enhanced build is to get a native Vulkan renderer: our own Vulkan code under the render thread, in place of the
-D3D11 calls. No translation layer (no DXVK or anything like it) and no D3D11 calls translated at run time. The
-original D3D11 path stays in the exe untouched; the Vulkan backend is chosen behind a switch until it matches it.
+The enhanced build gets a native Vulkan renderer: the renderer's own functions calling Vulkan where the original
+calls Direct3D 11. There is no translation layer (no DXVK or anything like it), no Direct3D interface implemented on
+top of Vulkan, and nothing converted while the game runs. The faithful build stays Direct3D 11, as the original.
 
-## Shaders
+Nothing is switched over yet. This page says where Vulkan goes in, what exists, what has been tested and how, and
+what is left, in order.
 
-The game ships its shaders only as compiled D3D bytecode (DXBC) in the fastfiles. There is no HLSL source and no
-shader compiler in the exe (its only D3D imports are `D3D11CreateDevice` and `CreateDXGIFactory1`). The plan:
+## The seam
 
-1. **First,** each shader's bytecode is converted to SPIR-V once, by a converter of our own in the decomp. The result
-   is cached in the game's folder and loaded natively. Nothing is translated while the game runs.
-2. **Then,** shaders are decompiled back to readable source and recompiled to SPIR-V, one at a time. Each one replaces
-   its converted version, the way functions are swapped in. That gives shaders that can be read, checked and
-   improved.
+A Vulkan device can't sit under the original code: the Store build calls Direct3D through interface pointers, inline,
+wherever it needs to. So "at the source" means the functions that make those calls are rebuilt, and the enhanced
+build's versions call Vulkan instead.
+
+**The engine already has this seam.** The PS4 builds (which have symbols) show the renderer written against a device
+of Treyarch's own: a `GfxCmdBufState` draws through a `GfxDevice`, and a layer of device functions sits on it
+(`R_SetShaderTexture`, `R_SetBuffer`, `R_SetConstantBuffer`, `R_SetShaderPipeline`, `R_DrawIndexedPrimitive`,
+`R_DispatchComputeShader`, `R_HW_CreateBlendState`, `RB_SetRenderTarget`, ...). On PS4 that device is their class over
+Sony's Gnm (`gfx_d3d/r_orbis_device.cpp`); on PC it is an `ID3D11DeviceContext` and the same functions call it
+directly. The Vulkan renderer is a third device behind the same functions: `GfxDevice` in `enhanced/gfx_vk`, done
+the way Treyarch did their second one.
+
+Everything above the device layer (scene, culling, draw lists, materials, the render thread's frame) never calls
+Direct3D. It only stores the pointers the device layer hands back (a texture's view, a state object) and passes them
+back down. It can keep running from the exe unchanged.
+
+### How big it is
+
+`tools/renderer/d3d11_calls.py` finds every Direct3D and DXGI call in the Store build and the function it is in
+(`analysis/BlackOps3_MSStore/renderer/`, generated; the tool's header says how objects are typed).
+
+| | |
+| --- | ---: |
+| Functions that call Direct3D or DXGI | 189 |
+| Their code | 145,211 bytes |
+| Calls | 932: 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
+| Rebuilt and verified so far (`--progress`) | 18 functions (9.5%), 4,386 bytes (3.0%), 50 calls |
+
+The exe has 42,221 functions, 1,497 of them in the renderer's address range. So what has to be rebuilt before
+Vulkan can take over is a small share of the renderer, and it is listed function by function. By what each one
+calls:
+
+- **Binding, drawing, clears and copies: 58 functions, 177 calls.** The state objects (`141D451F0`), shaders
+  (`R_SetShaderPipeline`, `141DE9360`), input layout and vertex streams (`141DE9B10`, `141DED680`), textures,
+  buffers, samplers and constant buffers per stage, render targets (`141DEECD0`, `141DEEF70`, `141DEF180`,
+  `141DEF480`, `141DEFA50`), viewport and scissor, and five functions that draw (`141D45910`, `141582210`,
+  `141D6B7F0`, `141DC6900`, `141DC6E30`).
+- **Compute: 32 functions, 323 calls,** the largest share of the calls. Light, probe and decal culling,
+  volumetrics, the vision LUT, particle compute. Each binds its inputs and outputs and dispatches.
+- **Creation: 46 functions, 146 calls.** `R_CreateBufferEx`, `R_CreateTexture2DEx`, `R_CreateTexture3DEx`, views,
+  render targets, the six shader kinds, the state objects (one creation function each: `141DED960` blend,
+  `141DEDB30` depth-stencil, `141DEDE30` rasterizer, `141D4A500` sampler, `141DC5150` input layout), queries.
+- **Swap chain and device: 13 functions, 106 calls.** Start-up, resize, present, device loss, screenshots.
+- **Lifetime only: 40 functions, 180 calls,** which only `AddRef`, `Release` or query objects they hold.
+- **Worker threads.** Each worker records into its own deferred context: `FinishCommandList` in `141D4A2E0` and
+  `141D903F0`, `ExecuteCommandList` on the render thread in `141D4AA40`.
+
+What the scan can't see is in the tool's header: a call the decompiler wrote in a form it doesn't parse, and methods
+called on a resource held only in a local outside the renderer's range. Both show up as soon as a function is
+rebuilt against the fake device in the tests, so the list is checked as it is worked through.
+
+Other findings from it:
+- **AMD multi-GPU extension.** `141DA8D60` loads `AmdDxExtCreate11` from `atidxx64.dll` and keeps three extension
+  interfaces (`1486F0E68`, `1486F0E70`, `1486F0E78`); `R_CreateBufferEx` creates buffers through one of them when
+  CrossFire is active. With NVIDIA's SLI calls in present (docs/presentation.md) that is all the multi-GPU code.
+  None of it has a Vulkan side: alternate-frame rendering is not carried over.
+- **Twelve constant buffer slots, three in use.** `s_constantBufferUsed` leaves only buffers 1, 3 and 8 real
+  (3,024, 256 and 2,016 bytes). Every state keeps a CPU copy and a dirty byte per buffer.
+- **Samplers are an indexed table,** made on first use from a fixed description per index (`141D4A500`).
+
+## The design
+
+`enhanced/gfx_vk` is plain Vulkan 1.3, called through its own function table (`vk_api.h`): the loader
+(`vulkan-1.dll`, which the GPU driver installs) is opened by name at start-up. No SDK, no import library, nothing
+added to the system.
+
+| Direct3D 11 did it implicitly | What the Vulkan device does |
+| --- | --- |
+| State set piece by piece, combined by the driver at each draw | State changes only mark what changed. A draw looks up a **pipeline** by the identities of what is in force (shaders, vertex layout, blend, depth-stencil and rasterizer state objects, target formats) and builds it the first time. Viewport, scissor, stencil reference, exact topology and vertex strides stay out of the pipeline (dynamic). |
+| Slots per stage: `b#`, `s#`, `t#`, `u#` | One **descriptor set per shader stage**, laid out from what that shader uses: constants at bindings 0-15, samplers at 16-31, textures and read-only buffers at 32-95, read-write at 96-103. A set is written only for a stage whose bindings changed. The engine's own tables (`GfxCmdBufState` +0x23F0 and +0x31F0, by shader type and slot) are the source. |
+| `Map(WRITE_DISCARD)`: the driver renames the buffer | A **per-frame upload ring**, mapped once. Constants and dynamic vertex data are copied in and bound by offset. |
+| Render targets bound and left bound | **Dynamic rendering**: a pass begins at the first draw after the targets change and ends when they change, or when a clear, copy or dispatch has to happen outside it. |
+| The driver tracks what each texture is being used as | **Image layouts** are tracked per image and changed where a use needs it. A texture that is also a current target reads as unbound, as in Direct3D. |
+| An unbound slot reads zero | A **null** image, buffer and sampler stand in. |
+| The driver keeps a freed resource alive until the GPU is done | **Retire lists**: a freed buffer or image is destroyed when its frame slot comes round again, after that frame's fence. |
+| The driver allocates | Device memory is taken in 64 MiB blocks and cut up (first fit, merged on free); a block goes back to the driver when its last allocation does. Bytes in use and reserved are counted. |
+| Present by window message | **Presented from the thread that finished the frame.** V-Sync off (the game's default) asks for the immediate mode, then mailbox, then FIFO. |
+| Clip space y up, clockwise front | Kept: the viewport is flipped (negative height), so the game's geometry, winding and shaders' conventions are unchanged. |
+
+Engine structures don't change shape. Where the original stores an `ID3D11...` pointer (a texture's view, a state
+object, the device at state +0x40B8), the Vulkan build stores its own object in the same field; only device-layer
+functions look inside.
+
+Reflex goes through `VK_NV_low_latency2`, which the device already enables when the GPU has it. The late latch
+(docs/late-latch.md) is above the device layer and carries over as it is.
+
+### Shaders
+
+The game ships only compiled Direct3D bytecode (DXBC) in the fastfiles; there is no shader source and no compiler in
+the exe. As decided:
+
+1. **First,** each shader's bytecode is converted to SPIR-V once, by a converter of our own in this repo, written to
+   the binding layout above. The result is cached in the game's folder and loaded as it is. Nothing is converted
+   while the game runs.
+2. **Then,** shaders are decompiled to readable source one at a time, each replacing its converted version, the
+   way functions are swapped in.
+
+Not started. It needs the shaders out of the fastfiles first (the Store build's fastfile reader is not rebuilt
+yet), and it is the largest single piece after the device layer.
+
+## What exists, and how it was checked
+
+**The boundary map** (`tools/renderer/d3d11_calls.py`, `analysis/BlackOps3_MSStore/renderer/`).
+
+**Fifteen device-layer functions rebuilt faithfully** in `src/gfx_d3d` (r_state.cpp, r_constantbuffers.cpp,
+r_state_utils.cpp, and `sub_141DAB1C0` in r_init.cpp): texture and buffer binding, constant buffers and their flush,
+the state objects, viewport, the sampler defaults and compute dispatch.
+- Each passes its differential test against the Store exe (`tests/differential/test_r_device_layer.py`): the
+  same Direct3D calls on the same objects with the same arguments in the same order, and the same bytes left in the
+  state.
+- Fifteen deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, swapped
+  stage order, a dropped flush, a half-size copy, ...); all fifteen were caught.
+- Five take their names from PS4 functions of the same shape, at confidence 0.5-0.6 (`records/names.tsv`); the
+  rest stay `sub_`.
+- Three things worth fixing went in the ledger: B0053 (unchecked `Map`), B0054 (whole constant buffers uploaded on
+  every flush), B0055 (six binds per constant buffer, nothing remembered). The Vulkan device's ring and per-stage
+  sets are the fix for the last two.
+
+**The Vulkan device** (`enhanced/gfx_vk`): loader and function table, instance and device, memory, frames with
+fences, the upload ring, retire lists, the swap chain, shaders with their set layouts, state objects, the pipeline
+cache, and `GfxDevice` (targets, clears, viewport, scissor, state, shaders, vertex and index buffers, constants,
+samplers, textures, buffers, draws, dispatch).
+- It is built into the enhanced DLL by the normal build, so it compiles in the game's build environment and
+  resolves everything it needs through the exe's imports.
+- It runs in `tests/vulkan` on a real Vulkan implementation (Mesa's software driver in CI), under the Khronos
+  validation layer. A compute dispatch fills a texture and a buffer; three draws with different constants, depth and
+  blend states sample that texture; the frame is read back and compared pixel for pixel. That covers the Direct3D
+  conventions (y up, clockwise front), state taken from what is bound at the draw, no new pipeline on later frames,
+  the ring refusing what doesn't fit, and freed memory coming back only after the frames that could use it. A second
+  test acquires, presents and resizes a swap chain on a headless surface.
+- Eight deliberate mistakes were tried (no viewport flip, swapped front face, a skipped layout change, an ignored
+  state change, resources never retired, ...); all eight fail the run, two of them through validation messages
+  alone.
+
+**Not done or not checked:**
+- **No game function calls the Vulkan device yet,** and none can until the whole boundary has one: a frame is
+  either all Direct3D or all Vulkan. The fifteen rebuilt functions run the exe's own copies in the game, as every
+  faithful function does.
+- The Vulkan device has only run on the software driver, never on a GPU and never on Windows (the Win32 surface
+  code in `vk_platform_win32.cpp` is compiled but has not run).
+- Not in `GfxDevice` yet: indirect draws and dispatches, queries, copies and resolves between images, multisampled
+  targets, typed (texel) buffers, depth read while bound as the depth target, and recording on worker threads
+  (image layouts are tracked in one place, which only suits one recording thread).
+- The shader conversion, as above.
 
 ## The work, in order
 
-1. **Map and decompile the renderer backend:**
-   - the render thread's frame (`141D470F0`), scene drawing (`141D4E220`), the 2D pass (`141D46E40`) and present;
-   - the draw-list jobs (`141D4ACB0` and the table they are dispatched from);
-   - how command recording is split across worker threads and contexts.
-
-   docs/late-latch.md has the part mapped so far.
-2. **Map the D3D11 layer under it.** That is every resource, view, state object, shader and input layout the game
-   creates, the constant-buffer and dynamic-buffer updates (`141DC65F0`), and how images and shaders come out of the
-   fastfiles.
-3. **The Vulkan backend:**
-   - device and swap chain, presenting immediately (no V-Sync);
-   - pipelines built from the D3D state combinations the game uses;
-   - descriptor sets in place of D3D11's per-slot binding;
-   - barriers and fences where D3D11's driver synchronised implicitly;
-   - Reflex through `VK_NV_low_latency2`.
-4. **Bring the enhanced changes across:** the late latch, refresh rates, latency, and the menu options
+1. **Rebuild the rest of the boundary in `src/`,** verified function by function, starting with what every draw
+   goes through: `R_SetShaderPipeline`, the input layout and vertex streams, render targets, scissor, the five draw
+   functions, then the state-object creators (which also give the exact meaning of the game's state bits), then
+   resource creation, then the compute passes. 171 functions to go. Names from the PS4 builds as they are matched.
+2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter, checked shader by shader with
+   `spirv-val` and by running converted shaders against reference results on the software driver.
+3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
+   lacks for them. Worker-thread recording here: one command buffer per deferred context, executed where
+   `ExecuteCommandList` is.
+4. **Switch-over,** behind a setting until it matches: start-up makes the Vulkan device in place of the Direct3D
+   one. First target is the main menu (2D, fonts, a handful of materials), then a map.
+5. **What Vulkan is for:** Reflex, the late latch on the GPU side, refresh rates and the menu options
    (docs/menus.md).
-
-## What the game asks of D3D11 (first count)
-
-A scan of the decompiled code for interface calls on the device (`dx_device`, 1486F0DB0), the immediate context
-(`dx_context`, 1486F0DB8) and the context a backend state draws with (state +0x40B8). These are only the calls whose
-object the scan can follow; contexts passed in as parameters are not counted yet. So it is a lower bound, and the
-missing draws (one `Draw`, no `DrawIndexed`) show where to look next.
-
-| Interface | Methods seen (calls / functions) |
-| --- | --- |
-| Device | CreateShaderResourceView 36/20, CreateBuffer 14/9, CreateUnorderedAccessView 10/6, CreateTexture2D 10/9, CreateRenderTargetView 4/3, CreateDepthStencilView 3/2, CreateQuery 3/2, CreateTexture3D, CreateInputLayout, the six shader kinds (vertex, hull, domain, geometry, pixel, compute), CreateBlendState, CreateDepthStencilState, CreateRasterizerState, CreateSamplerState, GetDeviceRemovedReason |
-| Context | compute: CSSetUnorderedAccessViews 122/19, CSSetShaderResources 78/16, CSSetShader 38/16, CSSetSamplers 26/13, Dispatch 4/4, DispatchIndirect 6/4; buffers: Map 15/15, Unmap 19/17, CopyResource 5/5, CopySubresourceRegion 5/4; drawing: DrawIndexedInstanced 5/5, DrawIndexedInstancedIndirect, IASetIndexBuffer 9/7, IASetVertexBuffers, IASetInputLayout, IASetPrimitiveTopology; the VS/HS/DS/GS/PS stages' shaders, resources, samplers and constant buffers; OMSetRenderTargets(AndUnorderedAccessViews), OMSetBlendState, OMSetDepthStencilState, RSSetState, RSSetViewports, RSSetScissorRects; ClearDepthStencilView, ClearUnorderedAccessViewUint, ResolveSubresource; Begin/End/GetData (queries); ExecuteCommandList, ClearState, Flush |
-
-What the count already shows:
-- **A lot of compute.** BO3's lighting and culling run as compute dispatches, so compute pipelines and storage
-  images and buffers are first-class work, not an afterthought.
-- **Tessellation is in use** (hull and domain shaders), and so are geometry shaders.
-- **Command lists exist** (ExecuteCommandList): command recording on worker threads needs to be mapped (step 1).
-  On Vulkan that becomes secondary command buffers, or per-thread primary ones.

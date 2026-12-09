@@ -46,6 +46,11 @@ jobs:
           T7_ORIGINALS=.work/originals python3 tests/enhanced/run.py
           python3 tools/enhanced/build.py --original .work/originals/BlackOps3_MSStore.exe --recon build/BlackOps3_MSStore/enhanced/recon.dll --out build/BlackOps3_MSStore/enhanced-package
           python3 tools/enhanced/verify.py build/BlackOps3_MSStore/enhanced-package
+      - name: Vulkan device on a software driver, under the validation layer
+        run: |
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q clang mesa-vulkan-drivers libvulkan1 vulkan-tools vulkan-validationlayers glslang-tools >/dev/null
+          python3 tests/vulkan/run.py
       - name: Portable local identity and direct UDP tests
         run: python3 tests/direct/run.py
       - name: Offline network and loader security regression
@@ -62,5 +67,6 @@ jobs:
           python3 tools/status.py >/dev/null
           python3 tools/graph/sync.py >/dev/null
           if [ -f .work/originals/BlackOps3_MSStore.exe ]; then T7_ORIGINALS=.work/originals python3 tools/net/surface.py >/dev/null; fi
-          git diff --exit-code -- STATUS.md analysis/graph analysis/*/net || {
-            echo "::error::generated files are stale: run tools/status.py, tools/graph/sync.py and tools/net/surface.py"; exit 1; }
+          python3 tools/renderer/d3d11_calls.py >/dev/null
+          git diff --exit-code -- STATUS.md analysis/graph analysis/*/net analysis/*/renderer || {
+            echo "::error::generated files are stale: run tools/status.py, tools/graph/sync.py, tools/net/surface.py and tools/renderer/d3d11_calls.py"; exit 1; }

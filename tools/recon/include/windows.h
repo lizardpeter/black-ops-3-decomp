@@ -137,6 +137,8 @@ DWORD WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds);
 DWORD timeGetTime(void);
 HMODULE GetModuleHandleA(const char *lpModuleName);
 FARPROC GetProcAddress(HMODULE hModule, const char *lpProcName);
+HMODULE LoadLibraryA(const char *lpLibFileName);
+void OutputDebugStringA(const char *lpOutputString);
 BOOL PeekMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax, UINT wRemoveMsg);
 BOOL TranslateMessage(const MSG *lpMsg);
 long long DispatchMessageA(const MSG *lpMsg);

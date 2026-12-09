@@ -31,6 +31,8 @@ analysis/<build>/    GENERATED per build
   pdb/ map/            symbol tables from a reference build's PDB / linker MAP
   match/               reference -> target identifications with evidence and confidence
   net/                 online surface: network imports, server strings, functions that reach them (tools/net)
+  renderer/            every Direct3D 11 / DXGI call and the function it is in (tools/renderer): the functions a
+                       native Vulkan renderer must replace (docs/vulkan.md)
   logs/                pipeline logs
 records/             AUTHORED small facts; the only input to the graph besides analysis/
   functions.tsv        status of each reconstructed function, per build
@@ -38,10 +40,12 @@ records/             AUTHORED small facts; the only input to the graph besides a
   bugs.tsv             everything worth fixing, for the enhanced build
 src/ include/        AUTHORED faithful reconstruction, mirroring the original source tree
 enhanced/            AUTHORED (once needed) overrides for the enhanced build, same layout as src/
+  gfx_vk/              the enhanced build's native Vulkan device (docs/vulkan.md); not an override of anything yet
 tests/differential/  differential tests (x64 Unicorn harness)
 tests/enhanced/      tests of the enhanced build: what each enhanced/ change must do
+tests/vulkan/        the Vulkan device run on a real Vulkan driver under the validation layer (tests/vulkan/run.py)
 docs/<topic>.md      method notes and per-build findings. Topic names, never dates.
-tools/               pipeline scripts (unpack/, ghidra/, pdb/, match/, graph/, recon/, net/, prior/ for community names)
+tools/               pipeline scripts (unpack/, ghidra/, pdb/, match/, graph/, recon/, net/, renderer/, prior/ for community names)
 ```
 
 Folder and file names describe *what*, never *when*. Dates belong in commit messages.

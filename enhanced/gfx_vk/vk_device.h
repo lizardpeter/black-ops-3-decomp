@@ -1,0 +1,183 @@
+// gfx_vk/vk_device.h: the Vulkan device under the renderer: instance, device, memory, frames, the swap chain, and the
+// objects the engine's resources become. docs/vulkan.md has the design; this is only what the code needs to share.
+#pragma once
+
+#include "vk_api.h"
+
+typedef unsigned char u8;
+typedef unsigned short u16;
+typedef unsigned int u32;
+typedef unsigned long long u64;
+
+enum
+{
+	GFXVK_FRAMES = 2,                    // frames the CPU may be ahead of the GPU: one being recorded, one in flight
+	GFXVK_MEMORY_BLOCK = 64 << 20,       // device memory is taken from the driver in blocks of this size
+	GFXVK_MAX_BLOCKS = 512,
+	GFXVK_UPLOAD_RING = 32 << 20,        // per frame: constants and dynamic vertex data
+	GFXVK_MAX_COLOR_TARGETS = 8,
+	GFXVK_MAX_SWAP_IMAGES = 8,
+};
+
+// ---- memory ------------------------------------------------------------------------------------------------
+struct GfxVkAllocation
+{
+	VkDeviceMemory memory;
+	VkDeviceSize offset;
+	VkDeviceSize size;
+	void *mapped;      // for host-visible memory: the address of `offset`
+	u32 block;         // index + 1 of the block it was cut from
+};
+
+bool GfxVkMemory_Alloc(const VkMemoryRequirements *requirements, VkMemoryPropertyFlags properties,
+	GfxVkAllocation *out);
+void GfxVkMemory_Free(GfxVkAllocation *allocation);
+u64 GfxVkMemory_BytesInUse();
+u64 GfxVkMemory_BytesReserved();
+
+// ---- resources ---------------------------------------------------------------------------------------------
+struct GfxVkBuffer
+{
+	VkBuffer buffer;
+	VkDeviceSize size;
+	VkBufferUsageFlags usage;
+	GfxVkAllocation allocation;
+};
+
+struct GfxVkImage
+{
+	VkImage image;
+	VkImageView view;              // the whole image, as shaders sample it
+	VkFormat format;
+	VkExtent3D extent;
+	u32 mipLevels;
+	u32 arrayLayers;
+	VkSampleCountFlagBits samples;
+	VkImageAspectFlags aspect;
+	VkImageUsageFlags usage;
+	VkImageLayout layout;          // what the whole image is in, as of the commands recorded so far
+	GfxVkAllocation allocation;
+	bool ownsImage;                // false for swap chain images
+};
+
+struct GfxVkImageParms
+{
+	VkFormat format;
+	u32 width, height, depth;      // depth > 1: a 3D image
+	u32 mipLevels, arrayLayers;
+	VkSampleCountFlagBits samples;
+	VkImageUsageFlags usage;
+	bool cube;
+};
+
+// What a shader slot holds: an image, or a range of a buffer (the engine's GfxTexture and GfxBuffer each carry one).
+struct GfxVkView
+{
+	GfxVkImage *image;
+	VkImageView imageView;
+	GfxVkBuffer *buffer;
+	VkDeviceSize offset, range;
+};
+
+bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible);
+void GfxVkBuffer_Destroy(GfxVkBuffer *buffer);       // deferred until the GPU is done with it
+bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms);
+void GfxVkImage_Destroy(GfxVkImage *image);          // deferred likewise
+VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 firstMip, u32 mipCount,
+	u32 firstLayer, u32 layerCount);
+void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout layout);
+VkSampler GfxVkSampler_Create(const VkSamplerCreateInfo *info);
+
+// ---- the per-frame upload ring --------------------------------------------------------------------------------
+struct GfxVkUpload
+{
+	VkBuffer buffer;
+	VkDeviceSize offset;
+	void *data;
+};
+
+// Space in the frame being recorded, valid until that frame is recorded again. Fails (false) when the ring is
+// full: the caller reports it; nothing wraps into data the GPU may still read.
+bool GfxVkUpload_Alloc(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *out);
+
+// ---- frames and the device -------------------------------------------------------------------------------------
+struct GfxVkRetired
+{
+	VkBuffer buffer;
+	VkImage image;
+	VkImageView view;
+	GfxVkAllocation allocation;
+};
+
+struct GfxVkFrame
+{
+	VkCommandPool pool;
+	VkCommandBuffer cmd;
+	VkFence fence;
+	VkDescriptorPool descriptors;
+	GfxVkBuffer upload;
+	VkDeviceSize uploadUsed;
+	GfxVkRetired *retired;
+	u32 retiredCount, retiredCapacity;
+	bool submitted;
+};
+
+struct GfxVkSwapChain
+{
+	VkSurfaceKHR surface;
+	VkSwapchainKHR swapchain;
+	VkSurfaceFormatKHR format;
+	VkPresentModeKHR presentMode;
+	VkExtent2D extent;
+	u32 imageCount;
+	u32 current;
+	GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
+	VkSemaphore acquired[GFXVK_FRAMES];
+	VkSemaphore rendered[GFXVK_FRAMES];
+};
+
+struct GfxVkInitParms
+{
+	void *window;                 // null: no surface, no swap chain (the renderer's own tests draw off screen)
+	const char *surfaceExtension; // overrides the platform's (tests: VK_EXT_headless_surface), or null
+	u32 width, height;
+	bool validation;              // ask for the Khronos validation layer when it is installed
+	bool vsync;                   // false (the default the game uses): present immediately, tearing allowed
+};
+
+struct GfxVkContext
+{
+	VkInstance instance;
+	VkPhysicalDevice gpu;
+	VkDevice device;
+	VkQueue queue;
+	u32 queueFamily;
+	VkPhysicalDeviceProperties properties;
+	VkPhysicalDeviceMemoryProperties memory;
+	VkPhysicalDeviceFeatures enabled;
+	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
+	bool memoryBudget;            // VK_EXT_memory_budget likewise
+	GfxVkFrame frames[GFXVK_FRAMES];
+	u32 frame;                    // the frame being recorded
+	u64 frameNumber;
+	GfxVkSwapChain swap;
+	bool hasSwapChain;
+	GfxVkImage nullImage;         // what an unbound texture slot reads: one transparent black texel
+	GfxVkBuffer nullBuffer;
+	VkSampler nullSampler;
+	VkDescriptorSetLayout emptySetLayout;
+	char error[256];              // why the last call that failed did
+};
+
+extern GfxVkContext gfxVk;
+
+bool GfxVk_Init(const GfxVkInitParms *parms);
+void GfxVk_Shutdown();
+// Starts recording a frame: waits for the GPU to finish the one recorded GFXVK_FRAMES ago, frees what that frame
+// retired, and returns the command buffer. With a swap chain, also acquires the image to present.
+VkCommandBuffer GfxVk_BeginFrame();
+// Submits the frame; with a swap chain, presents it.
+bool GfxVk_EndFrame();
+bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync);
+GfxVkImage *GfxVk_BackBuffer();
+void GfxVk_SetError(const char *what, int result);
