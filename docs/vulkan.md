@@ -145,6 +145,9 @@ samplers, textures, buffers, draws, dispatch).
 - Eight deliberate mistakes were tried (no viewport flip, swapped front face, a skipped layout change, an ignored
   state change, resources never retired, ...); all eight fail the run, two of them through validation messages
   alone.
+- CI's validation layer is newer than the one the tests were written under, and it found a real fault on the first
+  run: the semaphore a present waits on was kept per frame, and the presentation engine can hold it until that
+  image is acquired again. It is per swap chain image now.
 
 **Not done or not checked:**
 - **No game function calls the Vulkan device yet,** and none can until the whole boundary has one: a frame is

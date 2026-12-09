@@ -133,7 +133,9 @@ struct GfxVkSwapChain
 	u32 current;
 	GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
 	VkSemaphore acquired[GFXVK_FRAMES];
-	VkSemaphore rendered[GFXVK_FRAMES];
+	// One per swap chain image, not per frame: the presentation engine can hold a present's semaphore until that
+	// image is acquired again, which is not when the frame slot comes round.
+	VkSemaphore rendered[GFXVK_MAX_SWAP_IMAGES];
 };
 
 struct GfxVkInitParms

@@ -568,6 +568,9 @@ static void DestroySwapChainViews()
 	{
 		if (gfxVk.swap.images[i].view)
 			vk.DestroyImageView(gfxVk.device, gfxVk.swap.images[i].view, nullptr);
+		if (gfxVk.swap.rendered[i])
+			vk.DestroySemaphore(gfxVk.device, gfxVk.swap.rendered[i], nullptr);
+		gfxVk.swap.rendered[i] = VK_NULL_HANDLE;
 		memset(&gfxVk.swap.images[i], 0, sizeof(GfxVkImage));
 	}
 	gfxVk.swap.imageCount = 0;
@@ -672,6 +675,10 @@ bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
 		image->view = GfxVkImage_CreateView(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, 0, 1);
 		if (!image->view)
 			return false;
+		VkSemaphoreCreateInfo semaphore = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+		result = vk.CreateSemaphore(gfxVk.device, &semaphore, nullptr, &swap->rendered[i]);
+		if (result != VK_SUCCESS)
+			return Fail("vkCreateSemaphore", result);
 	}
 	return true;
 }
@@ -681,8 +688,7 @@ static bool CreateSwapChain(const GfxVkInitParms *parms)
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 	{
 		VkSemaphoreCreateInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-		if (vk.CreateSemaphore(gfxVk.device, &info, nullptr, &gfxVk.swap.acquired[i]) != VK_SUCCESS
-			|| vk.CreateSemaphore(gfxVk.device, &info, nullptr, &gfxVk.swap.rendered[i]) != VK_SUCCESS)
+		if (vk.CreateSemaphore(gfxVk.device, &info, nullptr, &gfxVk.swap.acquired[i]) != VK_SUCCESS)
 			return Fail("vkCreateSemaphore");
 	}
 	gfxVk.hasSwapChain = true;
@@ -774,10 +780,7 @@ void GfxVk_Shutdown()
 		vk.DestroyFence(gfxVk.device, frame->fence, nullptr);
 		vk.DestroyCommandPool(gfxVk.device, frame->pool, nullptr);
 		if (gfxVk.hasSwapChain)
-		{
 			vk.DestroySemaphore(gfxVk.device, gfxVk.swap.acquired[i], nullptr);
-			vk.DestroySemaphore(gfxVk.device, gfxVk.swap.rendered[i], nullptr);
-		}
 	}
 	if (gfxVk.hasSwapChain)
 	{
@@ -836,7 +839,7 @@ bool GfxVk_EndFrame()
 	wait.semaphore = gfxVk.swap.acquired[gfxVk.frame];
 	wait.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 	VkSemaphoreSubmitInfo signal = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
-	signal.semaphore = gfxVk.swap.rendered[gfxVk.frame];
+	signal.semaphore = gfxVk.swap.rendered[gfxVk.swap.current];
 	signal.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 	VkSubmitInfo2 submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
 	submit.commandBufferInfoCount = 1;
@@ -856,7 +859,7 @@ bool GfxVk_EndFrame()
 	{
 		VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
 		present.waitSemaphoreCount = 1;
-		present.pWaitSemaphores = &gfxVk.swap.rendered[gfxVk.frame];
+		present.pWaitSemaphores = &gfxVk.swap.rendered[gfxVk.swap.current];
 		present.swapchainCount = 1;
 		present.pSwapchains = &gfxVk.swap.swapchain;
 		present.pImageIndices = &gfxVk.swap.current;
