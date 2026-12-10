@@ -35,7 +35,7 @@ back down. It can keep running from the exe unchanged.
 | Functions that call Direct3D or DXGI | 189 |
 | Their code | 145,211 bytes |
 | Calls | 932: 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
-| Rebuilt and verified so far (`--progress`) | 52 functions (27.5%), 20,430 bytes (14.1%), 144 calls (15.5%) |
+| Rebuilt and verified so far (`--progress`) | 53 functions (28.0%), 21,916 bytes (15.1%), 152 calls (16.3%) |
 
 The exe has 42,221 functions, 1,497 of them in the renderer's address range. So what has to be rebuilt before
 Vulkan can take over is a small share of the renderer, and it is listed function by function. By what each one
@@ -115,8 +115,8 @@ yet), and it is the largest single piece after the device layer.
 
 **The boundary map** (`tools/renderer/d3d11_calls.py`, `analysis/BlackOps3_MSStore/renderer/`).
 
-**Forty-nine device-layer functions rebuilt faithfully** in `src/gfx_d3d` and `src/effectscore` (with the three
-rebuilt earlier, present, swap chain creation and resize, that is the 52 above; helpers they call that make no Direct3D call
+**Fifty device-layer functions rebuilt faithfully** in `src/gfx_d3d` and `src/effectscore` (with the three
+rebuilt earlier, present, swap chain creation and resize, that is the 53 above; helpers they call that make no Direct3D call
 themselves are rebuilt too and not counted):
 
 | File | What is rebuilt |
@@ -128,17 +128,18 @@ themselves are rebuilt too and not counted):
 | `rb_shade.cpp` | `R_DrawTessTechnique`: the tess vertices into the dynamic vertex buffer, then the draw |
 | `r_state_utils.cpp`, `r_constantbuffers.cpp`, `r_init.cpp` | constant buffers and their flush, the sampler defaults, and `141D4A500`, which makes a sampler state from the game's sampler bits |
 | `r_material.cpp` | `Load_BuildVertexDecl`: a vertex declaration's input layout for each of the twelve vertex types |
+| `rb_postfx.cpp` | `141D5E360`: what the post-effect shaders read for a view (its light buffers, code textures and code buffers, two fixed samplers on every stage) |
 
 - Each passes its differential test against the Store exe (`tests/differential/test_r_device_layer.py`): the
   same Direct3D calls on the same objects with the same arguments in the same order, and the same bytes left in the
   state, in the exe's globals and in what was uploaded. For the functions that draw, every function they call is
   replaced by a recorder, so the order of the steps is compared too.
-- About 370 deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, a
+- About 400 deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, a
   swapped stage order, a device read after the flush instead of before it, a 16-bit name compare, ...). Where one
-  survived, the test was given the case that catches it. Eleven are left: eight that no input can tell apart
+  survived, the test was given the case that catches it. Twelve are left: nine that no input can tell apart
   (equivalent loop conditions, a test that a binary search has already settled, two tables with the same
   contents, a product that differs only for denormals, two fields the function has just made equal, a
-  truncation the shipped tables' values never reach), and three that swap the operands of a float sum, which differ only in which of two NaNs comes out. The emulator the tests run on does not model that,
+  truncation the shipped tables' values never reach, a check whose failing path faults in both builds), and three that swap the operands of a float sum, which differ only in which of two NaNs comes out. The emulator the tests run on does not model that,
   so those sums were checked against the disassembly by hand.
 - **Names.** The PS4 build's `R_DrawQuadMesh` has the exe's steps in the same order, which named this file's
   functions and, by where they are called, `R_SetStateInternal`, `R_FlushViewportAndScissorUnconditional`,
@@ -150,7 +151,7 @@ themselves are rebuilt too and not counted):
   exe draws with two calls only, `DrawIndexedInstanced` (five sites, four rebuilt) and
   `DrawIndexedInstancedIndirect` (one site, rebuilt; 20-byte arguments), always with 16-bit indices in the rebuilt
   ones, and dispatches with `Dispatch` and `DispatchIndirect`.
-- Twenty-one things worth fixing are in the ledger, B0053-B0073. The ones the Vulkan device removes by how it is
+- Twenty-two things worth fixing are in the ledger, B0053-B0074. The ones the Vulkan device removes by how it is
   built: whole constant buffers uploaded on every flush (B0054), six binds per constant buffer (B0055), three
   lock round trips and two buffer maps per 2D quad (B0063). The ones to fix on the way: the dynamic vertex buffer
   filled without a check that the vertices fit (B0065), a geometry shader that stays bound (B0060),
@@ -233,8 +234,8 @@ samplers, textures, buffers, draws, dispatch).
 1. **Rebuild the rest of the boundary in `src/`,** verified function by function, starting with what every draw
    goes through. Done: shaders and their arguments, input layout and vertex streams, render targets, viewport and
    scissor, four of the five draw functions, the three state-object creators, all five draw functions, the code-constant and code-texture
-   setters, the sampler and input-layout creators. Next: the sampler setters (`141D5E360`), then
-   resource creation, then the compute passes. 137 functions to go. Names from the
+   setters, the sampler and input-layout creators, the post effects' per-view set-up. Next: resource
+   creation, then the compute passes. 136 functions to go. Names from the
    PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter, checked shader by shader with
    `spirv-val` and by running converted shaders against reference results on the software driver.

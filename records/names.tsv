@@ -10286,3 +10286,14 @@ BlackOps3_Steam	157F00FF0	data		builtin_cg_destructibles		boiii-free symbols	0.9
 BlackOps3_Steam	1580DD7B0	data		gameWorldCurrent		boiii-free symbols	0.9	Ezz BOIII 5aa7fac src/client/game/symbols/db/xasset/world.hpp legacy-client address; in .data
 BlackOps3_Steam	1580E0E00	data		g_sb		boiii-free symbols	0.9	Ezz BOIII 5aa7fac src/client/game/symbols/snd/core.hpp legacy-client address; in .data
 BlackOps3_Steam	159C76D80	data		LuaUIElementFunctionListTail		boiii-free symbols	0.9	Ezz BOIII 5aa7fac src/client/game/symbols/lua/cod/ui/element.hpp legacy-client address; in .data
+BlackOps3_MSStore	141D5E360	function		sub_141D5E360	gfx_d3d/rb_postfx.cpp	behaviour	0	name unknown (a static of the post effects, inlined in the PS4 build; reached only through a pointer; just before RB_CreateVisionLutCS): (state, viewInfo): uploads the view's light buffers (141D5B530), R_SetConstantBuffer(state, 2, lights+8), sets code textures 3-7, 0x18, 0x35-0x39, 0x51-0x53, 0x57 and code buffers 1-5, 14, 20, then binds samplers 0xA9/0xA7 to slots 14/13 of CS, PS, DS, VS
+BlackOps3_MSStore	141D5B530	function		sub_141D5B530	gfx_d3d/rb_postfx.cpp	behaviour	0	name unknown: (lights, force): unless already done for this frame (byte +0x820) or forced, uploads the view's light buffers with 141D7EC90, sizes from the light counts
+BlackOps3_MSStore	14156DE70	function		sub_14156DE70	gfx_d3d/rb_postfx.cpp	behaviour	0	name unknown: (state): points several code textures at effect images from 14FB996A0.. or the default image 1486EFA88
+BlackOps3_MSStore	1486C3960	data		unk_1486C3960	gfx_d3d/r_state.h	behaviour	0	name unknown: pointer whose +8 is the image sub_141D5E360 uses for code texture 7
+BlackOps3_MSStore	1486C3970	data		unk_1486C3970	gfx_d3d/r_state.h	behaviour	0	name unknown: an image sub_141D5E360 uses for code texture 0x57 when the view's scene target is not read as colour 0
+BlackOps3_MSStore	1486EFAD8	data		unk_1486EFAD8	gfx_d3d/r_state.h	behaviour	0	name unknown: image for code texture 0x38 (sub_141D5E360)
+BlackOps3_MSStore	1486EFAE0	data		unk_1486EFAE0	gfx_d3d/r_state.h	behaviour	0	name unknown: image for code texture 0x39 (sub_141D5E360)
+BlackOps3_MSStore	14A4FE0D0	data		unk_14A4FE0D0	gfx_d3d/r_state.h	behaviour	0	name unknown: per-frame tables of 0xB48 bytes, by the state's surface index: code texture 0x51 (sub_141D5E360)
+BlackOps3_MSStore	14A4FE1E0	data		unk_14A4FE1E0	gfx_d3d/r_state.h	behaviour	0	name unknown: as 14A4FE0D0, for code texture 0x52
+BlackOps3_MSStore	14A4FE758	data		unk_14A4FE758	gfx_d3d/r_state.h	behaviour	0	name unknown: as 14A4FE0D0, for code texture 0x53
+BlackOps3_MSStore	15489DFD0	data		unk_15489DFD0	gfx_d3d/r_state.h	behaviour	0	name unknown: an image pool of 0x38-byte entries addressed by handle (low 14 bits index, next 4 a generation checked against entry +0); entry +0x20 a kind (3 and up: the object's own data at +0x60)

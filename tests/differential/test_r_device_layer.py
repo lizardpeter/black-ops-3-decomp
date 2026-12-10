@@ -63,6 +63,10 @@ by identity.
   manager's material pointer is passed to DrawMesh by reference: the stand-in changes what it points at, so a
   second draw that reread it instead of the manager's field would be caught. The compute shader already bound
   and not, a clearing shader of null.
+- sub_141D5E360: every code texture, code buffer and sampler record starts random, so every store is compared;
+  the effect-image callee snapshots them, which checks what was set before it. Scene target the one drawn to or
+  not, read as colour or as an image; image-pool kinds on both sides of 3; sampler records holding the fixed
+  states or not, for each of the four stages. The pool handle's generation always matches (B0074).
 - Load_BuildVertexDecl: declarations of 0-9 inputs drawn from the destinations the exe's stream tables have,
   in order, out of order, and with one no table has; both kinds of shader object; no device. Each
   CreateInputLayout records its elements (semantic names as strings, since the "TEXCOORD" literal lives at
@@ -1564,6 +1568,90 @@ def kick_off_inputs():
     return out
 
 
+# ---- sub_141D5E360: what the post effects read ------------------------------------------------------------
+SET_SAMPLERS = {"CS": 0x230, "PS": 0x50, "DS": 0x208, "VS": 0xD0}
+for _offset in SET_SAMPLERS.values():
+    SIGS[(CTX, _offset)] = "iip"
+POSTFX_VIEW = SCRATCH + 0x30000
+POSTFX_LIGHTS = SCRATCH + 0x10000
+POSTFX_OBJECTS = SCRATCH + 0x8000   # +0 the 0x350 pointer's object, +0x100 the image owner, +0x200 the 0x358 object
+
+
+def postfx_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_RDX
+
+    def note(mu, *what):
+        _MACHINES[id(mu)].observed.append(what)
+
+    def upload(mu):
+        note(mu, "sub_141D5B530", mu.reg_read(UC_X86_REG_RCX), mu.reg_read(UC_X86_REG_RDX) & 0xFF)
+        return None
+
+    def constant_buffer(mu):
+        note(mu, "R_SetConstantBuffer", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF, mu.reg_read(UC_X86_REG_R8))
+        return None
+
+    def effect_images(mu):
+        # what was set before it, as it sees it: the code texture arrays and code buffers
+        state = mu.reg_read(UC_X86_REG_RCX)
+        note(mu, "sub_14156DE70", bytes(mu.mem_read(state + 0x1150, 0x1C60 - 0x1150 + 0xB0)))
+        return None
+
+    def make_sampler(mu):
+        note(mu, "sub_141D4A500", mu.reg_read(UC_X86_REG_RCX) & 0xFFFF)
+        return None
+
+    return {"sub_141D5B530": upload, "?R_SetConstantBuffer@@YAXPEADIPEBX@Z": constant_buffer,
+            "sub_14156DE70": effect_images, "?sub_141D4A500@@YAXG@Z": make_sampler}
+
+
+def postfx_inputs():
+    r = random.Random(0x141D5E360)
+    out = []
+    for _ in range(200):
+        scene = r.randrange(1 << 16)
+        fields = {0x1D40: struct.pack("<I", r.randrange(3)),
+                  0x80C0: struct.pack("<H", r.choice([scene, scene ^ 1, scene ^ 0x100, 0]))}
+        for base in (0x1150, 0x1478):                    # what the code textures held before
+            fields[base] = bytes(r.randrange(256) for _ in range(0x328))
+        fields[0x17A0] = bytes(r.randrange(256) for _ in range(101 * 12))
+        fields[0x1C60] = bytes(r.randrange(256) for _ in range(0xB0))
+        for stage in (0, 1, 5, 6):                       # the sampler records: holding the fixed states or not
+            for slot, value in ((13, 0xA7), (14, 0xA9)):
+                fields[0x2310 + stage * 0x20 + slot * 2] = struct.pack("<H", r.choice([value, value, 0, 0xA8]))
+        kind = r.choice([2, 2, 0, 1, 3])
+        image_kind = r.choice([0, 2, 3, 7])
+        handle_index, generation = r.randrange(0x40), r.randrange(16)
+        textures = [r.randrange(1 << 64) for _ in range(4)]
+        depth = r.randrange(1 << 16)
+
+        def setup(w, scene=scene, kind=kind, image_kind=image_kind, handle_index=handle_index,
+                  generation=generation, textures=textures, depth=depth):
+            model({(CTX, o): {2: 8} for o in SET_SAMPLERS.values()})(w)
+            for state_index in (0xA7, 0xA9):
+                w.u64(syms.va("dx_samplerStates") + state_index * 8, 0x5A300000 + state_index)
+            w.u64(POSTFX_VIEW + 0x3B0, POSTFX_LIGHTS)
+            w.write(POSTFX_VIEW + 0x1F18, struct.pack("<HH", depth, scene))
+            w.u32(POSTFX_VIEW + 0xB2678, kind)
+            w.write(POSTFX_VIEW + 0xB2688, struct.pack("<4Q", *textures))
+            w.u64(POSTFX_VIEW + 0x350, POSTFX_OBJECTS)
+            w.u64(POSTFX_OBJECTS + 0x68, POSTFX_OBJECTS + 0x100)
+            w.u32(POSTFX_OBJECTS + 0x100, handle_index | generation << 14)
+            w.u64(POSTFX_OBJECTS + 0x100 + 0x88, 0x5E900000)
+            entry = syms.va("unk_15489DFD0") + handle_index * 0x38
+            w.u32(entry, generation | 0x30)   # the generation matches (a mismatch reads through null, B0074)
+            w.u32(entry + 0x20, image_kind)
+            w.u64(POSTFX_VIEW + 0x358, POSTFX_OBJECTS + 0x200)
+            w.u64(POSTFX_OBJECTS + 0x220, 0x5E800000)
+            w.u64(syms.va("unk_1486C3960"), POSTFX_OBJECTS + 0x300)
+            w.u64(POSTFX_OBJECTS + 0x308, 0x5E700000)
+            w.u64(syms.va("unk_1486EFAD8"), 0x5E600000)
+            w.u64(syms.va("unk_1486EFAE0"), 0x5E610000)
+
+        out.append({"args": [state_bytes(fields), POSTFX_VIEW], "setup": setup})
+    return out
+
+
 # ---- Load_BuildVertexDecl --------------------------------------------------------------------------------
 CREATE_INPUT_LAYOUT = 0x58
 SIGS[(DEVICE_KIND, CREATE_INPUT_LAYOUT)] = "pipip"
@@ -2089,6 +2177,7 @@ CASES = [
      "inputs": draw_mesh_inputs(), "fakes": flare_fakes()},
     {"symbol": "?KickOffVisibilityQueries@FxLensFlaresManager@@QEAAXPEBDPEAD@Z", "ret": "void",
      "inputs": kick_off_inputs(), "fakes": kick_off_fakes()},
+    {"symbol": "?sub_141D5E360@@YAXPEADPEBD@Z", "ret": "void", "inputs": postfx_inputs(), "fakes": postfx_fakes()},
     {"symbol": "?Load_BuildVertexDecl@@YAXPEAPEAUMaterialVertexDeclaration@@@Z", "ret": "void",
      "inputs": build_vertex_decl_inputs()},
     {"symbol": "?sub_141D4A500@@YAXG@Z", "ret": "void", "inputs": sampler_state_inputs()},

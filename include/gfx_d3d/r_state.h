@@ -87,6 +87,7 @@ enum
 	STATE_DEPTH_STENCIL_STATE = 0x1D88,
 	STATE_RASTERIZER_STATE = 0x1D90,
 	STATE_COMPUTE_SHADER = 0x1DD0,
+	STATE_SAMPLERS = 0x2310,             // u16 sampler state per shader type (0x20 bytes each) and slot (16)
 	STATE_CODE_CONSTANTS = 0x400,        // vec4 per code constant (PS4: input.consts)
 	STATE_CODE_CONSTANT_VERSIONS = 0x20C0,  // u16 per code constant, bumped when it is written (PS4: constVersions)
 	STATE_CODE_IMAGES = 0x1150,          // GfxImage pointers by code texture (PS4: input.codeImages), 101 of them;
@@ -444,4 +445,17 @@ void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap);
 void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char depthClip);
 void R_Set3D(char *state);  // 141DF1B10
 void R_SetupComputeShaderArgs(char *state);  // 141DE91B0
+
+// Used by sub_141D5E360 (gfx_d3d/rb_postfx.cpp).
+void sub_141D5E360(char *state, const char *viewInfo);
+void sub_141D5B530(char *lights, unsigned char force);  // uploads a view's light buffers
+void sub_14156DE70(char *state);                        // points code textures at effect images
+extern char *unk_1486C3960;   // +8: an image (code texture 7)
+extern char unk_1486C3970[];  // an image (code texture 0x57 when the scene target is not read as colour)
+extern char *unk_1486EFAD8;   // images for code textures 0x38 and 0x39
+extern char *unk_1486EFAE0;
+extern char unk_14A4FE0D0[];  // per-frame surface tables of 0xB48 bytes: code textures 0x51-0x53
+extern char unk_14A4FE1E0[];
+extern char unk_14A4FE758[];
+extern char unk_15489DFD0[];  // an image pool: entries of 0x38 bytes, generation in the low 4 bits of +0, kind at +0x20
 
