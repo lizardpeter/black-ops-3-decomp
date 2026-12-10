@@ -2,6 +2,8 @@
 // orbis/orbis_gamepad.cpp (GPad_*), which give the names; the PC GamePad entry is its own (0x70 bytes, XInput or a
 // DualShock through libScePad).
 
+#include "qcommon/com_clients.h"
+
 struct XINPUT_VIBRATION
 {
 	unsigned short wLeftMotorSpeed;
@@ -22,7 +24,9 @@ struct GamePad
 {
 	bool enabled;
 	int device;                  // 0..3: XInput user slots, 4..7: DualShock pads (index into s_gamePadDevices)
-	char unknown008[0x50];
+	char unknown008[0x48];
+	float lowRumble;             // 0..1, the PS4 GamePad's names
+	float highRumble;
 	XINPUT_VIBRATION vibration;  // the motor speeds last sent
 	char unknown05C[0x14];
 };
@@ -36,6 +40,13 @@ struct GamePadDevice
 };
 
 extern GamePad s_gamePads[];
+
+enum ProfileSetting
+{
+	PROFILE_GPAD_RUMBLE = 1,  // the PS4 enum's value
+};
+
+int Settings_GetInt(ProfileSetting setting, int controllerIndex);  // 14171E710
 extern GamePadDevice s_gamePadDevices[8];
 
 // 1423BB7E0  win32/win_gamepad.cpp
@@ -55,6 +66,52 @@ void GPad_StopRumbles(int portIndex)
 	else if (device - 4 <= 3)
 	{
 		ScePadVibrationParam param = {0, 0};
+		scePadSetVibration(s_gamePadDevices[device].handle, &param);
+	}
+}
+
+// 1423BB860  win32/win_gamepad.cpp
+// With rumble enabled in the profile and the port's local client last using the gamepad, turns the port's rumble
+// levels into motor speeds and sends them; otherwise stops the motors.
+void GPad_UpdateRumbles(int portIndex)
+{
+	if (!Settings_GetInt(PROFILE_GPAD_RUMBLE, portIndex))
+	{
+		GPad_StopRumbles(portIndex);
+		return;
+	}
+	// the local client this controller belongs to (-1 when none; the original then reads the entry before the array)
+	int localClientNum = -1;
+	for (int i = 0; i < 2; ++i)
+	{
+		if (clientGameStates[i].controllerIndex == portIndex)
+		{
+			localClientNum = clientGameStates[i].localClientNum;
+			break;
+		}
+	}
+	if (clientGameStates[localClientNum].lastInput != LAST_INPUT_GAMEPAD)
+	{
+		GPad_StopRumbles(portIndex);
+		return;
+	}
+	GamePad *pad = &s_gamePads[portIndex];
+	float low = pad->lowRumble;
+	float high = pad->highRumble;
+	pad->vibration.wLeftMotorSpeed = (unsigned short)(int)(low * 65535.0f);
+	pad->vibration.wRightMotorSpeed = (unsigned short)(int)(high * 65535.0f);
+	if (!pad->enabled)
+		return;
+	unsigned int device = (unsigned int)pad->device;
+	if (device <= 3)
+	{
+		XInputSetState(s_gamePadDevices[device].handle, &pad->vibration);
+	}
+	else if (device - 4 <= 3)
+	{
+		ScePadVibrationParam param;
+		param.largeMotor = (unsigned char)(int)(low * 255.0f);
+		param.smallMotor = (unsigned char)(int)(high * 255.0f);
 		scePadSetVibration(s_gamePadDevices[device].handle, &param);
 	}
 }
