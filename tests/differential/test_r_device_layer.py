@@ -57,6 +57,19 @@ by identity.
   what each is given are compared. RB_Set2D's stand-in swaps the state's technique in some cases (what follows must
   be read from the state), and the constant-buffer flush's clears the state's device (the draw must use the device
   read before it). Materials without an unlit technique, index buffers already set, quad counts that overflow.
+- DrawMesh / FxLensFlaresManager::KickOffVisibilityQueries (effectscore/fx_lens_flares_manager.cpp): the view
+  info is written into scratch memory; every callee is recorded as for the quad mesh draws, plus the UAV binds
+  (each binding's pointer and flag) and the dvar, answered true for about half the inputs. The
+  manager's material pointer is passed to DrawMesh by reference: the stand-in changes what it points at, so a
+  second draw that reread it instead of the manager's field would be caught. The compute shader already bound
+  and not, a clearing shader of null.
+- R_SetShaderConstantFromCode: plain code constants and matrix rows on both sides of 0xD5, every constant buffer,
+  slots whose cache already holds the key and slots that differ from it in one bit (low, version-high, top);
+  the cache and the buffers' data are in the image, so both are compared. Matrix row counts 1-4 and 255 (not 0,
+  which loops over the 32-bit range, B0071).
+- R_SetShaderTextureFromCode: code textures pointed at a render target (whole surface or one slice, targets with
+  and without per-frame surfaces), at an image (either of its textures), at a texture, and at nothing (the error,
+  with the exe's own table of names: indexes found in it, one with no live entry, and past its end).
 - R_HW_CreateBlendState / DepthStencilState / RasterizerState: the exe's arrays of states made so far are
   filled with up to eight entries in the order the function keeps them; the state map asked for is one of them
   in the fields that count (and different everywhere else) or is new. The description handed to the device is
@@ -1374,6 +1387,304 @@ def lower_bound_inputs():
     return out
 
 
+# ---- effectscore/fx_lens_flares_manager.cpp: DrawMesh and KickOffVisibilityQueries ------------------------
+CS_SET_UAVS, CS_SET_SHADER = 0x220, 0x228
+SIGS[(CTX, CS_SET_UAVS)] = "iipp"
+SIGS[(CTX, CS_SET_SHADER)] = "ppi"
+VIEW_INFO = SCRATCH + 0x30000        # what is read: +0x398, +0x1008..+0x1418, +0xB0DB4, +0xB0DFC
+FLARE_MANAGER = SCRATCH + 0x8000     # its fields at +0xA000..+0xA050 are compared after the call
+CLEAR_SHADER = SCRATCH + 0x6000
+
+
+def dvar_answer(value):
+    from unicorn.x86_const import UC_X86_REG_RCX
+
+    def get_bool(mu):
+        _MACHINES[id(mu)].observed.append(("Dvar_GetBool", mu.reg_read(UC_X86_REG_RCX)))
+        return value
+    return {"?Dvar_GetBool@@YA_NPEBUdvar_t@@@Z": get_bool}
+
+
+def flare_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX, UC_X86_REG_RSP
+
+    def note(mu, *what):
+        _MACHINES[id(mu)].observed.append(what)
+
+    def stack(mu, i):
+        return struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RSP) + 8 + 8 * i, 8)))[0]
+
+    def set_uavs(mu):
+        # each binding: the pointer and the texture flag (the seven bytes after the flag are padding nobody reads)
+        bindings, counts = mu.reg_read(UC_X86_REG_R9), stack(mu, 4)
+        count = mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF
+        entries = [bytes(mu.mem_read(bindings + i * 16, 9)) for i in range(count)] if bindings else None
+        note(mu, "R_SetPixelShaderUAVs", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF, count, bindings != 0, entries,
+             counts)
+        return None
+
+    fakes = quad_fakes()
+    flush = fakes["?sub_141DF1D00@@YAXPEAD@Z"]
+
+    def flush_and_scribble(mu):
+        # in the game, binding the code textures can change the control's last field; the clean-up must reset it
+        mu.mem_write(mu.reg_read(UC_X86_REG_RCX) + 0x17A0 + 0x1A * 12 + 8, b"\x55" * 4)
+        return flush(mu)
+
+    fakes["?sub_141DF1D00@@YAXPEAD@Z"] = flush_and_scribble
+    fakes["R_Set3D"] = fakes.pop("RB_Set2D")
+    fakes["?R_SetPixelShaderUAVs@@YAXPEADIIPEBDPEBI@Z"] = set_uavs
+    return fakes
+
+
+def flare_mesh(r):
+    return mesh_bytes(r.choice([0, 6, 36, 0xFFFFFFFF]), 0x100, r.choice([0x1B000000, 0x1B000040]), 0x1111, 0x80, 0x1000,
+                      r.choice([0x1BB00000, 0]), 0x2222, r.choice([32, 16]))
+
+
+def flare_view(w, r_values):
+    alpha, depth, constant, sources = r_values
+    w.write(VIEW_INFO + 0xB0DFC, struct.pack("<H", alpha))
+    w.write(VIEW_INFO + 0xB0DB4, struct.pack("<H", depth))
+    w.write(VIEW_INFO + 0x398, constant)
+    w.u32(VIEW_INFO + 0x1414, len(sources))
+    for i, src in enumerate(sources):
+        w.write(VIEW_INFO + 0x1008 + i * 0x34, src)
+
+
+def flare_view_values(r):
+    sources = [struct.pack("<III", r.randrange(1 << 32), r.randrange(1 << 32), r.randrange(1 << 32))
+               + bytes([r.choice([0, 1, 0x80]), r.choice([0, 1, 2])]) for _ in range(r.choice([0, 1, 2, 5]))]
+    return (r.randrange(1 << 16), r.randrange(1 << 16), struct.pack("<I", r.choice([0, 0x3F800000, 0x7FC00001,
+                                                                                    r.randrange(1 << 32)])), sources)
+
+
+def flare_technique_setup(w, has_technique, swapped, maps, methods):
+    w.u64(QUAD_MATERIAL + 0x278, QUAD_MATERIAL + 0x1000)
+    for t in range(8):
+        w.u64(QUAD_MATERIAL + 0x1000 + 0x10 + t * 8, TECHNIQUES + 0x3000 + t * 0x100)
+    w.u64(QUAD_MATERIAL + 0x1000 + 0x38, TECHNIQUES if has_technique else 0)
+    w.u64(TECHNIQUES - 8, TECHNIQUES + 0x1000 if swapped else 0)
+    w.u64(TECHNIQUES + 0x1000 - 8, 0)
+    for n in range(2):
+        technique = TECHNIQUES + n * 0x1000
+        w.write(technique + 8, methods[n])
+        w.u64(technique + 0x2C8, technique + 0x800)
+        w.write(technique + 0x800, maps[n])
+
+
+def draw_mesh_inputs():
+    r = random.Random(0x141582210)
+    out = []
+    for _ in range(160):
+        view = flare_view_values(r)
+        has_technique, swapped = r.random() < 0.85, r.random() < 0.3
+        maps = [bytes(r.randrange(256) for _ in range(0x60)) for _ in range(2)]
+        methods = [bytes(r.randrange(256) for _ in range(4 * 0x58)) for _ in range(2)]
+        fields = {0x1D98: bytes([r.randrange(4)]), 0x2308: bytes([r.choice([0, 0, 1])]),
+                  0x40C0: r.choice([0x1B000000, 0x1B000080]), 0x40C8: struct.pack("<i", r.randrange(8)),
+                  0x2146: struct.pack("<H", r.choice([0, 7, 0xFFFF])), 0x830: bytes(r.randrange(256) for _ in range(16))}
+        for offset in (0x17A0 + 0x1A * 12, 0x17A0 + 0x10 * 12):   # the code textures' render-target controls
+            fields[offset] = bytes(r.randrange(256) for _ in range(12))
+        for base in (0x1150, 0x1478):                             # their images and textures
+            for index in (0x10, 0x1A):
+                fields[base + index * 8] = r.choice([0, 0x7700000 + index])
+
+        def setup(w, view=view, has_technique=has_technique, swapped=swapped, maps=maps, methods=methods):
+            model()(w)
+            flare_view(w, view)
+            flare_technique_setup(w, has_technique, swapped, maps, methods)
+            w.u64(QUAD_MATERIAL - 8, QUAD_MATERIAL)   # the caller's Material *
+
+        out.append({"args": [state_bytes(fields), VIEW_INFO, QUAD_MATERIAL - 8, flare_mesh(r), r.randrange(1 << 32),
+                             r.choice([0, 1, 7, 0x80000000, 0xFFFFFFFF, r.randrange(1 << 32)])],
+                    "setup": setup, "fakes": dvar_answer(r.random() < 0.5)})
+    return out
+
+
+def kick_off_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX, UC_X86_REG_RSP
+
+    def note(mu, *what):
+        _MACHINES[id(mu)].observed.append(what)
+
+    def stack(mu, i):
+        return struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RSP) + 8 + 8 * i, 8)))[0]
+
+    def draw_mesh(mu):
+        material = mu.reg_read(UC_X86_REG_R8)
+        note(mu, "DrawMesh", mu.reg_read(UC_X86_REG_RDX), bytes(mu.mem_read(material, 8)),
+             mu.reg_read(UC_X86_REG_R9), stack(mu, 4) & 0xFFFFFFFF, stack(mu, 5) & 0xFFFFFFFF)
+        mu.mem_write(material, struct.pack("<Q", 0xBAD0BAD0))   # a draw that changed it: the next must not see it
+        return None
+
+    def compute_args(mu):
+        note(mu, "R_SetupComputeShaderArgs", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RCX) + 0x830, 16)))
+        return None
+
+    def dispatch(mu):
+        note(mu, "R_DispatchComputeShader", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+             mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, mu.reg_read(UC_X86_REG_R9) & 0xFFFFFFFF)
+        return None
+
+    return {"?DrawMesh@@YAXPEADPEBDPEBQEBDPEBUGfxMeshData@@II@Z": draw_mesh,
+            "R_SetupComputeShaderArgs": compute_args, "?R_DispatchComputeShader@@YAXPEADIII@Z": dispatch}
+
+
+def kick_off_inputs():
+    r = random.Random(0x1415824A0)
+    out = []
+    for _ in range(120):
+        view = flare_view_values(r)
+        same_shader = r.random() < 0.4
+        fields = {0x1DD0: CLEAR_SHADER + 0x10 if same_shader else r.choice([0, 0x7790000]),
+                  0x1DE2: bytes([r.choice([0, 2])]), 0x2146: struct.pack("<H", r.choice([0, 7, 0xFFFF])),
+                  0x830: bytes(r.randrange(256) for _ in range(16))}
+        manager = bytes(r.randrange(256) for _ in range(0x60))
+        shader = r.choice([0x5C500000, 0])
+
+        def setup(w, view=view, manager=manager, shader=shader):
+            model({(CTX, CS_SET_UAVS): {2: 8}})(w)
+            flare_view(w, view)
+            w.write(FLARE_MANAGER + 0xA000, manager)
+            w.u64(syms.va("unk_1486EFEF0"), CLEAR_SHADER)
+            w.u64(CLEAR_SHADER + 0x10, shader)
+            w.u64(syms.va("g_totalAlphaBuffer") + 8, 0x5D100000)
+            w.u64(syms.va("g_pixelCountBuffer") + 8, 0x5D200000)
+
+        out.append({"args": [FLARE_MANAGER, VIEW_INFO, state_bytes(fields)], "setup": setup})
+    return out
+
+
+# ---- R_SetShaderConstantFromCode / R_SetShaderTextureFromCode ----------------------------------------------
+CB_CACHE = 0x0          # into mesh_memory(): a cache of 0x800 bytes per constant buffer, then the buffers' data
+CB_DATA = 0x6000
+MATRIX_ROWS = SCRATCH + 0x6000
+
+
+def code_constant_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_RDX
+
+    def get_matrix(mu):
+        code, row = mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF, mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF
+        _MACHINES[id(mu)].observed.append(("R_GetCodeMatrix", code, row))
+        return MATRIX_ROWS + ((code * 4 + row) & 0x3F) * 16
+    return {"?R_GetCodeMatrix@@YAPEBMPEADII@Z": get_matrix}
+
+
+def code_constant_key(arg, version):
+    return (struct.unpack_from("<I", arg, 8)[0] << 32) | version
+
+
+def code_constant_inputs():
+    r = random.Random(0x141DE8AF0)
+    out = []
+    for _ in range(400):
+        code = r.choice([0, 1, 0x43, 0xD3, 0xD4, 0xD5, 0xD6, 0xD8, 0xD9, 0x100, 0x125, r.randrange(0xD5),
+                         r.randrange(0xD5, 0x130)])
+        buffer, dest = r.randrange(12), r.choice([0, 16, 0x40, 0x3F0, 4, 0x7C])
+        rows = r.choice([1, 1, 2, 3, 4, 0xFF][:5 if dest > 0x300 else 6])
+        arg = struct.pack("<BBHHHHBBI", r.randrange(8), 4, dest, r.randrange(1 << 16), buffer, code, r.randrange(4),
+                          rows, r.randrange(1 << 32))
+        versions = bytes(r.randrange(256) for _ in range(0x300))
+        if code < 0xD5:
+            version = struct.unpack_from("<H", versions, code * 2)[0]
+        else:
+            version = struct.unpack_from("<H", versions, 0x1CA + ((code - 0xD5) >> 2) * 2)[0]
+        hit = r.random() < 0.3
+        fields = {0x20C0: versions, 0x400: bytes(r.randrange(256) for _ in range(0xD5 * 16)),
+                  0x5660: bytes(r.choice([0, 0, 2]) for _ in range(12))}
+        for b in range(12):
+            fields[0x8038 + b * 8] = mesh_memory() + CB_CACHE + b * 0x800
+            fields[0x5600 + b * 8] = mesh_memory() + CB_DATA + b * 0x1000
+        cache = bytearray(r.randrange(256) for _ in range(0x800))
+        slot = dest >> 2
+        struct.pack_into("<Q", cache, slot * 8, code_constant_key(arg, version) if hit else
+                         code_constant_key(arg, version) ^ r.choice([1, 1 << 32, 1 << 63]))
+
+        def setup(w, buffer=buffer, cache=bytes(cache)):
+            w.write(mesh_memory() + CB_CACHE + buffer * 0x800, cache)
+            w.write(mesh_memory() + CB_DATA + buffer * 0x1000, b"\xCC" * 0x1000)
+            w.write(MATRIX_ROWS, bytes(range(256)) * 4)
+
+        out.append({"args": [state_bytes(fields), arg], "setup": setup})
+    return out
+
+
+CODE_TARGETS = SCRATCH + 0x40000     # what gfx_renderTargetState points at: four targets of 0xAE0 bytes
+CODE_IMAGES = (SCRATCH + 0x7400, SCRATCH + 0x7500)
+
+
+def code_texture_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX
+
+    def set_texture(mu):
+        _MACHINES[id(mu)].observed.append(("R_SetShaderTexture", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+                                           mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, mu.reg_read(UC_X86_REG_R9)))
+        return None
+
+    def com_error(mu):   # all five format arguments: index, name, material, technique, technique type
+        from unicorn.x86_const import UC_X86_REG_RSP
+        m = _MACHINES[id(mu)]
+        rsp = mu.reg_read(UC_X86_REG_RSP)
+        arg = lambda i: struct.unpack("<Q", bytes(mu.mem_read(rsp + 8 + 8 * i, 8)))[0]  # noqa: E731
+        m.observed.append(("Com_Error_", m.read_cstr(mu.reg_read(UC_X86_REG_RCX)), mu.reg_read(UC_X86_REG_RDX),
+                           mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, m.read_cstr(mu.reg_read(UC_X86_REG_R9)),
+                           arg(4) & 0xFFFFFFFF, m.read_cstr(arg(5)), m.read_cstr(arg(6)), m.read_cstr(arg(7)),
+                           arg(8) & 0xFFFFFFFF))
+        return None
+
+    return {"?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z": set_texture, "Com_Error_": com_error}
+
+
+def code_texture_inputs():
+    r = random.Random(0x141DE8C20)
+    out = []
+    for _ in range(300):
+        source = r.choice([0, 1, 0x10, 0x1A, 15, 23, 100, 103, 104, 200, r.randrange(101)])
+        kind = r.choice(["target", "target", "image", "texture", "none"])
+        fields = {0x1D40: struct.pack("<I", r.randrange(3)), 0x1D68: bytes([r.randrange(256)])}
+        control = 0x17A0 + source * 12
+        if kind == "target":
+            fields[control] = struct.pack("<BBHBBBBi", r.choice([1, 0x80]), 0, r.randrange(4), r.randrange(8), 0, 0, 0,
+                                          r.choice([-1, -1, 0, 1, 5, 0x7FFFFFFF, -2, -0x80000000]))
+        else:
+            fields[control] = struct.pack("<BxHBxxxi", 0, r.randrange(4), r.randrange(8), r.choice([-1, 2]))
+        fields[0x1150 + source * 8] = r.choice(CODE_IMAGES) if kind == "image" else 0
+        fields[0x1478 + source * 8] = 0x5E200000 + source if kind in ("image", "texture") else 0
+        names = r.choice(["both", "none", "material", "technique"])
+        fields[0x1D60] = SCRATCH + 0x7000 if names in ("both", "material") else 0
+        fields[0x1D70] = SCRATCH + 0x7100 if names in ("both", "technique") else 0
+        surfaces = [r.choice([0, 1]) for _ in range(4)]
+        # no entry of the exe's name table has its pointer set; some cases set the one for this index, which
+        # must then not count
+        hide = r.random() < 0.3
+
+        def setup(w, surfaces=surfaces, hide=hide, source=source):
+            table = syms.va("unk_142ED04C0")
+            for i in range(104) if hide else ():
+                entry = bytes(w.m.mu.mem_read(table + i * 0x20, 0x20))
+                if struct.unpack_from("<i", entry, 8)[0] == source:
+                    w.u64(table + i * 0x20 + 0x10, 1)
+            w.u64(syms.va("gfx_renderTargetState"), CODE_TARGETS)
+            for t in range(4):
+                w.write(CODE_TARGETS + t * 0xAE0 + 0xA8A, bytes([surfaces[t]]))
+                for surface in range(3):
+                    for part in range(8):   # each surface's slice tables
+                        w.u64(CODE_TARGETS + t * 0xAE0 + surface * 0x150 + 0x100 + part * 8,
+                              0x5F000000 + t * 0x10000 + surface * 0x1000 + part * 0x100)
+            w.write(CODE_IMAGES[0] + 0xA4, b"\0")   # an image using its first texture, and one using its second
+            w.write(CODE_IMAGES[1] + 0xA4, b"\x01")
+            w.u64(SCRATCH + 0x7000, SCRATCH + 0x7200)
+            w.write(SCRATCH + 0x7200, b"mc/lens_flare_query\0")
+            w.u64(SCRATCH + 0x7100, SCRATCH + 0x7300)
+            w.write(SCRATCH + 0x7300, b"unlit\0")
+
+        out.append({"args": [state_bytes(fields), r.choice([0, 1, 5, 6]), r.choice([0, 3, 15]), source & 0xFFFFFFFF],
+                    "setup": setup})
+    return out
+
+
 # ---- R_SetupDrawMethodArgs ---------------------------------------------------------------------------------
 ARG_MATERIAL = SCRATCH + 0xE0000   # +0x1000 its textures, +0x2000 its samplers, +0x3000 images, +0x4000 names
 TEXTURE_HASHES = [0x1000, 0x11000, 0xFFFF1000, 0x1003, 0x1004, 0x1005]   # three alike in their low 16 bits
@@ -1409,8 +1720,9 @@ def argument_fakes():
              m.read_cstr(arg(5)), m.read_cstr(arg(6)))
         return None
 
-    return {"sub_141D4A500": make_sampler, "R_SetShaderConstantFromCode": code_constant,
-            "R_SetShaderTextureFromCode": code_texture, "Com_Error_": com_error}
+    return {"sub_141D4A500": make_sampler,
+            "?R_SetShaderConstantFromCode@@YAXPEADPEBUMaterialShaderArgument@@@Z": code_constant,
+            "?R_SetShaderTextureFromCode@@YAXPEADW4MaterialShaderType@@II@Z": code_texture, "Com_Error_": com_error}
 
 
 def argument_inputs():
@@ -1670,6 +1982,14 @@ CASES = [
      "inputs": quad_mesh_inputs(0x141DC6900, False), "fakes": quad_fakes()},
     {"symbol": "?R_DrawBatchedQuadMesh@@YAXPEADPEBDPEBUGfxMeshData@@HH@Z", "ret": "void",
      "inputs": quad_mesh_inputs(0x141DC6E30, True), "fakes": quad_fakes()},
+    {"symbol": "?DrawMesh@@YAXPEADPEBDPEBQEBDPEBUGfxMeshData@@II@Z", "ret": "void",
+     "inputs": draw_mesh_inputs(), "fakes": flare_fakes()},
+    {"symbol": "?KickOffVisibilityQueries@FxLensFlaresManager@@QEAAXPEBDPEAD@Z", "ret": "void",
+     "inputs": kick_off_inputs(), "fakes": kick_off_fakes()},
+    {"symbol": "?R_SetShaderConstantFromCode@@YAXPEADPEBUMaterialShaderArgument@@@Z", "ret": "void",
+     "inputs": code_constant_inputs(), "fakes": code_constant_fakes()},
+    {"symbol": "?R_SetShaderTextureFromCode@@YAXPEADW4MaterialShaderType@@II@Z", "ret": "void",
+     "inputs": code_texture_inputs(), "fakes": code_texture_fakes()},
     {"symbol": "?sub_141DED880@@YAXPEAXPEBIPEAUD3D11_RENDER_TARGET_BLEND_DESC@@@Z", "ret": "void",
      "inputs": blend_target_inputs()},
     {"symbol": "?sub_141DEFC30@@YAPEAUGfxStateMap@@PEAU1@0PEBU1@P6A_NAEBU1@2@Z@Z", "ret": "int64",

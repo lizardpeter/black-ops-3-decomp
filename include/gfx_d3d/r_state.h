@@ -87,6 +87,13 @@ enum
 	STATE_DEPTH_STENCIL_STATE = 0x1D88,
 	STATE_RASTERIZER_STATE = 0x1D90,
 	STATE_COMPUTE_SHADER = 0x1DD0,
+	STATE_CODE_CONSTANTS = 0x400,        // vec4 per code constant (PS4: input.consts)
+	STATE_CODE_CONSTANT_VERSIONS = 0x20C0,  // u16 per code constant, bumped when it is written (PS4: constVersions)
+	STATE_CODE_IMAGES = 0x1150,          // GfxImage pointers by code texture (PS4: input.codeImages), 101 of them;
+	STATE_CODE_TEXTURES = 0x1478,        // the three arrays follow one another. PC indexes from 0x18 on are the
+	STATE_CODE_IMAGE_TARGETS = 0x17A0,   // PS4's + 2. 12 bytes per code texture: a render target to read instead
+	                                     // of an image (PS4: codeImageRenderTargetControl): u8 enable, u16 target
+	                                     // id at +2, u8 part (0 depth, 2 colour 0, ...) at +4, int at +8
 	STATE_TEXTURES = 0x23F0,
 	STATE_BUFFERS = 0x31F0,
 	STATE_TARGET_SIZE = 0x410,
@@ -289,6 +296,18 @@ enum
 extern const char *unk_1486EFA98;  // the image drawn in place of a replaceable material texture
 void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgument *args);  // 141DE8E10
 void R_SetShaderConstantFromCode(char *state, const MaterialShaderArgument *arg);  // 141DE8AF0
+
+enum
+{
+	CODE_CONSTANT_FIRST_MATRIX = 0xD5,          // code constants from here on are matrix rows (R_GetCodeMatrix)
+	STATE_MATRIX_VERSIONS = 0x228A,             // u16 per matrix (four code constants)
+	STATE_CONSTANT_BUFFER_CACHE = 0x8038,       // per constant buffer: what each 4-byte slot last held (8 bytes each)
+	TARGET_SURFACE_SLICE_TEXTURES = 0x100,      // per part: pointer to a texture per slice
+};
+
+// The code textures by name, for the error when one is used unset: entries of 0x20 bytes (name, index at +8, and a
+// pointer at +0x10 that must be null for the entry to count), ending with a null name.
+extern const char *const unk_142ED04C0[];
 void R_SetShaderTextureFromCode(char *state, MaterialShaderType shader, unsigned int dest, unsigned int source);
 
 // One prepared draw, as 141D45910 runs it. Names describe use; the type's own name is unknown.
@@ -423,4 +442,6 @@ void sub_141DED880(void *unused, const unsigned int *blend, D3D11_RENDER_TARGET_
 void *R_HW_CreateBlendState(const GfxStateMap *stateMap);
 void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap);
 void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char depthClip);
+void R_Set3D(char *state);  // 141DF1B10
+void R_SetupComputeShaderArgs(char *state);  // 141DE91B0
 

@@ -1,8 +1,11 @@
 // Shaders and vertex declarations for a draw. Source path from the PS4 builds (gfx_d3d/r_shade.cpp holds their
 // R_UpdateVertexDecl and R_SetShaderPipeline).
 
+#include <string.h>
+
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
+#include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_state.h"
 #include "qcommon/qcommon.h"
 
@@ -183,6 +186,113 @@ static void SetShaderSampler(void *device, unsigned int shader, unsigned int des
 		return;
 	sub_141D4A500(samplerState);
 	ComCall<void>(device, slot, dest, 1u, &dx_samplerStates[samplerState]);
+}
+
+// 141DE8AF0  gfx_d3d/r_shade.cpp
+// Copies a code constant into a constant buffer when the buffer does not already hold this version of it. Each
+// 4-byte slot of a constant buffer remembers what was last put there (the argument's code constant, row and count,
+// and the constant's version); only a change is copied, and marks the buffer dirty. A matrix (code constants from
+// 0xD5) takes `count` rows: the slots after the first are forgotten. A count of 0 runs the forgetting loop round
+// the whole 32-bit range (B0071).
+void R_SetShaderConstantFromCode(char *state, const MaterialShaderArgument *arg)
+{
+	const char *bytes = (const char *)arg;
+	const unsigned short offset = arg->dest;
+	unsigned long long *cache =
+		*(unsigned long long **)(state + STATE_CONSTANT_BUFFER_CACHE + *(const unsigned short *)(bytes + 6) * 8ull)
+		+ (offset >> 2);
+	const unsigned short code = *(const unsigned short *)(bytes + 8);
+	const unsigned long long key = (unsigned long long)*(const unsigned int *)(bytes + 8) << 32;
+	if (code < CODE_CONSTANT_FIRST_MATRIX)
+	{
+		const unsigned long long version =
+			*(const unsigned short *)(state + STATE_CODE_CONSTANT_VERSIONS + code * 2ull) | key;
+		if (*cache == version)
+			return;
+		*cache = version;
+		const unsigned short buffer = *(const unsigned short *)(bytes + 6);
+		const unsigned long long *from = (const unsigned long long *)(state + STATE_CODE_CONSTANTS + code * 16ull);
+		unsigned long long *to = (unsigned long long *)(*(char **)(state + STATE_CONSTANT_DATA + buffer * 8ull) + arg->dest);
+		const unsigned long long high = from[1];
+		to[0] = from[0];
+		to[1] = high;
+		*(unsigned char *)(state + STATE_CONSTANT_DIRTY + buffer) = 1;
+		return;
+	}
+
+	const long long matrix = (int)(code - CODE_CONSTANT_FIRST_MATRIX) >> 2;
+	const unsigned long long version = *(const unsigned short *)(state + STATE_MATRIX_VERSIONS + matrix * 2) | key;
+	if (*cache == version)
+		return;
+	*cache = version;
+	const unsigned char rows = *(const unsigned char *)(bytes + 0xB);
+	for (unsigned int left = rows - 1u; left != 0; --left)
+	{
+		cache[1] = ~0ull;
+		++cache;
+	}
+	const float *from = R_GetCodeMatrix(state, code, *(const unsigned char *)(bytes + 0xA));
+	const unsigned short buffer = *(const unsigned short *)(bytes + 6);
+	memcpy(*(char **)(state + STATE_CONSTANT_DATA + buffer * 8ull) + arg->dest, from, (size_t)((unsigned int)rows << 4));
+	*(unsigned char *)(state + STATE_CONSTANT_DIRTY + buffer) = 1;
+}
+
+// 141DE8C20  gfx_d3d/r_shade.cpp
+// Binds a code texture to a shader slot: a render target the code texture has been pointed at (the given part of
+// the target's current surface, or of one slice of it), else the code texture's image (whichever of its two
+// textures it uses), else its texture. With none of these it is an error naming the code texture, material and
+// technique (code 2), and nothing is bound.
+void R_SetShaderTextureFromCode(char *state, MaterialShaderType shader, unsigned int dest, unsigned int source)
+{
+	const long long index = (int)source;
+	const char *control = state + STATE_CODE_IMAGE_TARGETS + index * 12;
+	if (*control)
+	{
+		const char *target = (const char *)gfx_renderTargetState
+			+ *(const unsigned short *)(control + 2) * (unsigned long long)RENDER_TARGET_SIZE;
+		const int slice = *(const int *)(control + 8);
+		const unsigned int surface =
+			target[RENDER_TARGET_HAS_SURFACES] ? *(const unsigned int *)(state + STATE_TARGET_SURFACE) : 0;
+		const char *at = target + (unsigned long long)surface * TARGET_SURFACE_SIZE;
+		const unsigned long long part = *(const unsigned char *)(control + 4);
+		if (slice == -1)
+		{
+			R_SetShaderTexture(state, shader, dest, at + TARGET_SURFACE_TEXTURES + part * 8);
+			return;
+		}
+		const char *slices = *(const char *const *)(at + TARGET_SURFACE_SLICE_TEXTURES + part * 8);
+		R_SetShaderTexture(state, shader, dest, slices + (unsigned long long)(unsigned int)slice * 8);
+		return;
+	}
+	const char *image = *(const char *const *)(state + STATE_CODE_IMAGES + index * 8);
+	if (image)
+	{
+		R_SetShaderTexture(state, shader, dest,
+			image + (*(const unsigned char *)(image + IMAGE_USES_SECOND_TEXTURE) ? IMAGE_SECOND_TEXTURE : IMAGE_TEXTURE));
+		return;
+	}
+	const void *texture = *(const void *const *)(state + STATE_CODE_TEXTURES + index * 8);
+	if (texture)
+	{
+		R_SetShaderTexture(state, shader, dest, texture);
+		return;
+	}
+
+	const char *const *technique = *(const char *const *const *)(state + STATE_TECHNIQUE);
+	const char *techniqueName = technique ? *technique : "(null)";
+	const char *const *material = *(const char *const *const *)(state + STATE_MATERIAL);
+	const char *materialName = material ? *material : "(null)";
+	const char *name = "<Unknown code texture>";
+	for (unsigned int i = 0; unk_142ED04C0[i * 4]; ++i)
+	{
+		if (!unk_142ED04C0[i * 4 + 2] && *(const int *)&unk_142ED04C0[i * 4 + 1] == (int)source)
+		{
+			name = unk_142ED04C0[i * 4];
+			break;
+		}
+	}
+	Com_Error_("", 0, ERR_SERVERDISCONNECT, "Code texture %u '%s' isn't valid. Material='%s', tech='%s', techType=%d\n",
+		source, name, materialName, techniqueName, *(const unsigned char *)(state + STATE_TECHNIQUE_TYPE));
 }
 
 // 141DE8E10  gfx_d3d/r_shade.cpp

@@ -105,6 +105,8 @@ enum D3D11ContextSlot : unsigned int
 	CTX_CSSetShaderResources = 67,   // 141DEE25E `jmp [rax+0x218]`
 	CTX_CSSetSamplers = 70,          // 141DF1F78 `call [rax+0x230]`
 	CTX_CSSetConstantBuffers = 71,   // 141D80099 `jmp [rax+0x238]`
+	CTX_CSSetUnorderedAccessViews = 68,  // 1415824E0 `call [rax+0x220]`
+	CTX_CSSetShader = 69,                // 14158254B `call [rax+0x228]`
 	CTX_OMGetRenderTargets = 89,     // public
 	CTX_Flush = 111,                 // 141DAD2A9 `call [rax+0x378]`
 };

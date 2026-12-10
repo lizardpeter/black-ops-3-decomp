@@ -35,7 +35,7 @@ back down. It can keep running from the exe unchanged.
 | Functions that call Direct3D or DXGI | 189 |
 | Their code | 145,211 bytes |
 | Calls | 932: 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
-| Rebuilt and verified so far (`--progress`) | 48 functions (25.4%), 18,068 bytes (12.4%), 135 calls (14.5%) |
+| Rebuilt and verified so far (`--progress`) | 50 functions (26.5%), 19,297 bytes (13.3%), 142 calls (15.2%) |
 
 The exe has 42,221 functions, 1,497 of them in the renderer's address range. So what has to be rebuilt before
 Vulkan can take over is a small share of the renderer, and it is listed function by function. By what each one
@@ -46,8 +46,8 @@ calls:
   (`R_UpdateVertexDecl`, `141DED680`), textures, buffers, samplers and constant buffers per stage, render targets
   (`RB_SetRenderTarget`, `RB_SetRenderTargetSlice`, `RB_SetRenderTargetCombo`, `RB_SetImageRenderTarget`,
   `R_SetPixelShaderUAVs`), viewport and scissor, and five functions that draw: `141D45910` (prepared draws, direct
-  and indirect), `R_DrawTessTechnique`, `R_DrawQuadMesh`, `R_DrawBatchedQuadMesh`, and `141582210`, the one not
-  rebuilt yet.
+  and indirect), `R_DrawTessTechnique`, `R_DrawQuadMesh`, `R_DrawBatchedQuadMesh`, and the lens flares'
+  visibility queries (`DrawMesh`), all rebuilt.
 - **Compute: 32 functions, 323 calls,** the largest share of the calls. Light, probe and decal culling,
   volumetrics, the vision LUT, particle compute. Each binds its inputs and outputs and dispatches.
 - **Creation: 46 functions, 146 calls.** `R_CreateBufferEx`, `R_CreateTexture2DEx`, `R_CreateTexture3DEx`, views,
@@ -115,14 +115,15 @@ yet), and it is the largest single piece after the device layer.
 
 **The boundary map** (`tools/renderer/d3d11_calls.py`, `analysis/BlackOps3_MSStore/renderer/`).
 
-**Forty-five device-layer functions rebuilt faithfully** in `src/gfx_d3d` (with the three rebuilt earlier,
-present, swap chain creation and resize, that is the 48 above; helpers they call that make no Direct3D call
+**Forty-seven device-layer functions rebuilt faithfully** in `src/gfx_d3d` and `src/effectscore` (with the three
+rebuilt earlier, present, swap chain creation and resize, that is the 50 above; helpers they call that make no Direct3D call
 themselves are rebuilt too and not counted):
 
 | File | What is rebuilt |
 | --- | --- |
 | `r_state.cpp` | texture and buffer binding, `R_SetStateInternal`, viewport and scissor and their flush, vertex streams, the render-target setters, unordered-access views, the unbinds and resets, compute dispatch, the multi-GPU clear, `141D45910`, which runs prepared draws, and the three state-object creators `R_HW_CreateBlendState`, `R_HW_CreateDepthStencilState`, `R_HW_CreateRasterizerState` |
-| `r_shade.cpp` | `R_SetShaderPipeline`, `R_UpdateVertexDecl`, `R_SetupDrawMethodArgs` |
+| `r_shade.cpp` | `R_SetShaderPipeline`, `R_UpdateVertexDecl`, `R_SetupDrawMethodArgs` and the two setters it calls for code constants and code textures |
+| `effectscore/fx_lens_flares_manager.cpp` | `DrawMesh` and `FxLensFlaresManager::KickOffVisibilityQueries`: the lens flares' occlusion queries (a compute clear, then one draw per flare counting visible pixels into two buffers) |
 | `r_meshdata.cpp` | the whole file: mapping and uploading meshes, the quad meshes of the 2D passes and their two draws |
 | `rb_shade.cpp` | `R_DrawTessTechnique`: the tess vertices into the dynamic vertex buffer, then the draw |
 | `r_state_utils.cpp`, `r_constantbuffers.cpp`, `r_init.cpp` | constant buffers and their flush, the sampler defaults |
@@ -131,11 +132,11 @@ themselves are rebuilt too and not counted):
   same Direct3D calls on the same objects with the same arguments in the same order, and the same bytes left in the
   state, in the exe's globals and in what was uploaded. For the functions that draw, every function they call is
   replaced by a recorder, so the order of the steps is compared too.
-- About 280 deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, a
+- About 340 deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, a
   swapped stage order, a device read after the flush instead of before it, a 16-bit name compare, ...). Where one
-  survived, the test was given the case that catches it. Nine are left: six that no input can tell apart
+  survived, the test was given the case that catches it. Ten are left: seven that no input can tell apart
   (equivalent loop conditions, a test that a binary search has already settled, two tables with the same
-  contents, a product that differs only for denormals), and three that swap the operands of a float sum, which differ only in which of two NaNs comes out. The emulator the tests run on does not model that,
+  contents, a product that differs only for denormals, two fields the function has just made equal), and three that swap the operands of a float sum, which differ only in which of two NaNs comes out. The emulator the tests run on does not model that,
   so those sums were checked against the disassembly by hand.
 - **Names.** The PS4 build's `R_DrawQuadMesh` has the exe's steps in the same order, which named this file's
   functions and, by where they are called, `R_SetStateInternal`, `R_FlushViewportAndScissorUnconditional`,
@@ -147,7 +148,7 @@ themselves are rebuilt too and not counted):
   exe draws with two calls only, `DrawIndexedInstanced` (five sites, four rebuilt) and
   `DrawIndexedInstancedIndirect` (one site, rebuilt; 20-byte arguments), always with 16-bit indices in the rebuilt
   ones, and dispatches with `Dispatch` and `DispatchIndirect`.
-- Seventeen things worth fixing are in the ledger, B0053-B0069. The ones the Vulkan device removes by how it is
+- Nineteen things worth fixing are in the ledger, B0053-B0071. The ones the Vulkan device removes by how it is
   built: whole constant buffers uploaded on every flush (B0054), six binds per constant buffer (B0055), three
   lock round trips and two buffer maps per 2D quad (B0063). The ones to fix on the way: the dynamic vertex buffer
   filled without a check that the vertices fit (B0065), a geometry shader that stays bound (B0060),
@@ -180,6 +181,10 @@ This is what the Vulkan pipeline state is made from: the same bits, no Direct3D 
 - Blending is enabled when either operation is on. The one that is off then keeps what the target has (factor
   zero for the source, one for the destination), it does not write the source.
 - Stencil operations and tests are Direct3D's numbers less one (0 keep ... 7 decrement; 0 never ... 7 always).
+- **Code textures** (what the engine binds by name rather than through a material: the scene depth, the
+  volumetric-lights alpha, ...) are three arrays of 101 in the state: an image, a texture, or a render target
+  (a part of the target's current surface, or one slice of it), tried in that order. The Vulkan device sees the
+  same three cases.
 - Front faces are clockwise, the scissor test is always on, and depth clipping is the caller's choice per draw.
 - The depth tests on offer are always, greater, equal, greater-equal and less, with no less-equal: what a
   reversed depth buffer needs. Which the game's materials use is not confirmed yet.
@@ -218,9 +223,9 @@ samplers, textures, buffers, draws, dispatch).
 
 1. **Rebuild the rest of the boundary in `src/`,** verified function by function, starting with what every draw
    goes through. Done: shaders and their arguments, input layout and vertex streams, render targets, viewport and
-   scissor, four of the five draw functions, the three state-object creators. Next: the last draw function (`141582210`), the
-   code-constant and code-texture setters `R_SetupDrawMethodArgs` calls, the sampler and input-layout creators
-   (`141D4A500`, `141DC5150`), then resource creation, then the compute passes. 141 functions to go. Names from the
+   scissor, four of the five draw functions, the three state-object creators, all five draw functions, the code-constant and code-texture
+   setters. Next: the sampler and input-layout creators (`141D4A500`, `141DC5150`), the sampler setters
+   (`141D5E360`), then resource creation, then the compute passes. 139 functions to go. Names from the
    PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter, checked shader by shader with
    `spirv-val` and by running converted shaders against reference results on the software driver.
