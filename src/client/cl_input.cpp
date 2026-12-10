@@ -146,7 +146,7 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 	if (!BG_MeleeChargeShouldLockView(CG_GetPredictedPlayerState(localClientNum)))
 	{
 		bool lockMove = false;
-		if ((cl->snap.ps.otherFlags & 0x200) && unk_1494B2DC8 != 2)
+		if ((cl->snap.ps.otherFlags & 0x200) && demo.state != DEMO_STATE_PLAYING)
 		{
 			lockMove = true;
 			cmd->forwardmove = 0;

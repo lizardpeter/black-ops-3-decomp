@@ -285,7 +285,7 @@ def mouse_move_inputs():
                 w.u64(syms.va(name), pointer)
             w.u32(syms.va("cls_frametime"), frametime)
             w.u32(syms.va("cls_aimFrametime"), frametime * 3 + 1)
-            w.u32(syms.va("unk_1494B2DC8"), demo)
+            w.u32(syms.va("demo") + 0x98, demo)
             w.write(syms.va("playersKb") + lc * 0x498 + 8 * 0x18 + 0x10, bytes([strafe]))  # playersKb[lc][8].active
             w.write(syms.va("playersKb") + lc * 0x498 + 13 * 0x18 + 0x10, bytes([mlook]))  # playersKb[lc][13].active
             w.u32(syms.va("clientGameStates") + lc * 0x24 + 0x18, active)  # lastInput

@@ -1,6 +1,8 @@
 // client/client.h (reconstructed: only what reconstructed code uses so far)
 #pragma once
 
+#include "demo/demo_common.h"
+
 #include "universal/dvar.h"
 
 struct dvar_t;
@@ -135,7 +137,6 @@ static_assert(sizeof(kbutton_t) == 0x18, "kbutton_t");
 enum { KB_BUTTON_COUNT = 49, KB_STRAFE = 8, KB_MLOOK = 13 };
 extern kbutton_t playersKb[][KB_BUTTON_COUNT];
 extern int cls_aimFrametime;             // 149BB4714
-extern int unk_1494B2DC8;               // meaning unknown; CL_MouseMove skips its movement lock when it is 2
 extern const dvar_t *aim_mouseDirection; // 14E418348: a vec2 dvar CL_MouseMove writes the mouse direction to
 
 clientActive_t *CL_GetLocalClientGlobals(int localClientNum);

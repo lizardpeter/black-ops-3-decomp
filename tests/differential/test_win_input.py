@@ -131,7 +131,7 @@ def mouse_setup(r, ps_choice):
         mode = (mode_bits << 28 & 0xFFFFFFFF)
         mode = (mode - (1 << 32) if mode >> 31 else mode) >> 28
         w.u32(syms.va("com_sessionModeInfo") + 0x18 * mode, mode_entry)
-        w.u32(syms.va("unk_1494B2DC8"), unk)
+        w.u32(syms.va("demo") + 0x98, unk)
         w.u32(syms.va("sys_timeInitialized"), time_init)
         w.u32(syms.va("sys_timeBase"), 777)
         w.u32(syms.va("win_windowCenterX"), 0x4444)

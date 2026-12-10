@@ -1,6 +1,8 @@
 // qcommon/common.h (reconstructed: what Com_Frame uses). Names marked "unknown" are descriptive.
 #pragma once
 
+#include "demo/demo_common.h"
+
 struct dvar_t;
 struct ScopedCriticalSection;
 
@@ -97,7 +99,6 @@ extern unsigned char sv_killServer;           // 148FA109C
 extern const char *sv_killReason;       // 148FA10A0
 extern int dword_1491000E4;
 extern int com_statmonTime;                   // 15A3C93D0
-extern int unk_1494B2DC8;
 
 int Com_GetClientFpsLimit(int controller);    // 14100E130: sv_clientFpsLimit from the client's server info
 void Com_EventLoop(bool poll);
@@ -113,7 +114,30 @@ void Cbuf_Execute(int localClientNum, int controllerIndex);
 bool XTaskQueueDispatch(void *queue, int port, unsigned int timeoutInMs);
 bool Live_GetConnectivityInformation(int index, int *info, int a3);
 void ProcessInviteJoin(void *a1);
-int sub_142216EB0(int msec);
+int Com_TimeScaleMsec(int msec);  // 142216EB0: the frame's msec after slow motion, time scale and fixed time
+
+// Slow motion (SlowMotionCommon g_slowmoCommon at 148DEE328: Treyarch's layout from the PS4 build, which agrees
+// with every PC offset read here). Only the fields Com_TimeScaleMsec uses are laid out.
+struct SlowMotionCommon
+{
+	bool enable;
+	int type;
+	int delayMsec;
+	float startTimescale;
+	float endTimescale;
+	int startMsec;
+	int endMsec;
+};
+extern SlowMotionCommon g_slowmoCommon;
+extern float com_codeTimeScale;   // 148DEE2F4: the scale slow motion ramps
+extern float com_timescaleValue;  // 148DEE2B0: the scale applied to this frame
+extern float g_acculMsec;         // 158BAAAA8: the scaled msec's carried fraction
+extern float s_fixedtime_frac;    // 158FAB408: com_fixedtime_float's carried fraction
+extern const dvar_t *com_timescale;
+extern const dvar_t *dev_timescale;
+extern const dvar_t *com_fixedtime;
+extern const dvar_t *com_fixedtime_float;
+
 void Demo_Frame(int msec, int scaledMsec);
 void Com_Shutdown(const char *reason);
 int sub_142325D00();  // the server pause check: PS4 SV_Frame has it inline (sets sv_paused; nonzero when paused)

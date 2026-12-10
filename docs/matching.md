@@ -197,3 +197,14 @@ The other placeholder functions in src/ are PC-only (D3D11 device and swap chain
 handling, the crash reporter): the PS4 builds have no counterpart, so they keep their address names. The
 community names on the rest of src/ (`I_*`, `Dvar_Init`, `CL_GetMouseMovement`, `CL_MouseMove`, `IN_Frame`,
 `CL_RenderScene`, `R_GetCodeMatrix`, `Com_Frame`) are the PS4 names too.
+
+### The time-scale step (Com_TimeScaleMsec, 142216EB0)
+
+On the PC, Com_Frame calls 142216EB0 for the frame's scaled msec; on the PS4 the same steps are inline in Com_Frame,
+so the PS4 symbols name every global it touches but not the function. The name is the IW engines' one for this step.
+The steps: slow motion (g_slowmoCommon, after its delay) ramps com_codeTimeScale towards the end timescale; the scale
+is dev_timescale * (com_timescale * com_codeTimeScale), or exactly 1; com_fixedtime, then com_fixedtime_float (with
+s_fixedtime_frac carried, scaled while a demo plays back), then the scaled msec with g_acculMsec carried, give the
+result, which is at least 1; com_timescaleValue gets the ratio. The demo test also named the demo globals: the int
+compared with 2 at 1494B2DC8 (formerly unk_1494B2DC8) is demo.state, demoMain's state at +0x98 as on the PS4, with
+playbackMode at +0x9C (include/demo/demo_common.h).

@@ -261,11 +261,11 @@ void Com_Frame()
 		byte_1548F76B8 = 0;
 	}
 
-	if (unk_1494B2DC8 == 2 && frameMsec > 200)
+	if (demo.state == DEMO_STATE_PLAYING && frameMsec > 200)
 		frameMsec = 200;
-	int serverMsec = sub_142216EB0(frameMsec);
+	int serverMsec = Com_TimeScaleMsec(frameMsec);
 	Demo_Frame(frameMsec, serverMsec);
-	if (unk_1494B2DC8 == 2 || serverMsec != frameMsec || Dvar_GetBool(com_forceSVLockStep))
+	if (demo.state == DEMO_STATE_PLAYING || serverMsec != frameMsec || Dvar_GetBool(com_forceSVLockStep))
 	{
 		sv_allowSelfTick = 0;
 		SV_Frame(serverMsec);
@@ -340,3 +340,88 @@ void Com_Frame()
 	QueryPerformanceCounter(&frameEnd);
 	Com_AddFrameTime(frameTimes, Com_TicksToMsec(frameEnd.QuadPart - frameStart.QuadPart));
 }
+
+// 142216EB0  qcommon/common.cpp
+// The PS4 Com_Frame has this inline between the frame wait and Demo_Frame; the name is the IW engines' for the same
+// step. Advances slow motion, then scales the frame's msec by com_timescale * slow motion * dev_timescale, carrying
+// the fraction, or replaces it with com_fixedtime / com_fixedtime_float. At least 1.
+int Com_TimeScaleMsec(int msec)
+{
+	if (g_slowmoCommon.delayMsec > 0)
+	{
+		g_slowmoCommon.delayMsec -= msec;
+	}
+	else if (g_slowmoCommon.enable)
+	{
+		float end = g_slowmoCommon.endTimescale;
+		bool done = true;
+		if (g_slowmoCommon.endMsec != g_slowmoCommon.startMsec)
+		{
+			float start = g_slowmoCommon.startTimescale;
+			float value = (end - start) * (float)msec / (float)(g_slowmoCommon.endMsec - g_slowmoCommon.startMsec)
+			              + com_codeTimeScale;
+			if (end > start)
+				done = value >= end;
+			else if (start > end)
+				done = end >= value;
+			else
+				done = start == end;
+			if (!done)
+				com_codeTimeScale = value;
+		}
+		if (done)
+		{
+			g_slowmoCommon.enable = false;
+			com_codeTimeScale = end;
+		}
+	}
+
+	float scale;
+	if (Dvar_GetFloat(com_timescale) == 1.0f && com_codeTimeScale == 1.0f && Dvar_GetFloat(dev_timescale) == 1.0f)
+	{
+		scale = 1.0f;
+	}
+	else
+	{
+		float codeScaled = Dvar_GetFloat(com_timescale) * com_codeTimeScale;
+		scale = Dvar_GetFloat(dev_timescale) * codeScaled;
+	}
+
+	int scaled;
+	float accul = 0.0f;
+	float value;
+	if (Dvar_GetInt(com_fixedtime))
+	{
+		scaled = Dvar_GetInt(com_fixedtime);
+		value = (float)scaled / (float)msec;
+	}
+	else if (Dvar_GetFloat(com_fixedtime_float) == 0.0f)
+	{
+		if (scale == 1.0f)
+		{
+			scaled = msec;
+			value = 1.0f;
+		}
+		else
+		{
+			accul = (float)msec * scale + g_acculMsec;
+			scaled = (int)accul;
+			accul -= (float)scaled;
+			value = scale;
+		}
+	}
+	else
+	{
+		float fixed = Dvar_GetFloat(com_fixedtime_float) + s_fixedtime_frac;
+		if (demo.state == DEMO_STATE_PLAYING && demo.playbackMode)
+			fixed = Dvar_GetFloat(com_fixedtime_float) * scale + s_fixedtime_frac;
+		scaled = (int)fixed;
+		float whole = (float)scaled;
+		s_fixedtime_frac = fixed - whole;
+		value = whole / (float)msec;
+	}
+	com_timescaleValue = value;
+	g_acculMsec = accul;
+	return scaled < 1 ? 1 : scaled;
+}
+

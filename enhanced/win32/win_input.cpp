@@ -26,11 +26,11 @@
 
 extern const dvar_t *r_fullscreen;
 
+#include "demo/demo_common.h"
 #include "qcommon/com_clients.h"
 #include "universal/playerstate.h"
 
 const playerState_s *CG_GetPredictedPlayerState(int localClientNum);
-extern int unk_1494B2DC8;
 extern unsigned int com_sessionModeState;
 struct SessionModeInfo
 {
@@ -234,7 +234,7 @@ void IN_MouseMove()
 				else
 				{
 					sub_1422081C0(controller, true);
-					if (unk_1494B2DC8 != 2)
+					if (demo.state != DEMO_STATE_PLAYING)
 					{
 						int controllerIndex = device->localClientNum == controller ? device->controllerIndex : -1;
 						int mode = 0;

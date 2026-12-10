@@ -25,7 +25,7 @@ DVARS = ["com_maxfps", "com_smoothFrames", "com_forceSVLockStep", "com_statmon",
          "cl_paused", "allowTaskManagerRSU", "ui_level_sv", "dvar_DC3DB9C4"]
 SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
 RECORDED = ["?R_BeginRemoteScreenUpdate@@YAXXZ", "?R_EndRemoteScreenUpdate@@YAXXZ", "TaskManager2_ProcessTasks", "sub_142218A60", "sub_1421F0750", "sub_142218640",
-            "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "sub_142216EB0",
+            "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "?Com_TimeScaleMsec@@YAHH@Z",
             "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "?SV_Frame@@YAHH@Z",
             "?sub_1413ED0D0@@YAXXZ", "?NetStats_Frame@@YAXXZ", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
             "SCR_UpdateScreen", "?GPad_UpdateRumbles@@YAXH@Z", "?GPad_StopRumbles@@YAXH@Z", "StatMon_Warning", "ScopedCriticalSection_Construct",
@@ -170,7 +170,7 @@ def fakes(state):
     for name in RECORDED:
         if name in ("sub_1421F0750", "sub_142218640", "sub_142218730", "sub_142325D00"):
             out[name] = recorder(name, 1 if name == "sub_1421F0750" else 0, (lambda n: lambda a: state.returns[n])(name))
-        elif name == "sub_142216EB0":
+        elif name == "?Com_TimeScaleMsec@@YAHH@Z":
             out[name] = recorder(name, 1, lambda a: a[0] if state.server_msec is None else state.server_msec)
         else:
             out[name] = ARGS.get(name, (lambda n: recorder(n, 0)))(name)
@@ -264,7 +264,7 @@ def setup(state, r):
         w.u64(syms.va("qword_148D06420"), 0x7700)
         w.u64(syms.va("qword_1548F7458"), ids[0] if v12 else 3)
         w.write(syms.va("byte_1548F76B8"), bytes([v13]))
-        w.u32(syms.va("unk_1494B2DC8"), v14)
+        w.u32(syms.va("demo") + 0x98, v14)
         w.write(syms.va("sv_killServer"), bytes([kill]))
         w.u64(syms.va("sv_killReason"), 0 if reason is None else w.alloc(reason + b"\0"))
         w.u32(syms.va("dword_1491000E4"), v15)
