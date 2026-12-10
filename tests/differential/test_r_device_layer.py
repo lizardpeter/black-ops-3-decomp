@@ -14,7 +14,7 @@ by identity.
   was copied into it is recorded at Unmap; the dirty bytes must be cleared.
 - R_DispatchComputeShader / sub_141DED7F0: counts 0, 1, exact multiples and remainders, group sizes including 0
   (the original's division faults: skipped) and counts whose rounding wraps 32 bits; the flush is faked and recorded.
-- sub_141D451F0: each of the three objects and the stencil reference equal to or different from the state's.
+- R_SetStateInternal: each of the three objects and the stencil reference equal to or different from the state's.
 - sub_141D4A790: rectangles including negative and large coordinates; depth ranges including NaN.
 - sub_141DEFC00, sub_141DAB1C0, the four sampler resets: the one call each makes, with its array's content.
 - sub_141DEE430: scissor set or not, targets with one surface or several (the state's selection), surface sizes.
@@ -28,18 +28,18 @@ by identity.
   others, the texture present or not.
 - sub_141D4A9C0: the reset mark and the global that enables it on and off, an index buffer bound or not.
 - sub_141DEE500: target sizes including 0 and negative (the divisions give infinities, compared bit for bit).
-- sub_141DEE620: whole-target or rectangle viewports, already sent or not; scissors wanted or not, with negative
+- R_FlushViewportAndScissorUnconditional: whole-target or rectangle viewports, already sent or not; scissors wanted or not, with negative
   origins, sizes that overflow when added, rectangles outside the target, and the sent record equal to the result.
 - sub_141DEEA80: a texture bound in some slots of every shader type, and a null texture (every empty vertex, pixel
   and compute slot matches it and is unbound, as in the original).
 - sub_141DEEC00: targets with 0-8 colour views; some of the target's textures bound in the state.
-- sub_141DEECD0: every pair of current and new target including the same one and target 0, with and without a
+- RB_SetRenderTarget: every pair of current and new target including the same one and target 0, with and without a
   device, with 0-2 unordered-access views; the colour views are compared by content and the depth view by identity.
-- sub_141DEEF70: slices 0-15 (the colour view index stops at 7, the depth view index does not), the state already
+- RB_SetRenderTargetSlice: slices 0-15 (the colour view index stops at 7, the depth view index does not), the state already
   on that target and slice or not.
-- sub_141DEF180: groups of 0-8 colour targets with and without a depth target; only the views the function fills
+- RB_SetRenderTargetCombo: groups of 0-8 colour targets with and without a depth target; only the views the function fills
   in are compared (the rest of its array is uninitialised stack in the original).
-- sub_141DEFA50: start slots and counts inside and past the eight slots (including a start that wraps), bindings
+- R_SetPixelShaderUAVs: start slots and counts inside and past the eight slots (including a start that wraps), bindings
   equal to or different from the state's, textures and buffers, initial counts given, defaulted, all -1 or not.
 - R_UpdateVertexDecl: pipelines with and without a declaration, declarations with and without a layout for the
   vertex type, the state's layout already right or not, pipeline types 1-3 (type 2 names another shader); the
@@ -47,6 +47,18 @@ by identity.
 - R_SetShaderPipeline: pipeline types 0-5 (0 and 5 are the error), each shader present or not and equal to the
   state's last one or not, the state's last pipeline type equal or not, materials with and without each constant
   buffer and no material; the shader objects are compared by identity, the constant buffers by content and slot.
+- The mesh functions of r_meshdata.cpp: the device context is the model's, Map hands out memory and Unmap records
+  everything in it, so what was uploaded is compared byte for byte, with the order of the calls and of the
+  critical section's enter and leave. The mesh is passed as bytes and compared afterwards; its index and vertex
+  memory is in the image, so what is written there is compared too. Quad corners include infinities and NaN.
+  R_BeginUpdateBatchedQuadMesh: sixty cases each of room found at once, found after starting again, and never
+  found (there the original returns a value it never set (B0062), so the return value is not compared).
+- R_DrawQuadMesh / R_DrawBatchedQuadMesh: every callee is replaced by a recorder, so the order of the calls and
+  what each is given are compared. RB_Set2D's stand-in swaps the state's technique in some cases (what follows must
+  be read from the state), and the constant-buffer flush's clears the state's device (the draw must use the device
+  read before it). Materials without an unlit technique, index buffers already set, quad counts that overflow.
+- sub_141D45060 / sub_141D45120: each stream unchanged or differing in its buffer, offset or stride alone; the first
+  and last changed stream passed on to 141DED680 are recorded.
 - RB_ClearRenderTargetForMultiGpu: GPU counts 0-4, surfaces already cleared or not; the target table is put in the
   exe's writable data so the cleared mark is compared as a global write.
 
@@ -204,7 +216,7 @@ def record_flush(mu):
     return None
 
 
-# ---- sub_141D451F0 -----------------------------------------------------------------------------------------
+# ---- R_SetStateInternal -----------------------------------------------------------------------------------------
 def render_state_inputs():
     r = random.Random(0x141D451F0)
     out = []
@@ -874,6 +886,312 @@ def pipeline_inputs():
     return out
 
 
+# ---- vertex stream sources ---------------------------------------------------------------------------------
+def record_streams(mu):
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_RDX
+    _MACHINES[id(mu)].observed.append(("sub_141DED680", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+                                       mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF))
+    return None
+
+
+def stream_fields(r, want):
+    """The state's three streams: each as wanted (unchanged), or differing in one of buffer, offset, stride."""
+    fields = {}
+    for i, (buffer, offset, stride) in enumerate(want):
+        vary = r.choice(["same", "same", "buffer", "offset", "stride"])
+        fields[0x40D0 + i * 8] = buffer + (0x10 if vary == "buffer" else 0)
+        fields[0x40F4 + i * 4] = struct.pack("<i", offset + (4 if vary == "offset" else 0))
+        fields[0x40E8 + i * 4] = struct.pack("<i", stride + (4 if vary == "stride" else 0))
+    return fields
+
+
+def one_stream_inputs():
+    r = random.Random(0x141D45060)
+    out = []
+    for _ in range(200):
+        buffer, offset, stride = r.choice([0, 0x1DB00000, 0x1DB00040]), r.choice([0, 0, 64, 4096]), r.choice([0, 12, 32])
+        fields = stream_fields(r, [(buffer, offset, stride), (0, 0, 0), (0, 0, 0)])
+        out.append({"args": [state_bytes(fields), buffer, offset, stride], "setup": lambda w: model()(w)})
+    return out
+
+
+def three_stream_inputs():
+    r = random.Random(0x141D45120)
+    out = []
+    for _ in range(240):
+        want = [(r.choice([0, 0x1DB00000 + i * 0x100]), 0, r.choice([0, 12, 16, 32])) for i in range(3)]
+        fields = stream_fields(r, want)
+        junk = [r.randrange(1 << 64) for _ in range(3)]
+        out.append({"args": [state_bytes(fields), want[0][0], junk[0], want[0][2], want[1][0], junk[1], want[1][2],
+                             want[2][0], junk[2], want[2][2]], "setup": lambda w: model()(w)})
+    return out
+
+
+# ---- R_DrawQuadMesh / R_DrawBatchedQuadMesh ----------------------------------------------------------------
+DRAW_INDEXED_INSTANCED = 0xA0
+SIGS[(CTX, DRAW_INDEXED_INSTANCED)] = "iiiii"
+TECHNIQUES = SCRATCH + 0xC0000   # two techniques 0x1000 apart; the pointer before each is what RB_Set2D swaps in
+QUAD_MATERIAL = SCRATCH + 0xC4000
+
+
+def quad_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX, UC_X86_REG_RSP
+
+    def reg(mu, r):
+        return mu.reg_read(r)
+
+    def stack(mu, i):
+        return struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RSP) + 8 + 8 * i, 8)))[0]
+
+    def note(mu, *what):
+        _MACHINES[id(mu)].observed.append(what)
+
+    def state_field(mu, offset, size=8):
+        return bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RCX) + offset, size))
+
+    def set_2d(mu):
+        # Records what the function stored first, then replaces the state's technique with the one the test put
+        # before it (when there is one): everything after must come from the state, not from the material.
+        state = mu.reg_read(UC_X86_REG_RCX)
+        note(mu, "RB_Set2D", state_field(mu, 0x1D60), state_field(mu, 0x1D68, 1), state_field(mu, 0x1D70),
+             state_field(mu, 0x40C8, 4))
+        technique = struct.unpack("<Q", state_field(mu, 0x1D70))[0]
+        other = struct.unpack("<Q", bytes(mu.mem_read(technique - 8, 8)))[0]
+        if other:
+            mu.mem_write(state + 0x1D70, struct.pack("<Q", other))
+        return None
+
+    def flush_viewport(mu):
+        note(mu, "R_FlushViewportAndScissorUnconditional")
+        return None
+
+    def set_state(mu):
+        note(mu, "R_SetStateInternal", state_field(mu, 0x1D78), reg(mu, UC_X86_REG_RDX), reg(mu, UC_X86_REG_R8),
+             reg(mu, UC_X86_REG_R9), stack(mu, 4) & 0xFF)
+        return None
+
+    def set_pipeline(mu):
+        note(mu, "R_SetShaderPipeline", reg(mu, UC_X86_REG_RDX))
+        return None
+
+    def set_arguments(mu):
+        note(mu, "R_SetupDrawMethodArgs", reg(mu, UC_X86_REG_RDX) & 0xFF, reg(mu, UC_X86_REG_R8))
+        return None
+
+    def update_decl(mu):
+        note(mu, "R_UpdateVertexDecl")
+        return None
+
+    def set_stream(mu):
+        note(mu, "sub_141D45060", reg(mu, UC_X86_REG_RDX), reg(mu, UC_X86_REG_R8) & 0xFFFFFFFF,
+             reg(mu, UC_X86_REG_R9) & 0xFFFFFFFF, state_field(mu, 0x40C0))
+        return None
+
+    def flush_constants(mu):
+        # The device is read before this call: clear the state's pointer so a later read would fault.
+        note(mu, "sub_141DF1D00")
+        mu.mem_write(mu.reg_read(UC_X86_REG_RCX) + 0x40B8, bytes(8))
+        return None
+
+    return {"RB_Set2D": set_2d, "?R_FlushViewportAndScissorUnconditional@@YAXPEAD@Z": flush_viewport,
+            "?R_SetStateInternal@@YAXPEADPEAX11E@Z": set_state, "?R_SetShaderPipeline@@YAXPEADPEBD@Z": set_pipeline,
+            "R_SetupDrawMethodArgs": set_arguments, "?R_UpdateVertexDecl@@YAXPEAD@Z": update_decl,
+            "?sub_141D45060@@YAXPEADPEAXHH@Z": set_stream, "?sub_141DF1D00@@YAXPEAD@Z": flush_constants}
+
+
+def quad_mesh_inputs(seed, batched):
+    r = random.Random(seed)
+    out = []
+    for _ in range(200):
+        has_technique = r.random() < 0.85
+        swapped = r.random() < 0.4          # RB_Set2D leaves another technique in the state
+        index_buffer = r.choice([0x1B000000, 0x1B000040, 0])
+        mesh = bytearray(0x38)
+        struct.pack_into("<IIQQiiQQI", mesh, 0, r.randrange(1 << 16), r.randrange(1 << 16), index_buffer,
+                         0x1AD00000, r.randrange(1 << 16), r.randrange(1 << 16), r.choice([0x1BB00000, 0]),
+                         0x1AE00000, r.choice([32, 44, 0x80000020]))
+        fields = {0x1D98: bytes([r.randrange(4)]), 0x2308: bytes([r.choice([0, 0, 1, 2])]),
+                  0x40C0: r.choice([index_buffer, index_buffer, 0x1B000080]),
+                  0x40C8: struct.pack("<i", r.randrange(8)), 0x1D68: bytes([r.randrange(40)]),
+                  0x1D70: 0x7777000, 0x1D60: 0x7778000, 0x1D78: 0x7779000}
+        maps = [bytes(r.randrange(256) for _ in range(0x60)) for _ in range(2)]
+        arguments = [bytes(r.randrange(256) for _ in range(4 * 0x58)) for _ in range(2)]
+
+        def setup(w, has_technique=has_technique, swapped=swapped, maps=maps, arguments=arguments):
+            model()(w)
+            w.u64(QUAD_MATERIAL + 0x278, QUAD_MATERIAL + 0x1000)             # the technique set
+            for t in range(8):                                               # its techniques: only type 5 is ours
+                w.u64(QUAD_MATERIAL + 0x1000 + 0x10 + t * 8, TECHNIQUES + 0x3000 + t * 0x100)
+            w.u64(QUAD_MATERIAL + 0x1000 + 0x38, TECHNIQUES if has_technique else 0)
+            w.u64(TECHNIQUES - 8, TECHNIQUES + 0x1000 if swapped else 0)
+            w.u64(TECHNIQUES + 0x1000 - 8, 0)
+            for n in range(2):
+                technique = TECHNIQUES + n * 0x1000
+                w.write(technique + 8, arguments[n])                         # four draw methods of 0x58 bytes
+                w.u64(technique + 0x2C8, technique + 0x800)
+                w.write(technique + 0x800, maps[n])
+
+        args = [state_bytes(fields), QUAD_MATERIAL, bytes(mesh)]
+        if batched:
+            args += [r.choice([0, 1, 7, 0x400, 0x2AAAAAAB, 0xFFFFFFFF]), r.choice([0, 1, 5, 0x3FF, 0x80000000])]
+        out.append({"args": args, "setup": setup})
+    return out
+
+
+# ---- the rest of r_meshdata.cpp: mapping, uploading and writing quad meshes ---------------------------------
+MESH_INDICES = 0x8000    # into the image's memory (see mesh_memory), so what is written there is compared
+MESH_VERTS = 0x20000
+FLOATS = [0.0, 1.0, -1.0, 0.5, 640.0, 1280.0, 719.5, 1e-30, 3.0e38, float("inf"), float("-inf"), float("nan")]
+NANS = [0x7FC00001, 0xFFC12345, 0x7FA00000]  # as bits: which of two NaNs a sum keeps shows the order of its operands
+
+
+def mesh_memory():
+    return syms.va("unk_150013CC0") + 0x1000
+
+
+def mesh_bytes(index_count=0, total_indices=0, ib=0, indices=0, used=0, total=0, vb=0, verts=0, vert_size=32):
+    return struct.pack("<IIQQiiQQI4x", index_count & 0xFFFFFFFF, total_indices & 0xFFFFFFFF, ib, indices, used, total,
+                       vb, verts, vert_size & 0xFFFFFFFF)
+
+
+def mesh_model(index_data=None, null_map=False):
+    """The device context as dx_context, with two buffers (OBJ(1) indices, OBJ(2) vertices). Map hands out 0x30000
+    bytes of 0xEE; Unmap records everything in the mapping. Entering and leaving critical sections is recorded."""
+    def setup(w):
+        mapped = {}
+
+        def on_map(call):
+            va = 0 if null_map else call.model.alloc(b"\xEE" * 0x30000)
+            mapped[call.arg(0)] = va
+            call.write(call.arg(4), struct.pack("<QII", va, 0, 0))
+            return 0
+
+        def on_unmap(call):
+            buffer = call.arg(0)
+            if mapped.get(buffer):
+                oid = call.model.objects.get(buffer, (None, buffer))[1]
+                _MACHINES[id(call.mu)].observed.append(("mapped", oid, bytes(call.mu.mem_read(mapped[buffer], 0x30000))))
+            return 0
+
+        model(results={(CTX, MAP): on_map, (CTX, UNMAP): on_unmap}, objects=2, kind="ID3D11Resource")(w)
+        w.u64(syms.va("dx_context"), DEVICE)
+        if index_data is not None:
+            w.write(mesh_memory() + MESH_INDICES, index_data)
+    return setup
+
+
+def lock_fakes():
+    def note(what):
+        def fake(mu):
+            _MACHINES[id(mu)].observed.append((what, mu.reg_read(UC_X86_REG_RCX) & 0xFFFFFFFF))
+            return None
+        return fake
+    return {"Sys_EnterCriticalSection": note("enter"), "Sys_LeaveCriticalSection": note("leave")}
+
+
+def map_verts_inputs():
+    r = random.Random(0x141DC63A0)
+    return [{"args": [mesh_bytes(r.randrange(100), r.randrange(100), OBJ(1), 0x1111, r.choice([0, 0, 1, 0x80, -4]),
+                                 r.randrange(1 << 20), OBJ(2), r.choice([0, 0x2222]))],
+             "setup": mesh_model()} for _ in range(40)]
+
+
+def unmap_verts_inputs():
+    r = random.Random(0x141DC64A0)
+    return [{"args": [mesh_bytes(r.randrange(100), r.randrange(100), OBJ(1), 0x1111, r.randrange(1 << 16),
+                                 r.randrange(1 << 20), OBJ(2), r.choice([0, 0x2222, 1 << 40]))],
+             "setup": mesh_model()} for _ in range(40)]
+
+
+def upload_inputs(seed, with_verts):
+    r = random.Random(seed)
+    out = []
+    for _ in range(120):
+        index_data = bytes(r.randrange(256) for _ in range(0x1000))
+        vert_data = bytes(r.randrange(256) for _ in range(0x1000))
+        count, total = r.choice([0, 1, 6, 0x300, 0x7FF]), r.choice([0, 1, 6, 0x300, 0x7FF, 0xFFFFFFFF])
+        used, limit = r.choice([0, 1, 0x80, 0xFFF]), r.choice([0, 1, 0x80, 0xFFF, 0x7FFFFFFF])
+        ib = r.choice([OBJ(1), OBJ(1), OBJ(1), 0]) if with_verts else OBJ(1)
+        vb = r.choice([OBJ(2), OBJ(2), OBJ(2), 0])
+        base = mesh_model(index_data)
+
+        def setup(w, base=base, vert_data=vert_data):
+            base(w)
+            w.write(mesh_memory() + MESH_VERTS, vert_data)
+
+        mesh = mesh_bytes(count, total, ib, mesh_memory() + MESH_INDICES, used, limit, vb, mesh_memory() + MESH_VERTS)
+        out.append({"args": [mesh, r.choice([0, 1, 0, 1, 2, 0xFF])], "setup": setup})
+    return out
+
+
+def quad_floats(r, i=99):
+    if i < 24:  # the first cases: every value a NaN, each different from the others where it can be
+        return [("f", struct.unpack("<f", struct.pack("<I", r.choice(NANS) ^ (n << 4)))[0]) for n in range(8)]
+    return [("f", r.choice(FLOATS + [r.uniform(-2000, 2000)] * 12)) for _ in range(8)]
+
+
+def set_quad_inputs():
+    r = random.Random(0x141DC66A0)
+    out = []
+    for i in range(120):
+        mesh = mesh_bytes(r.randrange(100), r.choice([0, 3, 6, 6, 100]), OBJ(1), mesh_memory() + MESH_INDICES,
+                          r.choice([0, 0x80]), 0x80, OBJ(2), r.choice([0, 0x2222]))
+        out.append({"args": [mesh, *quad_floats(r, i)], "setup": mesh_model(bytes(0x40))})
+    return out
+
+
+def init_batched_inputs():
+    r = random.Random(0x141DC6A50)
+    out = []
+    for _ in range(12):
+        mesh = mesh_bytes(r.randrange(100), r.choice([0, 6, 0x17FF, 0x1800, 0x1800, 0x4000]), OBJ(1),
+                          mesh_memory() + MESH_INDICES, r.choice([0, 0x80]), 0x20000, OBJ(2), 0)
+        out.append({"args": [mesh], "setup": mesh_model(b"\xAA" * 0x3100)})
+    return out
+
+
+def begin_update_inputs():
+    """Room found at once, found after starting the mesh again, and never found (the function then returns a value
+    it never set, so only what it did is compared)."""
+    def s32(v):
+        v &= 0xFFFFFFFF
+        return v - (1 << 32) if v & 0x80000000 else v
+
+    r = random.Random(0x141DC6C60)
+    out = []
+    kinds = {"first": 0, "second": 0, "never": 0}
+    while min(kinds.values()) < 60:
+        vert_size = r.choice([32, 32, 32, 44, 1, 12])
+        total = r.choice([0x80, 0x1000, 0x20000, 0, 0x7FFFFFFF])
+        used = r.choice([0, 0x80, total, max(total - 0x80, 0), total // 2, 0x20000, -0x80, -0x7FFFFF00])
+        count = r.choice([0, 1, 2, 3, 8, 0x400, 0x401, 0x1000, -1, 0x2000000])
+        size = s32(count * vert_size * 4)
+        null_map = r.random() < 0.15  # Map gives no memory: nothing can be reserved
+        kind = "never" if null_map else "first" if s32(used + size) <= total else "second" if size <= total else "never"
+        if kinds[kind] >= 60:
+            continue
+        kinds[kind] += 1
+        mesh = mesh_bytes(r.randrange(1, 100), 0x1800, OBJ(1), 0x1111, used, total, OBJ(2), 0, vert_size)
+        inp = {"args": [mesh, count & 0xFFFFFFFF], "setup": mesh_model(null_map=null_map)}
+        if kind == "never":
+            inp["ret"] = "void"
+        out.append(inp)
+    return out
+
+
+def update_batched_inputs():
+    r = random.Random(0x141DC6D10)
+    out = []
+    for i in range(120):
+        mesh = mesh_bytes(r.randrange(100), 0x1800, OBJ(1), 0x1111, 0x200, 0x20000, OBJ(2),
+                          mesh_memory() + MESH_VERTS)
+        # 0x40000001 and 0x80000002: the vertex index (quad * 4) is 32 bits wide before it is widened
+        quad = r.choice([0, 1, 2, 7, 0x3FF, 0xFFFFFFFF, 0xFFFFFFF0, 0x40000001, 0x80000002])
+        out.append({"args": [mesh, quad, *quad_floats(r, i)],
+                    "setup": mesh_model()})
+    return out
+
+
 FLUSH = "?R_FlushConstantBuffers@@YAXPEAD@Z"
 CASES = [
     {"symbol": "?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z", "ret": "void",
@@ -887,7 +1205,7 @@ CASES = [
      "fakes": {FLUSH: record_flush}},
     {"symbol": "?sub_141DED7F0@@YAXPEADIII@Z", "ret": "void", "inputs": dispatch_inputs(0x141DED7F0),
      "fakes": {FLUSH: record_flush}},
-    {"symbol": "?sub_141D451F0@@YAXPEADPEAX11E@Z", "ret": "void", "inputs": render_state_inputs()},
+    {"symbol": "?R_SetStateInternal@@YAXPEADPEAX11E@Z", "ret": "void", "inputs": render_state_inputs()},
     {"symbol": "?sub_141D4A790@@YAXPEAXPEBHMM@Z", "ret": "void", "inputs": viewport_inputs()},
     {"symbol": "?sub_141DEFC00@@YAXPEAXI@Z", "ret": "void", "inputs": unbind_inputs()},
     {"symbol": "?sub_141DAB1C0@@YAXPEAX@Z", "ret": "void", "inputs": all_buffers_inputs()},
@@ -898,17 +1216,41 @@ CASES = [
     {"symbol": "?sub_141DEE0A0@@YAXPEADGE@Z", "ret": "void", "inputs": target_texture_inputs()},
     {"symbol": "?sub_141D4A9C0@@YAXPEAD@Z", "ret": "void", "inputs": reset_inputs()},
     {"symbol": "?sub_141DEE500@@YAXPEADPEBH@Z", "ret": "void", "inputs": viewport_constants_inputs()},
-    {"symbol": "?sub_141DEE620@@YAXPEAD@Z", "ret": "void", "inputs": viewport_flush_inputs()},
+    {"symbol": "?R_FlushViewportAndScissorUnconditional@@YAXPEAD@Z", "ret": "void", "inputs": viewport_flush_inputs()},
     {"symbol": "?sub_141DEEA80@@YAXPEADPEBX@Z", "ret": "void", "inputs": texture_unbind_inputs()},
     {"symbol": "?sub_141DEEC00@@YAXPEADG@Z", "ret": "void", "inputs": target_textures_inputs()},
-    {"symbol": "?sub_141DEECD0@@YAXPEADG@Z", "ret": "void", "inputs": set_target_inputs()},
-    {"symbol": "?sub_141DEEF70@@YAXPEADGI@Z", "ret": "void", "inputs": set_target_slice_inputs()},
-    {"symbol": "?sub_141DEF180@@YAXPEADPEBD@Z", "ret": "void", "inputs": target_group_inputs()},
-    {"symbol": "?sub_141DEFA50@@YAXPEADIIPEBDPEBI@Z", "ret": "void", "inputs": uav_inputs()},
+    {"symbol": "?RB_SetRenderTarget@@YAXPEADG@Z", "ret": "void", "inputs": set_target_inputs()},
+    {"symbol": "?RB_SetRenderTargetSlice@@YAXPEADGI@Z", "ret": "void", "inputs": set_target_slice_inputs()},
+    {"symbol": "?RB_SetRenderTargetCombo@@YAXPEADPEBD@Z", "ret": "void", "inputs": target_group_inputs()},
+    {"symbol": "?R_SetPixelShaderUAVs@@YAXPEADIIPEBDPEBI@Z", "ret": "void", "inputs": uav_inputs()},
     {"symbol": "?R_UpdateVertexDecl@@YAXPEAD@Z", "ret": "void", "inputs": vertex_decl_inputs(),
      "fakes": {"Com_Error_": record_com_error}},
     {"symbol": "?R_SetShaderPipeline@@YAXPEADPEBD@Z", "ret": "void", "inputs": pipeline_inputs(),
      "fakes": {"Com_Error_": record_com_error_format}},
+    {"symbol": "?sub_141DC63A0@@YAXPEAUGfxMeshData@@@Z", "ret": "void", "inputs": map_verts_inputs(),
+     "fakes": lock_fakes()},
+    {"symbol": "?sub_141DC64A0@@YAXPEAUGfxMeshData@@@Z", "ret": "void", "inputs": unmap_verts_inputs(),
+     "fakes": lock_fakes()},
+    {"symbol": "?sub_141DC6570@@YAXPEAUGfxMeshData@@E@Z", "ret": "void", "inputs": upload_inputs(0x141DC6570, False),
+     "fakes": lock_fakes()},
+    {"symbol": "?sub_141DC65F0@@YAXPEAUGfxMeshData@@E@Z", "ret": "void", "inputs": upload_inputs(0x141DC65F0, True),
+     "fakes": lock_fakes()},
+    {"symbol": "?R_SetQuadMesh@@YAXPEAUGfxMeshData@@MMMMMMMM@Z", "ret": "void", "inputs": set_quad_inputs(),
+     "fakes": lock_fakes()},
+    {"symbol": "?R_InitBatchedQuadMesh@@YAXPEAUGfxMeshData@@@Z", "ret": "void", "inputs": init_batched_inputs(),
+     "fakes": lock_fakes()},
+    {"symbol": "?R_BeginUpdateBatchedQuadMesh@@YAIPEAUGfxMeshData@@H@Z", "ret": "int",
+     "inputs": begin_update_inputs(), "fakes": lock_fakes()},
+    {"symbol": "?R_UpdateBatchedQuadMesh@@YAXPEAUGfxMeshData@@HMMMMMMMM@Z", "ret": "void",
+     "inputs": update_batched_inputs()},
+    {"symbol": "?R_DrawQuadMesh@@YAXPEADPEBDPEBUGfxMeshData@@@Z", "ret": "void",
+     "inputs": quad_mesh_inputs(0x141DC6900, False), "fakes": quad_fakes()},
+    {"symbol": "?R_DrawBatchedQuadMesh@@YAXPEADPEBDPEBUGfxMeshData@@HH@Z", "ret": "void",
+     "inputs": quad_mesh_inputs(0x141DC6E30, True), "fakes": quad_fakes()},
+    {"symbol": "?sub_141D45060@@YAXPEADPEAXHH@Z", "ret": "void", "inputs": one_stream_inputs(),
+     "fakes": {"?sub_141DED680@@YAXPEADHH@Z": record_streams}},
+    {"symbol": "?sub_141D45120@@YAXPEADPEAX_KH12H12H@Z", "ret": "void", "inputs": three_stream_inputs(),
+     "fakes": {"?sub_141DED680@@YAXPEADHH@Z": record_streams}},
     {"symbol": "?sub_141DEE430@@YAXPEAD@Z", "ret": "void", "inputs": scissor_inputs()},
     {"symbol": "?sub_141DED680@@YAXPEADHH@Z", "ret": "void", "inputs": stream_inputs()},
     {"symbol": "?RB_SetImageRenderTarget@@YA_NPEADPEBD@Z", "ret": "char", "inputs": image_target_inputs()},

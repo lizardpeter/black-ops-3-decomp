@@ -72,4 +72,4 @@ def inputs():
 
 CASES = [{"symbol": SYM, "ret": "void", "inputs": inputs(),
           "fakes": {"sub_141D4E220": _record("4E220"), "sub_141DF1770": _record("F1770"),
-                    "?sub_141DEECD0@@YAXPEADG@Z": _record("EECD0", 0xFFFF)}}]
+                    "?RB_SetRenderTarget@@YAXPEADG@Z": _record("EECD0", 0xFFFF)}}]

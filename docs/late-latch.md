@@ -72,7 +72,7 @@ All of this happens on the render thread, from the view parms at the start of ea
   (state +0x22B0) into the state's own copy (state +0x1DF0). It sets the eye offset (state +0x22A0 and code constant
   0xC3) and bumps the view, projection and view×projection versions (state +0x228A/C/E). Every draw path calls it
   after storing the `viewInfo`: `141D50380`, `141DC80B0`, `141D66110`, `141D69720`, `141DEF950`, `141D45FA0` (the
-  draw-list jobs). `R_Set2D` (141DF1950) is the same for the 2D pass, with an orthographic projection.
+  draw-list jobs). `RB_Set2D` (141DF1950) is the same for the 2D pass, with an orthographic projection.
 - **`R_GetCodeMatrix` (141DED4D0)** returns a code matrix to the shader-argument code (141DE8AF0). It derives the
   matrix again only when its version is behind, through **`R_DeriveCodeMatrix` (141DED140)**:
   - view: the copy's +0x000, made camera-relative with the eye offset;

@@ -14,7 +14,7 @@ static void RB_DrawScene(char *frontEnd, char *viewInfo)
 		return;
 	}
 	sub_141DF1770(gfxCmdBufSourceState, frontEnd, *(void **)(viewInfo + VIEW_INFO_INPUT));
-	sub_141DEECD0(gfxCmdBufSourceState, word_1486F0DA4);
+	RB_SetRenderTarget(gfxCmdBufSourceState, word_1486F0DA4);
 }
 
 // 141D46D30  gfx_d3d/rb_backend.cpp

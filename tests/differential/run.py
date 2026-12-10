@@ -188,10 +188,12 @@ def main():
                 site = case.get("ret_site")
                 hooks = {at(s): fn for s, fn in {**case.get("at", {}),
                                                 **(inp.get("at", {}) if isinstance(inp, dict) else {})}.items()}
-                want = m.call(va, args, case["ret"], setup, fakes, observe, site, hooks)
+                # an input can name its own return kind ("void" where the original returns an uninitialised value)
+                ret = inp.get("ret", case["ret"]) if isinstance(inp, dict) else case["ret"]
+                want = m.call(va, args, ret, setup, fakes, observe, site, hooks)
                 if isinstance(want[0], str) and want[0].startswith("fault"):
                     continue  # the original itself crashes on this input: not a usable case
-                got = m.call(target, args, case["ret"], setup, fakes, observe, site, hooks)
+                got = m.call(target, args, ret, setup, fakes, observe, site, hooks)
                 got = (*got[:3], [tuple(canonical_code(x, m, recon, recon_to_orig) if isinstance(x, int) else x
                                         for x in c) for c in got[3]])
                 used += 1

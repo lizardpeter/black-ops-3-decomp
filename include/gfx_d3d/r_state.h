@@ -49,6 +49,8 @@ enum
 {
 	STATE_MATERIAL = 0x1D60,
 	STATE_PIPELINE = 0x1D78,
+	STATE_TECHNIQUE = 0x1D70,            // the technique being drawn
+	STATE_DRAW_METHOD_TYPE = 0x1D98,     // a byte: which of the technique's shader pipelines to use
 	STATE_BLEND_STATE = 0x1D80,
 	STATE_VERTEX_TYPE = 0x40C8,          // the vertex format of what is being drawn (an index)
 	STATE_INPUT_LAYOUT = 0x4110,         // the input layout last set
@@ -71,6 +73,8 @@ enum
 	PIPELINE_GEOMETRY_SHADER = 0x28,
 	PIPELINE_HULL_SHADER = 0x38,
 	PIPELINE_DOMAIN_SHADER = 0x40,
+	PIPELINE_ARGUMENT_COUNT = 0x48,      // a byte
+	PIPELINE_ARGUMENTS = 0x50,           // the shader arguments R_SetupDrawMethodArgs sets
 	PIPELINE_CONSTANTS_VARIANT = 0x4A,   // a byte: which of the material's constant buffers this pipeline uses
 	PIPELINE_TYPE = 0,                    // a shader pipeline: int type (1 vertex + pixel, 2 tessellated,
 	                                     // 3 tessellated with a geometry shader, 4 vertex + geometry + pixel)
@@ -194,7 +198,7 @@ void R_FlushConstantBuffers(char *state);
 void sub_141DF1D00(char *state);
 void R_DispatchComputeShader(char *state, unsigned int x, unsigned int y, unsigned int z);
 void sub_141DED7F0(char *state, unsigned int x, unsigned int y, unsigned int z);
-void sub_141D451F0(char *state, void *blendState, void *depthStencilState, void *rasterizerState,
+void R_SetStateInternal(char *state, void *blendState, void *depthStencilState, void *rasterizerState,
 	unsigned char stencilRef);
 void sub_141D4A790(void *device, const int *rect, float maxDepth, float minDepth);
 void sub_141DEFC00(void *device, unsigned int slot);
@@ -216,18 +220,18 @@ void sub_141DEE310(char *state);
 void sub_141DEE0A0(char *state, unsigned short renderTarget, unsigned char texture);
 void sub_141D4A9C0(char *state);
 void sub_141DEE500(char *state, const int *rect);
-void sub_141DEE620(char *state);
+void R_FlushViewportAndScissorUnconditional(char *state);
 
 extern char unk_1486F0DA7;  // nonzero while the device's bindings may be reset (141D4A9C0)
 void sub_141DEEA80(char *state, const void *texture);
 void sub_141DEEC00(char *state, unsigned short renderTarget);
-void sub_141DEECD0(char *state, unsigned short renderTarget);
-void sub_141DEEF70(char *state, unsigned short renderTarget, unsigned int slice);
+void RB_SetRenderTarget(char *state, unsigned short renderTarget);
+void RB_SetRenderTargetSlice(char *state, unsigned short renderTarget, unsigned int slice);
 
 extern const unsigned char unk_142ED1490[];  // per render target: 1 when its viewport is always the whole target
 extern unsigned int unk_1430FACB0[];         // the initial counts passed with unordered-access views
-void sub_141DEF180(char *state, const char *group);
-void sub_141DEFA50(char *state, unsigned int startSlot, unsigned int count, const char *bindings,
+void RB_SetRenderTargetCombo(char *state, const char *group);
+void R_SetPixelShaderUAVs(char *state, unsigned int startSlot, unsigned int count, const char *bindings,
 	const unsigned int *initialCounts);
 
 extern unsigned int unk_1487D9AC0[];  // the initial counts used when 141DEFA50 is given none
@@ -235,3 +239,8 @@ void R_UpdateVertexDecl(char *state);
 
 extern const char *const unk_142ECCA30[];  // the vertex types' names ("generic", ...), by index
 void R_SetShaderPipeline(char *state, const char *pipeline);
+void sub_141D45060(char *state, void *buffer, int offset, int stride);
+void sub_141D45120(char *state, void *buffer0, unsigned long long unused0, int stride0, void *buffer1,
+	unsigned long long unused1, int stride1, void *buffer2, unsigned long long unused2, int stride2);
+void RB_Set2D(char *state);  // 141DF1950
+void R_SetupDrawMethodArgs(char *state, unsigned char argCount, void *args);  // 141DE8E10

@@ -12,15 +12,7 @@ extern const unsigned int s_constantBufferSize[12] __asm__("t7s@gfx_d3d/r_init.c
 
 enum
 {
-	D3D11_MAP_WRITE_DISCARD = 4,
 	SAMPLER_SLOTS = 16,
-};
-
-struct D3D11_MAPPED_SUBRESOURCE
-{
-	void *pData;
-	unsigned int RowPitch;
-	unsigned int DepthPitch;
 };
 
 static void FlushConstantBuffers(char *state)

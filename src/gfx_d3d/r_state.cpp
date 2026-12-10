@@ -3,7 +3,7 @@
 // R_GetCodeMatrix and R_DeriveCodeMatrix have this shape); docs/late-latch.md, "How the camera reaches the shaders".
 //
 // Each group of four code matrices (base, inverse, transpose, inverse-transpose) carries a version per matrix; a
-// matrix is made again only when its version is behind its group's (bumped by R_Set3D, R_Set2D and the view-model
+// matrix is made again only when its version is behind its group's (bumped by R_Set3D, RB_Set2D and the view-model
 // switches). The camera-relative mode decides what the translation row holds: mode 0 moves it by the eye offset (the
 // shaders get positions relative to the eye), mode 1 drops it (the gun's lists, drawn eye-relative).
 
@@ -265,7 +265,7 @@ void sub_141DED7F0(char *state, unsigned int x, unsigned int y, unsigned int z)
 // Sets the three state objects a draw uses, each only when it differs from what the state last set: the blend state
 // (no blend factor, every sample), the depth-stencil state with its stencil reference (set again when either
 // changes) and the rasterizer state.
-void sub_141D451F0(char *state, void *blendState, void *depthStencilState, void *rasterizerState,
+void R_SetStateInternal(char *state, void *blendState, void *depthStencilState, void *rasterizerState,
 	unsigned char stencilRef)
 {
 	void *device = STATE_PTR(state, STATE_DEVICE);
@@ -588,7 +588,7 @@ void sub_141DEE500(char *state, const int *rect)
 // is the state's rectangle, or the whole target when +0x22FC is 1; the viewport constants are rewritten every
 // time. The scissor, when wanted, is clipped to the target surface in use (a negative origin moves to 0 and
 // shrinks the size) and sent as left, top, right, bottom; when not wanted it is dropped (141DEE430).
-void sub_141DEE620(char *state)
+void R_FlushViewportAndScissorUnconditional(char *state)
 {
 	int rect[4];
 	if (*(state + STATE_VIEWPORT_SET) == 1)
@@ -740,7 +740,7 @@ static void TargetChanged(char *state, unsigned short renderTarget, unsigned int
 // unbound. Otherwise the target's textures are unbound from the shader slots, its colour views and first depth
 // view are bound (with the unordered-access views, if any), and the viewport is set to the whole surface.
 // Without a device only the state is updated.
-void sub_141DEECD0(char *state, unsigned short renderTarget)
+void RB_SetRenderTarget(char *state, unsigned short renderTarget)
 {
 	const unsigned short current = *(unsigned short *)(state + STATE_RENDER_TARGET);
 	if (renderTarget == current)
@@ -793,7 +793,7 @@ void sub_141DEECD0(char *state, unsigned short renderTarget)
 // Makes one slice of a render target (a cube face, an array layer) the target: the colour view of that slice
 // (slices past 7 use view 7, negative ones view 0) and the depth view of the slice as given. Always binds unless
 // the state already has this target and slice; the state must have a device.
-void sub_141DEEF70(char *state, unsigned short renderTarget, unsigned int slice)
+void RB_SetRenderTargetSlice(char *state, unsigned short renderTarget, unsigned int slice)
 {
 	if (renderTarget == *(unsigned short *)(state + STATE_RENDER_TARGET)
 		&& slice == *(unsigned int *)(state + STATE_TARGET_SLICE))
@@ -822,7 +822,7 @@ void sub_141DEEF70(char *state, unsigned short renderTarget, unsigned int slice)
 // view of the group's depth target if it has one. The viewport becomes the whole of the depth target, or of the
 // first colour target when there is no depth target (0 x 0 with neither), and is sent to the device here. The
 // state records target id 1 and the colour count.
-void sub_141DEF180(char *state, const char *group)
+void RB_SetRenderTargetCombo(char *state, const char *group)
 {
 	char *targets = (char *)gfx_renderTargetState;
 	const unsigned short depthTarget = *(const unsigned short *)(group + TARGET_GROUP_DEPTH);
@@ -886,7 +886,7 @@ void sub_141DEF180(char *state, const char *group)
 // (none when they would run past slot 8). Each binding is a resource and a byte saying which kind it is: a
 // texture's view is its first pointer, a buffer's is at +8. The device is told (render targets bound again, with
 // the views or without) only when the count, the start slot, a binding or a non-default initial count changed.
-void sub_141DEFA50(char *state, unsigned int startSlot, unsigned int count, const char *bindings,
+void R_SetPixelShaderUAVs(char *state, unsigned int startSlot, unsigned int count, const char *bindings,
 	const unsigned int *initialCounts)
 {
 	const unsigned int used = startSlot + count <= UAV_SLOTS ? count : 0;
@@ -926,4 +926,58 @@ void sub_141DEFA50(char *state, unsigned int startSlot, unsigned int count, cons
 			state + STATE_UAV_VIEWS, counts);
 	else
 		ComCall<void>(device, CTX_OMSetRenderTargets, colorCount, views, depthView);
+}
+
+// Records one vertex stream in the state when it differs from what is there. Returns whether it did.
+static bool SetStream(char *state, int stream, void *buffer, int offset, int stride)
+{
+	void **buffers = (void **)(state + STATE_STREAM_BUFFERS);
+	int *strides = (int *)(state + STATE_STREAM_STRIDES);
+	int *offsets = (int *)(state + STATE_STREAM_OFFSETS);
+	if (buffers[stream] == buffer && offsets[stream] == offset && strides[stream] == stride)
+		return false;
+	buffers[stream] = buffer;
+	offsets[stream] = offset;
+	strides[stream] = stride;
+	return true;
+}
+
+// Sets the state's three vertex streams and sends the device the range from the first to the last that changed
+// (first -1 when none did: 141DED680 then only checks the per-instance stream).
+static void SetStreams(char *state, void *buffer0, int offset0, int stride0, void *buffer1, int stride1,
+	void *buffer2, int stride2)
+{
+	int first = -1;
+	if (SetStream(state, 0, buffer0, offset0, stride0))
+		first = 0;
+	int last = first;
+	if (SetStream(state, 1, buffer1, 0, stride1))
+	{
+		last = 1;
+		if (first < 0)
+			first = 1;
+	}
+	if (SetStream(state, 2, buffer2, 0, stride2))
+	{
+		last = 2;
+		if (first < 0)
+			first = 2;
+	}
+	sub_141DED680(state, first, last);
+}
+
+// 141D45060  gfx_d3d/r_state.cpp
+// One vertex buffer on stream 0, at an offset; streams 1 and 2 cleared.
+void sub_141D45060(char *state, void *buffer, int offset, int stride)
+{
+	SetStreams(state, buffer, offset, stride, nullptr, 0, nullptr, 0);
+}
+
+// 141D45120  gfx_d3d/r_state.cpp
+// Three vertex buffers on streams 0-2, each from its start. Each buffer comes with a second value the function
+// does not use.
+void sub_141D45120(char *state, void *buffer0, unsigned long long, int stride0, void *buffer1, unsigned long long,
+	int stride1, void *buffer2, unsigned long long, int stride2)
+{
+	SetStreams(state, buffer0, 0, stride0, buffer1, stride1, buffer2, stride2);
 }

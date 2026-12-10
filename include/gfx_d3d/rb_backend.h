@@ -21,5 +21,5 @@ enum
 
 void sub_141D4E220(char *source, char *frontEnd, char *viewInfo);
 void sub_141DF1770(char *source, char *frontEnd, void *input);
-void sub_141DEECD0(char *state, unsigned short renderTarget);  // gfx_d3d/r_state.cpp: the render target to draw to
+void RB_SetRenderTarget(char *state, unsigned short renderTarget);  // gfx_d3d/r_state.cpp: the render target to draw to
 void sub_141D46D30();

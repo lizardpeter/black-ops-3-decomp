@@ -77,6 +77,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_IASetInputLayout = 17,       // 141DE9B58 `call [rax+0x88]`
 	CTX_IASetVertexBuffers = 18,     // 141DED6CF `call [rbx+0x90]`
 	CTX_IASetIndexBuffer = 19,       // 141D4AA27 `call [rax+0x98]`
+	CTX_DrawIndexedInstanced = 20,   // 141DC6A35 `call [rax+0xa0]`
 	CTX_GSSetConstantBuffers = 22,   // 141D80045 `call [rax+0xb0]`
 	CTX_GSSetShader = 23,            // 141DE949F `call [rax+0xb8]`
 	CTX_IASetPrimitiveTopology = 24, // 141DE9A50 `call [rax+0xc0]`
@@ -102,4 +103,18 @@ enum D3D11ContextSlot : unsigned int
 	CTX_CSSetConstantBuffers = 71,   // 141D80099 `jmp [rax+0x238]`
 	CTX_OMGetRenderTargets = 89,     // public
 	CTX_Flush = 111,                 // 141DAD2A9 `call [rax+0x378]`
+};
+
+// What ID3D11DeviceContext::Map is asked for and what it gives back (d3d11.h).
+enum D3D11_MAP
+{
+	D3D11_MAP_WRITE_DISCARD = 4,       // the buffer's old contents are dropped
+	D3D11_MAP_WRITE_NO_OVERWRITE = 5,  // the old contents stay; the caller writes only what is not in use
+};
+
+struct D3D11_MAPPED_SUBRESOURCE
+{
+	void *pData;
+	unsigned int RowPitch;
+	unsigned int DepthPitch;
 };
