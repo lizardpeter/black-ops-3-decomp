@@ -62,6 +62,16 @@ label-difference table that slips through.
 - `tests/differential/run.py` maps a thunk back to its original function by reading the slot it jumps through, so it
   follows a rebase.
 
+## Thread-local variables
+
+A `__declspec(thread)` variable is reached as `_tls_index` (data: the exe's, through its slot) plus the variable's
+`SECREL32` offset into the TLS block. The hybrid link gives each identified thread-local variable a symbol in the
+DLL's own `.tls$` section at the offset it has in the exe's TLS template, so the offsets the compiler emits are the
+exe's and the block the code reaches is the exe's. The template range comes from the PDB section table of a symbol
+build, or else from the exe's TLS directory (`StartAddressOfRawData`..`EndAddressOfRawData`): the Store build has no
+PDB, and its first thread-local variable, `t_currentThreadId` (142FB1700, offset 0x2B0, the cached thread id behind
+the main-thread checks), resolves that way. `_tls_index` is identified from the TLS directory's `AddressOfIndex`.
+
 ## Undefined behaviour in faithful source
 
 The large model changes code generation, so faithful source that relied on undefined behaviour can compile

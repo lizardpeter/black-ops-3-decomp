@@ -22,7 +22,11 @@
     },
     {
       "file": "t7/functions-BlackOps3_MSStore.jsonl",
+<<<<<<< Updated upstream
       "sha256": "bee5b6a642022c7d7e9404e765c778a9b9b4472263dae68272a2b5654e8c3770",
+=======
+      "sha256": "25c4b2df45a3c254337432d04c4550e031e6682ea90f5c3839860364303dc096",
+>>>>>>> Stashed changes
       "rows": 42221,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },

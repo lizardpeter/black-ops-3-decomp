@@ -18,6 +18,8 @@ BlackOps3_MSStore	141DAA730	matches	src/gfx_d3d/r_init.cpp
 BlackOps3_MSStore	141DAB1C0	matches	src/gfx_d3d/r_init.cpp	
 BlackOps3_MSStore	141DAB250	matches	src/gfx_d3d/r_init.cpp	
 BlackOps3_MSStore	141DAD0C0	matches	src/gfx_d3d/r_init.cpp	
+BlackOps3_MSStore	141DCD4D0	matches	src/gfx_d3d/r_rendercmds.cpp	
+BlackOps3_MSStore	141DCD590	matches	src/gfx_d3d/r_rendercmds.cpp	
 BlackOps3_MSStore	141DED140	matches	src/gfx_d3d/r_state.cpp	
 BlackOps3_MSStore	141DED4D0	matches	src/gfx_d3d/r_state.cpp	
 BlackOps3_MSStore	141DED680	matches	src/gfx_d3d/r_state.cpp	

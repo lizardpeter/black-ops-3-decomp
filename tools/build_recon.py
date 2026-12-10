@@ -115,7 +115,8 @@ def exe_relative_asm(asm_path, exe_data):
     either image moves. Returns the number of references rewritten."""
     out, n = [], 0
     for line in asm_path.read_text().splitlines():
-        names = {a or b for a, b in _TOKEN.findall(line.split("#", 1)[0])} & exe_data
+        # an unquoted C name follows AT&T's `$` immediate marker directly (`movabsq $_tls_index, %rax`)
+        names = {(a or b.lstrip("$")) for a, b in _TOKEN.findall(line.split("#", 1)[0])} & exe_data
         if not names:
             out.append(line)
             continue
@@ -176,10 +177,21 @@ def check_no_exe_addresses(dll, exe_base, exe_size):
 
 
 def original_tls_section(build):
-    """[start, end) of a symbol build's .tls section (analysis/<build>/pdb/sections.tsv)."""
+    """[start, end) of a build's TLS template: a symbol build's .tls section (analysis/<build>/pdb/sections.tsv), else
+    the raw data range of the exe's TLS directory (the Store build has no PDB). A thread-local variable's offset in
+    the block is its address minus the start."""
     path = ROOT / "analysis" / build / "pdb" / "sections.tsv"
     if not path.exists():
-        return 0, 0
+        import pefile
+        exe = Path(os.environ.get("T7_ORIGINALS", ROOT / ".work" / "originals")) / f"{build}.exe"
+        if not exe.exists():
+            return 0, 0
+        pe = pefile.PE(str(exe), fast_load=True)
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_TLS"]])
+        if not hasattr(pe, "DIRECTORY_ENTRY_TLS"):
+            return 0, 0
+        t = pe.DIRECTORY_ENTRY_TLS.struct
+        return t.StartAddressOfRawData, t.EndAddressOfRawData
     with open(path, newline="") as f:
         for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
             if r["name"] == ".tls":
@@ -381,6 +393,7 @@ def main():
     gadget_slot = slot(gadget[0], "t7_exe_return_gadget") if gadget else None
     ref_build = symbols.reference_build()
     tls_lo, tls_hi = original_tls_section(build if reference else ref_build)
+    own_tls = original_tls_section(build)  # for symbols this build identifies itself
     ref_table = symbols.table(ref_build)
     tls = []
     for u in undefined:
@@ -405,8 +418,8 @@ def main():
                 hybrid.append(f"{u}\tunresolved-function\t")
             continue
         va, is_func = orig[u] if u in orig else (statics[u], False)
-        if reference and tls_lo <= va < tls_hi:
-            tls.append((va - tls_lo, q))
+        if own_tls[0] <= va < own_tls[1]:
+            tls.append((va - own_tls[0], q))
             hybrid.append(f"{u}\ttls\t{va:09X}")
             continue
         if is_func:
@@ -419,7 +432,7 @@ def main():
         asm += ['\t.section .tls$, "dw"', "hybrid_tls_start:"]
         for off, q in sorted(tls):
             asm += [f"\t.skip {off} - (. - hybrid_tls_start)", f"\t.globl {q}", f"{q}:"]
-        asm += [f"\t.skip {tls_hi - tls_lo} - (. - hybrid_tls_start)"]
+        asm += [f"\t.skip {max(tls_hi - tls_lo, own_tls[1] - own_tls[0])} - (. - hybrid_tls_start)"]
     redirects = []
     if enhanced:
         # exe first: a function src/ defines that the build identifies runs the exe's own copy (a thunk ahead of
