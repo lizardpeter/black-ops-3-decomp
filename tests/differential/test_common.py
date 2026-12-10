@@ -27,7 +27,7 @@ SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
 RECORDED = ["?R_BeginRemoteScreenUpdate@@YAXXZ", "?R_EndRemoteScreenUpdate@@YAXXZ", "TaskManager2_ProcessTasks", "sub_142218A60", "sub_1421F0750", "sub_142218640",
             "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "sub_142216EB0",
             "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "?SV_Frame@@YAHH@Z",
-            "?sub_1413ED0D0@@YAXXZ", "NetStats_Frame", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
+            "?sub_1413ED0D0@@YAXXZ", "?NetStats_Frame@@YAXXZ", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
             "SCR_UpdateScreen", "?GPad_UpdateRumbles@@YAXH@Z", "?GPad_StopRumbles@@YAXH@Z", "StatMon_Warning", "ScopedCriticalSection_Construct",
             "ScopedCriticalSection_Destruct", "Com_EventLoop"]
 

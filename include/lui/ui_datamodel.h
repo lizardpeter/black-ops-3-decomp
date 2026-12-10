@@ -1,0 +1,45 @@
+// LUI/UI_DataModel.h (reconstructed): the UI data model nodes, Treyarch's definitions from the PS4 symbol builds
+// (LUI/UI_DataModel.cpp). The PC node is the same 0x28 bytes, with the data at +8.
+#pragma once
+
+enum UIModelDataType
+{
+	UI_MODEL_DT_INVALID = 0,
+	UI_MODEL_DT_BOOL = 1,
+	UI_MODEL_DT_UINT64 = 2,
+	UI_MODEL_DT_INT = 3,
+	UI_MODEL_DT_REAL = 4,
+	UI_MODEL_DT_STRING = 5,
+	UI_MODEL_DT_FUNCTION = 6,
+};
+
+struct UIModelData
+{
+	UIModelDataType dataType;
+	union
+	{
+		unsigned long long uint64;
+		const char *string;
+		int integer;
+		float real;
+		bool boolean;
+		void *functionRef;
+	};
+};
+static_assert(sizeof(UIModelData) == 0x10, "UIModelData");
+
+struct UIModelNode
+{
+	unsigned int keyHash;
+	UIModelData data;
+	unsigned short ancestor;
+	unsigned short firstChild;
+	unsigned short index;
+	char unknown1E[0x0A];
+};
+static_assert(sizeof(UIModelNode) == 0x28, "UIModelNode");
+static_assert(__builtin_offsetof(UIModelNode, data) == 8, "UIModelNode::data");
+
+extern UIModelNode s_modelNodePool[];  // 1586CD220
+
+void UI_Model_NotifySubscriptions(unsigned short modelIndex);
