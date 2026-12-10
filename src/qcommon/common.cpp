@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include "client/client.h"
+#include "database/db_registry.h"
 #include "gfx_d3d/r_stream_read.h"
 #include "lui/lui_cod.h"
 #include "lui/ui_datamodel.h"
@@ -534,4 +535,45 @@ void sub_1422170E0()
 			Dvar_SetInt(lobby_beginPlay, 0, DVAR_SOURCE_INTERNAL);
 		}
 	}
+}
+
+// The name of the first zone of the static zone table with these allocFlags (inline twice in 142218A60)
+static const char *ZoneNameForFlags(int allocFlags)
+{
+	XZoneInfo zoneInfo;
+	sub_1414E1AB0(allocFlags, &zoneInfo, 1);
+	return zoneInfo.name;
+}
+
+// 142218A60: the pending common fastfile load (PC only). With flag 8, first the mod's zone (allocFlags 0x40) if a mod
+// is loaded and has it; then, unless the session mode is 3 or sub_142218510 says otherwise, the common fastfile,
+// fatal if the mod's zone came first. While sub_142218640 says a load is still going, it stays pending.
+void sub_142218A60()
+{
+	if (!byte_1548FE74F)
+		return;
+	if (dword_158FAB2CC & 8)
+	{
+		sub_1422188C0();
+		if (byte_158A58664[0] && sub_1421EFF50(ZoneNameForFlags(0x40)))
+		{
+			XZoneInfo zoneInfo = {};
+			zoneInfo.name = ZoneNameForFlags(0x40);
+			zoneInfo.allocFlags = 0x40;
+			zoneInfo.freeFlags = 0x140;
+			DB_ResetZoneSize(0);
+			sub_1414E0120();
+			DB_LoadXAssets(&zoneInfo, 1, true);
+		}
+		dword_158FAB2CC = (dword_158FAB2CC & ~8u) | 0x10;
+	}
+	if ((com_sessionModeState & 0xF) != 3 && !sub_142218510())
+	{
+		if (sub_142218640())
+			return;
+		Com_PrintWarning(9, 0x23, "CommonFastfileLoad: CURRENT mode fastfile STARTING LOAD.\n");
+		Com_LoadCommonFastFile(0, (dword_158FAB2CC >> 4) & 1);
+		dword_158FAB2CC &= ~0x10u;
+	}
+	byte_1548FE74F = false;
 }

@@ -226,3 +226,14 @@ ui_enabled and 0x924AC873 is lobby_beginPlay.
 142207C30 had been named Lua_SetTableInt, carried from the Steam build's community name by call order. It takes one
 int and returns clientGameStates[n].controllerIndex when that entry belongs to client n, else -1: it is
 CL_ControllerIndexFromClientNum (the IW engines' name; the PS4 builds inline it). An authored row now names it.
+
+### The pending common fastfile load (142218A60)
+
+PC only. The PS4 Com_SwitchMode calls Com_LoadCommonFastFile(flags & 4) directly when its flags have 2; the PC one
+(1422168D0) instead sets a pending byte and the flags and calls 142218A60, which Com_Frame also calls every frame, so a
+load that cannot start while sub_142218640 reports zones still loading starts on a later frame. Under flag 8 it first
+loads the mod's zone (allocFlags 0x40, freeFlags 0x140) when a mod is loaded and has the file, and then the common
+fastfile load is fatal. Two of its callees are steps the PS4 Com_LoadCommonFastFile has inline at its start: the zone
+size reset (1414A0B40, DB_ResetZoneSize in the IW engines) and the database sync with the in-use bytes cleared
+(1414E0120). The PC XZoneInfo is 0x28 bytes (the PS4 one 0x18). The PC Com_LoadCommonFastFile takes fatal as its
+second argument; the first is unused and its only caller does not set it.

@@ -24,7 +24,7 @@ SYM = "?Com_Frame@@YAXXZ"
 DVARS = ["com_maxfps", "com_smoothFrames", "com_forceSVLockStep", "com_statmon", "sv_running", "sv_paused",
          "cl_paused", "allowTaskManagerRSU", "ui_level_sv", "dvar_DC3DB9C4"]
 SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
-RECORDED = ["?R_BeginRemoteScreenUpdate@@YAXXZ", "?R_EndRemoteScreenUpdate@@YAXXZ", "TaskManager2_ProcessTasks", "sub_142218A60", "sub_1421F0750", "sub_142218640",
+RECORDED = ["?R_BeginRemoteScreenUpdate@@YAXXZ", "?R_EndRemoteScreenUpdate@@YAXXZ", "TaskManager2_ProcessTasks", "?sub_142218A60@@YAXXZ", "sub_1421F0750", "sub_142218640",
             "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "?Com_TimeScaleMsec@@YAHH@Z",
             "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "?SV_Frame@@YAHH@Z",
             "?sub_1413ED0D0@@YAXXZ", "?NetStats_Frame@@YAXXZ", "BG_Cache_CheckForChecksumMismatchForClient", "?sub_1422170E0@@YAXXZ",

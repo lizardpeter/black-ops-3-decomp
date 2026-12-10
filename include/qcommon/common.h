@@ -105,7 +105,18 @@ void Com_EventLoop(bool poll);
 void R_BeginRemoteScreenUpdate();
 void R_EndRemoteScreenUpdate();
 void TaskManager2_ProcessTasks(int controllerIndex);
+// 142218A60 and its state (PC only: the PS4 Com_SwitchMode calls Com_LoadCommonFastFile directly). The PC's
+// Com_SwitchMode (1422168D0) and two other callers set the flags and the pending byte and call it; Com_Frame calls it
+// every frame, so a load that could not start yet starts later.
 void sub_142218A60();
+extern bool byte_1548FE74F;        // a common fastfile load is pending
+extern unsigned int dword_158FAB2CC;  // its flags: 8 load the mod's zone first (then 0x10), 0x10 the load is fatal
+bool sub_142218510();
+bool sub_1421EFF50(const char *zoneName);  // whether the mod (byte_158A58664) has the file; ignores zoneName
+void sub_1422188C0();
+// The PC one takes fatal second; its first argument is unused, and the one caller (142218A60) leaves rcx as it is
+bool Com_LoadCommonFastFile(int, bool fatal);
+void Com_PrintWarning(int, int, const char *fmt, ...);  // the PS4 one takes (consoleLabel_e, fmt, ...)
 bool sub_1421F0750(int localClientNum);
 bool sub_142218640();
 bool sub_142218730();
