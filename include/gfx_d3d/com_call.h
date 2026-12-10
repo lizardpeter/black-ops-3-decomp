@@ -73,6 +73,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_Unmap = 15,                  // 141DF1EAB `call [rax+0x78]`
 	CTX_PSSetConstantBuffers = 16,   // 141D8002E `call [rax+0x80]`
 	CTX_IASetVertexBuffers = 18,     // 141DED6CF `call [rbx+0x90]`
+	CTX_IASetIndexBuffer = 19,       // 141D4AA27 `call [rax+0x98]`
 	CTX_GSSetConstantBuffers = 22,   // 141D80045 `call [rax+0xb0]`
 	CTX_VSSetShaderResources = 25,   // 141DEE232 `jmp [rax+0xc8]`
 	CTX_VSSetSamplers = 26,          // 141DF0C28 `call [rax+0xd0]`

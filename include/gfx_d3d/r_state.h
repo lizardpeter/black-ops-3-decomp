@@ -22,7 +22,17 @@
 // +0x1DD0  the compute shader in use: its thread-group size is three u32 at +0x18
 // +0x23F0  per shader type (7) and slot (64), the GfxTexture bound; +0x31F0 the GfxBuffer bound. A slot holds one or
 //          the other: setting either clears the other's entry
+// +0x0410  the render target's size as floats (width, height) and its reciprocal (+0x418); +0x6A0 the viewport's
+//          half size in target units (x, -y, 0, 1) and +0x6B0 its centre (x, y, 0, 0): shader constants, each with
+//          a version counter (u16 at +0x20C2, +0x2114, +0x2116) bumped when written
 // +0x1D40  which of a render target's surfaces is in use, for targets that have several (the target's +0xA8A)
+// +0x1DD8  cleared when the device's bindings are reset
+// +0x22D8  the viewport rectangle (x, y, width, height); +0x22E8 the scissor rectangle; used unless +0x22FC is 1,
+//          when the viewport is the whole of +0x2300 x +0x2304
+// +0x5670  the viewport's depth range: maximum, then minimum (+0x5674)
+// +0x8098  the viewport rectangle last sent to the device; +0x80A8 the scissor rectangle last sent (x, y, width,
+//          height, valid while +0x80B8 is set); +0x80BC nonzero when the scissor is wanted
+// +0x8104  set when the device's bindings must be reset before drawing
 // +0x22C0, +0x22FC-+0x2308  the viewport in force: +0x22FC set, +0x2300 width, +0x2304 height, +0x2308 changed
 // +0x40B8  the device this state draws with (ID3D11DeviceContext: the immediate one, or a worker's deferred one)
 // +0x40D0  the vertex streams bound: three buffers, then three strides (+0x40E8) and three offsets (+0x40F4);
@@ -40,7 +50,26 @@ enum
 	STATE_COMPUTE_SHADER = 0x1DD0,
 	STATE_TEXTURES = 0x23F0,
 	STATE_BUFFERS = 0x31F0,
+	STATE_TARGET_SIZE = 0x410,
+	STATE_TARGET_SIZE_INVERSE = 0x418,
+	STATE_VIEWPORT_HALF_SIZE = 0x6A0,
+	STATE_VIEWPORT_CENTRE = 0x6B0,
+	STATE_TARGET_SIZE_VERSION = 0x20C2,
+	STATE_VIEWPORT_HALF_SIZE_VERSION = 0x2114,
+	STATE_VIEWPORT_CENTRE_VERSION = 0x2116,
 	STATE_TARGET_SURFACE = 0x1D40,
+	STATE_RESET_COUNTER = 0x1DD8,
+	STATE_VIEWPORT_RECT = 0x22D8,
+	STATE_SCISSOR_RECT = 0x22E8,
+	STATE_INDEX_BUFFER = 0x40C0,
+	STATE_DEPTH_RANGE = 0x5670,
+	STATE_VIEWPORT_SENT = 0x8098,
+	STATE_SCISSOR_SENT = 0x80A8,
+	STATE_SCISSOR_WANTED = 0x80BC,
+	STATE_NEEDS_RESET = 0x8104,
+	SHADER_TYPES = 7,
+	TARGET_SURFACE_TEXTURES = 0x60,       // a surface's textures (8 bytes each), as bound through R_SetShaderTexture
+	DXGI_FORMAT_R16_UINT = 0x39,
 	STATE_VIEWPORT_X = 0x22C0,
 	STATE_VIEWPORT_SET = 0x22FC,
 	STATE_VIEWPORT_WIDTH = 0x2300,
@@ -134,3 +163,13 @@ bool RB_SetImageRenderTarget(char *state, const char *image);
 void RB_ClearRenderTargetForMultiGpu(char *state, unsigned short renderTarget);
 
 extern char unk_150013CC0[];  // 0x201 images of 0x178 bytes; an image's render-target view is at +0x168
+void sub_141DECF50(void *device, unsigned int slot);
+void sub_141DECF20(void *device, unsigned int slot);
+void sub_141DEE880(char *state);
+void sub_141DEE310(char *state);
+void sub_141DEE0A0(char *state, unsigned short renderTarget, unsigned char texture);
+void sub_141D4A9C0(char *state);
+void sub_141DEE500(char *state, const int *rect);
+void sub_141DEE620(char *state);
+
+extern char unk_1486F0DA7;  // nonzero while the device's bindings may be reset (141D4A9C0)

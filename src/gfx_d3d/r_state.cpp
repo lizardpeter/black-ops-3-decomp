@@ -7,6 +7,8 @@
 // switches). The camera-relative mode decides what the translation row holds: mode 0 moves it by the eye offset (the
 // shaders get positions relative to the eye), mode 1 drops it (the gun's lists, drawn eye-relative).
 
+#include <string.h>
+
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_init.h"
@@ -412,4 +414,256 @@ void RB_ClearRenderTargetForMultiGpu(char *state, unsigned short renderTarget)
 	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_ClearRenderTargetView, *(void **)(surface + TARGET_SURFACE_VIEW),
 		(const float *)zero);
 	TargetSurface((char *)gfx_renderTargetState, state, renderTarget)[TARGET_SURFACE_CLEARED] = 1;
+}
+
+// 141DECF50  gfx_d3d/r_state.cpp
+// Unbinds one vertex-shader resource slot.
+void sub_141DECF50(void *device, unsigned int slot)
+{
+	void *none = nullptr;
+	ComCall<void>(device, CTX_VSSetShaderResources, slot, 1u, &none);
+}
+
+// 141DECF20  gfx_d3d/r_state.cpp
+// Unbinds one pixel-shader resource slot.
+void sub_141DECF20(void *device, unsigned int slot)
+{
+	void *none = nullptr;
+	ComCall<void>(device, CTX_PSSetShaderResources, slot, 1u, &none);
+}
+
+// Unbinds a slot for a shader type, as every function below does it: only these four types reach the device.
+static void UnbindResource(void *device, unsigned int type, unsigned int slot)
+{
+	void *none;
+	if (type == MTL_PIXEL_SHADER)
+	{
+		none = nullptr;
+		ComCall<void>(device, CTX_PSSetShaderResources, slot, 1u, &none);
+	}
+	else if (type == MTL_VERTEX_SHADER)
+	{
+		none = nullptr;
+		ComCall<void>(device, CTX_VSSetShaderResources, slot, 1u, &none);
+	}
+	else if (type == MTL_DOMAIN_SHADER)
+	{
+		none = nullptr;
+		ComCall<void>(device, CTX_DSSetShaderResources, slot, 1u, &none);
+	}
+	else if (type == MTL_COMPUTE_SHADER)
+	{
+		none = nullptr;
+		ComCall<void>(device, CTX_CSSetShaderResources, slot, 1u, &none);
+	}
+}
+
+// 141DEE880  gfx_d3d/r_state.cpp
+// Unbinds every texture the state has bound for the vertex, pixel and compute shaders (in that order, slots 0-63)
+// and forgets them. Nothing without a device. The original passes the three unbind functions (141DECF50, 141DECF20,
+// 141DEFC00) through std::function objects built on the stack; the calls made are the same.
+void sub_141DEE880(char *state)
+{
+	if (!STATE_PTR(state, STATE_DEVICE))
+		return;
+	static const struct
+	{
+		unsigned int type;
+		void (*unbind)(void *device, unsigned int slot);
+	} passes[3] = {
+		{MTL_VERTEX_SHADER, sub_141DECF50}, {MTL_PIXEL_SHADER, sub_141DECF20}, {MTL_COMPUTE_SHADER, sub_141DEFC00}};
+	for (int pass = 0; pass < 3; pass++)
+	{
+		void **textures = (void **)(state + STATE_TEXTURES) + passes[pass].type * STATE_SLOTS_PER_SHADER_TYPE;
+		for (unsigned int slot = 0; slot < STATE_SLOTS_PER_SHADER_TYPE; slot++)
+		{
+			if (!textures[slot])
+				continue;
+			passes[pass].unbind(STATE_PTR(state, STATE_DEVICE), slot);
+			textures[slot] = nullptr;
+		}
+	}
+}
+
+// 141DEE310  gfx_d3d/r_state.cpp
+// Unbinds every buffer the state has bound, slot by slot across the seven shader types, and forgets them (the
+// entries of the types the device is not called for are cleared too). Nothing without a device.
+void sub_141DEE310(char *state)
+{
+	if (!STATE_PTR(state, STATE_DEVICE))
+		return;
+	for (unsigned int slot = 0; slot < STATE_SLOTS_PER_SHADER_TYPE; slot++)
+	{
+		for (unsigned int type = 0; type < SHADER_TYPES; type++)
+		{
+			void **buffer = (void **)(state + STATE_BUFFERS) + type * STATE_SLOTS_PER_SHADER_TYPE + slot;
+			if (!*buffer)
+				continue;
+			UnbindResource(STATE_PTR(state, STATE_DEVICE), type, slot);
+			*buffer = nullptr;
+		}
+	}
+}
+
+// 141DEE0A0  gfx_d3d/r_state.cpp
+// Before a render target is drawn to: finds every slot, of every shader type, where one of its textures is bound
+// as a shader resource, unbinds it and forgets it. `texture` picks which of the surface's textures.
+void sub_141DEE0A0(char *state, unsigned short renderTarget, unsigned char texture)
+{
+	char *surface = TargetSurface((char *)gfx_renderTargetState, state, renderTarget);
+	void **bound = (void **)(surface + TARGET_SURFACE_TEXTURES) + texture;
+	if (!*bound)
+		return;
+	void **textures = (void **)(state + STATE_TEXTURES);
+	for (unsigned int type = 0; type < SHADER_TYPES; type++)
+	{
+		for (unsigned int slot = 0; slot < STATE_SLOTS_PER_SHADER_TYPE; slot++, textures++)
+		{
+			if (*textures != (void *)bound || !*textures)
+				continue;
+			*textures = nullptr;
+			UnbindResource(STATE_PTR(state, STATE_DEVICE), type, slot);
+		}
+	}
+}
+
+// 141D4A9C0  gfx_d3d/r_state.cpp
+// When the state is marked as needing it (+0x8104, cleared here either way), puts the device back to nothing
+// bound: textures, buffers, the per-instance stream's record, and the index buffer if one is set.
+void sub_141D4A9C0(char *state)
+{
+	if (!*(state + STATE_NEEDS_RESET))
+		return;
+	const bool enabled = unk_1486F0DA7 != 0;
+	*(state + STATE_NEEDS_RESET) = 0;
+	if (!enabled)
+		return;
+	sub_141DEE880(state);
+	sub_141DEE310(state);
+	STATE_PTR(state, STATE_INSTANCE_STREAM_BUFFER) = nullptr;
+	*(unsigned long long *)(state + STATE_INSTANCE_STREAM_STRIDE) = 0;
+	if (STATE_PTR(state, STATE_INDEX_BUFFER))
+	{
+		STATE_PTR(state, STATE_INDEX_BUFFER) = nullptr;
+		ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_IASetIndexBuffer, (void *)nullptr,
+			(unsigned int)DXGI_FORMAT_R16_UINT, 0u);
+	}
+	*(unsigned int *)(state + STATE_RESET_COUNTER) = 0;
+}
+
+// 141DEE500  gfx_d3d/r_state.cpp
+// Writes the shader constants that depend on the target size and the viewport: the target's size and its
+// reciprocal, the viewport's half size (x, -y, 0, 1) and centre (x, y, 0, 0) as fractions of the target. Each
+// constant's version counter is bumped; the viewport-changed mark is cleared.
+void sub_141DEE500(char *state, const int *rect)
+{
+	*(state + STATE_VIEWPORT_CHANGED) = 0;
+	const float width = (float)*(int *)(state + STATE_VIEWPORT_WIDTH);
+	const float height = (float)*(int *)(state + STATE_VIEWPORT_HEIGHT);
+	float *targetSize = (float *)(state + STATE_TARGET_SIZE);
+	targetSize[0] = width;
+	targetSize[1] = height;
+	const float inverseWidth = 1.0f / width;
+	const float inverseHeight = 1.0f / height;
+	targetSize[2] = inverseWidth;
+	targetSize[3] = inverseHeight;
+	++*(unsigned short *)(state + STATE_TARGET_SIZE_VERSION);
+	float *halfSize = (float *)(state + STATE_VIEWPORT_HALF_SIZE);
+	halfSize[2] = 0.0f;
+	halfSize[3] = 1.0f;
+	const float halfHeight = (float)rect[3] * inverseHeight * 0.5f;
+	const float halfWidth = (float)rect[2] * inverseWidth * 0.5f;
+	halfSize[0] = halfWidth;
+	halfSize[1] = -halfHeight;
+	++*(unsigned short *)(state + STATE_VIEWPORT_HALF_SIZE_VERSION);
+	float *centre = (float *)(state + STATE_VIEWPORT_CENTRE);
+	centre[1] = (float)rect[1] * inverseHeight + halfHeight;
+	*(unsigned long long *)(centre + 2) = 0;
+	centre[0] = (float)rect[0] * inverseWidth + halfWidth;
+	++*(unsigned short *)(state + STATE_VIEWPORT_CENTRE_VERSION);
+}
+
+// 141DEE620  gfx_d3d/r_state.cpp
+// Sends the state's viewport and scissor to the device where they differ from what was last sent. The viewport
+// is the state's rectangle, or the whole target when +0x22FC is 1; the viewport constants are rewritten every
+// time. The scissor, when wanted, is clipped to the target surface in use (a negative origin moves to 0 and
+// shrinks the size) and sent as left, top, right, bottom; when not wanted it is dropped (141DEE430).
+void sub_141DEE620(char *state)
+{
+	int rect[4];
+	if (*(state + STATE_VIEWPORT_SET) == 1)
+	{
+		rect[0] = 0;
+		rect[1] = 0;
+		rect[2] = *(int *)(state + STATE_VIEWPORT_WIDTH);
+		rect[3] = *(int *)(state + STATE_VIEWPORT_HEIGHT);
+	}
+	else
+	{
+		memcpy(rect, state + STATE_VIEWPORT_RECT, sizeof(rect));
+	}
+	int *sent = (int *)(state + STATE_VIEWPORT_SENT);
+	if (rect[0] != sent[0] || rect[1] != sent[1] || rect[2] != sent[2] || rect[3] != sent[3])
+	{
+		memcpy(sent, rect, sizeof(rect));
+		sub_141D4A790(STATE_PTR(state, STATE_DEVICE), rect, *(float *)(state + STATE_DEPTH_RANGE),
+			*(float *)(state + STATE_DEPTH_RANGE + 4));
+	}
+	sub_141DEE500(state, rect);
+	if (!*(int *)(state + STATE_SCISSOR_WANTED))
+	{
+		sub_141DEE430(state);
+		return;
+	}
+	const int *wanted = (const int *)(state + STATE_SCISSOR_RECT);
+	int x = wanted[0];
+	int y = wanted[1];
+	int width = wanted[2];
+	int height = wanted[3];
+	if (x < 0)
+	{
+		width = (int)((unsigned int)width + (unsigned int)x);
+		x = 0;
+		if (width <= 0)
+			width = 0;
+	}
+	if (y < 0)
+	{
+		height = (int)((unsigned int)height + (unsigned int)y);
+		y = 0;
+		if (height <= 0)
+			height = 0;
+	}
+	const char *surface = TargetSurface((char *)gfx_renderTargetState, state,
+		*(unsigned short *)(state + STATE_RENDER_TARGET));
+	const int targetWidth = *(const unsigned short *)surface;
+	const int targetHeight = *(const unsigned short *)(surface + 2);
+	if (x > targetWidth)
+	{
+		x = targetWidth;
+		width = 0;
+	}
+	if ((int)((unsigned int)width + (unsigned int)x) > targetWidth)
+		width = targetWidth - x;
+	if (y > targetHeight)
+	{
+		y = targetHeight;
+		height = 0;
+	}
+	if ((int)((unsigned int)height + (unsigned int)y) > targetHeight)
+		height = targetHeight - y;
+	int *scissor = (int *)(state + STATE_SCISSOR_SENT);
+	if (*(int *)(state + STATE_SCISSOR_SET) && x == scissor[0] && y == scissor[1] && width == scissor[2]
+		&& height == scissor[3])
+		return;
+	*(int *)(state + STATE_SCISSOR_SET) = 1;
+	scissor[0] = x;
+	scissor[1] = y;
+	scissor[2] = width;
+	scissor[3] = height;
+	rect[0] = x;
+	rect[1] = y;
+	rect[2] = (int)((unsigned int)width + (unsigned int)x);
+	rect[3] = (int)((unsigned int)height + (unsigned int)y);
+	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_RSSetScissorRects, 1u, (const int *)rect);
 }

@@ -22,6 +22,14 @@ by identity.
   offset. The stream arrays are compared by content, so the position in each array is checked.
 - RB_SetImageRenderTarget: pointers to table entries (first, last, inside an entry), just before and after the
   table and far away; entries with and without a view. The table is the exe's own, so what is read is compared.
+- sub_141DECF50 / sub_141DECF20, sub_141DEE880, sub_141DEE310: binding tables from empty to mostly full, with and
+  without a device; the table the function does not own is filled too and must be left alone.
+- sub_141DEE0A0: the surface texture's address bound in some slots of every shader type, near-miss addresses in
+  others, the texture present or not.
+- sub_141D4A9C0: the reset mark and the global that enables it on and off, an index buffer bound or not.
+- sub_141DEE500: target sizes including 0 and negative (the divisions give infinities, compared bit for bit).
+- sub_141DEE620: whole-target or rectangle viewports, already sent or not; scissors wanted or not, with negative
+  origins, sizes that overflow when added, rectangles outside the target, and the sent record equal to the result.
 - RB_ClearRenderTargetForMultiGpu: GPU counts 0-4, surfaces already cleared or not; the target table is put in the
   exe's writable data so the cleared mark is compared as a global write.
 
@@ -346,6 +354,161 @@ def multi_gpu_inputs():
     return out
 
 
+# ---- unbinding and the viewport/scissor flush --------------------------------------------------------------
+IA_INDEX = 0x98
+SIGS[(CTX, IA_INDEX)] = "pii"
+SRV_DUMPS = {(CTX, o): {2: 8} for o in SRV_SLOTS}
+
+
+def unbind_one_inputs(seed):
+    r = random.Random(seed)
+    return [{"args": [DEVICE, r.choice([0, 1, 63, r.randrange(1 << 32)])], "setup": lambda w: model(SRV_DUMPS)(w)}
+            for _ in range(24)]
+
+
+def random_bindings(r, table, density):
+    """Some of the 7 x 64 entries of a binding table set."""
+    fields = {}
+    for shader in range(7):
+        for slot in range(64):
+            if r.random() < density:
+                fields[table + (shader * 64 + slot) * 8] = 0x7E000000 + shader * 0x1000 + slot * 8
+    return fields
+
+
+def clear_bindings_inputs(seed, table):
+    r = random.Random(seed)
+    out = []
+    for i in range(40):
+        fields = random_bindings(r, table, r.choice([0.0, 0.02, 0.1, 0.6]))
+        fields.update(random_bindings(r, 0x23F0 + 0x31F0 - table, 0.05))  # the other table: left alone
+        if i % 8 == 7:
+            fields[0x40B8] = 0  # no device: nothing happens
+        out.append({"args": [state_bytes(fields)], "setup": lambda w: model(SRV_DUMPS)(w)})
+    return out
+
+
+def target_texture_inputs():
+    r = random.Random(0x141DEE0A0)
+    out = []
+    for i in range(100):
+        target, texture, surface = r.randrange(8), r.randrange(8), r.randrange(4)
+        several = [r.choice([0, 1]) for _ in range(8)]
+        has_texture = r.choice([1, 1, 1, 0])
+        fields = {0x1D40: struct.pack("<I", surface)}
+        used = surface if several[target] else 0
+        address = syms.va("unk_150013CC0") + TARGETS_OFFSET + target * 0xAE0 + used * 0x150 + 0x60 + texture * 8
+        for shader in range(7):
+            for slot in range(64):
+                roll = r.random()
+                if roll < 0.04:
+                    fields[0x23F0 + (shader * 64 + slot) * 8] = address
+                elif roll < 0.08:
+                    fields[0x23F0 + (shader * 64 + slot) * 8] = address + r.choice([8, -8, 0x150])
+
+        def setup(w, several=several, seed=i, address=address, has_texture=has_texture):
+            model(SRV_DUMPS, objects=32, kind="ID3D11View")(w)
+            write_targets(w, random.Random(seed), several)
+            w.u64(address, 0x5EED0000 if has_texture else 0)
+
+        out.append({"args": [state_bytes(fields), target | r.choice([0, 0x10000]), texture | r.choice([0, 0x100])],
+                    "setup": setup})
+    return out
+
+
+def reset_inputs():
+    r = random.Random(0x141D4A9C0)
+    out = []
+    for _ in range(60):
+        fields = random_bindings(r, 0x23F0, 0.03)
+        fields.update(random_bindings(r, 0x31F0, 0.03))
+        fields[0x8104] = bytes([r.choice([0, 1, 1, 0x80])])
+        fields[0x40C0] = r.choice([0, 0x1DB00000])
+        fields[0x4100] = 0x1111111111111111
+        fields[0x4108] = 0x2222222222222222
+        fields[0x1DD8] = struct.pack("<I", 0x33333333)
+        enabled = r.choice([0, 1, 1])
+
+        def setup(w, enabled=enabled):
+            model(SRV_DUMPS)(w)
+            w.write(syms.va("unk_1486F0DA7"), bytes([enabled]))
+
+        out.append({"args": [state_bytes(fields)], "setup": setup})
+    return out
+
+
+RECT_VALUES = [0, 1, 64, 640, 1280, 1920, 1080, 8192, -1, -64, -100000, 0x7FFFFFFF, -0x80000000]
+
+
+def viewport_constants_inputs():
+    r = random.Random(0x141DEE500)
+    out = []
+    for _ in range(120):
+        fields = {0x2300: struct.pack("<ii", r.choice([1920, 1280, 1, 0, -1, 3, 16777217]),
+                                      r.choice([1080, 720, 1, 0, -7, 3])),
+                  0x2308: bytes([1]), 0x20C2: struct.pack("<H", r.choice([0, 7, 0xFFFF])),
+                  0x2114: struct.pack("<HH", r.choice([0, 0xFFFF]), r.choice([5, 0xFFFF])),
+                  0x6A8: 0x4444444444444444, 0x6B8: 0x5555555555555555}
+        rect = struct.pack("<4i", *(r.choice(RECT_VALUES) for _ in range(4)))
+        out.append({"args": [state_bytes(fields), rect], "setup": lambda w: model()(w)})
+    return out
+
+
+def viewport_flush_inputs():
+    r = random.Random(0x141DEE620)
+    out = []
+    depths = [0.0, 1.0, 0.984375, 0.5]
+    for i in range(240):
+        viewport = [r.choice([0, 0, 64, 1280, 1920, 1080, -8]) for _ in range(4)]
+        whole = r.choice([0, 1, 1, 2])
+        size = (r.choice([1920, 1280, 64]), r.choice([1080, 720, 64]))
+        expected = [0, 0, *size] if whole == 1 else viewport
+        sent = expected if r.random() < 0.4 else [r.choice([0, 1, 1920]) for _ in range(4)]
+        scissor = [r.choice([0, 0, 10, 100, 2000, -5, -3000, 0x7FFFFFF0, -0x80000000]),
+                   r.choice([0, 0, 10, 100, 2000, -5, -3000]),
+                   r.choice([0, 1, 100, 640, 5000, -4, 0x7FFFFFF0]), r.choice([0, 1, 100, 360, 5000, -4])]
+        target, surface = r.randrange(8), r.randrange(4)
+        several = [r.choice([0, 1]) for _ in range(8)]
+        fields = {0x22FC: bytes([whole]), 0x2300: struct.pack("<ii", *size),
+                  0x22D8: struct.pack("<4i", *viewport), 0x8098: struct.pack("<4i", *sent),
+                  0x5670: struct.pack("<ff", r.choice(depths), r.choice(depths)),
+                  0x80BC: struct.pack("<I", r.choice([0, 1, 1, 1, 0x100])),
+                  0x80B8: struct.pack("<I", r.choice([0, 1, 1])),
+                  0x22E8: struct.pack("<4i", *scissor),
+                  0x80C0: struct.pack("<H", target), 0x1D40: struct.pack("<I", surface)}
+        # sometimes what was last sent is exactly what this call works out (so nothing is sent again)
+        fields[0x80A8] = struct.pack("<4i", *(r.choice([0, 10, 100, 640, 360, 1]) for _ in range(4)))
+        seed = i
+
+        def setup(w, several=several, seed=seed):
+            model({(CTX, RS_SCISSOR): {1: 16}, (CTX, RS_VIEWPORTS): {1: 24}}, objects=32, kind="ID3D11View")(w)
+            write_targets(w, random.Random(seed), several)
+
+        out.append({"args": [state_bytes(fields)], "setup": setup})
+    return out + scissor_unchanged_inputs()
+
+
+def scissor_unchanged_inputs():
+    """Scissor rectangles inside the target with the sent record equal to them: no call to the device."""
+    r = random.Random(0x141DEE621)
+    out = []
+    for i in range(40):
+        x, y, width, height = r.choice([0, 4]), r.choice([0, 8]), r.choice([16, 32]), r.choice([16, 24])
+        same = r.random() < 0.7
+        fields = {0x22FC: bytes([1]), 0x2300: struct.pack("<ii", 64, 64), 0x8098: struct.pack("<4i", 0, 0, 64, 64),
+                  0x80BC: struct.pack("<I", 1), 0x80B8: struct.pack("<I", r.choice([1, 1, 0])),
+                  0x22E8: struct.pack("<4i", x, y, width, height),
+                  0x80A8: struct.pack("<4i", x, y, width if same else width + 1, height),
+                  0x80C0: struct.pack("<H", r.randrange(8))}
+
+        def setup(w, seed=i):
+            model({(CTX, RS_SCISSOR): {1: 16}, (CTX, RS_VIEWPORTS): {1: 24}}, objects=32, kind="ID3D11View")(w)
+            write_targets(w, random.Random(1000 + seed), [0] * 8)
+
+        out.append({"args": [state_bytes(fields)], "setup": setup})
+    return out
+
+
 FLUSH = "?R_FlushConstantBuffers@@YAXPEAD@Z"
 CASES = [
     {"symbol": "?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z", "ret": "void",
@@ -363,6 +526,14 @@ CASES = [
     {"symbol": "?sub_141D4A790@@YAXPEAXPEBHMM@Z", "ret": "void", "inputs": viewport_inputs()},
     {"symbol": "?sub_141DEFC00@@YAXPEAXI@Z", "ret": "void", "inputs": unbind_inputs()},
     {"symbol": "?sub_141DAB1C0@@YAXPEAX@Z", "ret": "void", "inputs": all_buffers_inputs()},
+    {"symbol": "?sub_141DECF50@@YAXPEAXI@Z", "ret": "void", "inputs": unbind_one_inputs(0x141DECF50)},
+    {"symbol": "?sub_141DECF20@@YAXPEAXI@Z", "ret": "void", "inputs": unbind_one_inputs(0x141DECF20)},
+    {"symbol": "?sub_141DEE880@@YAXPEAD@Z", "ret": "void", "inputs": clear_bindings_inputs(0x141DEE880, 0x23F0)},
+    {"symbol": "?sub_141DEE310@@YAXPEAD@Z", "ret": "void", "inputs": clear_bindings_inputs(0x141DEE310, 0x31F0)},
+    {"symbol": "?sub_141DEE0A0@@YAXPEADGE@Z", "ret": "void", "inputs": target_texture_inputs()},
+    {"symbol": "?sub_141D4A9C0@@YAXPEAD@Z", "ret": "void", "inputs": reset_inputs()},
+    {"symbol": "?sub_141DEE500@@YAXPEADPEBH@Z", "ret": "void", "inputs": viewport_constants_inputs()},
+    {"symbol": "?sub_141DEE620@@YAXPEAD@Z", "ret": "void", "inputs": viewport_flush_inputs()},
     {"symbol": "?sub_141DEE430@@YAXPEAD@Z", "ret": "void", "inputs": scissor_inputs()},
     {"symbol": "?sub_141DED680@@YAXPEADHH@Z", "ret": "void", "inputs": stream_inputs()},
     {"symbol": "?RB_SetImageRenderTarget@@YA_NPEADPEBD@Z", "ret": "char", "inputs": image_target_inputs()},
