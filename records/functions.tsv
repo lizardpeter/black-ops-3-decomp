@@ -117,3 +117,5 @@ BlackOps3_MSStore	141582210	matches	src/effectscore/fx_lens_flares_manager.cpp
 BlackOps3_MSStore	1415824A0	matches	src/effectscore/fx_lens_flares_manager.cpp	
 BlackOps3_MSStore	141DE8AF0	matches	src/gfx_d3d/r_shade.cpp	
 BlackOps3_MSStore	141DE8C20	matches	src/gfx_d3d/r_shade.cpp	
+BlackOps3_MSStore	141D4A500	matches	src/gfx_d3d/r_state_utils.cpp	
+BlackOps3_MSStore	141DC5150	matches	src/gfx_d3d/r_material.cpp	

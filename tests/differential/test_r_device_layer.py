@@ -63,6 +63,14 @@ by identity.
   manager's material pointer is passed to DrawMesh by reference: the stand-in changes what it points at, so a
   second draw that reread it instead of the manager's field would be caught. The compute shader already bound
   and not, a clearing shader of null.
+- Load_BuildVertexDecl: declarations of 0-9 inputs drawn from the destinations the exe's stream tables have,
+  in order, out of order, and with one no table has; both kinds of shader object; no device. Each
+  CreateInputLayout records its elements (semantic names as strings, since the "TEXCOORD" literal lives at
+  different addresses in the exe and the DLL; every other field byte for byte), count and bytecode; the
+  declaration is in the image, so its layouts and flag are compared.
+- sub_141D4A500: every filter mode with every mip setting, address-mode combinations, both borders, values made
+  already (nothing to do) and not, filter quality 0-2. The description handed to CreateSamplerState is compared
+  byte for byte and the table of made states after the call.
 - R_SetShaderConstantFromCode: plain code constants and matrix rows on both sides of 0xD5, every constant buffer,
   slots whose cache already holds the key and slots that differ from it in one bit (low, version-high, top);
   the cache and the buffers' data are in the image, so both are compared. Matrix row counts 1-4 and 255 (not 0,
@@ -306,7 +314,7 @@ def sampler_inputs(offset):
 
 
 def record_sampler(mu):
-    _MACHINES[id(mu)].observed.append(("sub_141D4A500", mu.reg_read(UC_X86_REG_RCX) & 0xFFFF))
+    _MACHINES[id(mu)].observed.append(("?sub_141D4A500@@YAXG@Z", mu.reg_read(UC_X86_REG_RCX) & 0xFFFF))
     return None
 
 
@@ -1556,6 +1564,101 @@ def kick_off_inputs():
     return out
 
 
+# ---- Load_BuildVertexDecl --------------------------------------------------------------------------------
+CREATE_INPUT_LAYOUT = 0x58
+SIGS[(DEVICE_KIND, CREATE_INPUT_LAYOUT)] = "pipip"
+VERTEX_SHADER = SCRATCH + 0x9000   # the shader object; its two possible programs at +0x100 and +0x200
+DESTS = [0, 1, 2, 3, 10, 11, 12, 13, 27, 28, 29]
+
+
+def build_vertex_decl_inputs():
+    r = random.Random(0x141DC5150)
+    out = []
+    for _ in range(200):
+        inputs = sorted(r.sample(DESTS, r.choice([0, 1, 2, 3, 4, 6, 8])))
+        if inputs and r.random() < 0.15:
+            r.shuffle(inputs)                        # out of order: a forward-only search misses some
+        if r.random() < 0.1:
+            inputs.insert(r.randrange(len(inputs) + 1), r.choice([4, 5, 30, 0xFF]))   # in no type's table
+        decl = bytearray(0x78)
+        decl[0], decl[1] = len(inputs), r.choice([0, 0, 1, 0x80])
+        decl[2:2 + len(inputs)] = bytes(inputs)
+        decl[2 + len(inputs):0x18] = bytes(r.randrange(256) for _ in range(0x16 - len(inputs)))
+        decl[0x18:0x78] = bytes(r.randrange(256) for _ in range(0x60))
+        program_kind, device = r.choice([2, 1, 0]), r.random() < 0.9
+
+        def setup(w, decl=bytes(decl), program_kind=program_kind, device=device):
+            made = [0]
+
+            def create(call):
+                m = _MACHINES[id(call.mu)]
+                count = call.arg(1)
+                elements = []
+                for i in range(count):
+                    e = bytes(call.mu.mem_read(call.arg(0) + i * 32, 32))
+                    elements.append((m.read_cstr(struct.unpack_from("<Q", e)[0]), e[8:]))
+                m.observed.append(("CreateInputLayout", count, elements, call.arg(2), call.arg(3)))
+                made[0] += 1
+                call.write(call.arg(4), struct.pack("<Q", 0x5C800000 + made[0] * 0x10))
+                return 0
+
+            mdl = ComModel(SIGS, {(DEVICE_KIND, CREATE_INPUT_LAYOUT): create})
+            mdl.install(w.m)
+            w.u64(syms.va("dx_device"), mdl.new(DEVICE_KIND) if device else 0)
+            w.write(mesh_memory(), decl)
+            w.u64(mesh_memory() + 0x100, mesh_memory())            # the caller's MaterialVertexDeclaration *
+            w.u64(syms.va("unk_147C790D0"), VERTEX_SHADER)
+            w.u32(VERTEX_SHADER, program_kind)
+            w.u64(VERTEX_SHADER + 0x18, VERTEX_SHADER + 0x100)
+            w.u64(VERTEX_SHADER + 0x30, VERTEX_SHADER + 0x200)
+            for base, code in ((0x100, 0x5D500000), (0x200, 0x5D600000)):
+                w.u64(VERTEX_SHADER + base + 0x18, code)
+                w.u32(VERTEX_SHADER + base + 0x20, code >> 16)
+
+        out.append({"args": [mesh_memory() + 0x100], "setup": setup})
+    return out
+
+
+# ---- sub_141D4A500: making sampler states ------------------------------------------------------------------
+CREATE_SAMPLER = 0xB8
+SIGS[(DEVICE_KIND, CREATE_SAMPLER)] = "pp"
+
+
+def sampler_state_inputs():
+    """Sampler-state values covering every filter, address and border bit, made or not made yet, at each filter
+    quality the dvar allows (0-2; past that the original reads its own stack, B0072)."""
+    r = random.Random(0x141D4A500)
+    values = [0, 1, 0x18, 0x7FF, 0xFFF, 0x3FFF, 0xFFFF] + [r.randrange(1 << 16) for _ in range(120)] + [
+        f | m << 3 | a << 5 | b << 11 for f in range(8) for m in range(4) for a in (0, 0x15, 0x2A, 0x3F) for b in (0, 1)]
+    out = []
+    for value in values:
+        quality = r.randrange(3)
+        made = r.random() < 0.15
+
+        def setup(w, value=value, quality=quality, made=made):
+            def create(call):
+                _MACHINES[id(call.mu)].observed.append(("CreateSamplerState", bytes(call.mu.mem_read(call.arg(0), 0x34))))
+                call.write(call.arg(1), struct.pack("<Q", 0x5C700000 + value))
+                return 0
+
+            mdl = ComModel(SIGS, {(DEVICE_KIND, CREATE_SAMPLER): create})
+            mdl.install(w.m)
+            w.u64(syms.va("dx_device"), mdl.new(DEVICE_KIND))
+            w.u64(syms.va("dx_samplerStates") + value * 8, 0x5C600000 if made else 0)
+
+        out.append({"args": [value], "setup": setup, "fakes": int_dvar(quality)})
+    return out
+
+
+def int_dvar(value):
+    from unicorn.x86_const import UC_X86_REG_RCX
+
+    def get_int(mu):
+        _MACHINES[id(mu)].observed.append(("Dvar_GetInt", mu.reg_read(UC_X86_REG_RCX)))
+        return value
+    return {"?Dvar_GetInt@@YAHPEBUdvar_t@@@Z": get_int}
+
+
 # ---- R_SetShaderConstantFromCode / R_SetShaderTextureFromCode ----------------------------------------------
 CB_CACHE = 0x0          # into mesh_memory(): a cache of 0x800 bytes per constant buffer, then the buffers' data
 CB_DATA = 0x6000
@@ -1699,7 +1802,7 @@ def argument_fakes():
         _MACHINES[id(mu)].observed.append(what)
 
     def make_sampler(mu):
-        note(mu, "sub_141D4A500", mu.reg_read(UC_X86_REG_RCX) & 0xFFFF)
+        note(mu, "?sub_141D4A500@@YAXG@Z", mu.reg_read(UC_X86_REG_RCX) & 0xFFFF)
         return None
 
     def code_constant(mu):
@@ -1720,7 +1823,7 @@ def argument_fakes():
              m.read_cstr(arg(5)), m.read_cstr(arg(6)))
         return None
 
-    return {"sub_141D4A500": make_sampler,
+    return {"?sub_141D4A500@@YAXG@Z": make_sampler,
             "?R_SetShaderConstantFromCode@@YAXPEADPEBUMaterialShaderArgument@@@Z": code_constant,
             "?R_SetShaderTextureFromCode@@YAXPEADW4MaterialShaderType@@II@Z": code_texture, "Com_Error_": com_error}
 
@@ -1986,6 +2089,9 @@ CASES = [
      "inputs": draw_mesh_inputs(), "fakes": flare_fakes()},
     {"symbol": "?KickOffVisibilityQueries@FxLensFlaresManager@@QEAAXPEBDPEAD@Z", "ret": "void",
      "inputs": kick_off_inputs(), "fakes": kick_off_fakes()},
+    {"symbol": "?Load_BuildVertexDecl@@YAXPEAPEAUMaterialVertexDeclaration@@@Z", "ret": "void",
+     "inputs": build_vertex_decl_inputs()},
+    {"symbol": "?sub_141D4A500@@YAXG@Z", "ret": "void", "inputs": sampler_state_inputs()},
     {"symbol": "?R_SetShaderConstantFromCode@@YAXPEADPEBUMaterialShaderArgument@@@Z", "ret": "void",
      "inputs": code_constant_inputs(), "fakes": code_constant_fakes()},
     {"symbol": "?R_SetShaderTextureFromCode@@YAXPEADW4MaterialShaderType@@II@Z", "ret": "void",
@@ -2019,7 +2125,7 @@ CASES = [
     {"symbol": "?RB_SetImageRenderTarget@@YA_NPEADPEBD@Z", "ret": "char", "inputs": image_target_inputs()},
     {"symbol": "?RB_ClearRenderTargetForMultiGpu@@YAXPEADG@Z", "ret": "void", "inputs": multi_gpu_inputs()},
     *({"symbol": f"?{name}@@YAXPEAX@Z", "ret": "void", "inputs": sampler_inputs(offset),
-       "fakes": {"sub_141D4A500": record_sampler}}
+       "fakes": {"?sub_141D4A500@@YAXG@Z": record_sampler}}
       for name, offset in (("sub_141DF0B10", 0x50), ("sub_141DF0BB0", 0xD0), ("sub_141DF0C50", 0x208),
                            ("sub_141DF1F00", 0x230))),
 ]

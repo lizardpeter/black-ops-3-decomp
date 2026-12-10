@@ -60,9 +60,11 @@ enum DXGISwapChainSlot : unsigned int
 enum D3D11DeviceSlot : unsigned int
 {
 	DEV_CreateBuffer = 3,                // 141DAB4F9 `call [r10+0x18]`
+	DEV_CreateInputLayout = 11,          // 141DC52CA `call [r10+0x58]`
 	DEV_CreateBlendState = 20,           // 141DEDA6E `call [rax+0xa0]`
 	DEV_CreateDepthStencilState = 21,    // 141DEDD6A `call [rax+0xa8]`
 	DEV_CreateRasterizerState = 22,      // 141DEDFDB `call [rax+0xb0]`
+	DEV_CreateSamplerState = 23,         // 141D4A75E `call [rax+0xb8]`
 	DEV_GetDeviceRemovedReason = 39,     // 141D4689C `call [rdx+0x138]`
 };
 
