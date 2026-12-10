@@ -7157,6 +7157,8 @@ BlackOps3_MSStore	159B40D30	data		com_deferredCalls	qcommon/common.cpp	behaviour
 BlackOps3_MSStore	159B46530	data		sv_cheats	universal/dvar.cpp	dvar hash	0.9	dvar_t*, written by Dvar_Init (1423ABE50) with the registration of sv_cheats (hash 0xF70E34E1; matches the community dvar lists)
 BlackOps3_MSStore	159B46670	data		com_clientFrameTimes	qcommon/common.cpp	behaviour	0.5	FrameTimeHistory: the client part of Com_Frame (sub_141402E70 to the Cbuf loop), ms; name unknown
 BlackOps3_MSStore	159B46700	data		com_frameTimes	qcommon/common.cpp	behaviour	0.5	FrameTimeHistory {float times[32]; float total; int index}: whole Com_Frame durations in ms; name unknown
+BlackOps3_MSStore	159B7D260	data		s_gamePadDevices	win32/win_gamepad.cpp	behaviour	0.7	8 entries of 8 bytes: GPad_StopRumbles passes entry[device].+0 to XInputSetState (devices 0..3, the user index) or scePadSetVibration (4..7, the pad handle); descriptive name
+BlackOps3_MSStore	159B7D2B0	data		s_gamePads	win32/win_gamepad.cpp	behaviour+PS4 symbols	0.85	GamePad[], stride 0x70: GPad_StopRumbles zeroes the two motor words at +0x58/+0x5A, tests enabled at +0 and sends to the device at +4; PS4 s_gamePads is the same per-port table (orbis/orbis_gamepad.cpp)
 BlackOps3_MSStore	159B7E214	data		win_windowCenterY	win32/win_input.cpp	behaviour	0.5	IN_RecenterMouse: (top + bottom) / 2 of the window rectangle
 BlackOps3_MSStore	159B7E218	data		win_appActive	win32/win_input.h	behaviour	0.4	name unknown: int: IN_Frame reads the mouse only while it is set
 BlackOps3_MSStore	159B7E21C	data		win_windowCenterX	win32/win_input.cpp	behaviour	0.5	IN_RecenterMouse: (left + right) / 2 of the window rectangle

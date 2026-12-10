@@ -26,9 +26,9 @@ DVARS = ["com_maxfps", "com_smoothFrames", "com_forceSVLockStep", "com_statmon",
 SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
 RECORDED = ["R_BeginRemoteScreenUpdate", "R_EndRemoteScreenUpdate", "TaskManager2_ProcessTasks", "sub_142218A60", "sub_1421F0750", "sub_142218640",
             "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "sub_142216EB0",
-            "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "SV_Frame",
+            "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "?SV_Frame@@YAHH@Z",
             "?sub_1413ED0D0@@YAXXZ", "NetStats_Frame", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
-            "SCR_UpdateScreen", "GPad_UpdateRumbles", "GPad_StopRumbles", "StatMon_Warning", "ScopedCriticalSection_Construct",
+            "SCR_UpdateScreen", "GPad_UpdateRumbles", "?GPad_StopRumbles@@YAXH@Z", "StatMon_Warning", "ScopedCriticalSection_Construct",
             "ScopedCriticalSection_Destruct", "Com_EventLoop"]
 
 
@@ -65,10 +65,10 @@ ARGS = {
     "Demo_Frame": lambda n: int_args(n, 0, 1),
     "Com_Shutdown": lambda n: (lambda mu: record(mu, n, _MACHINES[id(mu)].read_cstr(regs(mu)[0]))),
     "SV_FrameInternal": lambda n: int_args(n, 0),
-    "SV_Frame": lambda n: int_args(n, 0),
+    "?SV_Frame@@YAHH@Z": lambda n: int_args(n, 0),
     "BG_Cache_CheckForChecksumMismatchForClient": lambda n: int_args(n, 0, 1),
     "GPad_UpdateRumbles": lambda n: int_args(n, 0),
-    "GPad_StopRumbles": lambda n: int_args(n, 0),
+    "?GPad_StopRumbles@@YAXH@Z": lambda n: int_args(n, 0),
     "StatMon_Warning": lambda n: int_args(n, 0),
 }
 
