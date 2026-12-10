@@ -1,4 +1,6 @@
 #pragma once
+
+#include "database/db_load.h"  // unk_147C790D0, the draw method being loaded
 // Materials as loaded from the fastfiles. Source path and names from the PS4 builds (gfx_d3d/r_material.cpp); only
 // what reconstructed code uses so far.
 
@@ -35,6 +37,5 @@ struct stream_dest_info_t
 
 extern const stream_source_info_t unk_142ECCAA0[12][10];  // s_streamSourceInfo
 extern const stream_dest_info_t unk_142ECE690[];          // by MaterialStreamDest
-extern int *unk_147C790D0;  // the vertex shader whose signature every input layout is checked against
 
 void Load_BuildVertexDecl(MaterialVertexDeclaration **mtlVertDecl);

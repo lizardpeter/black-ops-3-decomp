@@ -63,6 +63,10 @@ by identity.
   manager's material pointer is passed to DrawMesh by reference: the stand-in changes what it points at, so a
   second draw that reread it instead of the manager's field would be caught. The compute shader already bound
   and not, a clearing shader of null.
+- The seven shader program loaders (database/db_load.cpp): Load_Stream answers from a script, so each path is
+  taken (header not loaded, bytecode pointer not loaded, no bytecode, no length); constants variants equal to the
+  device's, different, and 1. What Load_Stream is asked, each Create*Shader call, and the program header, the
+  shader object and the loader globals afterwards are compared (the load area is in the image).
 - sub_141D5E360: every code texture, code buffer and sampler record starts random, so every store is compared;
   the effect-image callee snapshots them, which checks what was set before it. Scene target the one drawn to or
   not, read as colour or as an image; image-pool kinds on both sides of 3; sampler records holding the fixed
@@ -1568,6 +1572,69 @@ def kick_off_inputs():
     return out
 
 
+# ---- database/db_load.cpp: the shader program loaders -------------------------------------------------------
+CREATE_SHADERS = {"vs": 0x60, "gs": 0x68, "ps": 0x78, "hs": 0x80, "ds": 0x88, "cs": 0x90}
+for _offset in CREATE_SHADERS.values():
+    SIGS[(DEVICE_KIND, _offset)] = "pppp"
+SHADER_LOADERS = [  # (function, program global, shader global, its variant source)
+    ("1414A6F20", "unk_147C79BA0", "unk_147C79A68"), ("1414A6FF0", "unk_147C79498", "unk_147C799A8"),
+    ("1414A70C0", "unk_147C78BD8", "unk_147C79150"), ("1414A7190", "unk_147C793D0", "unk_147C79080"),
+    ("1414A7260", "unk_147C78A70", "unk_147C78AC8"), ("1414A7330", "unk_147C798C0", "unk_147C79A38"),
+    ("1414A7400", "unk_147C78CE0", "unk_147C78D80")]
+def load_area():
+    """In the image, so every write the loaders make there is compared: +0 the program header, +0x100 the shader or
+    compute method, +0x200 the draw method, +0x1000 the stream position."""
+    return mesh_memory() + 0x10000
+
+
+def stream_fakes(answers):
+    """Load_Stream answers from a script, one per call, and records what it was asked."""
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_RDX
+
+    def load(mu):
+        m = _MACHINES[id(mu)]
+        calls = [o for o in m.observed if o[0] == "Load_Stream"]
+        m.observed.append(("Load_Stream", mu.reg_read(UC_X86_REG_RCX) & 0xFF, mu.reg_read(UC_X86_REG_RDX),
+                           mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF))
+        return answers[len(calls)] if len(calls) < len(answers) else 1
+    return {"Load_Stream": load}
+
+
+def shader_loader_inputs(function, program_global, shader_global):
+    r = random.Random(int(function, 16))
+    out = []
+    for _ in range(120):
+        answers = [r.choice([1, 1, 1, 0]), r.choice([1, 1, 0]), r.choice([1, 0])]
+        bytecode = r.choice([0, 0x5DE00000, 0x5DE00000])
+        length = r.choice([0, 0x200, 0x1234])
+        variant = r.choice([0, 1, 2, 3])
+        device_variant = r.choice([variant, variant, variant ^ 2, 1])
+        other = r.choice([variant, variant ^ 2, 1])   # the variant of whichever method this loader does not read
+
+        def setup(w, bytecode=bytecode, length=length, variant=variant, device_variant=device_variant,
+                  other=other, compute=function == "1414A7400"):
+            def create(call):
+                _MACHINES[id(call.mu)].observed.append(("Create*Shader", call.arg(0), call.arg(1), call.arg(2),
+                                                        call.arg(3)))
+                call.write(call.arg(3), struct.pack("<Q", 0x5DF00000))
+                return 0
+
+            mdl = ComModel(SIGS, {(DEVICE_KIND, o): create for o in CREATE_SHADERS.values()})
+            mdl.install(w.m)
+            w.u64(syms.va("dx_device"), mdl.new(DEVICE_KIND))
+            w.u64(syms.va(program_global), load_area())
+            w.write(load_area(), struct.pack("<QQI4x", 0x77, bytecode, length))
+            w.u64(syms.va(shader_global), load_area() + 0x100)
+            w.write(load_area() + 0x130, bytes([variant if compute else other]))  # the compute method's variant
+            w.u64(syms.va("unk_147C790D0"), load_area() + 0x200)
+            w.write(load_area() + 0x24A, bytes([other if compute else variant]))  # the draw method's variant
+            w.write(syms.va("unk_1486F0F5C"), bytes([device_variant]))
+            w.u64(syms.va("unk_14F93C388"), load_area() + 0x1000)
+
+        out.append({"args": [], "setup": setup, "fakes": stream_fakes(answers)})
+    return out
+
+
 # ---- sub_141D5E360: what the post effects read ------------------------------------------------------------
 SET_SAMPLERS = {"CS": 0x230, "PS": 0x50, "DS": 0x208, "VS": 0xD0}
 for _offset in SET_SAMPLERS.values():
@@ -2177,6 +2244,8 @@ CASES = [
      "inputs": draw_mesh_inputs(), "fakes": flare_fakes()},
     {"symbol": "?KickOffVisibilityQueries@FxLensFlaresManager@@QEAAXPEBDPEAD@Z", "ret": "void",
      "inputs": kick_off_inputs(), "fakes": kick_off_fakes()},
+    *({"symbol": "?sub_%s@@YAXXZ" % f, "ret": "void", "inputs": shader_loader_inputs(f, p, h)}
+      for f, p, h in SHADER_LOADERS),
     {"symbol": "?sub_141D5E360@@YAXPEADPEBD@Z", "ret": "void", "inputs": postfx_inputs(), "fakes": postfx_fakes()},
     {"symbol": "?Load_BuildVertexDecl@@YAXPEAPEAUMaterialVertexDeclaration@@@Z", "ret": "void",
      "inputs": build_vertex_decl_inputs()},

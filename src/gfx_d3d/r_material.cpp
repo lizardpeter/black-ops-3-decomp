@@ -37,7 +37,7 @@ struct D3D11_INPUT_ELEMENT_DESC
 // The PS4 builds' function also takes the draw method, and fills in its own descriptions instead.
 void Load_BuildVertexDecl(MaterialVertexDeclaration **mtlVertDecl)
 {
-	const int *shader = unk_147C790D0;
+	const int *shader = (const int *)unk_147C790D0;  // the draw method: its vertex shader gives the signature
 	const stream_source_info_t *sources = unk_142ECCAA0[0];
 	for (unsigned long long type = 0; type < VERTEX_TYPE_COUNT; ++type, sources += 10)
 	{

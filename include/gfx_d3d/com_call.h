@@ -61,6 +61,12 @@ enum D3D11DeviceSlot : unsigned int
 {
 	DEV_CreateBuffer = 3,                // 141DAB4F9 `call [r10+0x18]`
 	DEV_CreateInputLayout = 11,          // 141DC52CA `call [r10+0x58]`
+	DEV_CreateVertexShader = 12,         // 1414A6FD8 `call [r10+0x60]`
+	DEV_CreateGeometryShader = 13,       // 1414A7398 `call [r10+0x68]`
+	DEV_CreatePixelShader = 15,          // 1414A7058 `call [r10+0x78]`
+	DEV_CreateHullShader = 16,           // 1414A71F8 `call [r10+0x80]`
+	DEV_CreateDomainShader = 17,         // 1414A72C8 `call [r10+0x88]`
+	DEV_CreateComputeShader = 18,        // 1414A74AE `call [rax+0x90]`
 	DEV_CreateBlendState = 20,           // 141DEDA6E `call [rax+0xa0]`
 	DEV_CreateDepthStencilState = 21,    // 141DEDD6A `call [rax+0xa8]`
 	DEV_CreateRasterizerState = 22,      // 141DEDFDB `call [rax+0xb0]`
