@@ -14,7 +14,7 @@ int SV_Frame(int msec)
 		const char *reason = sv_killReason;
 		if (!reason || !*reason)
 			reason = "EXE_SERVERKILLED";
-		byte_1548FD0EF = 1;
+		s_runningUILevel = 1;
 		Com_Shutdown(reason);
 		sv_killServer = 0;
 		sv_killReason = nullptr;

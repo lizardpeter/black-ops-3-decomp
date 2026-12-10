@@ -27,7 +27,7 @@ SENTINEL = {name: 0x6200_0000_0000 + 0x40 * i for i, name in enumerate(DVARS)}
 RECORDED = ["?R_BeginRemoteScreenUpdate@@YAXXZ", "?R_EndRemoteScreenUpdate@@YAXXZ", "TaskManager2_ProcessTasks", "sub_142218A60", "sub_1421F0750", "sub_142218640",
             "sub_142218730", "UGC_LoadModByPublisherId", "Cbuf_Execute", "ProcessInviteJoin", "?Com_TimeScaleMsec@@YAHH@Z",
             "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "?SV_Frame@@YAHH@Z",
-            "?sub_1413ED0D0@@YAXXZ", "?NetStats_Frame@@YAXXZ", "BG_Cache_CheckForChecksumMismatchForClient", "sub_1422170E0",
+            "?sub_1413ED0D0@@YAXXZ", "?NetStats_Frame@@YAXXZ", "BG_Cache_CheckForChecksumMismatchForClient", "?sub_1422170E0@@YAXXZ",
             "SCR_UpdateScreen", "?GPad_UpdateRumbles@@YAXH@Z", "?GPad_StopRumbles@@YAXH@Z", "StatMon_Warning", "ScopedCriticalSection_Construct",
             "ScopedCriticalSection_Destruct", "Com_EventLoop"]
 
@@ -244,7 +244,7 @@ def setup(state, r):
             w.write(entry, bytes([pending[i]]))
             w.u64(entry + 8, state.deferred_fn)
             w.u64(entry + 0x10, 0x5000 + i)
-        w.write(syms.va("byte_1548FD0EF"), bytes([v8]))
+        w.write(syms.va("s_runningUILevel"), bytes([v8]))
         w.write(syms.va("byte_158A58664"), loaded + b"\0")
         if fs == "none":
             w.u64(syms.va("fs_game"), 0)

@@ -7,6 +7,10 @@
 
 #include <windows.h>
 
+#include "client/client.h"
+#include "gfx_d3d/r_stream_read.h"
+#include "lui/lui_cod.h"
+#include "lui/ui_datamodel.h"
 #include "qcommon/com_clients.h"
 #include "qcommon/common.h"
 #include "universal/dvar.h"
@@ -197,7 +201,7 @@ void Com_Frame()
 	}
 
 	if (!controller && !sub_1421F0750(0) && clientUIActives[0].connectionState >= CA_ACTIVE && Dvar_GetBool(ui_level_sv) &&
-	    byte_1548FD0EF)
+	    s_runningUILevel)
 	{
 		const char *game;
 		const dvar_t *dvar = fs_game;
@@ -280,7 +284,7 @@ void Com_Frame()
 			const char *reason = sv_killReason;
 			if (!reason || !*reason)
 				reason = "EXE_SERVERKILLED";
-			byte_1548FD0EF = 1;
+			s_runningUILevel = 1;
 			Com_Shutdown(reason);
 			sv_killServer = 0;
 			sv_killReason = nullptr;
@@ -425,3 +429,109 @@ int Com_TimeScaleMsec(int msec)
 	return scaled < 1 ? 1 : scaled;
 }
 
+
+// UI_CoD_SetInitialMenu (LUI/LUI_CoD.cpp), inline here as in the original; the PS4 builds have it out of line. The
+// menu is never 0xF here, so the PS4's s_dirtySystems update for that menu is not part of it.
+static void UI_CoD_SetInitialMenu(int localClientNum, int menu)
+{
+	ScopedCriticalSection lock;
+	for (ScopedCriticalSection_Construct(&lock, CRITSECT_LUI, SCOPED_CRITSECT_TRY); lock.isScopedLock;
+	     lock.isScopedLock = false, Sys_LeaveCriticalSection(lock.s))
+	{
+		const int controllerIndex = CL_ControllerIndexFromClientNum(localClientNum);
+		RootData *rootData = s_luaInFrontend ? &s_fullscreenRootData : &s_rootData[controllerIndex];
+		if (!rootData->initialScreenShown)
+		{
+			Com_SetupInitialMode(localClientNum);
+			UI_SetActiveMenu(localClientNum, menu);
+			if (s_messageDialoglInfoMode_2)
+				UI_Model_NotifySubscriptions(s_messageDialoglInfoMode_2);
+			rootData->initialScreenShown = true;
+		}
+	}
+	ScopedCriticalSection_Destruct(&lock);
+}
+
+// UI_Model_SetInt (LUI/UI_DataModel.cpp), inline here as in the original
+static bool UI_Model_SetInt(unsigned short nodeIndex, int newValue)
+{
+	if (!nodeIndex)
+		return false;
+	UIModelData *data = &s_modelNodePool[nodeIndex].data;
+	if (data->dataType == UI_MODEL_DT_INT && data->integer == newValue)
+		return false;
+	data->dataType = UI_MODEL_DT_INT;
+	data->integer = newValue;
+	UI_Model_NotifySubscriptions(nodeIndex);
+	return true;
+}
+
+// 1422170E0: the end of the client side of Com_Frame (the PS4 Com_Frame has the first part inline, between the client
+// frames and SCR_UpdateScreen). With split screen on, the menu goes to the client of the primary client's place among
+// the active ones, by controller; then the initial menu is set while that client is disconnected (or in a UI
+// cinematic), or, running the UI level, once it is active and the image streamer is done. The lobby_beginPlay part is
+// PC only.
+void sub_1422170E0()
+{
+	const int localClientNum = primaryLocalClient;
+	int uiClient = localClientNum;
+	const int activeCount = (clientUIActives[0].flags & 1) + (clientUIActives[1].flags & 1);
+	if (activeCount && splitscreen)
+	{
+		const bool frontendSplitscreen = (com_sessionModeState & 0xF) == 1 && !(com_sessionModeState & 0x3C0);
+		if (frontendSplitscreen || (splitscreen_playerCount && Dvar_GetInt(splitscreen_playerCount) > 1))
+		{
+			// the controller of the localClientNum-th active client (0 if there are fewer), then its client
+			int controllerIndex = 0;
+			for (int i = 0, active = 0; i < 2; ++i)
+			{
+				if (!(clientUIActives[i].flags & 1))
+					continue;
+				if (active == localClientNum)
+				{
+					controllerIndex = clientGameStates[i].localClientNum == i ? clientGameStates[i].controllerIndex : -1;
+					break;
+				}
+				++active;
+			}
+			uiClient = -1;
+			for (int i = 0; i < 2; ++i)
+			{
+				if (clientGameStates[i].controllerIndex == controllerIndex)
+				{
+					uiClient = clientGameStates[i].localClientNum;
+					break;
+				}
+			}
+		}
+	}
+
+	const connstate_t state = clientUIActives[uiClient].connectionState;
+	bool streamed = true;
+	if ((com_sessionModeState & 0xF) == 3 && !(R_Stream_GetProgress() >= 1.0f))
+		streamed = false;
+	bool setMenu;
+	if (Dvar_GetBool(ui_level_sv) && s_runningUILevel && state == CA_ACTIVE)
+		setMenu = streamed;
+	else
+		setMenu = !(state & ~CA_UICINEMATIC);
+	if (setMenu)
+	{
+		const int menu = s_uiScreen ? 0x17 : 0x18;
+		if (Dvar_GetBool(ui_enabled))
+			UI_CoD_SetInitialMenu(localClientNum, menu);
+		else
+			UI_SetActiveMenu(localClientNum, menu);
+	}
+
+	const int beginPlay = Dvar_GetInt(lobby_beginPlay);
+	if (beginPlay == 1 || beginPlay == 2)
+	{
+		const unsigned short model = UI_Model_GetModelFromPath(s_globalModel, "lobbyRoot.beginPlay", false, false);
+		if (model)
+		{
+			UI_Model_SetInt(model, beginPlay);
+			Dvar_SetInt(lobby_beginPlay, 0, DVAR_SOURCE_INTERNAL);
+		}
+	}
+}

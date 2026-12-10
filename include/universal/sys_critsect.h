@@ -8,7 +8,8 @@
 
 enum CriticalSection
 {
-	CRITSECT_D3D_CONTEXT = 0x34,  // taken around every use of the immediate context and the swap chain
+	CRITSECT_D3D_CONTEXT = 0x34,
+	CRITSECT_LUI = 0x3D,  // the PS4's CRITSECT_LUI (51), taken by UI_CoD_SetInitialMenu as there  // taken around every use of the immediate context and the swap chain
 };
 
 enum ScopedCriticalSectionType

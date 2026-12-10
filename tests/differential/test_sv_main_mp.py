@@ -47,7 +47,7 @@ def inputs():
         def setup(w, allow=allow, kill=kill, reason=reason):
             w.write(syms.va("sv_allowSelfTick"), bytes([allow]))
             w.write(syms.va("sv_killServer"), bytes([kill]))
-            w.write(syms.va("byte_1548FD0EF"), b"\0")
+            w.write(syms.va("s_runningUILevel"), b"\0")
             text = {"empty": b"\0", "text": b"EXE_DISCONNECTED_FROM_SERVER\0"}.get(reason)
             if text:
                 w.m.mu.mem_write(REASON, text)

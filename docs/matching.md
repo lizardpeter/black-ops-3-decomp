@@ -208,3 +208,21 @@ s_fixedtime_frac carried, scaled while a demo plays back), then the scaled msec 
 result, which is at least 1; com_timescaleValue gets the ratio. The demo test also named the demo globals: the int
 compared with 2 at 1494B2DC8 (formerly unk_1494B2DC8) is demo.state, demoMain's state at +0x98 as on the PS4, with
 playbackMode at +0x9C (include/demo/demo_common.h).
+
+### The initial menu step (1422170E0)
+
+The PC splits the end of the client side of Com_Frame into 1422170E0; the PS4 Com_Frame has it inline between the
+client frames and SCR_UpdateScreen, and calls UI_CoD_SetInitialMenu out of line, which the PC inlines (under
+ui_enabled, a PC-only dvar: with the UI off it calls UI_SetActiveMenu directly). The PS4 code named everything it
+touches: s_runningUILevel (formerly byte_1548FD0EF; on the PS4 Com_Shutdown sets it, and the PC sets it just before
+calling Com_Shutdown), R_Stream_GetProgress, Com_SetupInitialMode (142216610), s_uiScreen, and from
+UI_CoD_SetInitialMenu s_luaInFrontend, s_rootData, s_fullscreenRootData (RootData is 0xB0 bytes on both) and the
+model it notifies. CRITSECT_LUI is 0x3D on the PC (51 on the PS4; CRITSECT_D3D_CONTEXT is offset the same way). The
+PC menu numbers are one higher than the PS4's (0x17/0x18 for 0x16/0x17). The lobby_beginPlay part (copy 1 or 2 to
+the lobbyRoot.beginPlay model under s_globalModel, then reset the dvar) is PC only. Two dvars came from their hashes
+(Dvar_GenerateHash: FNV-1a from 0x4B9ACE2F over the lowercased name and its terminating zero): 0x3DCBE2D1 is
+ui_enabled and 0x924AC873 is lobby_beginPlay.
+
+142207C30 had been named Lua_SetTableInt, carried from the Steam build's community name by call order. It takes one
+int and returns clientGameStates[n].controllerIndex when that entry belongs to client n, else -1: it is
+CL_ControllerIndexFromClientNum (the IW engines' name; the PS4 builds inline it). An authored row now names it.

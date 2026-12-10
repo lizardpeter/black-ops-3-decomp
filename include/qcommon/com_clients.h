@@ -27,4 +27,6 @@ struct ClientGameState
 static_assert(sizeof(ClientGameState) == 0x24, "ClientGameState");
 
 extern ClientGameState clientGameStates[];
+// 142207C30: the IW engines' name (the PS4 builds have it inline everywhere)
+int CL_ControllerIndexFromClientNum(int localClientNum);
 extern int primaryLocalClient;  // LocalClientNum_t: the local client keyboard and mouse input belongs to

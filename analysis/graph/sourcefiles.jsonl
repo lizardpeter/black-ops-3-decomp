@@ -2454,6 +2454,7 @@
 {"path": "universal/reliablemsg.cpp", "subsystem": "universal"}
 {"path": "universal/smalldynheaps.cpp", "subsystem": "universal"}
 {"path": "universal/surfaceflags.cpp", "subsystem": "universal"}
+{"path": "universal/sys_critsect.cpp", "subsystem": "universal"}
 {"path": "universal/timing.cpp", "subsystem": "universal"}
 {"path": "universal/user_stringlist.cpp", "subsystem": "universal"}
 {"path": "vehicle/nitrous_vehicle.cpp", "subsystem": "vehicle"}

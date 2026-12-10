@@ -91,7 +91,7 @@ extern unsigned long long *const ptr_1433614D0[2];
 extern unsigned long long qword_1548F7458;
 extern unsigned char byte_1548F76B8;
 extern unsigned char unk_1548F7688[];
-extern unsigned char byte_1548FD0EF;
+extern unsigned char s_runningUILevel;      // 1548FD0EF: set while the UI level runs (Com_Shutdown sets it)
 extern char byte_158A58664[];                 // the fs_game whose mod is loaded
 extern unsigned char sv_allowSelfTick;        // 148F8D69A
 extern int sv_lastMainTickMS;                 // 148F8D690
@@ -149,6 +149,9 @@ void sub_1413ED0D0();
 void NetStats_Frame();
 void BG_Cache_CheckForChecksumMismatchForClient(int localClientNum, int msec);
 void sub_1422170E0();  // PS4 Com_Frame has this inline: picks the splitscreen primary client and sets the initial menu
+void Com_SetupInitialMode(int localClientNum);
+extern const dvar_t *ui_enabled;       // 148DEE368
+extern const dvar_t *lobby_beginPlay;  // 148DE3C08
 void SCR_UpdateScreen();
 void GPad_UpdateRumbles(int controllerIndex);
 void GPad_StopRumbles(int controllerIndex);

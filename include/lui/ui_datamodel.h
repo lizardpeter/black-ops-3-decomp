@@ -41,5 +41,9 @@ static_assert(sizeof(UIModelNode) == 0x28, "UIModelNode");
 static_assert(__builtin_offsetof(UIModelNode, data) == 8, "UIModelNode::data");
 
 extern UIModelNode s_modelNodePool[];  // 1586CD220
+extern unsigned short s_globalModel;   // 158835224: the root of the global models
+
+unsigned short UI_Model_GetModelFromPath(unsigned short parentNodeIndex, const char *path, bool ignoreNoLocal,
+                                         bool createIfMissing);
 
 void UI_Model_NotifySubscriptions(unsigned short modelIndex);
