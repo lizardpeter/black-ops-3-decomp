@@ -37,6 +37,10 @@ by identity.
   device, with 0-2 unordered-access views; the colour views are compared by content and the depth view by identity.
 - sub_141DEEF70: slices 0-15 (the colour view index stops at 7, the depth view index does not), the state already
   on that target and slice or not.
+- sub_141DEF180: groups of 0-8 colour targets with and without a depth target; only the views the function fills
+  in are compared (the rest of its array is uninitialised stack in the original).
+- sub_141DEFA50: start slots and counts inside and past the eight slots (including a start that wraps), bindings
+  equal to or different from the state's, textures and buffers, initial counts given, defaulted, all -1 or not.
 - RB_ClearRenderTargetForMultiGpu: GPU counts 0-4, surfaces already cleared or not; the target table is put in the
   exe's writable data so the cleared mark is compared as a global write.
 
@@ -655,6 +659,112 @@ def set_target_slice_inputs():
     return out
 
 
+def target_group_inputs():
+    r = random.Random(0x141DEF180)
+    out = []
+    for i in range(160):
+        count = r.choice([0, 1, 1, 2, 3, 4, 8])
+        depth = r.choice([0, 0, 1, 2, 5, 7])
+        group = bytearray(0x2C)
+        struct.pack_into("<H", group, 0, depth)
+        for c in range(8):
+            struct.pack_into("<HBB", group, 8 + c * 4, r.randrange(8), r.randrange(2, 10), r.randrange(256))
+        struct.pack_into("<I", group, 0x28, count)
+        surface = r.randrange(4)
+        several = [r.choice([0, 1]) for _ in range(8)]
+        fields = set_target_fields(r, r.randrange(8), surface)
+
+        def setup(w, seed=i, several=several, count=count):
+            dumps = {(CTX, RS_VIEWPORTS): {1: 24}}
+            if count:  # only the views the function fills in: the rest of its array is whatever the stack held
+                dumps[(CTX, OM_TARGETS)] = {1: 8 * count}
+                dumps[(CTX, OM_TARGETS_UAV)] = {1: 8 * count, 5: 16, 6: 16}
+            else:
+                dumps[(CTX, OM_TARGETS_UAV)] = {5: 16, 6: 16}
+            target_model(dumps)(w)
+            write_full_targets(w, seed, several, [1] * 8)
+
+        out.append({"args": [state_bytes(fields), bytes(group)], "setup": setup})
+    return out
+
+
+UAV_RESOURCES = SCRATCH + 0x90000   # sixteen resources: a texture's view at +0, a buffer's at +8
+
+
+def uav_inputs():
+    r = random.Random(0x141DEFA50)
+    out = []
+    for i in range(240):
+        start = r.choice([0, 1, 2, 4, 7, 8, 9, 0xFFFFFFFF])
+        count = r.choice([0, 1, 1, 2, 3, 8])
+        bindings = bytearray(8 * 16)
+        fields = set_target_fields(r, r.randrange(8), r.randrange(4))
+        fields[0x80C8] = struct.pack("<I", r.randrange(16))
+        same = r.random() < 0.45
+        fields[0x3FF0] = struct.pack("<II", start if same else r.choice([start, 3]),
+                                     (count if start + count <= 8 else 0) if same else r.choice([0, 1, 2, count]))
+        for b in range(8):
+            resource, kind = UAV_RESOURCES + r.randrange(16) * 0x10, r.choice([0, 1, 2])
+            struct.pack_into("<QB", bindings, b * 16, resource, kind)
+            bindings[b * 16 + 9:b * 16 + 16] = bytes(r.randrange(256) for _ in range(7))
+            if same and r.random() < 0.9:
+                fields[0x3FF8 + b * 16] = bytes(bindings[b * 16:b * 16 + 16])
+            else:
+                fields[0x3FF8 + b * 16] = struct.pack("<QQ", UAV_RESOURCES + r.randrange(16) * 0x10, r.choice([0, 1]))
+        counts_kind = r.choice(["none", "none", "default", "given"])
+        given = struct.pack("<8I", *(r.choice([0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0, 5]) for _ in range(8)))
+        defaults = struct.pack("<8I", *([0xFFFFFFFF] * 8 if counts_kind != "default" else
+                                        [r.choice([0xFFFFFFFF, 0]) for _ in range(8)]))
+        several = [r.choice([0, 1]) for _ in range(8)]
+        used = count if (start + count) & 0xFFFFFFFF <= 8 else 0
+
+        def setup(w, seed=i, several=several, defaults=defaults, used=used):
+            dumps = {(CTX, OM_TARGETS): {1: 64}}
+            if used:
+                dumps[(CTX, OM_TARGETS_UAV)] = {1: 64, 5: 8 * used, 6: 4 * used}
+            target_model(dumps)(w)
+            write_full_targets(w, seed, several, [seed % 9] * 8)
+            w.write(syms.va("unk_1487D9AC0"), defaults)
+            for n in range(16):
+                w.u64(UAV_RESOURCES + n * 0x10, 0x7E700000 + n)
+                w.u64(UAV_RESOURCES + n * 0x10 + 8, 0xB0F00000 + n)
+
+        out.append({"args": [state_bytes(fields), start, count, bytes(bindings),
+                             given if counts_kind == "given" else 0], "setup": setup})
+    # The state already holds exactly this call, except for one thing (or nothing: then the device is not called).
+    for i in range(90):
+        start, count = r.choice([0, 1, 2]), r.choice([1, 2, 3])
+        bindings = bytearray(8 * 16)
+        fields = set_target_fields(r, r.randrange(8), r.randrange(4))
+        fields[0x80C8] = struct.pack("<I", r.randrange(16))
+        for b in range(8):
+            struct.pack_into("<QB", bindings, b * 16, UAV_RESOURCES + r.randrange(16) * 0x10, r.choice([0, 1]))
+            fields[0x3FF8 + b * 16] = bytes(bindings[b * 16:b * 16 + 16])
+        vary = ("nothing", "start", "kind", "count")[i % 4]
+        state_start, state_count = start, count
+        if vary == "start":
+            state_start = start + 1
+        elif vary == "count":
+            state_count = count + 1
+        elif vary == "kind":
+            at = 0x3FF8 + r.randrange(count) * 16
+            entry = bytearray(fields[at])
+            entry[8] ^= r.choice([1, 2, 0x80])
+            fields[at] = bytes(entry)
+        fields[0x3FF0] = struct.pack("<II", state_start, state_count)
+
+        def setup(w, seed=i, used=count):
+            target_model({(CTX, OM_TARGETS): {1: 64}, (CTX, OM_TARGETS_UAV): {1: 64, 5: 8 * used, 6: 4 * used}})(w)
+            write_full_targets(w, 500 + seed, [0] * 8, [seed % 9] * 8)
+            w.write(syms.va("unk_1487D9AC0"), struct.pack("<8I", *[0xFFFFFFFF] * 8))
+            for n in range(16):
+                w.u64(UAV_RESOURCES + n * 0x10, 0x7E700000 + n)
+                w.u64(UAV_RESOURCES + n * 0x10 + 8, 0xB0F00000 + n)
+
+        out.append({"args": [state_bytes(fields), start, count, bytes(bindings), 0], "setup": setup})
+    return out
+
+
 FLUSH = "?R_FlushConstantBuffers@@YAXPEAD@Z"
 CASES = [
     {"symbol": "?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z", "ret": "void",
@@ -684,6 +794,8 @@ CASES = [
     {"symbol": "?sub_141DEEC00@@YAXPEADG@Z", "ret": "void", "inputs": target_textures_inputs()},
     {"symbol": "?sub_141DEECD0@@YAXPEADG@Z", "ret": "void", "inputs": set_target_inputs()},
     {"symbol": "?sub_141DEEF70@@YAXPEADGI@Z", "ret": "void", "inputs": set_target_slice_inputs()},
+    {"symbol": "?sub_141DEF180@@YAXPEADPEBD@Z", "ret": "void", "inputs": target_group_inputs()},
+    {"symbol": "?sub_141DEFA50@@YAXPEADIIPEBDPEBI@Z", "ret": "void", "inputs": uav_inputs()},
     {"symbol": "?sub_141DEE430@@YAXPEAD@Z", "ret": "void", "inputs": scissor_inputs()},
     {"symbol": "?sub_141DED680@@YAXPEADHH@Z", "ret": "void", "inputs": stream_inputs()},
     {"symbol": "?RB_SetImageRenderTarget@@YA_NPEADPEBD@Z", "ret": "char", "inputs": image_target_inputs()},

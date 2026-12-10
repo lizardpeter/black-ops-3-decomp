@@ -79,7 +79,13 @@ enum
 	STATE_VIEWPORT_CHANGED = 0x2308,
 	STATE_UAV_START = 0x3FF0,
 	STATE_UAV_COUNT = 0x3FF4,
+	STATE_UAV_BINDINGS = 0x3FF8,         // per view, 16 bytes: the resource and (a byte at +8) whether it is a texture
 	STATE_UAV_VIEWS = 0x4078,
+	UAV_SLOTS = 8,
+	TARGET_GROUP_DEPTH = 0,               // a render target group: u16 depth target id (0: none)
+	TARGET_GROUP_COLORS = 8,              // per colour target, 4 bytes: u16 target id, u8 texture index (2 = view 0)
+	TARGET_GROUP_COUNT = 0x28,            // u32 colour target count
+	GROUP_RENDER_TARGET = 1,              // the id the state records while a group is bound
 	STATE_DEVICE = 0x40B8,
 	STATE_STREAM_BUFFERS = 0x40D0,
 	STATE_STREAM_STRIDES = 0x40E8,
@@ -189,3 +195,8 @@ void sub_141DEEF70(char *state, unsigned short renderTarget, unsigned int slice)
 
 extern const unsigned char unk_142ED1490[];  // per render target: 1 when its viewport is always the whole target
 extern unsigned int unk_1430FACB0[];         // the initial counts passed with unordered-access views
+void sub_141DEF180(char *state, const char *group);
+void sub_141DEFA50(char *state, unsigned int startSlot, unsigned int count, const char *bindings,
+	const unsigned int *initialCounts);
+
+extern unsigned int unk_1487D9AC0[];  // the initial counts used when 141DEFA50 is given none
