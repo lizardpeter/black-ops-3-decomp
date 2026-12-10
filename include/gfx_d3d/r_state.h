@@ -243,4 +243,136 @@ void sub_141D45060(char *state, void *buffer, int offset, int stride);
 void sub_141D45120(char *state, void *buffer0, unsigned long long unused0, int stride0, void *buffer1,
 	unsigned long long unused1, int stride1, void *buffer2, unsigned long long unused2, int stride2);
 void RB_Set2D(char *state);  // 141DF1950
-void R_SetupDrawMethodArgs(char *state, unsigned char argCount, void *args);  // 141DE8E10
+
+// One thing a shader pipeline needs set before it draws: a texture, sampler, constant or buffer of the material or
+// of the engine ("code"), for one shader type's slot. The PS4 builds name the type; field names describe use.
+struct MaterialShaderArgument
+{
+	unsigned char shader;   // +0x00 MaterialShaderType
+	unsigned char type;     // +0x01 MaterialShaderArgumentType; a pipeline's arguments are sorted by it
+	unsigned short dest;    // +0x02 the slot
+	unsigned int pad04;
+	unsigned int value;     // +0x08 a name hash (material texture, sampler) or an index (code texture, buffer)
+	unsigned int pad0C;
+};
+
+enum MaterialShaderArgumentType
+{
+	MTL_ARG_MATERIAL_TEXTURE = 2,
+	MTL_ARG_MATERIAL_SAMPLER = 3,
+	MTL_ARG_CODE_CONSTANT = 4,
+	MTL_ARG_CODE_TEXTURE = 5,
+	MTL_ARG_CODE_BUFFER = 6,
+};
+
+enum
+{
+	STATE_BACKEND_DATA = 0x1D58,          // pointer; its int at +0xF9518 replaces flagged material textures
+	STATE_CODE_BUFFERS = 0x1C60,          // GfxBuffer pointers, by code buffer index
+	BACKEND_DATA_REPLACE_TEXTURES = 0xF9518,
+	MATERIAL_TEXTURE_COUNT = 0x270,       // a byte
+	MATERIAL_SAMPLER_COUNT = 0x271,       // a byte
+	MATERIAL_TEXTURES = 0x280,            // pointer to entries of 0x20 bytes
+	MATERIAL_SAMPLERS = 0x288,            // pointer to entries of 8 bytes: int name hash, u16 sampler state
+	MATERIAL_TEXTURE_SIZE = 0x20,
+	MATERIAL_TEXTURE_IMAGE = 0x00,
+	MATERIAL_TEXTURE_NAME_HASH = 0x08,
+	MATERIAL_TEXTURE_REPLACEABLE = 0x1E,  // a byte
+	IMAGE_USES_SECOND_TEXTURE = 0xA4,     // a byte: the image's texture is the one at +0xB0, not +0xA8
+	IMAGE_TEXTURE = 0xA8,
+	IMAGE_SECOND_TEXTURE = 0xB0,
+	SAMPLER_STATE_MASK = 0x3FFF,
+};
+
+extern const char *unk_1486EFA98;  // the image drawn in place of a replaceable material texture
+void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgument *args);  // 141DE8E10
+void R_SetShaderConstantFromCode(char *state, const MaterialShaderArgument *arg);  // 141DE8AF0
+void R_SetShaderTextureFromCode(char *state, MaterialShaderType shader, unsigned int dest, unsigned int source);
+
+// One prepared draw, as 141D45910 runs it. Names describe use; the type's own name is unknown.
+struct GfxDrawCall
+{
+	unsigned long long key;      // +0x00 bit 0 and bits 1-18: an object (index + 1) whose textures the vertex shader
+	                             //       reads; bits 27-42: draws run together only while this stays the same
+	void *indexBuffer;           // +0x08
+	void *vertexBuffers[3];      // +0x10
+	int strides[3];              // +0x28
+	unsigned short streamCount;  // +0x34 0-3: how many of the vertex buffers are used (0: none are set)
+	unsigned short vertexType;   // +0x36
+	unsigned short group;        // +0x38 draws run together only while this and `flags` stay the same
+	unsigned short flags;        // +0x3A bit 1: an indirect draw
+	int pad3C;
+	union
+	{
+		struct
+		{
+			unsigned int indexCount;     // +0x40
+			unsigned int instanceCount;  // +0x44
+			unsigned int startIndex;     // +0x48
+			int baseVertex;              // +0x4C
+			unsigned int startInstance;  // +0x50
+		} direct;
+		struct
+		{
+			void *const *argumentBuffer;    // +0x40 points at the ID3D11Buffer holding the draws' arguments
+			unsigned short firstArgument;   // +0x48 arguments are 20 bytes each
+			unsigned short argumentCount;   // +0x4A
+		} indirect;
+	};
+};
+
+struct GfxDrawCallList
+{
+	void *unk00;
+	const GfxDrawCall *const *draws;  // +0x08
+	unsigned int count;               // +0x10
+};
+
+enum
+{
+	DRAW_CALL_INDIRECT = 2,          // GfxDrawCall::flags
+	DRAW_OBJECT_SIZE = 0x70,         // an entry of unk_145BC9F60
+	DRAW_OBJECT_DATA = 0x08,         // pointer: three textures for the vertex shader at +0x40, +0x48 and +0x50
+	DRAW_OBJECT_FLAGS = 0x64,        // a byte: bit 1 says the textures are to be bound
+	DRAW_OBJECT_TEXTURES = 0x40,
+	INDIRECT_ARGUMENT_SIZE = 20,     // D3D11_DRAW_INDEXED_INSTANCED_INDIRECT_ARGS
+};
+
+extern char unk_145BC9F60[];  // objects of 0x70 bytes that draws name by index (see DRAW_OBJECT_*)
+int sub_141D45910(char *state, const GfxDrawCallList *list, unsigned int index);
+
+// Where a material's techniques and their render states are (offsets into Material, its technique set, a technique
+// and a technique's state map; field names as in the PS4 builds).
+enum
+{
+	MATERIAL_TECHNIQUE_SET = 0x278,
+	TECHNIQUE_SET_TECHNIQUES = 0x10,  // pointers, by technique type
+	TECHNIQUE_UNLIT = 5,
+	TECHNIQUE_DRAW_METHODS = 0x08,    // shader pipelines of 0x58 bytes, by the state's draw method type
+	TECHNIQUE_DRAW_METHOD_SIZE = 0x58,
+	TECHNIQUE_STATE_MAP = 0x2C8,
+	STATE_MAP_STENCIL_REF = 0x30,     // a byte
+	STATE_MAP_BLEND_STATE = 0x38,
+	STATE_MAP_DEPTH_STENCIL_STATE = 0x40,
+	STATE_MAP_RASTERIZER_STATE = 0x58,
+};
+
+// Makes the state's technique ready to draw with: picks its draw method (shader pipeline) for the state's draw
+// method type, sets the technique's render states, the pipeline's shaders and their arguments, and the input
+// layout. The exe has these steps inline in each function that draws a technique.
+static inline void R_SetupTechniqueDraw(char *state)
+{
+	const char *technique = *(const char **)(state + STATE_TECHNIQUE);
+	const char *drawMethod = technique + TECHNIQUE_DRAW_METHODS
+		+ (unsigned long long)*(unsigned char *)(state + STATE_DRAW_METHOD_TYPE) * TECHNIQUE_DRAW_METHOD_SIZE;
+	*(const char **)(state + STATE_PIPELINE) = drawMethod;
+	const char *stateMap = *(const char *const *)(technique + TECHNIQUE_STATE_MAP);
+	R_SetStateInternal(state, *(void *const *)(stateMap + STATE_MAP_BLEND_STATE),
+		*(void *const *)(stateMap + STATE_MAP_DEPTH_STENCIL_STATE),
+		*(void *const *)(stateMap + STATE_MAP_RASTERIZER_STATE), *(const unsigned char *)(stateMap + STATE_MAP_STENCIL_REF));
+	R_SetShaderPipeline(state, drawMethod);
+	R_SetupDrawMethodArgs(state, *(const unsigned char *)(drawMethod + PIPELINE_ARGUMENT_COUNT),
+		*(const MaterialShaderArgument *const *)(drawMethod + PIPELINE_ARGUMENTS));
+	R_UpdateVertexDecl(state);
+}
+

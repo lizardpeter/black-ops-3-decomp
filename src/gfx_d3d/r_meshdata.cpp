@@ -209,7 +209,7 @@ void R_UpdateBatchedQuadMesh(GfxMeshData *mesh, int quad, float x, float y, floa
 static bool SetupQuadMeshDraw(char *state, const char *material, const GfxMeshData *quadMesh)
 {
 	const char *techniqueSet = *(const char *const *)(material + MATERIAL_TECHNIQUE_SET);
-	const char *technique = *(const char *const *)(techniqueSet + TECHNIQUE_SET_TECHNIQUES + TECHNIQUE_UNLIT * 8);
+	const char *const technique = *(const char *const *)(techniqueSet + TECHNIQUE_SET_TECHNIQUES + TECHNIQUE_UNLIT * 8);
 	if (!technique)
 		return false;
 	*(const char **)(state + STATE_TECHNIQUE) = technique;
@@ -220,18 +220,7 @@ static bool SetupQuadMeshDraw(char *state, const char *material, const GfxMeshDa
 	if (*(unsigned char *)(state + STATE_VIEWPORT_CHANGED))
 		R_FlushViewportAndScissorUnconditional(state);
 
-	technique = *(const char **)(state + STATE_TECHNIQUE);
-	const char *drawMethod = technique + TECHNIQUE_DRAW_METHODS
-		+ (unsigned long long)*(unsigned char *)(state + STATE_DRAW_METHOD_TYPE) * TECHNIQUE_DRAW_METHOD_SIZE;
-	*(const char **)(state + STATE_PIPELINE) = drawMethod;
-	const char *stateMap = *(const char *const *)(technique + TECHNIQUE_STATE_MAP);
-	R_SetStateInternal(state, *(void *const *)(stateMap + STATE_MAP_BLEND_STATE),
-		*(void *const *)(stateMap + STATE_MAP_DEPTH_STENCIL_STATE),
-		*(void *const *)(stateMap + STATE_MAP_RASTERIZER_STATE), *(const unsigned char *)(stateMap + STATE_MAP_STENCIL_REF));
-	R_SetShaderPipeline(state, drawMethod);
-	R_SetupDrawMethodArgs(state, *(const unsigned char *)(drawMethod + PIPELINE_ARGUMENT_COUNT),
-		*(void *const *)(drawMethod + PIPELINE_ARGUMENTS));
-	R_UpdateVertexDecl(state);
+	R_SetupTechniqueDraw(state);
 
 	void *ib = quadMesh->ib;
 	if (*(void **)(state + STATE_INDEX_BUFFER) != ib)

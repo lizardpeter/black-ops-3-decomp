@@ -57,6 +57,19 @@ by identity.
   what each is given are compared. RB_Set2D's stand-in swaps the state's technique in some cases (what follows must
   be read from the state), and the constant-buffer flush's clears the state's device (the draw must use the device
   read before it). Materials without an unlit technique, index buffers already set, quad counts that overflow.
+- R_SetupDrawMethodArgs: argument lists of every type, sorted as the engine stores them and not (an unsorted
+  list stops early), with unknown types, counts one short and one long; material textures and samplers found and
+  not found (the entry after the table is then used, as in the original), replaceable textures with the
+  replacement on and off, images using either of their textures, all eight shader types, code buffers set and
+  not (the error's text and arguments are compared). The texture and buffer setters run for real.
+- R_DrawTessTechnique: the tess vertices and count and the dynamic vertex buffer's state are written into the
+  image, so the new `used` is compared with what was uploaded (recorded at Unmap) and where; callees recorded as
+  for the quad mesh draws. Map giving no memory, with the buffer empty (no copy) and not (the original faults).
+- sub_141D45910: lists of up to eight prepared draws in which the key, group or flags change part-way (each
+  ends the run), list counts shorter than the list, start indexes at and past the end; every stream count
+  including ones the function ignores; objects with and without the textures flag, with the state already
+  holding some of the textures; direct and indirect draws. The constant-buffer flush's stand-in swaps the state's
+  device, so which device each draw goes to is compared (the model has two).
 - sub_141D45060 / sub_141D45120: each stream unchanged or differing in its buffer, offset or stride alone; the first
   and last changed stream passed on to 141DED680 are recorded.
 - RB_ClearRenderTargetForMultiGpu: GPU counts 0-4, surfaces already cleared or not; the target table is put in the
@@ -995,7 +1008,8 @@ def quad_fakes():
 
     return {"RB_Set2D": set_2d, "?R_FlushViewportAndScissorUnconditional@@YAXPEAD@Z": flush_viewport,
             "?R_SetStateInternal@@YAXPEADPEAX11E@Z": set_state, "?R_SetShaderPipeline@@YAXPEADPEBD@Z": set_pipeline,
-            "R_SetupDrawMethodArgs": set_arguments, "?R_UpdateVertexDecl@@YAXPEAD@Z": update_decl,
+            "?R_SetupDrawMethodArgs@@YAXPEADHPEBUMaterialShaderArgument@@@Z": set_arguments,
+            "?R_UpdateVertexDecl@@YAXPEAD@Z": update_decl,
             "?sub_141D45060@@YAXPEADPEAXHH@Z": set_stream, "?sub_141DF1D00@@YAXPEAD@Z": flush_constants}
 
 
@@ -1054,7 +1068,7 @@ def mesh_bytes(index_count=0, total_indices=0, ib=0, indices=0, used=0, total=0,
                        vb, verts, vert_size & 0xFFFFFFFF)
 
 
-def mesh_model(index_data=None, null_map=False):
+def mesh_model(index_data=None, null_map=False, map_at=None):
     """The device context as dx_context, with two buffers (OBJ(1) indices, OBJ(2) vertices). Map hands out 0x30000
     bytes of 0xEE; Unmap records everything in the mapping. Entering and leaving critical sections is recorded."""
     def setup(w):
@@ -1063,6 +1077,8 @@ def mesh_model(index_data=None, null_map=False):
         def on_map(call):
             va = 0 if null_map else call.model.alloc(b"\xEE" * 0x30000)
             mapped[call.arg(0)] = va
+            if map_at is not None:   # an address of the test's choosing (nothing is recorded at Unmap)
+                va, mapped[call.arg(0)] = map_at, 0
             call.write(call.arg(4), struct.pack("<QII", va, 0, 0))
             return 0
 
@@ -1192,6 +1208,247 @@ def update_batched_inputs():
     return out
 
 
+# ---- R_SetupDrawMethodArgs ---------------------------------------------------------------------------------
+ARG_MATERIAL = SCRATCH + 0xE0000   # +0x1000 its textures, +0x2000 its samplers, +0x3000 images, +0x4000 names
+TEXTURE_HASHES = [0x1000, 0x11000, 0xFFFF1000, 0x1003, 0x1004, 0x1005]   # three alike in their low 16 bits
+SAMPLER_HASHES = [0x2000, 0x12000, 0xFFFF2000, 0x2003, 0x2004, 0x2005]
+SAMPLER_VALUES = [0, 1, 0x12, 0x1000, 0x2001, 0x3FFF, 0x7003, 0xC012, 0xFFFF]  # a sampler state is the low 14 bits
+
+
+def argument_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX, UC_X86_REG_RSP
+
+    def note(mu, *what):
+        _MACHINES[id(mu)].observed.append(what)
+
+    def make_sampler(mu):
+        note(mu, "sub_141D4A500", mu.reg_read(UC_X86_REG_RCX) & 0xFFFF)
+        return None
+
+    def code_constant(mu):
+        note(mu, "R_SetShaderConstantFromCode", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RDX), 16)))
+        return None
+
+    def code_texture(mu):
+        note(mu, "R_SetShaderTextureFromCode", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+             mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, mu.reg_read(UC_X86_REG_R9) & 0xFFFFFFFF)
+        return None
+
+    def com_error(mu):
+        m = _MACHINES[id(mu)]
+        rsp = mu.reg_read(UC_X86_REG_RSP)
+        arg = lambda i: struct.unpack("<Q", bytes(mu.mem_read(rsp + 8 + 8 * i, 8)))[0]  # noqa: E731
+        note(mu, "Com_Error_", m.read_cstr(mu.reg_read(UC_X86_REG_RCX)), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+             mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, m.read_cstr(mu.reg_read(UC_X86_REG_R9)), arg(4) & 0xFFFFFFFF,
+             m.read_cstr(arg(5)), m.read_cstr(arg(6)))
+        return None
+
+    return {"sub_141D4A500": make_sampler, "R_SetShaderConstantFromCode": code_constant,
+            "R_SetShaderTextureFromCode": code_texture, "Com_Error_": com_error}
+
+
+def argument_inputs():
+    r = random.Random(0x141DE8E10)
+    out = []
+    for _ in range(400):
+        n = r.choice([0, 1, 2, 4, 8, 12])
+        types = [r.choice([2, 2, 3, 3, 4, 5, 6, 6]) for _ in range(n)]
+        if r.random() < 0.8:
+            types.sort()                       # as the engine stores them; unsorted lists stop early
+        if n and r.random() < 0.1:
+            types[r.randrange(n)] = r.choice([0, 1, 7, 0x82])
+        args = bytearray()
+        for t in types:
+            value = {2: r.choice(TEXTURE_HASHES + [0x9999]), 3: r.choice(SAMPLER_HASHES + [0x9999]),
+                     6: r.randrange(8)}.get(t, r.randrange(1 << 32))
+            args += struct.pack("<BBHIII", r.choice([0, 1, 1, 5, 6, 2, 3, 4, 7]), t, r.choice([0, 1, 5, 15, 63, 0x105]),
+                                r.randrange(1 << 32), value, r.randrange(1 << 32))
+        args += struct.pack("<BBHIII", 1, r.choice([0, 2, 3, 6]), 0, 0, TEXTURE_HASHES[0], 0)  # what follows the list
+        texture_count, sampler_count = r.choice([0, 1, 3, 6]), r.choice([0, 1, 3, 6])
+        replaceable = [r.choice([0, 0, 1]) for _ in range(7)]
+        second = [r.choice([0, 1]) for _ in range(8)]
+        samplers = [r.choice(SAMPLER_VALUES) for _ in range(7)]
+        fields = {0x1D60: ARG_MATERIAL, 0x1D70: ARG_MATERIAL + 0x4100, 0x1D58: SCRATCH}
+        for i in range(8):
+            fields[0x1C60 + i * 8] = r.choice([0, DATA + 0x100 * (i + 1), DATA + 0x100 * (i + 1)])
+        replace = r.choice([0, 0, 1, 0x100])
+
+        def setup(w, texture_count=texture_count, sampler_count=sampler_count, replaceable=replaceable,
+                  second=second, samplers=samplers, replace=replace):
+            model({(CTX, o): {2: 8} for o in (*SRV_SLOTS, *SAMPLER_SLOTS)})(w)
+            for state_index in {v & 0x3FFF for v in SAMPLER_VALUES} | {v & 0xFFF for v in SAMPLER_VALUES}:
+                w.u64(syms.va("dx_samplerStates") + state_index * 8, 0x5A300000 + state_index)  # which was passed
+            w.write(ARG_MATERIAL + 0x270, bytes([texture_count, sampler_count]))
+            w.u64(ARG_MATERIAL + 0x280, ARG_MATERIAL + 0x1000)
+            w.u64(ARG_MATERIAL + 0x288, ARG_MATERIAL + 0x2000)
+            for i in range(7):   # one entry more than the largest table: what a name that is not there finds
+                entry = ARG_MATERIAL + 0x1000 + i * 0x20
+                w.u64(entry, ARG_MATERIAL + 0x3000 + i * 0x100)
+                w.u32(entry + 8, TEXTURE_HASHES[i] if i < 6 else 0x7777)
+                w.write(entry + 0x1E, bytes([replaceable[i]]))
+                w.write(ARG_MATERIAL + 0x2000 + i * 8, struct.pack("<IH", SAMPLER_HASHES[i] if i < 6 else 0x7777,
+                                                                    samplers[i]))
+            for i in range(8):   # the images (the eighth is the replacement): which of their two textures
+                w.write(ARG_MATERIAL + 0x3000 + i * 0x100 + 0xA4, bytes([second[i]]))
+                w.u64(ARG_MATERIAL + 0x3000 + i * 0x100 + 0xA8, 0x5A000000 + i)
+                w.u64(ARG_MATERIAL + 0x3000 + i * 0x100 + 0xB0, 0x5B000000 + i)
+            w.u64(syms.va("unk_1486EFA98"), ARG_MATERIAL + 0x3700)
+            w.u32(SCRATCH + 0xF9518, replace)
+            w.u64(ARG_MATERIAL, ARG_MATERIAL + 0x4000)
+            w.write(ARG_MATERIAL + 0x4000, b"mc/mtl_arguments\0")
+            w.u64(ARG_MATERIAL + 0x4100, ARG_MATERIAL + 0x4200)
+            w.write(ARG_MATERIAL + 0x4200, b"lit_sun_shadow\0")
+            for i in range(8):
+                w.u64(DATA + 0x100 * (i + 1) + 0x10, 0xB0FF0000 + i)   # the code buffers' shader views
+
+        count = r.choice([n, n, n, max(n - 1, 0), n + 1]) if n else r.choice([0, 0, 1])
+        out.append({"args": [state_bytes(fields), count, bytes(args)], "setup": setup})
+    return out
+
+
+# ---- R_DrawTessTechnique -----------------------------------------------------------------------------------
+def tess_draw_inputs():
+    r = random.Random(0x141D6B7F0)
+    out = []
+    for _ in range(200):
+        vertex_count = r.choice([0, 1, 4, 4, 6, 64, 200])
+        used = r.choice([0, 0, 0x20, 0x1000, 0x20000])
+        null_map = r.random() < 0.1            # Map gives no memory: nothing is copied when the buffer is empty
+        verts = bytes(r.randrange(256) for _ in range(vertex_count * 32 + 64))
+        # or memory that ends where the buffer's used part does: the copy is skipped when mapping + used is null
+        wraps = used and r.random() < 0.15
+        base = mesh_model(null_map=null_map, map_at=(1 << 64) - used if wraps else None)
+        maps = bytes(r.randrange(256) for _ in range(0x60))
+        methods = bytes(r.randrange(256) for _ in range(4 * 0x58))
+
+        def setup(w, base=base, verts=verts, vertex_count=vertex_count, used=used, maps=maps, methods=methods):
+            base(w)
+            w.write(syms.va("tess"), verts)
+            w.write(syms.va("tess") + 0x22FFCC, struct.pack("<i", vertex_count))
+            w.write(syms.va("gfxBuf_dynamicVertexBuffer"), struct.pack("<iiQ", used, 0x1180000, OBJ(2)))
+            w.write(TECHNIQUES + 8, methods)
+            w.u64(TECHNIQUES + 0x2C8, TECHNIQUES + 0x800)
+            w.write(TECHNIQUES + 0x800, maps)
+
+        args = struct.pack("<6i", r.randrange(1 << 16), r.choice([0, 1, 2, 100, 0x55555556, -1]),
+                           r.choice([0, 6, 0x1800]), r.choice([0, 0, 1, 16]), r.choice([0, 3, 0x1000]),
+                           r.choice([0, 0, 1, 2, -1]))
+        fields = {0x1D70: TECHNIQUES, 0x1D98: bytes([r.randrange(4)]), 0x1D78: 0x7779000,
+                  0x40C0: r.choice([0x1B000000, 0])}
+        out.append({"args": [state_bytes(fields), args], "setup": setup})
+    return out
+
+
+# ---- 141D45910: running prepared draws ---------------------------------------------------------------------
+DRAW_INDIRECT = 0x138
+SIGS[(CTX, DRAW_INDIRECT)] = "pi"
+DRAWS = SCRATCH + 0xD0000          # the list at +0, its pointer array at +0x100, draws of 0x60 bytes from +0x400
+DRAW_OBJECTS = SCRATCH + 0xD8000   # what the object table's entries point to
+
+
+def draw_loop_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX, UC_X86_REG_RSP
+
+    def note(mu, *what):
+        _MACHINES[id(mu)].observed.append(what)
+
+    def u32(mu, r):
+        return mu.reg_read(r) & 0xFFFFFFFF
+
+    def stack(mu, i):
+        return struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RSP) + 8 + 8 * i, 8)))[0]
+
+    def streams(mu):
+        return bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RCX) + 0x40D0, 0x30))
+
+    def update_decl(mu):
+        note(mu, "R_UpdateVertexDecl", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RCX) + 0x40C8, 4)))
+        return None
+
+    def one_stream(mu):
+        note(mu, "sub_141D45060", mu.reg_read(UC_X86_REG_RDX), u32(mu, UC_X86_REG_R8), u32(mu, UC_X86_REG_R9))
+        return None
+
+    def three_streams(mu):  # the values it uses: buffers and strides
+        note(mu, "sub_141D45120", mu.reg_read(UC_X86_REG_RDX), u32(mu, UC_X86_REG_R9), stack(mu, 4),
+             stack(mu, 6) & 0xFFFFFFFF, stack(mu, 7), stack(mu, 9) & 0xFFFFFFFF)
+        return None
+
+    def send_streams(mu):
+        note(mu, "sub_141DED680", u32(mu, UC_X86_REG_RDX), u32(mu, UC_X86_REG_R8), streams(mu))
+        return None
+
+    def flush_constants(mu):
+        # Swaps the state's device for the model's second one (and back): a direct draw goes to the device read
+        # before this call, an indirect draw to the one read after it.
+        state = mu.reg_read(UC_X86_REG_RCX)
+        device = struct.unpack("<Q", bytes(mu.mem_read(state + 0x40B8, 8)))[0]
+        note(mu, "sub_141DF1D00")
+        mu.mem_write(state + 0x40B8, struct.pack("<Q", OBJ(1) if device == DEVICE else DEVICE))
+        return None
+
+    return {"?R_UpdateVertexDecl@@YAXPEAD@Z": update_decl, "?sub_141D45060@@YAXPEADPEAXHH@Z": one_stream,
+            "?sub_141D45120@@YAXPEADPEAX_KH12H12H@Z": three_streams, "?sub_141DED680@@YAXPEADHH@Z": send_streams,
+            "?sub_141DF1D00@@YAXPEAD@Z": flush_constants}
+
+
+def draw_loop_inputs():
+    r = random.Random(0x141D45910)
+    out = []
+    for _ in range(300):
+        n = r.choice([0, 1, 1, 2, 3, 5, 8])
+        key, group, flags = r.randrange(1 << 16), r.randrange(1 << 16), r.choice([0, 0, 2, 2, 1, 3, 0xFFFD])
+        draws = []
+        for i in range(n):
+            if i and r.random() < 0.12:   # one of the three things that end a run changes
+                which = r.choice("kgf")
+                key ^= (which == "k") << r.randrange(16)
+                group ^= (which == "g") << r.randrange(16)
+                flags ^= (which == "f") << r.randrange(16)
+            obj = r.choice([0, 0, 1, 2, 3, 4])                      # the object's index + 1
+            first = (r.randrange(1 << 21) << 43) | (key << 27) | (r.randrange(256) << 19) | (obj << 1) | r.choice([0, 1, 1])
+            d = bytearray(0x60)
+            struct.pack_into("<QQ3Q3iHHHH", d, 0, first, r.choice([0x1B000000, 0x1B000040]),
+                             *(r.choice([0, 0x1DB00000 + s * 0x100]) for s in range(3)),
+                             *(r.choice([0, 12, 32]) for s in range(3)), r.choice([0, 1, 2, 3, 3, 4, 0xFFFF]),
+                             r.randrange(8), group, flags)
+            if flags & 2:
+                struct.pack_into("<QHH", d, 0x40, DRAW_OBJECTS + 0x800 + r.randrange(2) * 8, r.randrange(1 << 16),
+                                 r.choice([0, 1, 1, 2, 5]))
+            else:
+                struct.pack_into("<5I", d, 0x40, *(r.choice([0, 1, 6, 0x1800, 0xFFFFFFFF, r.randrange(1 << 32)])
+                                                    for _ in range(5)))
+            draws.append(bytes(d))
+        object_flags = bytes(r.choice([0, 2, 2, 3, 0xFD]) for _ in range(4))
+        count = r.choice([n, n, n, max(n - 1, 0)])
+        index = r.choice([0, 0, 0, 1, n, n + 1, 0xFFFFFFFF]) if n else r.choice([0, 1])
+        fields = {0x40C0: r.choice([0x1B000000, 0x1B000040, 0]), 0x40C8: struct.pack("<i", r.randrange(8))}
+        for slot in (1, 2, 3):   # the vertex shader's textures: already the first object's, or something else
+            fields[0x23F0 + slot * 8] = r.choice([DRAW_OBJECTS + 0x40 + (slot - 1) * 8, 0, 0x7770000])
+            fields[0x31F0 + slot * 8] = r.choice([0, 0x7780000])
+        fields.update(stream_fields(r, [(0x1DB00000, 0, 32), (0x1DB00100, 0, 12), (0, 0, 0)]))
+
+        def setup(w, draws=draws, count=count, object_flags=object_flags):
+            mdl = model({(CTX, 0xC8): {2: 8}})(w)
+            assert mdl.new(CTX) == OBJ(1)
+            w.u64(DRAWS + 8, DRAWS + 0x100)
+            w.u32(DRAWS + 0x10, count)
+            for i, d in enumerate(draws):
+                w.u64(DRAWS + 0x100 + i * 8, DRAWS + 0x400 + i * 0x60)
+                w.write(DRAWS + 0x400 + i * 0x60, d)
+            table = syms.va("unk_145BC9F60")
+            for o in range(4):
+                w.u64(table + o * 0x70 + 8, DRAW_OBJECTS + o * 0x100)
+                w.write(table + o * 0x70 + 0x64, object_flags[o:o + 1])
+                for t in range(3):
+                    w.u64(DRAW_OBJECTS + o * 0x100 + 0x40 + t * 8, 0x5E000000 + o * 0x10 + t)
+            w.u64(DRAW_OBJECTS + 0x800, 0x1A000000)   # the two argument buffers
+            w.u64(DRAW_OBJECTS + 0x808, 0x1A000040)
+
+        out.append({"args": [state_bytes(fields), DRAWS, index], "setup": setup})
+    return out
+
+
 FLUSH = "?R_FlushConstantBuffers@@YAXPEAD@Z"
 CASES = [
     {"symbol": "?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z", "ret": "void",
@@ -1247,6 +1504,12 @@ CASES = [
      "inputs": quad_mesh_inputs(0x141DC6900, False), "fakes": quad_fakes()},
     {"symbol": "?R_DrawBatchedQuadMesh@@YAXPEADPEBDPEBUGfxMeshData@@HH@Z", "ret": "void",
      "inputs": quad_mesh_inputs(0x141DC6E30, True), "fakes": quad_fakes()},
+    {"symbol": "?R_SetupDrawMethodArgs@@YAXPEADHPEBUMaterialShaderArgument@@@Z", "ret": "void",
+     "inputs": argument_inputs(), "fakes": argument_fakes()},
+    {"symbol": "?R_DrawTessTechnique@@YAXPEADPEBUGfxDrawPrimArgs@@@Z", "ret": "void", "inputs": tess_draw_inputs(),
+     "fakes": {**quad_fakes(), **lock_fakes()}},
+    {"symbol": "?sub_141D45910@@YAHPEADPEBUGfxDrawCallList@@I@Z", "ret": "int", "inputs": draw_loop_inputs(),
+     "fakes": draw_loop_fakes()},
     {"symbol": "?sub_141D45060@@YAXPEADPEAXHH@Z", "ret": "void", "inputs": one_stream_inputs(),
      "fakes": {"?sub_141DED680@@YAXPEADHH@Z": record_streams}},
     {"symbol": "?sub_141D45120@@YAXPEADPEAX_KH12H12H@Z", "ret": "void", "inputs": three_stream_inputs(),

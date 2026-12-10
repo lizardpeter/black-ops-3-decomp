@@ -87,6 +87,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_OMSetRenderTargetsAndUnorderedAccessViews = 34,  // 141DEEEDE `call [r10+0x110]`
 	CTX_OMSetBlendState = 35,        // 141D45235 `call [rax+0x118]`
 	CTX_OMSetDepthStencilState = 36, // 141D45268 `call [rax+0x120]`
+	CTX_DrawIndexedInstancedIndirect = 39,  // 141D45C99 `call [r9+0x138]`
 	CTX_Dispatch = 41,               // 141DED7E3 `jmp [r10+0x148]`
 	CTX_RSSetState = 43,             // 141D4528D `call [rax+0x158]`
 	CTX_RSSetViewports = 44,         // 141D4A7F3 `call [rax+0x160]`

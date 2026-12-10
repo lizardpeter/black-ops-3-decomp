@@ -34,22 +34,6 @@ struct GfxQuadVertex
 	unsigned int normal;  // packed
 };
 
-// Where a material's unlit technique and its state are (offsets into Material, its technique set, a technique and a
-// technique's state map).
-enum
-{
-	MATERIAL_TECHNIQUE_SET = 0x278,
-	TECHNIQUE_SET_TECHNIQUES = 0x10,  // pointers, by technique type
-	TECHNIQUE_UNLIT = 5,
-	TECHNIQUE_DRAW_METHODS = 0x08,    // shader pipelines of 0x58 bytes, by the state's draw method type
-	TECHNIQUE_DRAW_METHOD_SIZE = 0x58,
-	TECHNIQUE_STATE_MAP = 0x2C8,
-	STATE_MAP_STENCIL_REF = 0x30,     // a byte
-	STATE_MAP_BLEND_STATE = 0x38,
-	STATE_MAP_DEPTH_STENCIL_STATE = 0x40,
-	STATE_MAP_RASTERIZER_STATE = 0x58,
-};
-
 void sub_141DC63A0(GfxMeshData *mesh);
 void sub_141DC64A0(GfxMeshData *mesh);
 void sub_141DC6570(GfxMeshData *mesh, unsigned char noOverwrite);

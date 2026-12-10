@@ -981,3 +981,86 @@ void sub_141D45120(char *state, void *buffer0, unsigned long long, int stride0, 
 {
 	SetStreams(state, buffer0, 0, stride0, buffer1, stride1, buffer2, stride2);
 }
+
+// 141D45910  gfx_d3d/r_state.cpp
+// Runs prepared draws from list[index] on, for as long as they share a key, a group and flags, and returns how
+// many it ran. Each: the input layout for its vertex type, its object's three vertex-shader textures (slots 1-3)
+// when it has an object that wants them, its index buffer and vertex streams, the constant buffers, then one
+// instanced draw, or one indirect draw per argument.
+int sub_141D45910(char *state, const GfxDrawCallList *list, unsigned int index)
+{
+	int drawn = 0;
+	unsigned int key = 0xFFFFFFFF;
+	unsigned short flags = 0;
+	unsigned short group = 0xFFFF;
+	if (index >= list->count)
+		return 0;
+	do
+	{
+		const GfxDrawCall *draw = list->draws[index];
+		if (key != 0xFFFFFFFF && (unsigned int)((draw->key >> 27) & 0xFFFF) != key)
+			break;
+		if (drawn && (draw->flags != flags || draw->group != group))
+			break;
+		flags = draw->flags;
+		key = (unsigned int)((draw->key >> 27) & 0xFFFF);
+		group = draw->group;
+		const unsigned int streamCount = draw->streamCount;
+		*(unsigned int *)(state + STATE_VERTEX_TYPE) = draw->vertexType;
+		R_UpdateVertexDecl(state);
+
+		if ((draw->key & 1) && ((draw->key >> 1) & 0x3FFFF))
+		{
+			const char *object = unk_145BC9F60
+				+ (unsigned long long)((unsigned int)((draw->key >> 1) & 0x3FFFF) - 1) * DRAW_OBJECT_SIZE;
+			if (*(const unsigned char *)(object + DRAW_OBJECT_FLAGS) & 2)
+			{
+				const char *textures = *(const char *const *)(object + DRAW_OBJECT_DATA) + DRAW_OBJECT_TEXTURES;
+				R_SetShaderTexture(state, MTL_VERTEX_SHADER, 1, textures);
+				R_SetShaderTexture(state, MTL_VERTEX_SHADER, 2, textures + 8);
+				R_SetShaderTexture(state, MTL_VERTEX_SHADER, 3, textures + 16);
+			}
+		}
+
+		void *indexBuffer = draw->indexBuffer;
+		if (*(void **)(state + STATE_INDEX_BUFFER) != indexBuffer)
+		{
+			*(void **)(state + STATE_INDEX_BUFFER) = indexBuffer;
+			ComCall<void>(*(void **)(state + STATE_DEVICE), CTX_IASetIndexBuffer, indexBuffer, DXGI_FORMAT_R16_UINT, 0);
+		}
+
+		if (streamCount == 0)
+			sub_141D45120(state, nullptr, 0, 0, nullptr, 0, 0, nullptr, 0, 0);
+		else if (streamCount == 1)
+			sub_141D45060(state, draw->vertexBuffers[0], 0, draw->strides[0]);
+		else if (streamCount == 2)
+			SetStreams(state, draw->vertexBuffers[0], 0, draw->strides[0], draw->vertexBuffers[1], draw->strides[1],
+				nullptr, 0);
+		else if (streamCount == 3)
+			sub_141D45120(state, draw->vertexBuffers[0], 0, draw->strides[0], draw->vertexBuffers[1], 0,
+				draw->strides[1], draw->vertexBuffers[2], 0, draw->strides[2]);
+
+		if (flags & DRAW_CALL_INDIRECT)
+		{
+			const unsigned int count = draw->indirect.argumentCount;
+			const unsigned int first = draw->indirect.firstArgument;
+			void *const *argumentBuffer = draw->indirect.argumentBuffer;
+			sub_141DF1D00(state);
+			void *arguments = *argumentBuffer;
+			for (unsigned int i = 0; i < count; ++i)
+				ComCall<void>(*(void **)(state + STATE_DEVICE), CTX_DrawIndexedInstancedIndirect, arguments,
+					(first + i) * INDIRECT_ARGUMENT_SIZE);
+		}
+		else
+		{
+			void *device = *(void **)(state + STATE_DEVICE);
+			sub_141DF1D00(state);
+			ComCall<void>(device, CTX_DrawIndexedInstanced, draw->direct.indexCount, draw->direct.instanceCount,
+				draw->direct.startIndex, draw->direct.baseVertex, draw->direct.startInstance);
+		}
+		++drawn;
+		++index;
+	} while (index < list->count);
+	return drawn;
+}
+

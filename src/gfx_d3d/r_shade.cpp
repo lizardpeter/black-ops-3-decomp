@@ -2,6 +2,7 @@
 // R_UpdateVertexDecl and R_SetShaderPipeline).
 
 #include "gfx_d3d/com_call.h"
+#include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_state.h"
 #include "qcommon/qcommon.h"
 
@@ -164,3 +165,110 @@ void R_SetShaderPipeline(char *state, const char *pipeline)
 		ComCall<void>(device, CTX_DSSetShader, (void *)nullptr, (void *)nullptr, 0u);
 	}
 }
+
+// Sets one sampler slot of one shader type to a sampler state, making the state first if this is its first use.
+// Shader types without samplers are passed over.
+static void SetShaderSampler(void *device, unsigned int shader, unsigned int dest, unsigned short samplerState)
+{
+	D3D11ContextSlot slot;
+	if (shader == MTL_PIXEL_SHADER)
+		slot = CTX_PSSetSamplers;
+	else if (shader == MTL_VERTEX_SHADER)
+		slot = CTX_VSSetSamplers;
+	else if (shader == MTL_DOMAIN_SHADER)
+		slot = CTX_DSSetSamplers;
+	else if (shader == MTL_COMPUTE_SHADER)
+		slot = CTX_CSSetSamplers;
+	else
+		return;
+	sub_141D4A500(samplerState);
+	ComCall<void>(device, slot, dest, 1u, &dx_samplerStates[samplerState]);
+}
+
+// 141DE8E10  gfx_d3d/r_shade.cpp
+// Sets a shader pipeline's arguments, which come sorted by type: the material's textures, the material's
+// samplers, code constants, code textures, code buffers. A material texture or sampler is found by its name hash;
+// one that is not there is not noticed (B0066). A code buffer nobody has set is an error (code 2).
+// Name: the PS4 builds' R_DrawQuadMesh calls R_SetupDrawMethodArgs(state, drawMethod) where the exe calls this
+// with the draw method's argument count and arguments.
+void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgument *arg)
+{
+	if (!argCount)
+		return;
+	const char *material = *(const char **)(state + STATE_MATERIAL);
+
+	while (arg->type == MTL_ARG_MATERIAL_TEXTURE)
+	{
+		const int count = *(const unsigned char *)(material + MATERIAL_TEXTURE_COUNT);
+		const char *entry = *(const char *const *)(material + MATERIAL_TEXTURES);
+		for (int i = 0; i < count; ++i, entry += MATERIAL_TEXTURE_SIZE)
+		{
+			if (*(const unsigned int *)(entry + MATERIAL_TEXTURE_NAME_HASH) == arg->value)
+				break;
+		}
+		const char *image = *(const char *const *)(entry + MATERIAL_TEXTURE_IMAGE);
+		if (*(const unsigned char *)(entry + MATERIAL_TEXTURE_REPLACEABLE)
+			&& *(const int *)(*(const char **)(state + STATE_BACKEND_DATA) + BACKEND_DATA_REPLACE_TEXTURES) != 0)
+			image = unk_1486EFA98;
+		const char *texture =
+			image + (*(const unsigned char *)(image + IMAGE_USES_SECOND_TEXTURE) ? IMAGE_SECOND_TEXTURE : IMAGE_TEXTURE);
+		R_SetShaderTexture(state, (MaterialShaderType)arg->shader, arg->dest, texture);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+
+	while (arg->type == MTL_ARG_MATERIAL_SAMPLER)
+	{
+		const unsigned int shader = arg->shader;
+		const int count = *(const unsigned char *)(material + MATERIAL_SAMPLER_COUNT);
+		const char *entry = *(const char *const *)(material + MATERIAL_SAMPLERS);
+		for (int i = 0; i < count; ++i, entry += 8)
+		{
+			if (*(const unsigned int *)entry == arg->value)
+				break;
+		}
+		const unsigned short samplerState = *(const unsigned short *)(entry + 4) & SAMPLER_STATE_MASK;
+		SetShaderSampler(*(void **)(state + STATE_DEVICE), shader, arg->dest, samplerState);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+
+	while (arg->type == MTL_ARG_CODE_CONSTANT)
+	{
+		R_SetShaderConstantFromCode(state, arg);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+
+	while (arg->type == MTL_ARG_CODE_TEXTURE)
+	{
+		R_SetShaderTextureFromCode(state, (MaterialShaderType)arg->shader, arg->dest, arg->value);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+
+	while (arg->type == MTL_ARG_CODE_BUFFER)
+	{
+		const unsigned int index = arg->value;
+		const void *buffer = *(const void **)(state + STATE_CODE_BUFFERS + (unsigned long long)index * 8);
+		if (buffer)
+		{
+			R_SetBuffer(state, (MaterialShaderType)arg->shader, arg->dest, buffer);
+		}
+		else
+		{
+			const char *const *currentMaterial = *(const char *const *const *)(state + STATE_MATERIAL);
+			const char *const *technique = *(const char *const *const *)(state + STATE_TECHNIQUE);
+			Com_Error_("", 0, ERR_SERVERDISCONNECT, "Code buffer %d not setup for material \"%s\", tech \"%s\"\n", index,
+				*currentMaterial, *technique);
+		}
+		++arg;
+		if (!--argCount)
+			return;
+	}
+}
+
