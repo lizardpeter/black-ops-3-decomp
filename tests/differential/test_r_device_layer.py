@@ -30,6 +30,13 @@ by identity.
 - sub_141DEE500: target sizes including 0 and negative (the divisions give infinities, compared bit for bit).
 - sub_141DEE620: whole-target or rectangle viewports, already sent or not; scissors wanted or not, with negative
   origins, sizes that overflow when added, rectangles outside the target, and the sent record equal to the result.
+- sub_141DEEA80: a texture bound in some slots of every shader type, and a null texture (every empty vertex, pixel
+  and compute slot matches it and is unbound, as in the original).
+- sub_141DEEC00: targets with 0-8 colour views; some of the target's textures bound in the state.
+- sub_141DEECD0: every pair of current and new target including the same one and target 0, with and without a
+  device, with 0-2 unordered-access views; the colour views are compared by content and the depth view by identity.
+- sub_141DEEF70: slices 0-15 (the colour view index stops at 7, the depth view index does not), the state already
+  on that target and slice or not.
 - RB_ClearRenderTargetForMultiGpu: GPU counts 0-4, surfaces already cleared or not; the target table is put in the
   exe's writable data so the cleared mark is compared as a global write.
 
@@ -509,6 +516,145 @@ def scissor_unchanged_inputs():
     return out
 
 
+# ---- render targets ----------------------------------------------------------------------------------------
+OM_TARGETS_UAV = 0x110
+SIGS[(CTX, OM_TARGETS_UAV)] = "ippiipp"
+DEPTH_ARRAYS = SCRATCH + 0x80000   # per surface, 16 depth-view pointers
+
+
+def surface_address(target, surface):
+    return syms.va("unk_150013CC0") + TARGETS_OFFSET + target * 0xAE0 + surface * 0x150
+
+
+def write_full_targets(w, seed, several, counts):
+    """Targets 0-7 with everything the target setters read: sizes, eight colour views and sixteen depth views per
+    surface (the depth views are model objects 1.., so they are compared by identity), the colour count."""
+    r = random.Random(seed)
+    w.u64(syms.va("gfx_renderTargetState"), targets_base())
+    for t in range(8):
+        w.write(targets_base() + t * 0xAE0 + 0xA8A, bytes([several[t]]))
+        w.write(targets_base() + t * 0xAE0 + 0xA80, struct.pack("<H", counts[t]))
+        for surface in range(4):
+            at = surface_address(t, surface)
+            index = t * 4 + surface
+            w.write(at, struct.pack("<HH", r.choice([64, 1280, 1920, 4096]), r.choice([64, 720, 1080, 2160])))
+            for view in range(8):
+                w.u64(at + 8 + view * 8, 0xC0100000 + index * 0x100 + view)
+            w.u64(at + 0x48, DEPTH_ARRAYS + index * 0x80)
+            for slice_ in range(16):
+                w.u64(DEPTH_ARRAYS + index * 0x80 + slice_ * 8, OBJ(1 + index * 16 + slice_))
+
+
+def target_model(dumps):
+    return model(dumps, objects=8 * 4 * 16, kind="ID3D11View")
+
+
+def texture_unbind_inputs():
+    r = random.Random(0x141DEEA80)
+    out = []
+    for i in range(60):
+        texture = r.choice([0x7E000100, 0x7E000100, 0x7E000100, 0])
+        fields = {}
+        for shader in range(7):
+            for slot in range(64):
+                roll = r.random()
+                if roll < 0.05:
+                    fields[0x23F0 + (shader * 64 + slot) * 8] = 0x7E000100
+                elif roll < (0.08 if texture else 0.95):
+                    fields[0x23F0 + (shader * 64 + slot) * 8] = 0x7E000108
+        out.append({"args": [state_bytes(fields), texture], "setup": lambda w: model(SRV_DUMPS)(w)})
+    return out
+
+
+def bound_target_textures(r, fields, target, several, surface, density):
+    """Binds some of a target's textures (as 141DEEC00 looks for them) into random slots."""
+    used = surface if several[target] else 0
+    for shader in range(7):
+        for slot in range(64):
+            if r.random() < density:
+                fields[0x23F0 + (shader * 64 + slot) * 8] = (
+                    surface_address(target, used) + 0x60 + r.choice([0, 0, 2, 3, 4, 9, 1]) * 8)
+
+
+def target_textures_inputs():
+    r = random.Random(0x141DEEC00)
+    out = []
+    for i in range(80):
+        target, surface = r.randrange(8), r.randrange(4)
+        several = [r.choice([0, 1]) for _ in range(8)]
+        counts = [r.choice([0, 1, 1, 2, 4, 8]) for _ in range(8)]
+        fields = {0x1D40: struct.pack("<I", surface)}
+        bound_target_textures(r, fields, target, several, surface, 0.06)
+
+        def setup(w, seed=i, several=several, counts=counts):
+            target_model(SRV_DUMPS)(w)
+            write_full_targets(w, seed, several, counts)
+
+        out.append({"args": [state_bytes(fields), target | r.choice([0, 0x10000])], "setup": setup})
+    return out
+
+
+def set_target_fields(r, target_now, surface):
+    uavs = r.choice([0, 0, 0, 1, 2])
+    fields = {0x80C0: struct.pack("<H", target_now), 0x1D40: struct.pack("<I", surface),
+              0x80C8: struct.pack("<I", r.choice([0, 0, 1, 5])),
+              0x3FF0: struct.pack("<II", r.choice([1, 2, 7]), uavs),
+              0x4078: 0x0A000001, 0x4080: 0x0A000002,
+              0x5670: struct.pack("<ff", r.choice([1.0, 0.5]), r.choice([0.0, 0.984375])),
+              0x8098: struct.pack("<4i", 3, 4, 5, 6),
+              0x80C4: struct.pack("<I", 0x77), 0x80D0: 0x1234567812345678, 0x22C0: struct.pack("<I", 9),
+              0x22FC: bytes([7]), 0x2300: struct.pack("<II", 11, 12)}
+    return fields
+
+
+TARGET_DUMPS = {(CTX, OM_TARGETS): {1: 64}, (CTX, OM_TARGETS_UAV): {1: 64, 5: 16, 6: 16}, (CTX, RS_VIEWPORTS): {1: 24},
+                **{(CTX, o): {2: 8} for o in SRV_SLOTS}}
+SLICE_DUMPS = {**TARGET_DUMPS, (CTX, OM_TARGETS): {1: 8}, (CTX, OM_TARGETS_UAV): {1: 8, 5: 16, 6: 16}}
+
+
+def set_target_inputs():
+    r = random.Random(0x141DEECD0)
+    out = []
+    for i in range(200):
+        target = r.choice([0, 0, 1, 2, 3, 4, 5, 6, 7])
+        now = r.choice([target, 0, 1, 2, 3, 4, 5, 6, 7])
+        surface = r.randrange(4)
+        several = [r.choice([0, 1]) for _ in range(8)]
+        counts = [r.choice([0, 1, 1, 2, 4, 8]) for _ in range(8)]
+        fields = set_target_fields(r, now, surface)
+        if r.random() < 0.15:
+            fields[0x40B8] = 0
+        bound_target_textures(r, fields, target, several, surface, 0.02)
+
+        def setup(w, seed=i, several=several, counts=counts):
+            target_model(TARGET_DUMPS)(w)
+            write_full_targets(w, seed, several, counts)
+
+        out.append({"args": [state_bytes(fields), target | r.choice([0, 0x10000])], "setup": setup})
+    return out
+
+
+def set_target_slice_inputs():
+    r = random.Random(0x141DEEF70)
+    out = []
+    for i in range(200):
+        target = r.randrange(8)
+        now = r.choice([target, target, r.randrange(8)])
+        slice_ = r.choice([0, 1, 2, 5, 6, 7, 8, 9, 15])
+        surface = r.randrange(4)
+        several = [r.choice([0, 1]) for _ in range(8)]
+        counts = [r.choice([0, 1, 2, 8]) for _ in range(8)]
+        fields = set_target_fields(r, now, surface)
+        fields[0x80C8] = struct.pack("<I", r.choice([slice_, slice_, 0, 3]))
+
+        def setup(w, seed=i, several=several, counts=counts):
+            target_model(SLICE_DUMPS)(w)
+            write_full_targets(w, seed, several, counts)
+
+        out.append({"args": [state_bytes(fields), target | r.choice([0, 0x10000]), slice_], "setup": setup})
+    return out
+
+
 FLUSH = "?R_FlushConstantBuffers@@YAXPEAD@Z"
 CASES = [
     {"symbol": "?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z", "ret": "void",
@@ -534,6 +680,10 @@ CASES = [
     {"symbol": "?sub_141D4A9C0@@YAXPEAD@Z", "ret": "void", "inputs": reset_inputs()},
     {"symbol": "?sub_141DEE500@@YAXPEADPEBH@Z", "ret": "void", "inputs": viewport_constants_inputs()},
     {"symbol": "?sub_141DEE620@@YAXPEAD@Z", "ret": "void", "inputs": viewport_flush_inputs()},
+    {"symbol": "?sub_141DEEA80@@YAXPEADPEBX@Z", "ret": "void", "inputs": texture_unbind_inputs()},
+    {"symbol": "?sub_141DEEC00@@YAXPEADG@Z", "ret": "void", "inputs": target_textures_inputs()},
+    {"symbol": "?sub_141DEECD0@@YAXPEADG@Z", "ret": "void", "inputs": set_target_inputs()},
+    {"symbol": "?sub_141DEEF70@@YAXPEADGI@Z", "ret": "void", "inputs": set_target_slice_inputs()},
     {"symbol": "?sub_141DEE430@@YAXPEAD@Z", "ret": "void", "inputs": scissor_inputs()},
     {"symbol": "?sub_141DED680@@YAXPEADHH@Z", "ret": "void", "inputs": stream_inputs()},
     {"symbol": "?RB_SetImageRenderTarget@@YA_NPEADPEBD@Z", "ret": "char", "inputs": image_target_inputs()},

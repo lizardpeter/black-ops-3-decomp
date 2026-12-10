@@ -78,6 +78,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_VSSetShaderResources = 25,   // 141DEE232 `jmp [rax+0xc8]`
 	CTX_VSSetSamplers = 26,          // 141DF0C28 `call [rax+0xd0]`
 	CTX_OMSetRenderTargets = 33,     // 141DEF4FA `call [rax+0x108]`
+	CTX_OMSetRenderTargetsAndUnorderedAccessViews = 34,  // 141DEEEDE `call [r10+0x110]`
 	CTX_OMSetBlendState = 35,        // 141D45235 `call [rax+0x118]`
 	CTX_OMSetDepthStencilState = 36, // 141D45268 `call [rax+0x120]`
 	CTX_Dispatch = 41,               // 141DED7E3 `jmp [r10+0x148]`

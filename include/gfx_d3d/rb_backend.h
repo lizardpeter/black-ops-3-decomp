@@ -7,7 +7,7 @@
 extern char *backEndData;                 // 1482808D0
 extern char gfxCmdBufSourceState[];       // 14A3240D0, the render thread's source state (gfx_d3d/r_state.h)
 extern int dword_1486BEEA0;               // 2 once the renderer is up (141DAD840); scenes draw through 141D4E220
-extern unsigned short word_1486F0DA4;     // the technique 141DEECD0 starts each scene with
+extern unsigned short word_1486F0DA4;     // the render target 141DEECD0 starts each scene with
 
 enum
 {
@@ -21,5 +21,5 @@ enum
 
 void sub_141D4E220(char *source, char *frontEnd, char *viewInfo);
 void sub_141DF1770(char *source, char *frontEnd, void *input);
-void sub_141DEECD0(char *source, unsigned short technique);
+void sub_141DEECD0(char *state, unsigned short renderTarget);  // gfx_d3d/r_state.cpp: the render target to draw to
 void sub_141D46D30();

@@ -667,3 +667,152 @@ void sub_141DEE620(char *state)
 	rect[3] = (int)((unsigned int)height + (unsigned int)y);
 	ComCall<void>(STATE_PTR(state, STATE_DEVICE), CTX_RSSetScissorRects, 1u, (const int *)rect);
 }
+
+// 141DEEA80  gfx_d3d/r_state.cpp
+// Unbinds a texture from every vertex, pixel and compute shader slot the state has it in, and forgets it there.
+// The original does each shader type through 141DEEB30, a helper that takes the unbind function as a
+// std::function; the calls on the device are the same.
+void sub_141DEEA80(char *state, const void *texture)
+{
+	static const struct
+	{
+		unsigned int type;
+		void (*unbind)(void *device, unsigned int slot);
+	} passes[3] = {
+		{MTL_VERTEX_SHADER, sub_141DECF50}, {MTL_PIXEL_SHADER, sub_141DECF20}, {MTL_COMPUTE_SHADER, sub_141DEFC00}};
+	for (int pass = 0; pass < 3; pass++)
+	{
+		const void **textures = (const void **)(state + STATE_TEXTURES)
+			+ passes[pass].type * STATE_SLOTS_PER_SHADER_TYPE;
+		for (unsigned int slot = 0; slot < STATE_SLOTS_PER_SHADER_TYPE; slot++)
+		{
+			if (textures[slot] != texture)
+				continue;
+			passes[pass].unbind(STATE_PTR(state, STATE_DEVICE), slot);
+			textures[slot] = nullptr;
+		}
+	}
+}
+
+// 141DEEC00  gfx_d3d/r_state.cpp
+// Before a render target is bound: unbinds its colour textures (the surface's textures 2 onward, one per colour
+// view) and then its texture 0 from the shader slots.
+void sub_141DEEC00(char *state, unsigned short renderTarget)
+{
+	const unsigned long long offset = (unsigned long long)renderTarget * RENDER_TARGET_SIZE;
+	const unsigned int count = *(unsigned short *)((char *)gfx_renderTargetState + offset + RENDER_TARGET_COLOR_COUNT);
+	for (unsigned int i = 0; i < count; i++)
+	{
+		char *surface = TargetSurface((char *)gfx_renderTargetState, state, renderTarget);
+		sub_141DEEA80(state, surface + TARGET_SURFACE_TEXTURES + (unsigned long long)(unsigned char)(i + 2) * 8);
+	}
+	sub_141DEEA80(state, TargetSurface((char *)gfx_renderTargetState, state, renderTarget) + TARGET_SURFACE_TEXTURES);
+}
+
+// Binds colour views and a depth view, with the state's unordered-access views when it has any.
+static void SetTargets(char *state, void *device, unsigned int count, void *views, void *depthView)
+{
+	const int uavCount = *(int *)(state + STATE_UAV_COUNT);
+	if (!uavCount)
+		ComCall<void>(device, CTX_OMSetRenderTargets, count, views, depthView);
+	else
+		ComCall<void>(device, CTX_OMSetRenderTargetsAndUnorderedAccessViews, count, views, depthView,
+			*(unsigned int *)(state + STATE_UAV_START), (unsigned int)uavCount, state + STATE_UAV_VIEWS,
+			unk_1430FACB0);
+}
+
+// What every target change ends with: the target's id and colour count recorded, the viewport origin cleared and
+// the viewport marked changed.
+static void TargetChanged(char *state, unsigned short renderTarget, unsigned int slice)
+{
+	*(unsigned short *)(state + STATE_RENDER_TARGET) = renderTarget;
+	const unsigned int count = *(unsigned short *)((char *)gfx_renderTargetState
+		+ (unsigned long long)renderTarget * RENDER_TARGET_SIZE + RENDER_TARGET_COLOR_COUNT);
+	*(unsigned int *)(state + STATE_TARGET_SLICE) = slice;
+	STATE_PTR(state, STATE_TARGET_IMAGE) = nullptr;
+	*(unsigned int *)(state + STATE_VIEWPORT_X) = 0;
+	*(unsigned int *)(state + STATE_TARGET_COUNT) = count;
+	*(state + STATE_VIEWPORT_CHANGED) = 1;
+}
+
+// 141DEECD0  gfx_d3d/r_state.cpp
+// Makes a render target the one drawn to, unless it already is. Target 0 means none: the device's targets are
+// unbound. Otherwise the target's textures are unbound from the shader slots, its colour views and first depth
+// view are bound (with the unordered-access views, if any), and the viewport is set to the whole surface.
+// Without a device only the state is updated.
+void sub_141DEECD0(char *state, unsigned short renderTarget)
+{
+	const unsigned short current = *(unsigned short *)(state + STATE_RENDER_TARGET);
+	if (renderTarget == current)
+		return;
+	*(state + STATE_VIEWPORT_SET) = (char)unk_142ED1490[renderTarget];
+	char *surface = TargetSurface((char *)gfx_renderTargetState, state, renderTarget);
+	*(unsigned int *)(state + STATE_VIEWPORT_WIDTH) = *(unsigned short *)surface;
+	*(unsigned int *)(state + STATE_VIEWPORT_HEIGHT) = *(unsigned short *)(surface + 2);
+	if (!renderTarget)
+	{
+		void *device = STATE_PTR(state, STATE_DEVICE);
+		*(unsigned short *)(state + STATE_RENDER_TARGET) = 0;
+		*(unsigned long long *)(state + STATE_VIEWPORT_SENT) = 0;
+		*(unsigned long long *)(state + STATE_VIEWPORT_SENT + 8) = 0;
+		if (device)
+			ComCall<void>(device, CTX_OMSetRenderTargets, 0u, (void *)nullptr, (void *)nullptr);
+	}
+	else
+	{
+		char *oldViews = TargetSurface((char *)gfx_renderTargetState, state, current) + TARGET_SURFACE_VIEWS;
+		char *views = surface + TARGET_SURFACE_VIEWS;
+		bool bind = true;
+		if (oldViews != views)
+		{
+			int *sent = (int *)(state + STATE_VIEWPORT_SENT);
+			sent[1] = 0;
+			sent[0] = 0;
+			sent[2] = *(unsigned short *)surface;
+			sent[3] = *(unsigned short *)(surface + 2);
+		}
+		else if (**(void ***)(oldViews + 0x40) == **(void ***)(views + 0x40))
+		{
+			bind = false;
+		}
+		void *device = bind ? STATE_PTR(state, STATE_DEVICE) : nullptr;
+		if (device)
+		{
+			sub_141DEEC00(state, renderTarget);
+			const unsigned int count = *(unsigned short *)((char *)gfx_renderTargetState
+				+ (unsigned long long)renderTarget * RENDER_TARGET_SIZE + RENDER_TARGET_COLOR_COUNT);
+			SetTargets(state, device, count, views, **(void ***)(views + 0x40));
+			sub_141D4A790(device, (const int *)(state + STATE_VIEWPORT_SENT), *(float *)(state + STATE_DEPTH_RANGE),
+				*(float *)(state + STATE_DEPTH_RANGE + 4));
+		}
+	}
+	TargetChanged(state, renderTarget, 0);
+}
+
+// 141DEEF70  gfx_d3d/r_state.cpp
+// Makes one slice of a render target (a cube face, an array layer) the target: the colour view of that slice
+// (slices past 7 use view 7, negative ones view 0) and the depth view of the slice as given. Always binds unless
+// the state already has this target and slice; the state must have a device.
+void sub_141DEEF70(char *state, unsigned short renderTarget, unsigned int slice)
+{
+	if (renderTarget == *(unsigned short *)(state + STATE_RENDER_TARGET)
+		&& slice == *(unsigned int *)(state + STATE_TARGET_SLICE))
+		return;
+	*(state + STATE_VIEWPORT_SET) = (char)unk_142ED1490[renderTarget];
+	void *device = STATE_PTR(state, STATE_DEVICE);
+	char *surface = TargetSurface((char *)gfx_renderTargetState, state, renderTarget);
+	*(unsigned int *)(state + STATE_VIEWPORT_WIDTH) = *(unsigned short *)surface;
+	*(unsigned int *)(state + STATE_VIEWPORT_HEIGHT) = *(unsigned short *)(surface + 2);
+	int index = (int)slice >= 7 ? 7 : (int)slice;
+	if (index <= 0)
+		index = 0;
+	void *view = *(void **)(surface + TARGET_SURFACE_VIEWS + (long long)index * 8);
+	void *depthView = (*(void ***)(surface + TARGET_SURFACE_DEPTH_VIEWS))[slice];
+	int *sent = (int *)(state + STATE_VIEWPORT_SENT);
+	*(unsigned long long *)sent = 0;
+	sent[2] = *(unsigned short *)surface;
+	sent[3] = *(unsigned short *)(surface + 2);
+	SetTargets(state, device, 1, &view, depthView);
+	sub_141D4A790(device, sent, *(float *)(state + STATE_DEPTH_RANGE), *(float *)(state + STATE_DEPTH_RANGE + 4));
+	TargetChanged(state, renderTarget, slice);
+}

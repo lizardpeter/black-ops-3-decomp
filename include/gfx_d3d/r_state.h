@@ -34,6 +34,8 @@
 //          height, valid while +0x80B8 is set); +0x80BC nonzero when the scissor is wanted
 // +0x8104  set when the device's bindings must be reset before drawing
 // +0x22C0, +0x22FC-+0x2308  the viewport in force: +0x22FC set, +0x2300 width, +0x2304 height, +0x2308 changed
+// +0x3FF0  the unordered-access views bound with the render targets: first slot, count (+0x3FF4), and the view
+//          pointers handed to the device (+0x4078)
 // +0x40B8  the device this state draws with (ID3D11DeviceContext: the immediate one, or a worker's deferred one)
 // +0x40D0  the vertex streams bound: three buffers, then three strides (+0x40E8) and three offsets (+0x40F4);
 //          +0x4100 stream 15's buffer, +0x4108 its stride, +0x410C its offset
@@ -75,6 +77,9 @@ enum
 	STATE_VIEWPORT_WIDTH = 0x2300,
 	STATE_VIEWPORT_HEIGHT = 0x2304,
 	STATE_VIEWPORT_CHANGED = 0x2308,
+	STATE_UAV_START = 0x3FF0,
+	STATE_UAV_COUNT = 0x3FF4,
+	STATE_UAV_VIEWS = 0x4078,
 	STATE_DEVICE = 0x40B8,
 	STATE_STREAM_BUFFERS = 0x40D0,
 	STATE_STREAM_STRIDES = 0x40E8,
@@ -90,7 +95,11 @@ enum
 	FRONTEND_INSTANCE_STREAM = 0xF9520,   // the buffer bound as vertex stream 15 (4 bytes per element)
 	INSTANCE_STREAM = 15,
 	RENDER_TARGET_SIZE = 0xAE0,           // an entry of gfx_renderTargetState
+	RENDER_TARGET_COLOR_COUNT = 0xA80,    // u16: how many colour views the target binds
 	RENDER_TARGET_HAS_SURFACES = 0xA8A,
+	TARGET_SURFACE_VIEWS = 8,             // eight colour render-target views
+	TARGET_SURFACE_DEPTH_VIEWS = 0x48,    // pointer to the depth-stencil views, one per slice
+	STATE_TARGET_SLICE = 0x80C8,
 	TARGET_SURFACE_SIZE = 0x150,          // +0x00 width, +0x02 height (u16), +0x04 cleared once (multi-GPU), +0x08 view
 	TARGET_SURFACE_CLEARED = 4,
 	TARGET_SURFACE_VIEW = 8,
@@ -173,3 +182,10 @@ void sub_141DEE500(char *state, const int *rect);
 void sub_141DEE620(char *state);
 
 extern char unk_1486F0DA7;  // nonzero while the device's bindings may be reset (141D4A9C0)
+void sub_141DEEA80(char *state, const void *texture);
+void sub_141DEEC00(char *state, unsigned short renderTarget);
+void sub_141DEECD0(char *state, unsigned short renderTarget);
+void sub_141DEEF70(char *state, unsigned short renderTarget, unsigned int slice);
+
+extern const unsigned char unk_142ED1490[];  // per render target: 1 when its viewport is always the whole target
+extern unsigned int unk_1430FACB0[];         // the initial counts passed with unordered-access views
