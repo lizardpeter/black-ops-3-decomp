@@ -57,6 +57,13 @@ by identity.
   what each is given are compared. RB_Set2D's stand-in swaps the state's technique in some cases (what follows must
   be read from the state), and the constant-buffer flush's clears the state's device (the draw must use the device
   read before it). Materials without an unlit technique, index buffers already set, quad counts that overflow.
+- R_HW_CreateBlendState / DepthStencilState / RasterizerState: the exe's arrays of states made so far are
+  filled with up to eight entries in the order the function keeps them; the state map asked for is one of them
+  in the fields that count (and different everywhere else) or is new. The description handed to the device is
+  recorded byte for byte (for blend states, only the targets the function fills in), and the arrays afterwards
+  are compared, so where the new entry was sorted to is checked. The exe's own sort and comparators run.
+  sub_141DED880: every operation with factors inside and past the table. sub_141DEFC30: sorted and unsorted
+  arrays under each of the three comparators.
 - R_SetupDrawMethodArgs: argument lists of every type, sorted as the engine stores them and not (an unsorted
   list stops early), with unknown types, counts one short and one long; material textures and samplers found and
   not found (the entry after the table is then used, as in the original), replaceable textures with the
@@ -1208,6 +1215,165 @@ def update_batched_inputs():
     return out
 
 
+# ---- state objects: R_HW_CreateBlendState / DepthStencilState / RasterizerState ---------------------------
+DEVICE_KIND = "ID3D11Device"
+CREATE_BLEND, CREATE_DEPTH, CREATE_RASTER = 0xA0, 0xA8, 0xB0
+SIGS.update({(DEVICE_KIND, o): "pp" for o in (CREATE_BLEND, CREATE_DEPTH, CREATE_RASTER)})
+BLEND_BITS = [0, 0x00000040, 0x0F0002A4 | (5 << 2), 0x0F2A2A94, 0x0FFFFFFF, 0x0F020000, 0x031C0180, 0xFFFFFFFF]
+
+
+def state_map(blend=(0,) * 8, depth=0, front=0, back=0, flags=0, filler=0):
+    return struct.pack("<8I4I", *blend, depth, front, back, flags) + bytes([filler]) * 0x40
+
+
+def state_model(described):
+    """dx_device as the model's device. Each Create*State records the bytes of its description that the function
+    sets (described(call) picks them out) and hands back a pointer that tells which call made it."""
+    def setup(w):
+        made = [0]
+
+        def create(call):
+            made[0] += 1
+            _MACHINES[id(call.mu)].observed.append(("described", described(call)))
+            call.write(call.arg(1), struct.pack("<Q", 0x5B500000 + made[0] * 0x10))
+            return 0
+
+        mdl = ComModel(SIGS, {(DEVICE_KIND, o): create for o in (CREATE_BLEND, CREATE_DEPTH, CREATE_RASTER)})
+        mdl.install(w.m)
+        w.u64(syms.va("dx_device"), mdl.new(DEVICE_KIND))
+    return setup
+
+
+def blend_described(call):
+    # eight targets when the description says so, else the first; a target's last three bytes are padding
+    head = bytes(call.mu.mem_read(call.arg(0), 8))
+    targets = 8 if struct.unpack("<II", head)[1] else 1
+    return head + b"".join(bytes(call.mu.mem_read(call.arg(0) + 8 + t * 0x20, 0x1D)) for t in range(targets))
+
+
+def state_inputs(seed, table, count_name, key, random_map, described, extra=()):
+    """Arrays of 0-8 state maps sorted the way the function keeps them, and a state map that is one of them in the
+    fields that matter (with everything else different), or is not."""
+    r = random.Random(seed)
+    out = []
+    for _ in range(160):
+        entries = sorted((random_map(r) for _ in range(r.choice([0, 1, 2, 5, 8]))), key=key)
+        if r.random() < 0.15:
+            r.shuffle(entries)   # not how the function leaves them: what it does with an entry out of order
+        if entries and r.random() < 0.5:
+            fields = dict(random_map.fields(r.choice(entries)), filler=r.randrange(256))
+            wanted = state_map(**random_map.same_key(r, fields))
+        else:
+            wanted = getattr(random_map, "fresh", random_map)(r)
+        objects = [0x5B400000 + i * 0x10 for i in range(len(entries))]
+        base = state_model(described)
+
+        def setup(w, base=base, entries=entries, objects=objects):
+            base(w)
+            w.u32(syms.va(count_name), len(entries))
+            for i, e in enumerate(entries):
+                at = syms.va(table) + i * 0x70
+                w.write(at, e)
+                for offset in (0x38, 0x40, 0x58):   # each array keeps its own object; the others differ
+                    w.u64(at + offset, objects[i] + offset)
+
+        out.append({"args": [wanted, *(r.choice(e) for e in extra)], "setup": setup})
+    return out
+
+
+def _fields(packed):
+    v = struct.unpack("<12I", packed[:0x30])
+    return {"blend": v[:8], "depth": v[8], "front": v[9], "back": v[10], "flags": v[11]}
+
+
+def random_blend_map(r):
+    return state_map(blend=[r.choice(BLEND_BITS) for _ in range(8)], depth=r.randrange(1 << 32),
+                     front=r.randrange(1 << 32), back=r.randrange(1 << 32), flags=r.choice([0, 1, 0x2A, 0x2B]),
+                     filler=r.randrange(256))
+
+
+def blend_key(packed):
+    f = _fields(packed)
+    return (f["flags"] & 1, f["blend"][:8 if f["flags"] & 1 else 1])
+
+
+def _blend_same(r, f):   # the same blend state: the flag bit and the targets that count
+    separate = f["flags"] & 1
+    blend = list(f["blend"]) if separate else [f["blend"][0]] + [r.choice(BLEND_BITS) for _ in range(7)]
+    return dict(f, blend=blend, depth=r.randrange(1 << 32), flags=separate | r.choice([0, 0x2A, 0x7FFFFFFE]))
+
+
+random_blend_map.fields, random_blend_map.same_key = _fields, _blend_same
+DEPTH_BITS = [0, 1, 0x5, 0xB, 0xF, 0x9, 0xFFFFFFFF, 0x10]
+STENCIL_BITS = [0, 1, 0x1FE001, 0xFFFFFFFF, 0xFFE01FFE] + [random.Random(7).randrange(1 << 13) for _ in range(1)] + [
+    random.Random(n).randrange(1 << 21) | (n & 1) for n in range(40)]
+
+
+def random_depth_map(r):
+    return state_map(blend=[r.randrange(1 << 32) for _ in range(8)], depth=r.choice(DEPTH_BITS),
+                     front=r.choice(STENCIL_BITS), back=r.choice(STENCIL_BITS), flags=r.randrange(1 << 32),
+                     filler=r.randrange(256))
+
+
+def depth_key(packed):
+    f = _fields(packed)
+    return (f["depth"], f["front"], f["back"])
+
+
+def stored_depth_map(r):   # as the function stores them: the mask bits set
+    f = _fields(random_depth_map(r))
+    return state_map(**dict(f, front=f["front"] | 0x1FE000, back=f["back"] | 0x1FE000), filler=r.randrange(256))
+
+
+def _depth_same(r, f):     # the same but for the stencil mask bits, which the key ignores
+    return dict(f, blend=[r.randrange(1 << 32) for _ in range(8)], flags=r.randrange(1 << 32),
+                front=f["front"] & ~(r.choice([0, 0x1FE000, 0x2000])), back=f["back"] & ~(r.choice([0, 0x1FE000, 0x100000])))
+
+
+stored_depth_map.fields, stored_depth_map.same_key, stored_depth_map.fresh = _fields, _depth_same, random_depth_map
+RASTER_FLAGS = [0, 2, 4, 6, 8, 0x10, 0x18, 0x20, 0x3E, 0x80, 0xFFFFFF80]
+
+
+def stored_raster_map(r):  # as stored: bit 0 clear, bit 6 the depth-clip choice
+    return state_map(blend=[r.randrange(1 << 32) for _ in range(8)], depth=r.randrange(1 << 32),
+                     flags=(r.choice(RASTER_FLAGS) & ~0x41) | r.choice([0, 0x40]), filler=r.randrange(256))
+
+
+def _raster_same(r, f):    # the same flags; bits 0 and 6 of what is passed do not count
+    return dict(f, blend=[r.randrange(1 << 32) for _ in range(8)], flags=f["flags"] ^ r.choice([0, 1, 0x40, 0x41]))
+
+
+stored_raster_map.fields, stored_raster_map.same_key = _fields, _raster_same
+
+
+def blend_target_inputs():
+    r = random.Random(0x141DED880)
+    values = BLEND_BITS + [r.randrange(1 << 32) for _ in range(200)] + [op << 6 | f << 2 | f2 << 9 for op in range(8)
+                                                                        for f in (0, 5, 11, 12, 15) for f2 in (0, 6, 15)]
+    return [[r.randrange(1 << 64), struct.pack("<I", v), b"\xEE" * 0x20] for v in values]
+
+
+def lower_bound_inputs():
+    r = random.Random(0x141DEFC30)
+    out = []
+    for name, make, key in (("RB_GfxStateMap_BlendStateLess", random_blend_map, blend_key),
+                            ("RB_GfxStateMap_DepthStencilStateLess", stored_depth_map, depth_key),
+                            ("RB_GfxStateMap_PrimitiveStateLess", stored_raster_map, lambda p: _fields(p)["flags"])):
+        for _ in range(40):
+            entries = [make(r) for _ in range(r.choice([0, 1, 2, 3, 7, 16]))]
+            if r.random() < 0.85:
+                entries.sort(key=key)
+            value = r.choice(entries) if entries and r.random() < 0.5 else make(r)
+
+            def setup(w, entries=entries):
+                for i, e in enumerate(entries):
+                    w.write(mesh_memory() + i * 0x70, e)
+
+            out.append({"args": [mesh_memory(), mesh_memory() + len(entries) * 0x70, value, syms.va(name)],
+                        "setup": setup})
+    return out
+
+
 # ---- R_SetupDrawMethodArgs ---------------------------------------------------------------------------------
 ARG_MATERIAL = SCRATCH + 0xE0000   # +0x1000 its textures, +0x2000 its samplers, +0x3000 images, +0x4000 names
 TEXTURE_HASHES = [0x1000, 0x11000, 0xFFFF1000, 0x1003, 0x1004, 0x1005]   # three alike in their low 16 bits
@@ -1504,6 +1670,20 @@ CASES = [
      "inputs": quad_mesh_inputs(0x141DC6900, False), "fakes": quad_fakes()},
     {"symbol": "?R_DrawBatchedQuadMesh@@YAXPEADPEBDPEBUGfxMeshData@@HH@Z", "ret": "void",
      "inputs": quad_mesh_inputs(0x141DC6E30, True), "fakes": quad_fakes()},
+    {"symbol": "?sub_141DED880@@YAXPEAXPEBIPEAUD3D11_RENDER_TARGET_BLEND_DESC@@@Z", "ret": "void",
+     "inputs": blend_target_inputs()},
+    {"symbol": "?sub_141DEFC30@@YAPEAUGfxStateMap@@PEAU1@0PEBU1@P6A_NAEBU1@2@Z@Z", "ret": "int64",
+     "inputs": lower_bound_inputs()},
+    {"symbol": "?R_HW_CreateBlendState@@YAPEAXPEBUGfxStateMap@@@Z", "ret": "int64",
+     "inputs": state_inputs(0x141DED960, "unk_154895110", "unk_1546836B8", blend_key, random_blend_map,
+                            blend_described)},
+    {"symbol": "?R_HW_CreateDepthStencilState@@YAPEAXPEBUGfxStateMap@@@Z", "ret": "int64",
+     "inputs": state_inputs(0x141DEDB30, "unk_154893510", "unk_1546836BC", depth_key, stored_depth_map,
+                            lambda call: bytes(call.mu.mem_read(call.arg(0), 0x34)))},
+    {"symbol": "?R_HW_CreateRasterizerState@@YAPEAXPEBUGfxStateMap@@E@Z", "ret": "int64",
+     "inputs": state_inputs(0x141DEDE30, "unk_154891910", "unk_1546836B4", lambda p: _fields(p)["flags"],
+                            stored_raster_map, lambda call: bytes(call.mu.mem_read(call.arg(0), 0x28)),
+                            extra=([0, 1, 1, 2, 0xFF],))},
     {"symbol": "?R_SetupDrawMethodArgs@@YAXPEADHPEBUMaterialShaderArgument@@@Z", "ret": "void",
      "inputs": argument_inputs(), "fakes": argument_fakes()},
     {"symbol": "?R_DrawTessTechnique@@YAXPEADPEBUGfxDrawPrimArgs@@@Z", "ret": "void", "inputs": tess_draw_inputs(),

@@ -1,6 +1,8 @@
 // gfx_d3d/r_state.h (reconstructed: only what reconstructed code uses so far)
 #pragma once
 
+#include "gfx_d3d/com_call.h"
+
 // The render thread's source state (IW's GfxCmdBufSourceState, here one struct with the command-buffer state): the
 // layout is known by offset only, so it is passed as bytes.
 //
@@ -375,4 +377,50 @@ static inline void R_SetupTechniqueDraw(char *state)
 		*(const MaterialShaderArgument *const *)(drawMethod + PIPELINE_ARGUMENTS));
 	R_UpdateVertexDecl(state);
 }
+
+// A technique's render states: the game's own bits and the device objects made from them. The PS4 builds name the
+// type and its blendState, depthStencilState, rasterizerState and stencilRef; the bit fields are described where
+// the device objects are made (R_HW_Create*State in r_state.cpp).
+struct GfxStateMap
+{
+	unsigned int blend[8];       // +0x00 per render target; only [0] is used unless flags bit 0 is set
+	unsigned int depth;          // +0x20 bit 0 depth write, bits 1-3 depth test
+	unsigned int stencilFront;   // +0x24 bit 0 on, bits 1-3 pass, 4-6 fail, 7-9 depth-fail, 10-12 test, 13-20 mask
+	unsigned int stencilBack;    // +0x28
+	unsigned int flags;          // +0x2C bit 0 a blend state per target, 1-2 culling, 3-4 depth bias, 5 wireframe,
+	                             //       6 depth clip (set by R_HW_CreateRasterizerState in its key)
+	unsigned char stencilRef;    // +0x30
+	void *blendState;            // +0x38
+	void *depthStencilState;     // +0x40
+	void *unk48[2];
+	void *rasterizerState;       // +0x58
+	char unk60[0x10];
+};
+
+typedef bool GfxStateMapLess(const GfxStateMap &a, const GfxStateMap &b);
+GfxStateMapLess RB_GfxStateMap_BlendStateLess;         // 141DC57D0
+GfxStateMapLess RB_GfxStateMap_DepthStencilStateLess;  // 141DC5820
+GfxStateMapLess RB_GfxStateMap_PrimitiveStateLess;     // 141DC5840
+GfxStateMap *sub_141DEFC30(GfxStateMap *first, GfxStateMap *last, const GfxStateMap *value, GfxStateMapLess *less);
+void sub_141DEFCE0(GfxStateMap *first, GfxStateMap *last, long long count, GfxStateMapLess *less);  // std::sort
+
+// Every state object made so far, with the state map it was made from, each kept sorted by its comparator.
+extern GfxStateMap unk_154895110[];  // blend states
+extern unsigned int unk_1546836B8;   // how many
+extern GfxStateMap unk_154893510[];  // depth-stencil states
+extern unsigned int unk_1546836BC;
+extern GfxStateMap unk_154891910[];  // rasterizer states
+extern unsigned int unk_1546836B4;
+
+// The game's values for these, as the device's (d3d11.h): by index.
+extern const unsigned int unk_142ED1540[];  // blend factors: 12
+extern const unsigned int unk_142ECC618[];  // depth tests: 6
+extern const unsigned int unk_142ED1520[];  // stencil operations: 8
+extern const unsigned int unk_142ED1500[];  // stencil tests: 8
+extern const unsigned int unk_142ED1570[];  // culling: 4
+
+void sub_141DED880(void *unused, const unsigned int *blend, D3D11_RENDER_TARGET_BLEND_DESC *desc);
+void *R_HW_CreateBlendState(const GfxStateMap *stateMap);
+void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap);
+void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char depthClip);
 

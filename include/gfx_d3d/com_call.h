@@ -60,6 +60,9 @@ enum DXGISwapChainSlot : unsigned int
 enum D3D11DeviceSlot : unsigned int
 {
 	DEV_CreateBuffer = 3,                // 141DAB4F9 `call [r10+0x18]`
+	DEV_CreateBlendState = 20,           // 141DEDA6E `call [rax+0xa0]`
+	DEV_CreateDepthStencilState = 21,    // 141DEDD6A `call [rax+0xa8]`
+	DEV_CreateRasterizerState = 22,      // 141DEDFDB `call [rax+0xb0]`
 	DEV_GetDeviceRemovedReason = 39,     // 141D4689C `call [rdx+0x138]`
 };
 
@@ -118,4 +121,67 @@ struct D3D11_MAPPED_SUBRESOURCE
 	void *pData;
 	unsigned int RowPitch;
 	unsigned int DepthPitch;
+};
+
+// The state descriptions the device is asked to create (d3d11.h).
+struct D3D11_RENDER_TARGET_BLEND_DESC
+{
+	int BlendEnable;
+	unsigned int SrcBlend;
+	unsigned int DestBlend;
+	unsigned int BlendOp;
+	unsigned int SrcBlendAlpha;
+	unsigned int DestBlendAlpha;
+	unsigned int BlendOpAlpha;
+	unsigned char RenderTargetWriteMask;
+};
+
+struct D3D11_BLEND_DESC
+{
+	int AlphaToCoverageEnable;
+	int IndependentBlendEnable;
+	D3D11_RENDER_TARGET_BLEND_DESC RenderTarget[8];
+};
+
+struct D3D11_DEPTH_STENCILOP_DESC
+{
+	unsigned int StencilFailOp;
+	unsigned int StencilDepthFailOp;
+	unsigned int StencilPassOp;
+	unsigned int StencilFunc;
+};
+
+struct D3D11_DEPTH_STENCIL_DESC
+{
+	int DepthEnable;
+	unsigned int DepthWriteMask;
+	unsigned int DepthFunc;
+	int StencilEnable;
+	unsigned char StencilReadMask;
+	unsigned char StencilWriteMask;
+	D3D11_DEPTH_STENCILOP_DESC FrontFace;
+	D3D11_DEPTH_STENCILOP_DESC BackFace;
+};
+
+struct D3D11_RASTERIZER_DESC
+{
+	unsigned int FillMode;
+	unsigned int CullMode;
+	int FrontCounterClockwise;
+	int DepthBias;
+	float DepthBiasClamp;
+	float SlopeScaledDepthBias;
+	int DepthClipEnable;
+	int ScissorEnable;
+	int MultisampleEnable;
+	int AntialiasedLineEnable;
+};
+
+enum
+{
+	D3D11_BLEND_ZERO = 1,
+	D3D11_BLEND_ONE = 2,
+	D3D11_BLEND_OP_ADD = 1,
+	D3D11_FILL_WIREFRAME = 2,
+	D3D11_FILL_SOLID = 3,
 };

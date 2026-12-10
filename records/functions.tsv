@@ -106,3 +106,8 @@ BlackOps3_MSStore	141DC6E30	matches	src/gfx_d3d/r_meshdata.cpp
 BlackOps3_MSStore	141D45910	matches	src/gfx_d3d/r_state.cpp	
 BlackOps3_MSStore	141D6B7F0	matches	src/gfx_d3d/rb_shade.cpp	
 BlackOps3_MSStore	141DE8E10	matches	src/gfx_d3d/r_shade.cpp	
+BlackOps3_MSStore	141DEFC30	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	141DED880	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	141DED960	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	141DEDB30	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	141DEDE30	matches	src/gfx_d3d/r_state.cpp	
