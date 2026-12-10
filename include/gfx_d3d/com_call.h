@@ -68,13 +68,18 @@ enum D3D11ContextSlot : unsigned int
 {
 	CTX_VSSetConstantBuffers = 7,    // 141D8001A `call [rax+0x38]`
 	CTX_PSSetShaderResources = 8,    // 141DEE220 `jmp [rax+0x40]`
+	CTX_PSSetShader = 9,             // 141DE9AB8 `call [rax+0x48]`
 	CTX_PSSetSamplers = 10,          // 141DF0B88 `call [rax+0x50]`
+	CTX_VSSetShader = 11,            // 141DE9A7B `call [rax+0x58]`
 	CTX_Map = 14,                    // 141DF1E8C `call [rax+0x70]`
 	CTX_Unmap = 15,                  // 141DF1EAB `call [rax+0x78]`
 	CTX_PSSetConstantBuffers = 16,   // 141D8002E `call [rax+0x80]`
+	CTX_IASetInputLayout = 17,       // 141DE9B58 `call [rax+0x88]`
 	CTX_IASetVertexBuffers = 18,     // 141DED6CF `call [rbx+0x90]`
 	CTX_IASetIndexBuffer = 19,       // 141D4AA27 `call [rax+0x98]`
 	CTX_GSSetConstantBuffers = 22,   // 141D80045 `call [rax+0xb0]`
+	CTX_GSSetShader = 23,            // 141DE949F `call [rax+0xb8]`
+	CTX_IASetPrimitiveTopology = 24, // 141DE9A50 `call [rax+0xc0]`
 	CTX_VSSetShaderResources = 25,   // 141DEE232 `jmp [rax+0xc8]`
 	CTX_VSSetSamplers = 26,          // 141DF0C28 `call [rax+0xd0]`
 	CTX_OMSetRenderTargets = 33,     // 141DEF4FA `call [rax+0x108]`
@@ -86,8 +91,10 @@ enum D3D11ContextSlot : unsigned int
 	CTX_RSSetViewports = 44,         // 141D4A7F3 `call [rax+0x160]`
 	CTX_RSSetScissorRects = 45,      // 141DEE4BD `call [rax+0x168]`
 	CTX_ClearRenderTargetView = 50,  // 141DEF5F3 `call [rax+0x190]`
+	CTX_HSSetShader = 60,            // 141DE9AE0 `call [rax+0x1e0]`
 	CTX_HSSetConstantBuffers = 62,   // 141D80073 `call [rax+0x1f0]`
 	CTX_DSSetShaderResources = 63,   // 141DEE248 `jmp [rax+0x1f8]`
+	CTX_DSSetShader = 64,            // 141DE9AF4 `call [rax+0x200]`
 	CTX_DSSetSamplers = 65,          // 141DF0CC8 `call [rax+0x208]`
 	CTX_DSSetConstantBuffers = 66,   // 141D8005C `call [rax+0x210]`
 	CTX_CSSetShaderResources = 67,   // 141DEE25E `jmp [rax+0x218]`

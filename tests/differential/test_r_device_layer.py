@@ -41,6 +41,12 @@ by identity.
   in are compared (the rest of its array is uninitialised stack in the original).
 - sub_141DEFA50: start slots and counts inside and past the eight slots (including a start that wraps), bindings
   equal to or different from the state's, textures and buffers, initial counts given, defaulted, all -1 or not.
+- R_UpdateVertexDecl: pipelines with and without a declaration, declarations with and without a layout for the
+  vertex type, the state's layout already right or not, pipeline types 1-3 (type 2 names another shader); the
+  error's file, line, code, format and four arguments are compared as values and strings.
+- R_SetShaderPipeline: pipeline types 0-5 (0 and 5 are the error), each shader present or not and equal to the
+  state's last one or not, the state's last pipeline type equal or not, materials with and without each constant
+  buffer and no material; the shader objects are compared by identity, the constant buffers by content and slot.
 - RB_ClearRenderTargetForMultiGpu: GPU counts 0-4, surfaces already cleared or not; the target table is put in the
   exe's writable data so the cleared mark is compared as a global write.
 
@@ -765,6 +771,109 @@ def uav_inputs():
     return out
 
 
+# ---- R_UpdateVertexDecl ------------------------------------------------------------------------------------
+IA_LAYOUT = 0x88
+SIGS[(CTX, IA_LAYOUT)] = "p"
+PIPELINE = SCRATCH + 0xA0000
+
+
+def record_com_error(mu):
+    """Com_Error_(file, line, code, format, vertex type, type name, shader name, material name)."""
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX, UC_X86_REG_RSP
+    m = _MACHINES[id(mu)]
+    rsp = mu.reg_read(UC_X86_REG_RSP)
+    arg = lambda i: struct.unpack("<Q", bytes(mu.mem_read(rsp + 8 + 8 * i, 8)))[0]  # noqa: E731
+    m.observed.append(("Com_Error_", m.read_cstr(mu.reg_read(UC_X86_REG_RCX)), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+                       mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, m.read_cstr(mu.reg_read(UC_X86_REG_R9)),
+                       arg(4) & 0xFFFFFFFF, m.read_cstr(arg(5)), m.read_cstr(arg(6)), m.read_cstr(arg(7))))
+    return None
+
+
+def vertex_decl_inputs():
+    r = random.Random(0x141DE9B10)
+    out = []
+    for i in range(120):
+        vertex_type = r.randrange(8)
+        has_decl = r.choice([1, 1, 1, 0])
+        has_layout = r.choice([1, 1, 0])
+        pipeline_type = r.choice([1, 2, 3])
+        current = r.choice([0, 1, 2])  # the state's layout: none, the right one, another
+
+        def setup(w, vertex_type=vertex_type, has_decl=has_decl, has_layout=has_layout, pipeline_type=pipeline_type):
+            model(objects=10, kind="ID3D11InputLayout")(w)
+            decl = PIPELINE + 0x1000
+            w.u32(PIPELINE, pipeline_type)
+            w.u64(PIPELINE + 8, decl if has_decl else 0)
+            for name, at, text in (("vs", 0x18, b"vs_lit\0"), ("tess", 0x30, b"vs_tessellated\0")):
+                w.u64(PIPELINE + at, PIPELINE + 0x2000 + at)       # the shader
+                w.u64(PIPELINE + 0x2000 + at, PIPELINE + 0x3000 + at)  # its name
+                w.write(PIPELINE + 0x3000 + at, text)
+            for t in range(8):
+                w.u64(decl + 0x18 + t * 8, OBJ(1 + t) if (has_layout or t != vertex_type) else 0)
+            w.u64(PIPELINE + 0x4000, PIPELINE + 0x4100)             # the material: its name
+            w.write(PIPELINE + 0x4100, b"mc/mtl_test_material\0")
+
+        layout_now = [0, OBJ(1 + vertex_type), OBJ(9)][current]
+        fields = {0x1D78: PIPELINE, 0x1D60: PIPELINE + 0x4000, 0x40C8: struct.pack("<i", vertex_type),
+                  0x4110: layout_now}
+        out.append({"args": [state_bytes(fields)], "setup": setup})
+    return out
+
+
+# ---- R_SetShaderPipeline -----------------------------------------------------------------------------------
+SHADER_METHODS = {0x48: "PS", 0x58: "VS", 0xB8: "GS", 0x1E0: "HS", 0x200: "DS"}
+IA_TOPOLOGY = 0xC0
+SIGS.update({(CTX, o): "ppi" for o in SHADER_METHODS})
+SIGS[(CTX, IA_TOPOLOGY)] = "i"
+SHADERS = SCRATCH + 0xB0000     # twelve shaders, 0x40 apart: the device's object at +0x10
+MATERIAL = SCRATCH + 0xB8000
+CONSTANTS = SCRATCH + 0xBC000   # the material's constant buffers, 0x80 apart: buffer at +0, slot at +0x40
+
+
+def record_com_error_format(mu):
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX
+    m = _MACHINES[id(mu)]
+    m.observed.append(("Com_Error_", m.read_cstr(mu.reg_read(UC_X86_REG_RCX)), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+                       mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, m.read_cstr(mu.reg_read(UC_X86_REG_R9))))
+    return None
+
+
+def pipeline_inputs():
+    r = random.Random(0x141DE9360)
+    out = []
+    offsets = {"vs": 0x18, "ps": 0x20, "gs": 0x28, "tvs": 0x30, "hs": 0x38, "ds": 0x40}
+    cache = {"ps": 0x1DA0, "vs": 0x1DA8, "gs": 0x1DB0, "tvs": 0x1DB8, "hs": 0x1DC0, "ds": 0x1DC8}
+    for i in range(400):
+        kind = r.choice([1, 1, 2, 2, 3, 3, 4, 4, 0, 5])
+        pipeline = bytearray(0x50)
+        struct.pack_into("<i", pipeline, 0, kind)
+        struct.pack_into("<I", pipeline, 0x10, r.choice([4, 5, 33, 34]))
+        pipeline[0x4A] = r.randrange(6)
+        fields = {0x1D60: r.choice([MATERIAL, MATERIAL, MATERIAL, 0]), 0x1D68: bytes([r.randrange(4)]),
+                  0x1DD8: struct.pack("<i", r.choice([kind, kind, 1, 2, 3, 4, 0])),
+                  0x1DDC: bytes(r.choice([0, 0, 1]) for _ in range(6))}
+        for name, at in offsets.items():
+            shader = r.choice([0, *(SHADERS + n * 0x40 for n in range(12))])
+            struct.pack_into("<Q", pipeline, at, shader)
+            # the state's last shader: the same (nothing to set), another, or none
+            fields[cache[name]] = r.choice([shader, shader, SHADERS + r.randrange(12) * 0x40, 0])
+        present = [r.random() < 0.7 for _ in range(48)]
+
+        def setup(w, present=present):
+            dumps = {(CTX, o): {2: 8} for o in CB_SLOTS}
+            model(dumps, objects=12, kind="ID3D11Shader")(w)
+            for n in range(12):
+                w.u64(SHADERS + n * 0x40 + 0x10, OBJ(1 + n))
+            for n in range(48):  # the material's table, from +0x30: 8 bytes an entry
+                at = CONSTANTS + n * 0x80
+                w.u64(MATERIAL + 0x30 + n * 8, at if present[n] else 0)
+                w.u64(at, 0xCB000000 + n)
+                w.u32(at + 0x40, (n * 5) % 14)
+
+        out.append({"args": [state_bytes(fields), bytes(pipeline)], "setup": setup})
+    return out
+
+
 FLUSH = "?R_FlushConstantBuffers@@YAXPEAD@Z"
 CASES = [
     {"symbol": "?R_SetShaderTexture@@YAXPEADW4MaterialShaderType@@IPEBX@Z", "ret": "void",
@@ -796,6 +905,10 @@ CASES = [
     {"symbol": "?sub_141DEEF70@@YAXPEADGI@Z", "ret": "void", "inputs": set_target_slice_inputs()},
     {"symbol": "?sub_141DEF180@@YAXPEADPEBD@Z", "ret": "void", "inputs": target_group_inputs()},
     {"symbol": "?sub_141DEFA50@@YAXPEADIIPEBDPEBI@Z", "ret": "void", "inputs": uav_inputs()},
+    {"symbol": "?R_UpdateVertexDecl@@YAXPEAD@Z", "ret": "void", "inputs": vertex_decl_inputs(),
+     "fakes": {"Com_Error_": record_com_error}},
+    {"symbol": "?R_SetShaderPipeline@@YAXPEADPEBD@Z", "ret": "void", "inputs": pipeline_inputs(),
+     "fakes": {"Com_Error_": record_com_error_format}},
     {"symbol": "?sub_141DEE430@@YAXPEAD@Z", "ret": "void", "inputs": scissor_inputs()},
     {"symbol": "?sub_141DED680@@YAXPEADHH@Z", "ret": "void", "inputs": stream_inputs()},
     {"symbol": "?RB_SetImageRenderTarget@@YA_NPEADPEBD@Z", "ret": "char", "inputs": image_target_inputs()},

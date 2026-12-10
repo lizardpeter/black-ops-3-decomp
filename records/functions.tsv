@@ -87,3 +87,5 @@ BlackOps3_MSStore	141DEECD0	matches	src/gfx_d3d/r_state.cpp
 BlackOps3_MSStore	141DEEF70	matches	src/gfx_d3d/r_state.cpp	
 BlackOps3_MSStore	141DEF180	matches	src/gfx_d3d/r_state.cpp	
 BlackOps3_MSStore	141DEFA50	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	141DE9B10	matches	src/gfx_d3d/r_shade.cpp	
+BlackOps3_MSStore	141DE9360	matches	src/gfx_d3d/r_shade.cpp	

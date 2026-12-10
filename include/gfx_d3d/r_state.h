@@ -18,6 +18,7 @@
 // +0x8100  the camera-relative mode: 0 world, 1 eye-relative (no view translation)
 //
 // The part that shadows what the device has bound (the PS4 builds' GfxCmdBufState; docs/vulkan.md, "The seam"):
+// +0x1D60  the material being drawn (its first pointer is its name); +0x1D78 the shader pipeline in use
 // +0x1D80  the blend, depth-stencil and rasterizer state objects last set (three pointers)
 // +0x1DD0  the compute shader in use: its thread-group size is three u32 at +0x18
 // +0x23F0  per shader type (7) and slot (64), the GfxTexture bound; +0x31F0 the GfxBuffer bound. A slot holds one or
@@ -46,7 +47,37 @@
 // +0x80FC  the stencil reference last set
 enum
 {
+	STATE_MATERIAL = 0x1D60,
+	STATE_PIPELINE = 0x1D78,
 	STATE_BLEND_STATE = 0x1D80,
+	STATE_VERTEX_TYPE = 0x40C8,          // the vertex format of what is being drawn (an index)
+	STATE_INPUT_LAYOUT = 0x4110,         // the input layout last set
+	STATE_TECHNIQUE_TYPE = 0x1D68,       // a byte: which of the material's techniques is being drawn
+	STATE_PIXEL_SHADER = 0x1DA0,         // the shaders last set, as the pipeline's pointers: pixel, vertex, geometry,
+	STATE_VERTEX_SHADER = 0x1DA8,        // then the tessellated pipelines' vertex, hull and domain shaders
+	STATE_GEOMETRY_SHADER = 0x1DB0,
+	STATE_TESS_VERTEX_SHADER = 0x1DB8,
+	STATE_HULL_SHADER = 0x1DC0,
+	STATE_DOMAIN_SHADER = 0x1DC8,
+	STATE_PIPELINE_TYPE = 0x1DD8,        // the type of the pipeline last set (also STATE_RESET_COUNTER's field)
+	STATE_SHADER_CHANGED = 0x1DDC,       // a byte per shader, in the order above: set when it changes
+	MATERIAL_CONSTANTS = 0x30,           // per technique type (0x30 bytes each) and pipeline variant: the domain
+	                                     // shader's constant buffer at +0x00, the vertex shader's at +0x10, the
+	                                     // pixel shader's at +0x20
+	MATERIAL_CONSTANTS_SLOT = 0x40,      // in such a constant buffer: the slot it binds to (its buffer is first)
+	SHADER_OBJECT = 0x10,                // in a shader: the device's shader object
+	PIPELINE_TOPOLOGY = 0x10,
+	PIPELINE_PIXEL_SHADER = 0x20,
+	PIPELINE_GEOMETRY_SHADER = 0x28,
+	PIPELINE_HULL_SHADER = 0x38,
+	PIPELINE_DOMAIN_SHADER = 0x40,
+	PIPELINE_CONSTANTS_VARIANT = 0x4A,   // a byte: which of the material's constant buffers this pipeline uses
+	PIPELINE_TYPE = 0,                    // a shader pipeline: int type (1 vertex + pixel, 2 tessellated,
+	                                     // 3 tessellated with a geometry shader, 4 vertex + geometry + pixel)
+	PIPELINE_VERTEX_DECL = 8,             // the vertex declaration: an input layout per vertex type from +0x18
+	PIPELINE_VERTEX_SHADER = 0x18,        // the shaders start with a pointer to their name
+	PIPELINE_TESSELLATED_VERTEX_SHADER = 0x30,
+	VERTEX_DECL_LAYOUTS = 0x18,
 	STATE_DEPTH_STENCIL_STATE = 0x1D88,
 	STATE_RASTERIZER_STATE = 0x1D90,
 	STATE_COMPUTE_SHADER = 0x1DD0,
@@ -200,3 +231,7 @@ void sub_141DEFA50(char *state, unsigned int startSlot, unsigned int count, cons
 	const unsigned int *initialCounts);
 
 extern unsigned int unk_1487D9AC0[];  // the initial counts used when 141DEFA50 is given none
+void R_UpdateVertexDecl(char *state);
+
+extern const char *const unk_142ECCA30[];  // the vertex types' names ("generic", ...), by index
+void R_SetShaderPipeline(char *state, const char *pipeline);
