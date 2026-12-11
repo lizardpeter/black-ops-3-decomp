@@ -60,6 +60,7 @@ enum DXGISwapChainSlot : unsigned int
 enum D3D11DeviceSlot : unsigned int
 {
 	DEV_CreateBuffer = 3,                // 141DAB4F9 `call [r10+0x18]`
+	DEV_CreateShaderResourceView = 7,    // 141D7EFCE `call [rax+0x38]`
 	DEV_CreateInputLayout = 11,          // 141DC52CA `call [r10+0x58]`
 	DEV_CreateVertexShader = 12,         // 1414A6FD8 `call [r10+0x60]`
 	DEV_CreateGeometryShader = 13,       // 1414A7398 `call [r10+0x68]`

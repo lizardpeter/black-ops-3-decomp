@@ -30,3 +30,29 @@ extern int dx_monitorHeight;
 extern bool dx_monitorSizeKnown;
 extern bool dx_needVideoChange;  // the next video check (141DAC790) applies the mode: set when fullscreen failed
 extern bool dx_needFullscreen;
+
+// The AMD driver's extension device (made when dx_vendor is 2): its own CreateBuffer (vtable +0x28) takes a fifth
+// argument, how the buffer is shared between GPUs.
+extern void *unk_1486F0E78;
+const char *sub_141DA7680(int hr);                      // the name of an HRESULT, "UNKNOWN" when not known
+void sub_141D6E5F0(void *resource, unsigned char sync);  // NVIDIA with more GPUs than one: NvAPI resource hint
+void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, int amdTransfer);  // 141DA8C50
+
+// Records a resource's size in the graphics memory statistics of one category (2 index buffers, 3 other
+// buffers, ...), under critical section 0x67.
+void sub_141DD34C0(void *resource, const void *desc, int category);
+
+// A buffer of 16-bit integers the shaders read: the device buffer and its typed view, and the data and size it was
+// made from. Made by 141D7EE20 along with the index buffer at 14A32C238.
+struct GfxShaderReadBuffer
+{
+	void *buffer;        // +0x00 ID3D11Buffer
+	void *unused08;
+	void *view;          // +0x10 ID3D11ShaderResourceView
+	const void *data;    // +0x18
+	int size;            // +0x20
+};
+extern GfxShaderReadBuffer unk_14A32C210;
+extern void *unk_14A32C238;  // ID3D11Buffer: the index buffer 141D7EE20 makes
+void sub_141D7EE20(void *unused, const void *data, int size, const void *indexData, int indexSize);
+

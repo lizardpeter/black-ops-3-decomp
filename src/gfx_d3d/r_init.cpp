@@ -11,6 +11,7 @@
 #include <string.h>
 #include <winuser.h>
 
+#include "qcommon/qcommon.h"
 #include "universal/dvar.h"
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dvars.h"
@@ -248,3 +249,123 @@ void sub_141DAD0C0()
 	if (dx_videoChangeCallback)
 		dx_videoChangeCallback(sizeChanged);
 }
+
+// 141DA8C50  gfx_d3d/r_init.cpp
+// Makes a buffer: through the AMD driver's extension device when there is one (with amdTransfer, forced to 0 for
+// dynamic and staging buffers), otherwise through the device, after which an unordered-access buffer is given the
+// NVIDIA multi-GPU hint (synchronised when amdTransfer is 0). A failure is an error naming the HRESULT (ERR_DROP),
+// and on the AMD path nothing more is done. The name is the one its error message gives.
+void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, int amdTransfer)
+{
+	if (dx_vendor == 2 && unk_1486F0E78)
+	{
+		const unsigned int usage = *(const unsigned int *)((const char *)desc + 4);
+		if (usage == 2 || usage == 3)
+			amdTransfer = 0;
+		const int hr = ComCall<int>(unk_1486F0E78, 5, desc, initialData, buffer, amdTransfer);
+		if (hr)
+			Com_Error_("", 0, ERR_DROP, "%s failed : %s\n", "R_CreateBufferEx", sub_141DA7680(hr));
+		return;
+	}
+	const int hr = ComCall<int>(dx_device, DEV_CreateBuffer, desc, initialData, buffer);
+	if (hr)
+		Com_Error_("", 0, ERR_DROP, "%s failed : %s\n", "R_CreateBufferEx", sub_141DA7680(hr));
+	if (*((const unsigned char *)desc + 8) & 0x80)
+		sub_141D6E5F0(*buffer, amdTransfer == 0);
+}
+
+enum
+{
+	DXGI_FORMAT_R16G16B16A16_UINT = 0xC,
+	DXGI_FORMAT_R16G16B16A16_SNORM = 0xD,
+	D3D11_SRV_DIMENSION_BUFFER = 1,
+	D3D11_USAGE_DEFAULT = 0,
+	D3D11_USAGE_IMMUTABLE = 1,
+	D3D11_BIND_INDEX_BUFFER = 2,
+	D3D11_BIND_SHADER_RESOURCE = 8,
+	D3D11_BIND_UNORDERED_ACCESS = 0x80,
+	MEMORY_INDEX_BUFFERS = 2,
+	MEMORY_BUFFERS = 3,
+};
+
+struct D3D11_SUBRESOURCE_DATA
+{
+	const void *pSysMem;
+	unsigned int SysMemPitch;
+	unsigned int SysMemSlicePitch;
+};
+
+struct D3D11_BUFFER_SRV_DESC
+{
+	unsigned int Format;
+	unsigned int ViewDimension;
+	unsigned int FirstElement;
+	unsigned int NumElements;
+	unsigned long long unused;
+};
+
+// 141D7EE20  gfx_d3d/r_init.cpp
+// Makes an immutable index buffer from indexData, and an immutable buffer the shaders read as four 16-bit signed
+// normalised values per 8 bytes from data, with its view; keeps the second in 14A32C210. The second buffer's
+// creation repeats R_CreateBufferEx inline (with the AMD transfer argument 0). Each is counted in the memory
+// statistics. The view is made whether or not the buffer was, and what CreateShaderResourceView returns is not
+// looked at. The first parameter is not used.
+void sub_141D7EE20(void *, const void *data, int size, const void *indexData, int indexSize)
+{
+	D3D11_BUFFER_DESC indexDesc;
+	indexDesc.ByteWidth = (unsigned int)indexSize;
+	indexDesc.Usage = D3D11_USAGE_IMMUTABLE;
+	indexDesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+	indexDesc.CPUAccessFlags = 0;
+	indexDesc.MiscFlags = 0;
+	indexDesc.StructureByteStride = 0;
+	D3D11_SUBRESOURCE_DATA indexInit;
+	indexInit.pSysMem = indexData;
+	indexInit.SysMemPitch = 0;
+	indexInit.SysMemSlicePitch = 0;
+	R_CreateBufferEx(&indexDesc, &indexInit, &unk_14A32C238, 0);
+	sub_141DD34C0(unk_14A32C238, &indexDesc, MEMORY_INDEX_BUFFERS);
+
+	D3D11_BUFFER_DESC desc;
+	desc.ByteWidth = (unsigned int)size;
+	desc.Usage = D3D11_USAGE_IMMUTABLE;
+	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+	desc.CPUAccessFlags = 0;
+	desc.MiscFlags = 0;
+	desc.StructureByteStride = 0;
+	D3D11_SUBRESOURCE_DATA init;
+	init.pSysMem = data;
+	init.SysMemPitch = 0;
+	init.SysMemSlicePitch = 0;
+	void *buffer = nullptr;
+	void *view = nullptr;
+	if (dx_vendor == 2 && unk_1486F0E78)
+	{
+		const int hr = ComCall<int>(unk_1486F0E78, 5, &desc, &init, &buffer, 0);
+		if (hr)
+			Com_Error_("", 0, ERR_DROP, "%s failed : %s\n", "R_CreateBufferEx", sub_141DA7680(hr));
+	}
+	else
+	{
+		const int hr = ComCall<int>(dx_device, DEV_CreateBuffer, &desc, &init, &buffer);
+		if (hr)
+			Com_Error_("", 0, ERR_DROP, "%s failed : %s\n", "R_CreateBufferEx", sub_141DA7680(hr));
+		if (desc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+			sub_141D6E5F0(buffer, 1);
+	}
+	sub_141DD34C0(buffer, &desc, MEMORY_BUFFERS);
+
+	D3D11_BUFFER_SRV_DESC viewDesc;
+	viewDesc.unused = 0;
+	viewDesc.Format = DXGI_FORMAT_R16G16B16A16_SNORM;
+	viewDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+	viewDesc.FirstElement = 0;
+	viewDesc.NumElements = (unsigned int)((unsigned long long)(long long)size >> 3);
+	ComCall<int>(dx_device, DEV_CreateShaderResourceView, buffer, &viewDesc, &view);
+	unk_14A32C210.buffer = buffer;
+	unk_14A32C210.view = view;
+	unk_14A32C210.data = data;
+	unk_14A32C210.size = size;
+	unk_14A32C210.unused08 = nullptr;
+}
+

@@ -63,6 +63,12 @@ by identity.
   manager's material pointer is passed to DrawMesh by reference: the stand-in changes what it points at, so a
   second draw that reread it instead of the manager's field would be caught. The compute shader already bound
   and not, a clearing shader of null.
+- R_CreateBufferEx: NVIDIA, AMD with and without the extension device, Intel; every usage (2 and 3 force the AMD
+  transfer argument to 0); bind flags with and without unordered access; creation succeeding and failing (the
+  error's text and arguments, and the HRESULT passed for its name, are compared); the buffer written back.
+- sub_141D7EE20: each vendor path, both creations succeeding or failing separately; sizes including negative
+  ones (the view's element count is the sign-extended size shifted right). Each creation's description and
+  initial data, the memory-statistics calls and the view's description are recorded; the two globals compared.
 - The seven shader program loaders (database/db_load.cpp): Load_Stream answers from a script, so each path is
   taken (header not loaded, bytecode pointer not loaded, no bytecode, no length); constants variants equal to the
   device's, different, and 1. What Load_Stream is asked, each Create*Shader call, and the program header, the
@@ -1572,6 +1578,139 @@ def kick_off_inputs():
     return out
 
 
+# ---- R_CreateBufferEx -----------------------------------------------------------------------------------
+CREATE_BUFFER, AMD_CREATE_BUFFER = 0x18, 0x28
+SIGS[(DEVICE_KIND, CREATE_BUFFER)] = "ppp"
+SIGS[("ID3D11View", AMD_CREATE_BUFFER)] = "pppi"   # the AMD extension device: any other kind of object will do
+HRESULT_NAME = SCRATCH + 0x7800
+
+
+def create_buffer_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RDX, UC_X86_REG_RSP
+
+    def note(mu, *what):
+        _MACHINES[id(mu)].observed.append(what)
+
+    def hresult_name(mu):
+        note(mu, "sub_141DA7680", mu.reg_read(UC_X86_REG_RCX) & 0xFFFFFFFF)
+        return HRESULT_NAME
+
+    def com_error(mu):
+        m = _MACHINES[id(mu)]
+        rsp = mu.reg_read(UC_X86_REG_RSP)
+        arg = lambda i: struct.unpack("<Q", bytes(mu.mem_read(rsp + 8 + 8 * i, 8)))[0]  # noqa: E731
+        note(mu, "Com_Error_", m.read_cstr(mu.reg_read(UC_X86_REG_RCX)), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+             mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF, m.read_cstr(mu.reg_read(UC_X86_REG_R9)), m.read_cstr(arg(4)),
+             m.read_cstr(arg(5)))
+        return None
+
+    def hint(mu):
+        note(mu, "sub_141D6E5F0", mu.reg_read(UC_X86_REG_RCX), mu.reg_read(UC_X86_REG_RDX) & 0xFF)
+        return None
+
+    return {"?sub_141DA7680@@YAPEBDH@Z": hresult_name, "Com_Error_": com_error,
+            "?sub_141D6E5F0@@YAXPEAXE@Z": hint}
+
+
+def create_buffer_inputs():
+    r = random.Random(0x141DA8C50)
+    out = []
+    for _ in range(200):
+        vendor = r.choice([1, 2, 2, 3])
+        has_amd = r.random() < 0.8
+        fails = r.random() < 0.3
+        desc = struct.pack("<IIIIII", r.choice([0x100, 0x4000]), r.choice([0, 1, 2, 3, 4]),
+                           r.choice([0, 0x80, 0x88, 0x40, 0xFF, 0x08, 0x28, 0x7F]), r.choice([0, 0x10000]), 0, 0)
+
+        def setup(w, vendor=vendor, has_amd=has_amd, fails=fails):
+            def creator(which):
+                def create(call):
+                    transfer = call.arg(3) & 0xFFFFFFFF if which == "amd" else None
+                    _MACHINES[id(call.mu)].observed.append((which, bytes(call.mu.mem_read(call.arg(0), 24)),
+                                                            call.arg(1), transfer))
+                    if fails:
+                        return 0x887A0005 - (1 << 32)
+                    call.write(call.arg(2), struct.pack("<Q", 0x5B800000))
+                    return 0
+                return create
+
+            mdl = ComModel(SIGS, {(DEVICE_KIND, CREATE_BUFFER): creator("device"),
+                                  ("ID3D11View", AMD_CREATE_BUFFER): creator("amd")})
+            mdl.install(w.m)
+            w.u64(syms.va("dx_device"), mdl.new(DEVICE_KIND))
+            w.u64(syms.va("unk_1486F0E78"), mdl.new("ID3D11View") if has_amd else 0)
+            w.u32(syms.va("dx_vendor"), vendor)
+            w.write(HRESULT_NAME, b"DXGI_ERROR_DEVICE_REMOVED\0")
+
+        out.append({"args": [desc, r.choice([0, 0x5B700000]), struct.pack("<Q", 0x1111), r.choice([0, 1, 2, -1])],
+                    "setup": setup})
+    return out
+
+
+# ---- 141D7EE20: an index buffer and a shader-read buffer --------------------------------------------------
+CREATE_SRV = 0x38
+SIGS[(DEVICE_KIND, CREATE_SRV)] = "ppp"
+
+
+def read_buffer_fakes():
+    from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_RDX
+
+    def track(mu):
+        _MACHINES[id(mu)].observed.append(("sub_141DD34C0", mu.reg_read(UC_X86_REG_RCX),
+                                           bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RDX), 24)),
+                                           mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF))
+        return None
+
+    return {**create_buffer_fakes(), "sub_141DD34C0": track}
+
+
+def read_buffer_inputs():
+    r = random.Random(0x141D7EE20)
+    out = []
+    for _ in range(160):
+        vendor, has_amd = r.choice([1, 2, 2, 3]), r.random() < 0.8
+        fails = [r.random() < 0.25, r.random() < 0.25]
+
+        def setup(w, vendor=vendor, has_amd=has_amd, fails=fails):
+            made = [0]
+
+            def creator(which):
+                def create(call):
+                    n = made[0]
+                    made[0] += 1
+                    init = bytes(call.mu.mem_read(call.arg(1), 16))
+                    transfer = call.arg(3) & 0xFFFFFFFF if which == "amd" else None
+                    _MACHINES[id(call.mu)].observed.append((which, bytes(call.mu.mem_read(call.arg(0), 24)), init,
+                                                            transfer))
+                    if fails[min(n, 1)]:
+                        return 0x887A0005 - (1 << 32)
+                    call.write(call.arg(2), struct.pack("<Q", 0x5B800000 + n * 0x100))
+                    return 0
+                return create
+
+            def create_view(call):
+                _MACHINES[id(call.mu)].observed.append(("CreateShaderResourceView", call.arg(0),
+                                                        bytes(call.mu.mem_read(call.arg(1), 24))))
+                call.write(call.arg(2), struct.pack("<Q", 0x5B900000))
+                return 0
+
+            mdl = ComModel(SIGS, {(DEVICE_KIND, CREATE_BUFFER): creator("device"),
+                                  ("ID3D11View", AMD_CREATE_BUFFER): creator("amd"),
+                                  (DEVICE_KIND, CREATE_SRV): create_view})
+            mdl.install(w.m)
+            w.u64(syms.va("dx_device"), mdl.new(DEVICE_KIND))
+            w.u64(syms.va("unk_1486F0E78"), mdl.new("ID3D11View") if has_amd else 0)
+            w.u32(syms.va("dx_vendor"), vendor)
+            w.write(HRESULT_NAME, b"DXGI_ERROR_DEVICE_REMOVED\0")
+            w.write(syms.va("unk_14A32C210"), bytes(range(0x28)))
+            w.u64(syms.va("unk_14A32C238"), 0x77)
+
+        out.append({"args": [r.randrange(1 << 64), r.choice([0x5B700000, 0]),
+                             r.choice([0, 8, 0x1000, 0x7FFFFFF8, -8, -1]), 0x5B710000, r.choice([0, 6, 0x6000])],
+                    "setup": setup})
+    return out
+
+
 # ---- database/db_load.cpp: the shader program loaders -------------------------------------------------------
 CREATE_SHADERS = {"vs": 0x60, "gs": 0x68, "ps": 0x78, "hs": 0x80, "ds": 0x88, "cs": 0x90}
 for _offset in CREATE_SHADERS.values():
@@ -2244,6 +2383,10 @@ CASES = [
      "inputs": draw_mesh_inputs(), "fakes": flare_fakes()},
     {"symbol": "?KickOffVisibilityQueries@FxLensFlaresManager@@QEAAXPEBDPEAD@Z", "ret": "void",
      "inputs": kick_off_inputs(), "fakes": kick_off_fakes()},
+    {"symbol": "?R_CreateBufferEx@@YAXPEBX0PEAPEAXH@Z", "ret": "void", "inputs": create_buffer_inputs(),
+     "fakes": create_buffer_fakes()},
+    {"symbol": "?sub_141D7EE20@@YAXPEAXPEBXH1H@Z", "ret": "void", "inputs": read_buffer_inputs(),
+     "fakes": read_buffer_fakes()},
     *({"symbol": "?sub_%s@@YAXXZ" % f, "ret": "void", "inputs": shader_loader_inputs(f, p, h)}
       for f, p, h in SHADER_LOADERS),
     {"symbol": "?sub_141D5E360@@YAXPEADPEBD@Z", "ret": "void", "inputs": postfx_inputs(), "fakes": postfx_fakes()},
