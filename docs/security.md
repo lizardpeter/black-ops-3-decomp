@@ -224,8 +224,8 @@ the danger is in lists: a list is read element by element for as long as the pac
 |---|---|---|---|
 | `Msg_JoinParty::Package` 141FDCD50 | members[18] | the packet's own member count | **Fixed: P0035 (B0077)** |
 | `Msg_LobbyHostHeartbeat::Package` 141FCE740 | nominee XUIDs[18] | 18 when writing; none when reading | **Fixed: P0037 (B0079)** |
-| `Msg_LobbyState::Package` 141FCD6C0 | three lists | to audit | to do |
-| `Msg_LobbyStateGame::Package` 141FCDC80 | ten list calls | to audit | to do |
+| `Msg_LobbyState::Package` 141FCD6C0 | clients[18], nominees[18] | clients: the packet's own count; nominees: none when reading | planned (B0080, B0081) |
+| `Msg_LobbyStateGame::Package` 141FCDC80 | votes[216], clients[18] x3; settings blob | clients: 18; votes: none when reading; settings: the packet's own size | planned (B0082, B0083) |
 | `InfoResponseLobby::Package` 141FD3AE0 | two lists | to audit | to do |
 | `Msg_InfoResponseLobbyServer::Package` 141FD3CF0 | four lists | to audit | to do |
 | `Msg_InfoResponse::Package` 141FDCC50 | two lists | to audit | to do |
