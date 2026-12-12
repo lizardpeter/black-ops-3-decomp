@@ -460,3 +460,19 @@ tests/enhanced/test_lobby_msg_im.py keeps the attack: the original completes the
 
 Also found here (**B0092**, planned): the dispatcher's `'h'` case copies at most 0x800 bytes but passes the full size
 on, so a longer lobby message makes the parsers read past the copy.
+
+### T7-S09 and T7-S10 on the Store build: mapped, nothing to fix
+
+**Chat (S09).** T7 Patch filters Steam lobby chat (`GetLobbyChatEntry`: the sender must be in the BO3 lobby, `^` and
+`%` replaced). The Store build has no Steam lobby chat; the `bdLobbyService` chat handlers are Demonware's, which the
+enhanced build cuts (P0004/P0005). In-game text chat is a client command to the host's `G_Chat` (141A50E50): it
+parses the mode and text with a parse session, copies at most 128 bytes, removes `^` colour codes and `$(`/`[{` UI
+codes until none are left, keeps only printable ASCII, does the same to the sender's name (64 bytes), and logs both
+as `%s` arguments. `G_ChatTo` (141A4F280) sends each recipient `va("%c \"%Iu %d %d %s\"", 'v', ...)` as a server
+command; `CG_ServerCommand` (14103B810) hands case `'v'` to 141ED3380, which parses it for the primary local client
+only. The sender is the player's own connection on the way in and the server on the way out, and the text is never a
+format string. A host can still claim any sender, which is the general identity problem (S13).
+
+**Workshop (S10).** There is no Steam UGC API in this build. `Lua_CoD_LuaCall_IsSteamWorkshopEnabled` (1420F9FA0)
+and `Mods_InstalledUGC` (142104C70) return false, and `Mods_SubscribeUGC` (142104BF0) reads its argument and
+subscribes to nothing (it returns an uninitialised byte, harmless). Nothing a remote player sends can install a mod.
