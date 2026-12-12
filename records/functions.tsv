@@ -132,3 +132,4 @@ BlackOps3_MSStore	1414A7330	matches	src/database/db_load.cpp
 BlackOps3_MSStore	1414A7400	matches	src/database/db_load.cpp	
 BlackOps3_MSStore	141DA8C50	matches	src/gfx_d3d/r_init.cpp	
 BlackOps3_MSStore	141D7EE20	matches	src/gfx_d3d/r_init.cpp	
+BlackOps3_MSStore	141FDCD50	matches	src/lobby/host/lobby_hostmsg.cpp	

@@ -33,7 +33,7 @@ Steam function addresses are not interchangeable with Store addresses.
 | T7 Patch or local issue | What is supported by the reference | BO3 enhanced status |
 |---|---|---|
 | Crafted Steam P2P instant messages | `ReadP2PPacket` rejects selected message kinds, including join and cbuf classes | **Unresolved in game engine.** No Steam P2P API in the Store-targeted direct path; full native lobby/instant-message dispatcher still needs matching and an effective hook. |
-| Join-party count overflow | `MSG_JoinParty_Package_Inspect` checks for more than 18 members and inconsistent list length | **Unresolved.** Reconstruct the Store lobby decoder, reject invalid counts *before* allocation or copying. |
+| Join-party count overflow | `MSG_JoinParty_Package_Inspect` checks for more than 18 members and inconsistent list length | **Fixed in enhanced P0035 (B0077):** the Store `Msg_JoinParty::Package` (141FDCD50) is reconstructed and verified; the enhanced copy rejects a count outside 0..18 before any member is stored, and the loader redirects the exe's function to it. See below. |
 | Lobby-state and heartbeat list overflow | `MSG_LobbyState_Package_Inspect` validates client lists (18 bound); `MSG_HostHeartbeat_Inspect` validates nominee list length (18 bound) | **Unresolved** until equivalent Store message entrypoints are found and wired. |
 | Malformed lobby info responses | `MSG_InfoResponseSafe` bounds nested lobby arrays and fields | **Unresolved**, require bounded parsing of all nested data. |
 | Unauthorized invites, info probes and remote command-buffer traffic | T7 Patch exposes friends-only, network-password, and packet-type guards | **Partial.** Experimental BO3 direct UDP is localhost-only without a key, and now supports independently authenticated v3 framing. Original game's peer message handlers are **not** verified safe. |
@@ -89,7 +89,7 @@ This is a defensive audit ledger; no exploit payloads belong in this repo.
 | Peer admission | T7Patch optional network password and friends-only restrictions | **Not implemented for live Store engine UDP** | Adopt a cryptographic session MAC + replay protection; do not mistake checksum-XOR for authentication |
 | Unsolicited OOB commands | Restrict info, join, chat and command-buffer-like messages by source/state; never accept arbitrary remote command text | **Not mapped** | Authenticated source, strict message allow-list, safe command tests |
 | Identity and name spoofing | Check claimed XUID against actual admitted sender; bounded names | **Not mapped** | Verify per-session binding and bounded string handling |
-| Lobby packet parsing | Field count/string/array/size/offset checks against declared message capacity | **Not mapped** | Negative/malformed/oversize corpus plus sanitizers |
+| Lobby packet parsing | Field count/string/array/size/offset checks against declared message capacity | **Mapped:** the seven Package functions with packet-driven lists are listed under "Lobby message parsers" below; JoinParty fixed (P0035) | Negative/malformed/oversize corpus plus sanitizers |
 | Loading scripts and mods | Restrict native DLL loading and unsafe script APIs for untrusted content | **Partially bounded by the isolated offline package**, not a complete VM sandbox | Verify Lua/HKS loader paths, signed content policy and hostile-script tests |
 | Background debugger server | Never expose Havok Visual Debugger TCP listener | **Fixed in reconstructed enhanced function P0008** | Existing enhanced tests verify serve() does not listen |
 | Demonware and Xbox egress | Disable unintended socket/DNS/HTTP/telemetry endpoints | **Reconstructed enhanced boundaries P0003–P0008; separate offline package redirects original IAT** | Existing offline tests and package manifest audits |
@@ -211,3 +211,44 @@ duplicate rejection and peer selection transitions. The test runs in the
 portable direct suite. It does **not** establish native T7 engine
 packet-hook coverage, or defend key reuse across socket close/reopen;
 a per-session handshake is still required.
+
+## Lobby message parsers
+
+Every lobby message is read by its own `Package` function, which both writes and reads it through the
+`LobbyMsgRW_Package*` field helpers (include/lobby/lobby_msg.h has the wire format). The fields are fixed-size, so
+the danger is in lists: a list is read element by element for as long as the packet says another element follows
+(`LobbyMsgRW_PackageElement`, 141FF9C20), into a fixed array in the message. Seven Store functions read lists
+(every caller of 141FF9C20):
+
+| Function | List | Bound in the original | Status |
+|---|---|---|---|
+| `Msg_JoinParty::Package` 141FDCD50 | members[18] | the packet's own member count | **Fixed: P0035 (B0077)** |
+| `Msg_LobbyHostHeartbeat::Package` 141FCE740 | nominee XUIDs[18] | 18 when writing; none when reading | to do |
+| `Msg_LobbyState::Package` 141FCD6C0 | three lists | to audit | to do |
+| `Msg_LobbyStateGame::Package` 141FCDC80 | ten list calls | to audit | to do |
+| `InfoResponseLobby::Package` 141FD3AE0 | two lists | to audit | to do |
+| `Msg_InfoResponseLobbyServer::Package` 141FD3CF0 | four lists | to audit | to do |
+| `Msg_InfoResponse::Package` 141FDCC50 | two lists | to audit | to do |
+
+### B0077: join-party member count (fixed in the enhanced build: P0035)
+
+A party asks a host to let it join with `Msg_JoinParty` (MSG_JOIN_PARTY). The message carries `membercount`, then the
+member list; the reader stores one 0x20-byte member per list element for as long as the element index is below that
+count. members[] holds 18 (the struct ends at 0x2B8: splitscreen, the playlist and version fields, the network mode,
+checksum, nonce, starter-pack flag, password and chunk bytes follow the array). Nothing bounds the count, so:
+
+- a count of 19 or 20 overwrites the fields after the list with member data;
+- 21 or more stores attacker-chosen XUIDs, lobby ids, floats and probation words past the message, as far as the packet
+  reaches (about 30 bytes per member), into whatever the host keeps after it.
+
+Any peer that can get a lobby message to the host can send this. It is the bug T7 Patch's
+`MSG_JoinParty_Package_Inspect` guards on Steam (more than 18 members); here it is confirmed on the Store build's
+own code: the differential test (tests/differential/test_lobby_hostmsg.py, 351 cases, original and reconstruction
+identical) has the original store past the message on 60 inputs.
+
+The enhanced `Msg_JoinParty::Package` checks the count as soon as it is read, before the list: outside 0..18 the
+message fails like any malformed one (the LobbyMsg is marked overflowed and Package returns false), no member is
+stored, and a write stops before the list instead of copying memory after members[] into the packet. The loop also
+stops at 18 by itself. tests/enhanced/test_join_party.py runs every differential input (identical to the original
+for counts 0..18) and keeps attack cases of 19 to 1000 members that the original must still fail on, so the test
+can't silently stop testing the attack. The loader (P0031) redirects the exe's 141FDCD50 to the replacement.
