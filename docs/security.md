@@ -355,7 +355,7 @@ and a body; the dispatcher has the PS4's `dwInstantHandle*` handlers inlined as 
 |---|---|---|
 | `'e'` | remote command | reads a string and runs it with `Cmd_ExecuteSingleCommandInternal` when the sender id is 0 |
 | `'f'` | `LiveInvites_JoinMessageAction` (141F449F0) | join message: exactly 100 bytes; B0088 below |
-| `'h'` | lobby message | at most 0x800 bytes copied, then the lobby parsers above |
+| `'h'` | lobby message (`LobbyMsg_HandleIM`, 141FF8870) | at most 0x800 bytes copied, but the whole length handed on (B0092) |
 | `'m'` | message-relay setup | exactly 0x74 bytes |
 | `'t'` | test | nothing |
 
@@ -458,8 +458,8 @@ packets, other types). The enhanced version also requires the sender to be `prob
 is ignored the way one with the wrong nonce is, and the probe stays open for the real answer.
 tests/enhanced/test_lobby_msg_im.py keeps the attack: the original completes the probe from another xuid.
 
-Also found here (**B0092**, planned): the dispatcher's `'h'` case copies at most 0x800 bytes but passes the full size
-on, so a longer lobby message makes the parsers read past the copy.
+Also found here (**B0092**, fixed by P0046 below): the dispatcher's `'h'` case copies at most 0x800 bytes but passes
+the full size on, so a longer lobby message makes the parsers read past the copy.
 
 ### T7-S09 and T7-S10 on the Store build: mapped, nothing to fix
 
@@ -476,3 +476,22 @@ format string. A host can still claim any sender, which is the general identity 
 **Workshop (S10).** There is no Steam UGC API in this build. `Lua_CoD_LuaCall_IsSteamWorkshopEnabled` (1420F9FA0)
 and `Mods_InstalledUGC` (142104C70) return false, and `Mods_SubscribeUGC` (142104BF0) reads its argument and
 subscribes to nothing (it returns an uninitialised byte, harmless). Nothing a remote player sends can install a mod.
+
+### B0092: lobby instant messages are read past their copy (fixed in the enhanced build: P0046)
+
+`dwInstantDispatchMessage` (1414F6710) is now reconstructed and verified (tests/differential/test_dw_dispatch.py, 110
+cases: every type byte, with and without the mark, sizes 0..3, every controller, remote commands from sender 0 and
+others, lobby messages up to 0xC00 bytes, relay setups of 0x73..0x75 bytes; the relay's Demonware objects are faked
+and what they are given is recorded). Its `'h'` case copies at most 0x800 bytes of the rest of the message into a
+stack buffer and calls `LobbyMsg_HandleIM` with that buffer and the *whole* rest, so a lobby message longer than
+0x800 bytes makes the parsers read the dispatcher's frame and whatever lies beyond it. The enhanced dispatcher hands
+on the number of bytes it copied; a longer message reaches the parsers cut at 0x800, which they reject or read as
+far as it goes. tests/enhanced/test_dw_dispatch.py keeps the attack (the original hands on the whole length).
+
+### T7-S11: script and mod trust (partly mapped)
+
+There is no remote mod install on this build (S10). A host can only make clients use mods and usermaps already on
+their disk: the lobby's `ugcName` selects one, and `UGC_LoadMod` (1421F03D0) resets the mod state before loading.
+The name is also used to build paths, such as the script debugger's `%s/%s/%s/zone_source/%s%s` in 14136D330.
+Still to check: every place a host-supplied `ugcName` reaches a path (`..` or a drive letter in a 32-byte name),
+and what host-sent script and Lua state a client acts on.

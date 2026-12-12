@@ -18,7 +18,7 @@ def dispatched(result):
 
 def test_remote_commands_dropped_rest_unchanged(env):
     dropped = passed = 0
-    fakes = {"dwInstantDispatchMessage": T.record_dispatch}
+    fakes = {T.DISPATCH: T.record_dispatch}
     for inp in T.CASES[0]["inputs"]:
         args = inp["args"]
         want = env.call(T.SYM, args, "void", None, fakes, original=True)

@@ -14,6 +14,7 @@ from harness import HEAP
 from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9
 
 SYM = "?onGlobalInstantMessage@dwLobbyEventHandler@@QEAAX_KPEADPEAXI@Z"
+DISPATCH = "?dwInstantDispatchMessage@@YA_N_KIPEAXI@Z"
 RECORD = 0x1000  # the record buffer is the first argument's page tail: this (0x10 bytes) then room
 
 
@@ -50,4 +51,4 @@ def inputs():
     return out
 
 
-CASES = [{"symbol": SYM, "ret": "void", "inputs": inputs(), "fakes": {"dwInstantDispatchMessage": record_dispatch}}]
+CASES = [{"symbol": SYM, "ret": "void", "inputs": inputs(), "fakes": {DISPATCH: record_dispatch}}]
