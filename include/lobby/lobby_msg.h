@@ -136,3 +136,29 @@ static_assert(__builtin_offsetof(Msg_JoinParty, splitscreen) == 0x260, "splitscr
 static_assert(__builtin_offsetof(Msg_JoinParty, networkMode) == 0x270, "networkMode");
 static_assert(__builtin_offsetof(Msg_JoinParty, joinNonce) == 0x288, "joinNonce");
 static_assert(__builtin_offsetof(Msg_JoinParty, chunk) == 0x2B1, "chunk");
+
+enum
+{
+	MIGRATE_MAX_NOMINEES = 18,
+};
+
+// MsgHostMigrateInfo: who the host would hand the lobby to
+struct MsgHostMigrateInfo
+{
+	unsigned char indexBits;          // 0x08 in the heartbeat
+	int lasthostTimeMS;               // 0x0C
+	XUID migrateNominees[MIGRATE_MAX_NOMINEES]; // 0x10
+};
+
+// The host's heartbeat to its clients (MSG_LOBBY_HOST_HEARTBEAT, "HostHeartbeat"). Its handler (141FD0970) reads it
+// into a cleared copy on its own stack.
+struct Msg_LobbyHostHeartbeat
+{
+	int heartbeatNum;                 // 0x00
+	int lobbyType;                    // 0x04
+	MsgHostMigrateInfo migrateInfo;   // 0x08
+
+	bool Package(LobbyMsg *lobbyMsg);
+};
+static_assert(sizeof(Msg_LobbyHostHeartbeat) == 0xA0, "Msg_LobbyHostHeartbeat");
+static_assert(__builtin_offsetof(Msg_LobbyHostHeartbeat, migrateInfo.migrateNominees) == 0x10, "nominees");

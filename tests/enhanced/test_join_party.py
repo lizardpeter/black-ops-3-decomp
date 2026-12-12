@@ -2,6 +2,8 @@
 
 Runs every differential input (tests/differential/test_lobby_hostmsg.py) through the original and the enhanced copy:
 - member count 0..18: the enhanced result is the original's, byte for byte (message, LobbyMsg, packet, return);
+  where the original fails the message, the enhanced copy fails it too, storing only what the original stored (a
+  broken list ends at its first bad marker, P0036);
 - any other count: false, the LobbyMsg marked overflowed, no member stored (members[] and everything after the
   message unchanged), and when writing, no member written to the packet;
 - the attack itself: counts of 19..1000 with as many elements, keyed and not. The original stores over the
@@ -34,8 +36,13 @@ def check(env, inp):
     if count is None:
         count = struct.unpack_from("<i", got[1][0], 0x18)[0]  # what the enhanced copy read
     in_range = 0 <= count <= 18
-    if package == 0 or in_range:
+    if package == 0 or (in_range and want[0] == 1):
         assert got[:2] == want[:2], (count, got[0], want[0])
+        return "same"
+    if in_range:  # the original fails it too; with P0036 a broken list ends sooner: a subset of its stores
+        assert got[0] == 0 and struct.unpack_from("<i", got[1][1], 0)[0] == 1
+        before = inp["args"][0]
+        assert all(g == b or g == w for g, b, w in zip(got[1][0], before, want[1][0]))
         return "same"
     message, lobbymsg, packet = got[1]
     assert got[0] == 0, got[0]

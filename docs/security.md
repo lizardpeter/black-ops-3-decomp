@@ -34,7 +34,7 @@ Steam function addresses are not interchangeable with Store addresses.
 |---|---|---|
 | Crafted Steam P2P instant messages | `ReadP2PPacket` rejects selected message kinds, including join and cbuf classes | **Unresolved in game engine.** No Steam P2P API in the Store-targeted direct path; full native lobby/instant-message dispatcher still needs matching and an effective hook. |
 | Join-party count overflow | `MSG_JoinParty_Package_Inspect` checks for more than 18 members and inconsistent list length | **Fixed in enhanced P0035 (B0077):** the Store `Msg_JoinParty::Package` (141FDCD50) is reconstructed and verified; the enhanced copy rejects a count outside 0..18 before any member is stored, and the loader redirects the exe's function to it. See below. |
-| Lobby-state and heartbeat list overflow | `MSG_LobbyState_Package_Inspect` validates client lists (18 bound); `MSG_HostHeartbeat_Inspect` validates nominee list length (18 bound) | **Unresolved** until equivalent Store message entrypoints are found and wired. |
+| Lobby-state and heartbeat list overflow | `MSG_LobbyState_Package_Inspect` validates client lists (18 bound); `MSG_HostHeartbeat_Inspect` validates nominee list length (18 bound) | **Heartbeat fixed in enhanced P0037 (B0079)**; lobby state still to do. |
 | Malformed lobby info responses | `MSG_InfoResponseSafe` bounds nested lobby arrays and fields | **Unresolved**, require bounded parsing of all nested data. |
 | Unauthorized invites, info probes and remote command-buffer traffic | T7 Patch exposes friends-only, network-password, and packet-type guards | **Partial.** Experimental BO3 direct UDP is localhost-only without a key, and now supports independently authenticated v3 framing. Original game's peer message handlers are **not** verified safe. |
 | Malicious network packets on custom UDP | T7 Patch restricts hostile P2P traffic | **New enhanced direct module protection:** `enhanced/direct/transport.cpp` limits payloads to 1262 bytes and 64 datagrams per polling pass; requires magic/version/exact length, selected-peer checks, and per-peer 64-sequence replay windows for 128-bit shared-key SipHash v3 with role-separated tags. No key = loopback-only v1. Tested in `tests/direct/transport.py`. |
@@ -218,12 +218,12 @@ Every lobby message is read by its own `Package` function, which both writes and
 `LobbyMsgRW_Package*` field helpers (include/lobby/lobby_msg.h has the wire format). The fields are fixed-size, so
 the danger is in lists: a list is read element by element for as long as the packet says another element follows
 (`LobbyMsgRW_PackageElement`, 141FF9C20), into a fixed array in the message. Seven Store functions read lists
-(every caller of 141FF9C20):
+(every caller of 141FF9C20). Since P0036 a broken list ends in every one of them (B0078, below):
 
 | Function | List | Bound in the original | Status |
 |---|---|---|---|
 | `Msg_JoinParty::Package` 141FDCD50 | members[18] | the packet's own member count | **Fixed: P0035 (B0077)** |
-| `Msg_LobbyHostHeartbeat::Package` 141FCE740 | nominee XUIDs[18] | 18 when writing; none when reading | to do |
+| `Msg_LobbyHostHeartbeat::Package` 141FCE740 | nominee XUIDs[18] | 18 when writing; none when reading | **Fixed: P0037 (B0079)** |
 | `Msg_LobbyState::Package` 141FCD6C0 | three lists | to audit | to do |
 | `Msg_LobbyStateGame::Package` 141FCDC80 | ten list calls | to audit | to do |
 | `InfoResponseLobby::Package` 141FD3AE0 | two lists | to audit | to do |
@@ -252,3 +252,40 @@ stored, and a write stops before the list instead of copying memory after member
 stops at 18 by itself. tests/enhanced/test_join_party.py runs every differential input (identical to the original
 for counts 0..18) and keeps attack cases of 19 to 1000 members that the original must still fail on, so the test
 can't silently stop testing the attack. The loader (P0031) redirects the exe's 141FDCD50 to the replacement.
+
+### B0078: a broken list never ends (fixed in the enhanced build: P0036)
+
+`LobbyMsgRW_PackageElement` (141FF9C20) reads the marker before each list element: 0x0D, another element; 0x0E, the
+end. Any other byte, and reading past the end of the packet (which gives 0), marks the LobbyMsg overflowed but
+returns **true**, as if another element followed. The field reads then fail, so nothing more is stored, but the
+loop goes on. A list with no count of its own, such as the host heartbeat's nominees, never ends: a heartbeat cut
+short anywhere from the list on, or with its end marker changed, freezes the client in the parser. A list bounded by a
+count from the packet runs up to that count (the join party's: up to 2^31 passes).
+
+The differential test shows it on the original: every heartbeat cut inside its list (51 inputs) runs out of the
+harness's 2,000,000 instructions. The enhanced marker ends the list on anything but 0x0D, with the LobbyMsg
+overflowed as the original already marks it and false returned. A well-formed list (0x0D ... 0x0E) and all writing are
+unchanged. Every lobby list goes through this function, including those of the five parsers not reconstructed
+yet, which the exe still runs: the loader redirects 141FF9C20 itself, so they all stop on a broken list.
+
+### B0079: host heartbeat nominees (fixed in the enhanced build: P0037)
+
+The host sends its clients `Msg_LobbyHostHeartbeat` with the XUIDs it would hand the lobby to. Writing, the list
+stops at 18 (`migrateNominees[18]`); reading, nothing stops it but the packet: each element is stored as the next
+nominee. The handler (141FD0970) clears a 0xA0-byte copy on its own stack (`sub rsp,0xd0`, message at RSP+0x20) and
+reads into it, so:
+
+- the 19th nominee overwrites the stack cookie at RSP+0xC0;
+- the 20th onwards overwrite the saved registers, the return address and the frames above, with 8-byte values the
+  sender chooses.
+
+The cookie check turns the handler's return into a fast-fail crash, but by then the overflow has happened, and
+anything that runs before the return sees the corrupted frames. Whoever is the lobby host, or can pass as it, can
+send this to every client. T7 Patch's `MSG_HostHeartbeat_Inspect` bounds the same list on Steam.
+
+The differential test (tests/differential/test_lobby_clientmsg.py) has the original store past the message on 31
+inputs (19 to 70 nominees). The enhanced copy fails the message before storing a 19th nominee, and fails any read
+that ends overflowed: the original returns only whether the three fields before the list were read, so once a
+broken list ends (P0036) such a heartbeat would otherwise be accepted. tests/enhanced/test_lobby_lists.py keeps
+attack cases of 19 to 200 nominees that the original must still overflow on, and heartbeats cut at every byte of the
+list that the original must still hang on.

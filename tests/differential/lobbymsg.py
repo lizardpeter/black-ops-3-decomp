@@ -36,9 +36,11 @@ def packet_address(message_size):
 
 
 def lobbymsg(message_size, package_type, cursize, maxsize, encode_flags=0, readcount=0, overflowed=0):
+    """message_size None: the LobbyMsg is the first buffer and the packet the second (a helper's own test)."""
     b = bytearray(LOBBYMSG_SIZE)
+    at = HEAP + page(LOBBYMSG_SIZE + 16) if message_size is None else packet_address(message_size)
     struct.pack_into("<iiQQiiii", b, 0, overflowed, 1 if package_type == READ else 0,
-                     packet_address(message_size), 0, maxsize, cursize, 0, readcount)
+                     at, 0, maxsize, cursize, 0, readcount)
     b[0x3C] = encode_flags & 0xFF
     struct.pack_into("<i", b, 0x40, package_type)
     return bytes(b)
