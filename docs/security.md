@@ -506,3 +506,21 @@ installed usermap pool.
 refuses a name that isn't empty or one folder name (printable ASCII, none of `/ \ : * ? " < > |`, no leading or
 trailing dot or space) and keeps the loaded mod. tests/enhanced/test_lua_mods.py keeps the attack: the original sets
 `fs_game` to `../../x`. Still open under S11: what host-sent script and Lua state a client acts on.
+
+### B0095: a burst of packets overruns a stack buffer (fixed in the enhanced build: P0048)
+
+`Sys_GetPacket` (1423F2450) reads one packet into `net_message->data`: from the UDP socket with `recvfrom`, or
+from another source (1414F9E80) when there is no socket or it fails. It drops a packet that fills the buffer
+(taken as cut off), reads the target and source net ids from the first byte (four bits each, at most 4), moves the
+data pointer past that byte, and checks the 16-bit checksum in the last two (compared through `_LittleShort`, the
+identity on PC). It moves `data` but not `maxsize`. `Netchan_Thread` sets both again before every call. 1414916E0
+doesn't: it reads every waiting packet through one `msg_t` over an 0x800-byte stack buffer, so after *n* accepted
+packets `recvfrom` gets `buffer + n` with room for 0x800, and a full-size packet writes *n* bytes past the buffer,
+into the stack check value and the frame beyond. A burst of packets from anyone who can reach the port stops the
+game at the stack check.
+
+`Sys_GetPacket` is reconstructed and verified (tests/differential/test_win_net.py, 46 cases with Winsock modelled:
+datagrams of every size around the limits, IPv4 and not, every header nibble, right and wrong checksums, the other
+source's results). The enhanced version lowers `maxsize` with every move of `data`, so `data + maxsize` stays the
+end of the buffer. tests/enhanced/test_win_net.py keeps the attack: a burst through one reused `msg_t` runs past the
+buffer in the original and stays inside it in the enhanced build.

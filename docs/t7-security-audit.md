@@ -38,7 +38,7 @@ addresses, types or working mitigations in `BlackOps3_MSStore`.
 | T7-S13 | Secure peer identity and session authentication | **Not implemented** | Replace vendor identity with an authenticated local identity, independent replay protection and host authorization; do not equate a checksum or XUID with identity |
 | T7-S14 | Exposed Havok Visual Debugger on TCP 25001 | **Fixed in enhanced source (P0008)** | `enhanced/_external/havok/Common/Visualize/hkVisualDebugger.cpp` does not open the debug server; existing differential/enhanced tests |
 | T7-S15 | Demonware UDP/TCP/DNS/HTTP, Xbox HTTP and crash telemetry egress | **Enhanced source guards exist (P0003-P0007)** | `docs/network.md` maps entrypoints and tests. This is isolation, not proof all engine peer packets are safe or that a native enhanced executable uses every replacement |
-| T7-S16 | Game-engine UDP packet size/parse safety | **Not proven secure** | Native `Sys_GetPacket` 1423F2450 and `NET_SendPacket` 1423F2600 are retained; audit inbound sizes, message reader arithmetic, reliability counters, rate limits and target buffers before online exposure |
+| T7-S16 | Game-engine UDP packet size/parse safety | **Sys_GetPacket verified; burst overrun fixed in enhanced P0048** (1423F2450, B0095). Lobby IM sizes: P0046. Other parsers of received packets still to sweep | Native `Sys_GetPacket` 1423F2450 and `NET_SendPacket` 1423F2600 are retained; audit inbound sizes, message reader arithmetic, reliability counters, rate limits and target buffers before online exposure |
 
 ## Security release gate
 
