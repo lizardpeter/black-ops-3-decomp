@@ -440,3 +440,23 @@ Planned fix (P-number when it lands): an enhanced `CL_ConnectionlessPacket` that
 `statresponse` on only when the sender matches the server address, using the comparison the game already makes for
 `loadingnewmap`. It needs the caller reconstructed first, then a test that keeps the original's behaviour as the
 attack. Still to check: `connectResponse`, `statusResponse`, `loadoutResponse`, `mstart` and the `LM`/`RA` paths.
+
+### B0091: anyone can answer a lobby info probe (fixed in the enhanced build: P0045)
+
+Before joining a player, the game probes their lobby: `Lua_CoD_LuaCall_LobbyInfoProbe` (142024A80) fills `s_infoProbe`
+(0x14BFD5D10; the PS4's `InfoProbe`: active, nonce, probedXuid, actionId, startTime, result), adds one to the nonce
+and sends the player an info request. The answer is an instant message (`'1' 'h'`) that dwInstantDispatchMessage
+hands to `LobbyMsg_HandleIM` (141FF8870), with `LobbyJoinSource_IMInfoResponse` inlined. It completes the probe when
+the probe is active and the nonce matches: the last valid lobby in the response (host xuid and name, security id and
+key, serialized address) becomes the result that 141FE65C0 hands to the join. The sender's xuid is passed in and
+logged, never compared with `probedXuid`, and the nonce is a counter from 0. So while a probe waits, anyone who can
+send the player an instant message can make the join use a lobby of their choosing. The PS4 is the same.
+
+`LobbyMsg_HandleIM` is reconstructed and verified (tests/differential/test_lobby_msg.py, 121 cases: requests,
+responses with the probe active or not, right and wrong nonces, either lobby valid, truncated and corrupted
+packets, other types). The enhanced version also requires the sender to be `probedXuid`; another sender's response
+is ignored the way one with the wrong nonce is, and the probe stays open for the real answer.
+tests/enhanced/test_lobby_msg_im.py keeps the attack: the original completes the probe from another xuid.
+
+Also found here (**B0092**, planned): the dispatcher's `'h'` case copies at most 0x800 bytes but passes the full size
+on, so a longer lobby message makes the parsers read past the copy.

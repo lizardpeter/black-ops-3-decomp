@@ -142,3 +142,4 @@ BlackOps3_MSStore	141FCDC80	matches	src/lobby/client/lobby_stategame.cpp
 BlackOps3_MSStore	1414F7230	matches	src/demonware/dw_instant.cpp	
 BlackOps3_MSStore	141A49130	matches	src/game/g_cmds.cpp	the ban branch's client number is the entity's number, not its offset in g_entities through the obfuscated encoded pointer: equal for every gentity
 BlackOps3_MSStore	141A4B200	matches	src/game/g_cmds.cpp	
+BlackOps3_MSStore	141FF8870	matches	src/lobby/msg/lobby_msg.cpp	the forced NUL on a 32-character host name is unreachable with parsed data (InfoResponseLobby::Package bounds the string), so no case reaches it

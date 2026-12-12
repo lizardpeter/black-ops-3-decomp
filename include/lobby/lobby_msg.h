@@ -247,3 +247,63 @@ struct Msg_LobbyStateGame
 	bool Package(LobbyMsg *lobbyMsg);
 };
 static_assert(sizeof(Msg_LobbyStateGame) == 0xCEDC, "Msg_LobbyStateGame");
+
+// ---- Instant-message lobby messages (lobby/msg/lobby_msg.cpp, lobby/join/lobby_join_source.cpp) ----
+
+enum { MESSAGE_TYPE_INFO_REQUEST = 0, MESSAGE_TYPE_INFO_RESPONSE = 1 };
+enum { JOIN_RESULT_PROBE_NO_LOBBY = 5, JOIN_RESULT_PROBE_INVALID_LOBBY = 6 };
+
+// Msg_InfoResponse, 0x150 bytes: the answer to an info probe: nonce, uiscreen, nattype (Store only; copied into
+// the probe result at 0x48), then a two-element "lobbies" array.
+struct Msg_InfoResponse
+{
+	unsigned int nonce;           // 0x00
+	int uiScreen;                 // 0x04
+	unsigned char natType;        // 0x08 ("nattype")
+	unsigned char pad_09[7];
+	InfoResponseLobby lobby[2];   // 0x10, 0xB0
+	bool Package(LobbyMsg *lobbyMsg);
+};
+static_assert(__builtin_offsetof(Msg_InfoResponse, lobby) == 0x10, "lobby");
+static_assert(sizeof(Msg_InfoResponse) == 0x150, "Msg_InfoResponse");
+
+// The InfoResponseLobby fields the probe copies (raw offsets; see InfoResponseLobby above).
+enum
+{
+	IRL_IS_VALID = 0x00, IRL_HOST_XUID = 0x08, IRL_HOST_NAME = 0x10, IRL_SEC_ID = 0x30, IRL_SEC_KEY = 0x38,
+	IRL_ADDR_BUFF = 0x49, IRL_LOBBY_PARAMS = 0x70,
+	SERIALIZED_ADR_BUFF_SIZE = 0x25,
+};
+
+// InfoProbe (s_infoProbe, 0x14BFD5D10): one outstanding probe of another player's lobby, started from Lua
+// (Lua_CoD_LuaCall_LobbyInfoProbe, 142024A80) and answered by an instant message. Layout as on the PS4; the result's
+// fields are at raw offsets from InfoProbe (some unaligned), so it is kept as bytes from 0x18.
+struct InfoProbe
+{
+	bool active;                  // 0x00
+	unsigned int nonce;           // 0x04: a counter, one more for each probe
+	XUID probedXuid;              // 0x08: who was asked
+	int actionId;                 // 0x10
+	int startTime;                // 0x14
+	unsigned char result[0x8A];   // 0x18: InfoProbeResult
+};
+static_assert(__builtin_offsetof(InfoProbe, result) == 0x18, "result");
+enum
+{
+	IPR_IS_VALID = 0x00, IPR_PROBED_XUID = 0x08, IPR_HOST_XUID = 0x10, IPR_HOST_NAME = 0x18, IPR_DEST_LOBBY = 0x38,
+	IPR_DEST_LOBBY_PARAMS = 0x3C, IPR_DEST_UI_SCREEN = 0x44, IPR_NAT_TYPE = 0x48, IPR_SEC_ID = 0x4C,
+	IPR_SEC_KEY = 0x54, IPR_ADDR_BUFF = 0x65,
+};
+
+extern InfoProbe s_infoProbe;
+extern int msgInit;                                       // 0x1590B0990
+
+void MSG_Init();                                          // 142225880, called with no arguments here
+bool LobbyMsgRW_PrepReadMsg(LobbyMsg *lobbyMsg);          // 141FF8FA0
+void LobbyDebug_MsgRecv(int controller, const char *from, int msgType, const char *via);
+void sub_141FD3AA0(InfoResponseLobby *lobby);             // InfoResponseLobby's constructor
+void sub_141FE0A80(int controller, XUID to, unsigned int nonce);  // PS4 LobbyHostMsg_HandleInfoRequestIM
+void LobbyJoin_JoinFailure(int actionId, int result);
+void LobbyJoinSource_IMInfoResponse(int actionId, InfoProbe *probe, InfoResponseLobby *lobbies);  // 141FE65C0
+const char *va(const char *format, ...);
+bool LobbyMsg_HandleIM(int controller, XUID senderXuid, unsigned char *buff, int len);
