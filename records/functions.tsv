@@ -138,3 +138,4 @@ BlackOps3_MSStore	141FCE740	matches	src/lobby/client/lobby_clientmsg.cpp
 BlackOps3_MSStore	141FD3AE0	matches	src/lobby/host/lobby_host.cpp	
 BlackOps3_MSStore	141FD3CF0	matches	src/lobby/host/lobby_host.cpp	
 BlackOps3_MSStore	141FCD6C0	matches	src/lobby/client/lobby_state.cpp	
+BlackOps3_MSStore	141FCDC80	matches	src/lobby/client/lobby_stategame.cpp	

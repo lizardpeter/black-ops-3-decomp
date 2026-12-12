@@ -234,3 +234,16 @@ struct Msg_LobbyState
 	bool Package(LobbyMsg *lobbyMsg);
 };
 static_assert(sizeof(Msg_LobbyState) == 0x53C8, "Msg_LobbyState");
+
+enum { LOBBYGAME_MAX_VOTES = 216, LOBBYGAME_SETTINGS_MAX = 0x5C00, LOBBYGAME_MAX_PREGAME = 18 };
+
+// Msg_LobbyStateGame: the lobby state plus the game data, 0xCEDC bytes. Its core (0x0000..0x53C8) is Msg_LobbyState,
+// parsed by Msg_LobbyState::Package. Game fields are at raw Store offsets; the settings buffer (gametypesettings,
+// 0x5C00) is the last field, at 0x72DC. Vote records are 0x20 bytes at 0x5458 (votes[216], ending at 0x6F58);
+// pregame client records are 0x24 bytes at 0x6F6C (18 of them). Kept opaque; the parser indexes a byte pointer.
+struct Msg_LobbyStateGame
+{
+	unsigned char bytes[0xCEDC];
+	bool Package(LobbyMsg *lobbyMsg);
+};
+static_assert(sizeof(Msg_LobbyStateGame) == 0xCEDC, "Msg_LobbyStateGame");
