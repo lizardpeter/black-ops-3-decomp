@@ -210,3 +210,27 @@ static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, lobby) == 0x08, "l
 static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, xuid) == 0x148, "server xuid");
 static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, clientCount) == 0x1BC, "clientCount");
 static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, client) == 0x1C0, "client array");
+
+// MsgMutableClientInfo::Package (141FCCFF0): the per-client mutable block. Left opaque and NOT reconstructed here;
+// Msg_LobbyState::Package calls the original exe's copy through the hybrid link (its own lists — ddlbuff — are
+// already bounded in the original).
+struct MsgMutableClientInfo
+{
+	unsigned char bytes[0x410]; // the block the sub-parser fills, at client element + 0x40
+	bool Package(LobbyMsg *lobbyMsg);
+};
+
+enum { LOBBYSTATE_MAX_CLIENTS = 18, LOBBYSTATE_MAX_NOMINEES = 18 };
+
+// Msg_LobbyState, 0x53C8 bytes. Fields are read at raw Store offsets, so it is kept opaque and the parser indexes a
+// byte pointer. Key offsets: clientCount 0x60, client[18] at 0x68 (stride 0x490), migrateBits 0x5288,
+// lastHostTimeMS 0x528C, nominees[18] at 0x5290, sessionId 0x5320, sessionInfo 0x5360, ugcName 0x53A0,
+// ugcVersion 0x53C0. One client element (MsgClientLobbyInfo, 0x490) begins at its xuid: clientNum +0x08,
+// gamertag +0x09, isGuest +0x29, lobbyId +0x30, qport +0x38, band +0x3C, mutableClientInfo +0x40, score +0x450,
+// connectBit +0x454, address +0x459, netsrc +0x480, joinOrder +0x484, dlcBits +0x488.
+struct Msg_LobbyState
+{
+	unsigned char bytes[0x53C8];
+	bool Package(LobbyMsg *lobbyMsg);
+};
+static_assert(sizeof(Msg_LobbyState) == 0x53C8, "Msg_LobbyState");

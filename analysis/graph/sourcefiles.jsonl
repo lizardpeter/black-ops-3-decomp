@@ -2122,6 +2122,7 @@
 {"path": "lobby/client/lobby_clientmigrate.cpp", "subsystem": "lobby"}
 {"path": "lobby/client/lobby_clientmsg.cpp", "subsystem": "lobby"}
 {"path": "lobby/client/lobby_clienttask.cpp", "subsystem": "lobby"}
+{"path": "lobby/client/lobby_state.cpp", "subsystem": "lobby"}
 {"path": "lobby/host/lobby_host.cpp", "subsystem": "lobby"}
 {"path": "lobby/host/lobby_hostcontent.cpp", "subsystem": "lobby"}
 {"path": "lobby/host/lobby_hostdata.cpp", "subsystem": "lobby"}
