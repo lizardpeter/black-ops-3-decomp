@@ -140,3 +140,5 @@ BlackOps3_MSStore	141FD3CF0	matches	src/lobby/host/lobby_host.cpp
 BlackOps3_MSStore	141FCD6C0	matches	src/lobby/client/lobby_state.cpp	
 BlackOps3_MSStore	141FCDC80	matches	src/lobby/client/lobby_stategame.cpp	
 BlackOps3_MSStore	1414F7230	matches	src/demonware/dw_instant.cpp	
+BlackOps3_MSStore	141A49130	matches	src/game/g_cmds.cpp	the ban branch's client number is the entity's number, not its offset in g_entities through the obfuscated encoded pointer: equal for every gentity
+BlackOps3_MSStore	141A4B200	matches	src/game/g_cmds.cpp	

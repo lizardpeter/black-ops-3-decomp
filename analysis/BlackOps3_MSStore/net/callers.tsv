@@ -1751,7 +1751,7 @@ callee	callee_name	caller	caller_name	caller_listed
 1429C7430	bdMessageRelayImpl::getLocalTurnSocket	1429C8130	bdMessageRelayImpl::pump	yes
 1429C78A0	bdMessageRelayImpl::getOurAddrOnRelay	141F10E00	FUN_141f10e00	
 1429C7C10	bdMessageRelayImpl::onMessageReceivedImpl	1429CC5F0	FUN_1429cc5f0	
-1429C7F50	bdMessageRelayImpl::parsePeerAddr	1414F6710	LiveMessageRelay_HandleInstantMessage	
+1429C7F50	bdMessageRelayImpl::parsePeerAddr	1414F6710	dwInstantDispatchMessage	
 1429C8130	bdMessageRelayImpl::pump	141F44180	FUN_141f44180	
 1429C8830	bdMessageRelayImpl::registerListener	141F11400	dwMessageRelaySetListener	
 1429C8BB0	bdMessageRelayImpl::sendTo	1414F63A0	dwMessageRelaySendTo	

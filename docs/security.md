@@ -365,3 +365,34 @@ message before the dispatcher, whatever its sender, and passes everything else o
 other network caller (its other caller is the local send path). Demonware is already cut in the enhanced build
 (P0004/P0005), so this is defence in depth that holds for any future server or relay. tests/enhanced/test_dw_instant.py
 fakes the dispatcher and keeps the attack: the original still passes remote commands on.
+
+### B0086 / B0087: menu responses end the match, or crash the host (fixed in the enhanced build: P0042, P0043)
+
+A client answers a script menu with `mr <server id> <menu> <response>`; `ClientCommand` (141A52DA0) hands it to
+`Cmd_MenuResponse_f` (141A49130; earlier recorded as `GScr_BanPlayer`, which only shares its `banClient %i` string) or
+to `Cmd_MenuResponse_Precached_f` (141A4B200), where the menu and response are indexes into the server's name caches.
+The response goes to the level script's menuresponse callback, which ends the round or the game, kills the server, or
+restarts a Zombies level on `endround`, `endgame`, `killserverpc` and `restart_level_zm`.
+
+- **B0086.** The PS4 beta checks nothing. The Store build adds one check to the plain form: those first three words go
+  through only when this machine hosts the game lobby, and the sender is banned otherwise. That asks about the
+  machine, not the sender, so on a player-hosted game every client passes. `restart_level_zm` is not checked, and the
+  precached form, which the game's own quit path uses, checks nothing. Any connected client can end the match.
+- **B0087.** The precached form puts any int (negative included) through `cache + index * 0x408` and reads the result
+  as a string. The PS4's lookups assert 0..0x40 for menus and 0..0x100 for event strings. In the differential harness
+  the original hands `Scr_AddString` pointers like 0x195579ED88; on a host that read crashes the server.
+
+Both handlers are reconstructed and verified (152 and 87 cases; the server argument stack, caches and lobby state set
+up per case, the script calls and `Cbuf_AddText` faked and observed, `atoi` modelled). One part is reconstructed
+differently: the ban message numbers the client by its offset in `g_entities`, reached through an encoded pointer
+and an obfuscated decoder; the reconstruction uses the entity's own number, which is the same for every gentity.
+
+The enhanced pair accepts the four words only from the host's own players, tested the way the PS4's
+`SV_IsLocalClient` does it: the client's address in `svs.clients` (148F8CD98, stride 0xE5170, type at +0x34) is
+loopback or a bot. In a campaign, `endgame` and `endround` stay open to every player, because co-op level transitions
+send them (T7 Patch keeps this exception too). Rejected responses are dropped; no ban is added. The plain form keeps
+the original's machine-wide check and ban. The precached form doesn't get that check, because the quit path sends
+`endround` that way and an offline game may lack the lobby state. Precached indexes outside the caches drop the
+command; the last entry of each cache still works. tests/enhanced/test_menu_response.py keeps the attack (the original
+runs a remote player's `endround`) and checks the host, its ban, campaign transitions and ordinary responses still
+behave as before.
