@@ -226,9 +226,9 @@ the danger is in lists: a list is read element by element for as long as the pac
 | `Msg_LobbyHostHeartbeat::Package` 141FCE740 | nominee XUIDs[18] | 18 when writing; none when reading | **Fixed: P0037 (B0079)** |
 | `Msg_LobbyState::Package` 141FCD6C0 | clients[18], nominees[18] | clients: the packet's own count; nominees: none when reading | planned (B0080, B0081) |
 | `Msg_LobbyStateGame::Package` 141FCDC80 | votes[216], clients[18] x3; settings blob | clients: 18; votes: none when reading; settings: the packet's own size | planned (B0082, B0083) |
-| `InfoResponseLobby::Package` 141FD3AE0 | two lists | to audit | to do |
-| `Msg_InfoResponseLobbyServer::Package` 141FD3CF0 | four lists | to audit | to do |
-| `Msg_InfoResponse::Package` 141FDCC50 | two lists | to audit | to do |
+| `InfoResponseLobby::Package` 141FD3AE0 | lobbies[2] | hard-bounded to 2; all fields fixed-size | safe (reconstructed, matches) |
+| `Msg_InfoResponseLobbyServer::Package` 141FD3CF0 | lobbies[2], client[18] | lobbies: 2; clients: the packet's own count | **Fixed: P0038 (B0084)** |
+| `Msg_InfoResponse::Package` 141FDCC50 | lobbies[2] | hard-bounded to 2 | safe (not reconstructed; loop bound is a constant 2) |
 
 ### B0077: join-party member count (fixed in the enhanced build: P0035)
 
@@ -289,3 +289,21 @@ that ends overflowed: the original returns only whether the three fields before 
 broken list ends (P0036) such a heartbeat would otherwise be accepted. tests/enhanced/test_lobby_lists.py keeps
 attack cases of 19 to 200 nominees that the original must still overflow on, and heartbeats cut at every byte of the
 list that the original must still hang on.
+
+### B0084: server info-response client list (fixed in the enhanced build: P0038)
+
+A LAN/server-list info response (`Msg_InfoResponseLobbyServer`, 141FD3CF0) ends with a `clientlist` whose length is
+the packet's own `clientCount` (+0x1BC). The reader stores one `LANClientInfo` (an XUID and a 32-byte gamertag,
+0x28 bytes) per list element up to that count, into `client[18]` at +0x1C0. Nothing bounds the count, so a response
+claiming 19 or more clients writes attacker-chosen XUIDs and gamertags past the array. Its handler
+(`LobbyServerList_Insert`, 141FDF980) reads the message into a global server-list entry, so the overflow runs off the
+end of that entry into whatever follows it.
+
+The two parsers it needs are reconstructed and verified first: `InfoResponseLobby::Package` (141FD3AE0), which reads
+one lobby and whose own lists are hard-bounded to two and whose fields are all fixed-size (safe), and
+`Msg_InfoResponseLobbyServer::Package` itself. The differential test (tests/differential/test_lobby_host.py) has the
+original store past `client[18]` on responses of 19 to 40 clients, matched byte for byte by the reconstruction. The
+enhanced `Msg_InfoResponseLobbyServer::Package` rejects a count outside 0..18 as soon as it is read, before any
+client is stored, and the loop also stops at 18; counts 0..18 behave exactly as the original. The loader (P0031)
+redirects the exe's 141FD3CF0 to the replacement. `Msg_InfoResponse::Package` (141FDCC50), the datagram that carries
+these, bounds its own lobby list to a constant two and needs no change.

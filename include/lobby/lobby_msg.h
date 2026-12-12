@@ -72,6 +72,9 @@ bool LobbyMsgRW_PackageUInt64(LobbyMsg *lobbyMsg, const char *key, uint64_t *val
 bool LobbyMsgRW_PackageFloat(LobbyMsg *lobbyMsg, const char *key, float *val);
 bool LobbyMsgRW_PackageXuid(LobbyMsg *lobbyMsg, const char *key, XUID *val);
 bool LobbyMsgRW_PackageString(LobbyMsg *lobbyMsg, const char *key, char *val, int maxLength);
+// 141FF9A60: a fixed-length byte blob. Writing appends type 0x0B, the length and the bytes; reading checks the type
+// and the length (MSG_ReadData fills the whole length even past the end of the packet, with 0xFF).
+bool LobbyMsgRW_PackageGlob(LobbyMsg *lobbyMsg, const char *key, void *val, int length);
 bool LobbyMsgRW_PackageArrayStart(LobbyMsg *lobbyMsg, const char *key);
 // Writing: a 0x0D before an element when addElement, else the 0x0E end; returns whether an element follows.
 // Reading: true for a 0x0D, false for a 0x0E (anything else: overflowed, and true).
@@ -162,3 +165,48 @@ struct Msg_LobbyHostHeartbeat
 };
 static_assert(sizeof(Msg_LobbyHostHeartbeat) == 0xA0, "Msg_LobbyHostHeartbeat");
 static_assert(__builtin_offsetof(Msg_LobbyHostHeartbeat, migrateInfo.migrateNominees) == 0x10, "nominees");
+
+// One lobby in an info response (InfoResponseLobby), 0xA0 bytes. Its fields are read at raw offsets (some unaligned,
+// e.g. addrbuff at 0x49), so it is kept opaque and the parser indexes a byte pointer: isValid 0x00, hostXuid 0x08,
+// hostName[32] 0x10, secId[8] 0x30, secKey[16] 0x38, addrbuff[0x25] 0x49, networkMode 0x70, mainMode 0x74,
+// ugcName[32] 0x78, ugcVersion 0x98.
+struct InfoResponseLobby
+{
+	unsigned char bytes[0xA0];
+	bool Package(LobbyMsg *lobbyMsg);
+};
+static_assert(sizeof(InfoResponseLobby) == 0xA0, "InfoResponseLobby");
+
+enum { LAN_MAX_CLIENTS = 18 };
+
+struct LANClientInfo
+{
+	XUID xuid;                    // 0x00
+	char gamertag[32];            // 0x08
+};
+static_assert(sizeof(LANClientInfo) == 0x28, "LANClientInfo");
+
+// A LAN/server-list info response (Msg_InfoResponseLobbyServer). Its handler (LobbyServerList_Insert, 141FDF980)
+// reads it into a global list entry. The Store offsets: platform 0x00, lobby[2] 0x08 and 0xA8, xuid 0x148,
+// gamertag 0x150, sessionMode 0x170, mapName 0x174, gameType 0x194, ingame 0x1B4, maxClients 0x1B8,
+// clientCount 0x1BC, client[18] 0x1C0 (stride 0x28).
+struct Msg_InfoResponseLobbyServer
+{
+	unsigned char clientPlatform; // 0x000
+	unsigned char pad0[7];        // to 0x008
+	InfoResponseLobby lobby[2];   // 0x008, 0x0A8
+	XUID xuid;                    // 0x148
+	char gamertag[32];            // 0x150
+	int sessionMode;              // 0x170
+	char mapName[32];             // 0x174
+	char gameType[32];            // 0x194
+	bool isInGame;                // 0x1B4
+	unsigned int maxClients;      // 0x1B8
+	int clientCount;              // 0x1BC: read from the packet
+	LANClientInfo client[LAN_MAX_CLIENTS]; // 0x1C0
+	bool Package(LobbyMsg *lobbyMsg);
+};
+static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, lobby) == 0x08, "lobby");
+static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, xuid) == 0x148, "server xuid");
+static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, clientCount) == 0x1BC, "clientCount");
+static_assert(__builtin_offsetof(Msg_InfoResponseLobbyServer, client) == 0x1C0, "client array");

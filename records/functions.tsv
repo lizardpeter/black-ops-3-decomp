@@ -135,3 +135,5 @@ BlackOps3_MSStore	141D7EE20	matches	src/gfx_d3d/r_init.cpp
 BlackOps3_MSStore	141FDCD50	matches	src/lobby/host/lobby_hostmsg.cpp	
 BlackOps3_MSStore	141FF9C20	matches	src/lobby/msg/lobby_msgrw.cpp	
 BlackOps3_MSStore	141FCE740	matches	src/lobby/client/lobby_clientmsg.cpp	
+BlackOps3_MSStore	141FD3AE0	matches	src/lobby/host/lobby_host.cpp	
+BlackOps3_MSStore	141FD3CF0	matches	src/lobby/host/lobby_host.cpp	
