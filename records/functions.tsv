@@ -144,3 +144,4 @@ BlackOps3_MSStore	141A49130	matches	src/game/g_cmds.cpp	the ban branch's client 
 BlackOps3_MSStore	141A4B200	matches	src/game/g_cmds.cpp	
 BlackOps3_MSStore	141FF8870	matches	src/lobby/msg/lobby_msg.cpp	the forced NUL on a 32-character host name is unreachable with parsed data (InfoResponseLobby::Package bounds the string), so no case reaches it
 BlackOps3_MSStore	1414F6710	matches	src/demonware/dw_instant.cpp	the overflow check before LobbyMsg_HandleIM can't fail (the copy never asks for more than is left), so no case reaches its false side
+BlackOps3_MSStore	142104A20	matches	src/ui/lua_cod_luacalls.cpp	

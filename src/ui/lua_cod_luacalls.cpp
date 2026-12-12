@@ -5,6 +5,8 @@
 
 #include "_external/hks/hks.h"
 #include "gfx_d3d/r_init.h"
+#include "qcommon/common.h"
+#include "universal/dvar.h"
 
 // 1420E7490  ui/lua_cod_luacalls.cpp
 // GetAvailableRefreshRates(width, height, monitor): a table {"144.000", "120.000", ...} of the refresh rates of the
@@ -47,4 +49,26 @@ int Lua_CoD_LuaCall_GetAvailableRefreshRates(lua_State *luaVM)
 		lua_settable(luaVM, -3);
 	}
 	return 1;
+}
+
+// 142104A20  ui/lua_cod_luacalls.cpp
+// Mods_SetMod(name): when name is not the mod loaded now (byte_158A58664), sets fs_game to it; Com_Frame then loads
+// it with UGC_LoadModByPublisherId (1421F00B0), which adopts a name that isn't installed as it is, and the mod paths
+// are built from it (B0093). Returns no values.
+int Lua_CoD_LuaCall_Mods_SetMod(lua_State *luaVM)
+{
+	const char *name = sub_14013D590(luaVM, 1);
+	if (name == nullptr)
+		return 0;
+	for (int i = 0;; ++i) {
+		if (byte_158A58664[i] != name[i])
+			break;
+		if (byte_158A58664[i] == '\0')
+			return 0;
+	}
+	const dvar_t *dvar = fs_game;
+	if (dvar != nullptr && *(const int *)((const char *)dvar + 0x1C) == 0xF)
+		dvar = Dvar_GetSessionModeSpecificDvarInternal(dvar, (int)(com_sessionModeState << 28) >> 28);
+	Dvar_SetStringFromSource(dvar, name, 0);
+	return 0;
 }

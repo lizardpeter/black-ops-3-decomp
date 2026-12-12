@@ -37,6 +37,9 @@ int hks_obj_tonumber(lua_State *s, int index);
 void *lua_createtable(lua_State *s, int narr, int nrec);
 void hksi_lua_pushlstring(lua_State *s, const char *str, size_t len);
 void lua_settable(lua_State *s, int index);
+// 14013D590: the string at a stack index, or null (Lua_CoD_LuaCall_Mods_SetMod, Mods_SubscribeUGC take their argument
+// with it)
+const char *sub_14013D590(lua_State *s, int index);
 
 // hks pushes inline: the Store build has these expanded at every call site.
 inline void lua_pushnumber(lua_State *s, float n)

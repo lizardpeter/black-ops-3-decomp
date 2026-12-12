@@ -60,3 +60,6 @@ void Dvar_SetInt(const dvar_t *dvar, int value, DvarSetSource source);
 bool Dvar_GetBool(const dvar_t *dvar);
 int Dvar_GetInt(const dvar_t *dvar);
 float Dvar_GetFloat(const dvar_t *dvar);
+
+// 1423AAC80: set a string dvar; the last argument is the source (0 from the Lua mod calls)
+void Dvar_SetStringFromSource(const dvar_t *dvar, const char *value, int source);

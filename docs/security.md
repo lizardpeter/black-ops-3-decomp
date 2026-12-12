@@ -488,10 +488,21 @@ stack buffer and calls `LobbyMsg_HandleIM` with that buffer and the *whole* rest
 on the number of bytes it copied; a longer message reaches the parsers cut at 0x800, which they reject or read as
 far as it goes. tests/enhanced/test_dw_dispatch.py keeps the attack (the original hands on the whole length).
 
-### T7-S11: script and mod trust (partly mapped)
+### T7-S11 and B0093: mod names reach paths unchecked (fixed in the enhanced build: P0047)
 
-There is no remote mod install on this build (S10). A host can only make clients use mods and usermaps already on
-their disk: the lobby's `ugcName` selects one, and `UGC_LoadMod` (1421F03D0) resets the mod state before loading.
-The name is also used to build paths, such as the script debugger's `%s/%s/%s/zone_source/%s%s` in 14136D330.
-Still to check: every place a host-supplied `ugcName` reaches a path (`..` or a drive letter in a 32-byte name),
-and what host-sent script and Lua state a client acts on.
+There is no remote mod install on this build (S10), so a host can only make clients use mods and usermaps already on
+their disk. The mod is chosen by name. `Lua_CoD_LuaCall_Mods_SetMod` (142104A20; the lobby scripts call it with the
+host's `ugcName`) sets `fs_game` to the name when it differs from the loaded mod (`byte_158A58664`). `Com_Frame` then
+calls `UGC_LoadModByPublisherId` (1421F00B0), which copies the installed entry of that name into the loaded mod's
+state or, when there is none, builds one from the name as it is. Every mod path builder (1421EFDB0,
+`DB_TryLoadXFileInternal` 1414DF010, the script debugger 14136D330) looks the name up among the installed mods and
+falls back to `<base>/mods/<name>/...` when it isn't there, so a name with `..`, a separator or a drive letter loads
+fast files from any folder. The `fs_game` change callback (1421F0000) copies the new value into a local and does
+nothing with it. No server command sets a dvar by name (CG_ServerCommand sets one float dvar), so `Mods_SetMod` is
+the remote way in. The usermap name is safe: `UGC_SetMapLoadingImage` (1421F0D10) is only given entries from the
+installed usermap pool.
+
+`Mods_SetMod` is reconstructed and verified (tests/differential/test_lua_mods.py, 38 cases). The enhanced version
+refuses a name that isn't empty or one folder name (printable ASCII, none of `/ \ : * ? " < > |`, no leading or
+trailing dot or space) and keeps the loaded mod. tests/enhanced/test_lua_mods.py keeps the attack: the original sets
+`fs_game` to `../../x`. Still open under S11: what host-sent script and Lua state a client acts on.
