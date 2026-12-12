@@ -415,3 +415,28 @@ the original's machine-wide check and ban. The precached form doesn't get that c
 command; the last entry of each cache still works. tests/enhanced/test_menu_response.py keeps the attack (the original
 runs a remote player's `endround`) and checks the host, its ban, campaign transitions and ordinary responses still
 behave as before.
+
+### T7-S06: connectionless packets (mapped; B0089 and B0090 open)
+
+**Server** (`SV_ConnectionlessPacket`, 1423249E0). The command line is read into a 1024-byte buffer with a bound and
+tokenized. `getstatus` goes to `SVC_Status`, `cfl` to `SV_ConnectFromLobby` (142317600), `connect` to
+`SV_DirectConnect`, `stats` to `SV_ReceiveTransferData` (1423155E0), `loadoutChanged` to
+`SV_ReceiveModifiedLoadouts` (1423153D0), and `mrate`, `mack`, `mhack` and `mtoack` (table at 142EE14D0) to migration
+handlers. Everything else, `rcon` and `steamauth` included, falls through to the deferred-packet path (1422466E0):
+there is no remote console. `stats`, `loadoutChanged` and the migration commands first look the client up by address
+and qport (142324340) and do nothing for an unknown sender. `stats` takes block indexes 0..0x7E and clips each block
+to the 0x25800-byte buffer; the deserializer can still read 0x240 bytes past its copy at the maximum block count
+(**B0090**). `loadoutChanged` reads at most 0x25800 bytes.
+
+**Client** (`CL_DispatchConnectionlessPacket`, 1413F7750, called only from 1413F8DD0, the PS4's
+`CL_ConnectionlessPacket`). `error`, `disconnect`, `loadingnewmap` and `fastrestart` compare the sender with
+`clientConnections[lc].serverAddress` (disconnect also accepts the stats-transfer address) before acting, as on the
+PS4. `print` copies at most 255 characters. `echo` sends its argument back, no larger than the request. `keyAuthorize`
+does nothing. **B0089:** `requeststats` and `statresponse` compare nothing: the first puts any connected or in-game
+client back into `CA_SENDINGDATA`, the second then sets that client's stats netchan to the sender. Nothing in this
+build sends `requeststats`; the server sends `statresponse` from its own address.
+
+Planned fix (P-number when it lands): an enhanced `CL_ConnectionlessPacket` that passes `requeststats` and
+`statresponse` on only when the sender matches the server address, using the comparison the game already makes for
+`loadingnewmap`. It needs the caller reconstructed first, then a test that keeps the original's behaviour as the
+attack. Still to check: `connectResponse`, `statusResponse`, `loadoutResponse`, `mstart` and the `LM`/`RA` paths.
