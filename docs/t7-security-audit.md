@@ -23,7 +23,7 @@ addresses, types or working mitigations in `BlackOps3_MSStore`.
 
 | ID | Publicly documented mitigation family | Enhanced Store status | Required implementation and evidence |
 |---|---|---|---|
-| T7-S01 | Drop unsolicited peer-to-peer instant messages carrying command-buffer actions | **Unmapped / not fixed** | Locate Store instant-message/transport dispatcher, verify message framing, reject untrusted command messages before any script or command buffer, test malformed/truncated variants |
+| T7-S01 | Drop unsolicited peer-to-peer instant messages carrying command-buffer actions | **Fixed in enhanced P0041** (1414F7230 drops remote-command IMs before dwInstantDispatchMessage 1414F6710, B0085; the join-message 'f' handler still to audit) | Locate Store instant-message/transport dispatcher, verify message framing, reject untrusted command messages before any script or command buffer, test malformed/truncated variants |
 | T7-S02 | Strict join-party message parsing and bounded membership count | **Fixed in enhanced P0035** (141FDCD50, B0077; docs/security.md) | Map Store lobby join parser, bound all counts to destination capacity (Steam patch uses 18), reject impossible element counts and lengths with no partial state mutation |
 | T7-S03 | Validate lobby-state client lists and nominee arrays | **Fixed in enhanced P0039** (141FCD6C0, B0080, B0081) | Apply per-array count, element, and destination bounds; test zero/negative, overlong and inconsistent counts |
 | T7-S04 | Validate lobby-state-game vote records | **Fixed in enhanced P0040** (141FCDC80, B0082 votes <= 216 verified on Store; B0083 settings size) | Check actual Store allocation and type widths; original Steam patch includes a 216-vote guard but that limit must be reverified on Store |

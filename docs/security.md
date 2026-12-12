@@ -343,3 +343,25 @@ records past the structure (votecount 1000) and settings past it (0x6000), match
 enhanced copy rejects a votecount above 216 and a settingssize above 0x5C00 before the write, and the vote loop also
 stops at 216; in-range values behave exactly as the original. The loader (P0031) redirects 141FCDC80 to the
 replacement. With this, every list-bearing lobby parser in docs' table is bounded.
+
+### B0085: instant messages run console commands (fixed in the enhanced build: P0041)
+
+Demonware delivers instant messages to `dwLobbyEventHandler::onGlobalInstantMessage` (1414F7230, a slot of the
+handler's vtable at 0x142F0C1B0), which passes them unchecked to `dwInstantDispatchMessage` (1414F6710; earlier
+recorded as `LiveMessageRelay_HandleInstantMessage`, which is only inlined into it). A message is `'1'`, a type byte
+and a body; the dispatcher has the PS4's `dwInstantHandle*` handlers inlined as cases:
+
+| Type | Handler | Notes |
+|---|---|---|
+| `'e'` | remote command | reads a string and runs it with `Cmd_ExecuteSingleCommandInternal` when the sender id is 0 |
+| `'f'` | `LiveInvites_JoinMessageAction` (141F449F0) | join message; not audited yet |
+| `'h'` | lobby message | at most 0x800 bytes copied, then the lobby parsers above |
+| `'m'` | message-relay setup | exactly 0x74 bytes |
+| `'t'` | test | nothing |
+
+The remote-command case is a console-command channel whose only check is the sender id, and nothing in the game sends
+it (the game's own senders use `'f'`, `'h'` and `'t'`). The enhanced `onGlobalInstantMessage` drops any `'1' 'e'`
+message before the dispatcher, whatever its sender, and passes everything else on unchanged; the dispatcher has no
+other network caller (its other caller is the local send path). Demonware is already cut in the enhanced build
+(P0004/P0005), so this is defence in depth that holds for any future server or relay. tests/enhanced/test_dw_instant.py
+fakes the dispatcher and keeps the attack: the original still passes remote commands on.

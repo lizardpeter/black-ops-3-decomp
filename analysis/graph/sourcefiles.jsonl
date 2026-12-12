@@ -1094,6 +1094,7 @@
 {"path": "demo/demo_recording.cpp", "subsystem": "demo"}
 {"path": "demo/demo_ui.cpp", "subsystem": "demo"}
 {"path": "demo/demo_version.cpp", "subsystem": "demo"}
+{"path": "demonware/dw_instant.cpp", "subsystem": "demonware"}
 {"path": "devgui/devgui.cpp", "subsystem": "devgui"}
 {"path": "devgui/devgui_input.cpp", "subsystem": "devgui"}
 {"path": "devgui/devgui_util.cpp", "subsystem": "devgui"}
