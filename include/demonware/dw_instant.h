@@ -11,6 +11,7 @@ enum
 {
 	DW_INSTANT_MESSAGE_MARK = '1',
 	DW_INSTANT_REMOTE_COMMAND = 'e',
+	DW_INSTANT_JOIN = 'f',
 };
 
 // 1414F6710: the dispatcher, left to the original through the hybrid link

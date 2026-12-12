@@ -354,7 +354,7 @@ and a body; the dispatcher has the PS4's `dwInstantHandle*` handlers inlined as 
 | Type | Handler | Notes |
 |---|---|---|
 | `'e'` | remote command | reads a string and runs it with `Cmd_ExecuteSingleCommandInternal` when the sender id is 0 |
-| `'f'` | `LiveInvites_JoinMessageAction` (141F449F0) | join message; not audited yet |
+| `'f'` | `LiveInvites_JoinMessageAction` (141F449F0) | join message: exactly 100 bytes; B0088 below |
 | `'h'` | lobby message | at most 0x800 bytes copied, then the lobby parsers above |
 | `'m'` | message-relay setup | exactly 0x74 bytes |
 | `'t'` | test | nothing |
@@ -365,6 +365,25 @@ message before the dispatcher, whatever its sender, and passes everything else o
 other network caller (its other caller is the local send path). Demonware is already cut in the enhanced build
 (P0004/P0005), so this is defence in depth that holds for any future server or relay. tests/enhanced/test_dw_instant.py
 fakes the dispatcher and keeps the attack: the original still passes remote commands on.
+
+### B0088: join messages make this machine join any session (fixed in the enhanced build: P0044)
+
+A join message (`'1' 'f'`, a fixed 100-byte struct, so no overflow) has three types in `LiveInvites_JoinMessageAction`
+(141F449F0). Type 0 is a request: the game answers (141F44F00) with its own session. Type 2 is an invite from a
+friend or for a joinable session: the game shows it. Type 1 is the answer to a request: when the struct's nonce equals
+a counter (0x154912B38) and the session is joinable, the game calls `LiveInvites_AcceptInvite` (141F437A0) with the
+session the message describes. That counter starts at 0 and only moves when a join attempt fails or finishes, and the
+handler doesn't check that a request was ever sent, or to whom.
+
+In this build nothing sends a request or an invite: the instant-message sender (1414F69D0) has five callers, and the
+only one sending `'f'` is the answer to a received request (no pointer to the sender or the handler exists either). So
+every join message arrives from someone else, and a type-1 message with a guessed counter pulls the player into a
+session the sender chooses, where the lobby attacks above are the host's to make. Answering requests also hands this
+machine's session to anyone who asks. T7 Patch drops the same type on Steam (instant message 102).
+
+The enhanced `onGlobalInstantMessage` drops `'1' 'f'` the same way it drops `'1' 'e'` (P0041). Joining through the
+platform (Xbox invites and join-in-progress) doesn't use these messages. tests/enhanced/test_dw_instant.py keeps the
+attack: the original still passes join messages on.
 
 ### B0086 / B0087: menu responses end the match, or crash the host (fixed in the enhanced build: P0042, P0043)
 
