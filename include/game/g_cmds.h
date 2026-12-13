@@ -10,17 +10,7 @@ struct gentity_t
 };
 
 // CmdArgs (sv_cmd_args), as the PS4 lays it out; only the argument stack is used here
-struct CmdArgs
-{
-	int nesting;               // 0x00
-	int localClientNum[8];     // 0x04
-	int controllerIndex[8];    // 0x24
-	int argshift[8];           // 0x44
-	int argc[8];               // 0x64
-	const char **argv[8];      // 0x88
-};
-static_assert(__builtin_offsetof(CmdArgs, argc) == 0x64, "argc");
-static_assert(__builtin_offsetof(CmdArgs, argv) == 0x88, "argv");
+#include "qcommon/cmd.h"
 
 // VariableValue: one script VM value (the parameter stack holds these)
 struct VariableValue

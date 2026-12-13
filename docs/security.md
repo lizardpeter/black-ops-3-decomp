@@ -436,9 +436,12 @@ does nothing. **B0089:** `requeststats` and `statresponse` compare nothing: the 
 client back into `CA_SENDINGDATA`, the second then sets that client's stats netchan to the sender. Nothing in this
 build sends `requeststats`; the server sends `statresponse` from its own address.
 
-Planned fix (P-number when it lands): an enhanced `CL_ConnectionlessPacket` that passes `requeststats` and
-`statresponse` on only when the sender matches the server address, using the comparison the game already makes for
-`loadingnewmap`. It needs the caller reconstructed first, then a test that keeps the original's behaviour as the
+Fixed in the enhanced build (P0049): `CL_ConnectionlessPacket` (1413F8DD0), the dispatcher's only caller, is
+reconstructed and verified (tests/differential/test_cl_connectionless.py, 38 cases: the line reading, the
+tokenizer's argument stack and what the dispatcher is handed). The enhanced version hands `requeststats` and
+`statresponse` (any case) to the dispatcher only when the sender is exactly the client's server
+(`clientConnections[lc] + 0x10`: type, net id, and for IP the address and port, since `statresponse` makes the
+sender the netchan's peer); from anyone else they are dropped. tests/enhanced/test_cl_connectionless.py keeps the
 attack. Still to check: `connectResponse`, `statusResponse`, `loadoutResponse`, `mstart` and the `LM`/`RA` paths.
 
 ### B0091: anyone can answer a lobby info probe (fixed in the enhanced build: P0045)

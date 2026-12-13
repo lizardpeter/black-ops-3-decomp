@@ -146,3 +146,4 @@ BlackOps3_MSStore	141FF8870	matches	src/lobby/msg/lobby_msg.cpp	the forced NUL o
 BlackOps3_MSStore	1414F6710	matches	src/demonware/dw_instant.cpp	the overflow check before LobbyMsg_HandleIM can't fail (the copy never asks for more than is left), so no case reaches its false side
 BlackOps3_MSStore	142104A20	matches	src/ui/lua_cod_luacalls.cpp	
 BlackOps3_MSStore	1423F2450	matches	src/win32/win_net.cpp	the -2/-9 check after the other packet source can't change the result (any negative length is refused just after)
+BlackOps3_MSStore	1413F8DD0	matches	src/client/cl_main.cpp	

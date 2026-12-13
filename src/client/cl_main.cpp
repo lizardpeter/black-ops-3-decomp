@@ -2,6 +2,9 @@
 
 #include "universal/dvar.h"
 #include "client/client.h"
+#include "qcommon/cmd.h"
+#include "qcommon/msg.h"
+#include "win32/win_net.h"
 
 #define T7_SOURCE "client/cl_main.cpp"
 #include <t7_static.h>
@@ -40,4 +43,44 @@ void CL_RegisterDvars()
 	splitscreen_horizontal = Dvar_RegisterBool(0x2FAFEC8A, "", false, 0x10, "", false);
 	Dvar_RegisterFloat(0xE7BC727D, "", 0.25f, 0.0f, 10.0f, 0x1000, "", false);  // cl_profileWriteLimiter
 	cl_disableHeroRenders = Dvar_RegisterBool(0xF6E7B260, "", true, 0x0, "", false);
+}
+
+bool CL_DispatchConnectionlessPacket(int localClientNum, netadr_t from, msg_t *msg);  // 1413F7750
+
+// 1413F8DD0  client/cl_main.cpp
+// A connectionless packet for this client: the long after the header, then one line of text (at most 1023
+// characters; a newline ends it, 0x92 becomes an apostrophe and '%' a dot) tokenized as a command and handed with
+// the sender to CL_DispatchConnectionlessPacket, whose answer is returned. Who may send which command is the
+// dispatcher's to check (B0089).
+bool CL_ConnectionlessPacket(int localClientNum, netadr_t from, msg_t *msg)
+{
+	msg->overflowed = 0;
+	msg->readcount = 0;
+	msg->bit = 0;
+	MSG_ReadLong(msg);
+	char line[1024];
+	int cursize = msg->cursize, splitSize = msg->splitSize;
+	for (unsigned int n = 0;; ++n) {
+		char c;
+		int at = msg->readcount;
+		if (at < splitSize + cursize) {
+			c = at < cursize ? (char)msg->data[at] : (char)msg->splitData[at - cursize];
+			msg->readcount = at + 1;
+		} else {
+			msg->overflowed = 1;
+			c = '\0';
+		}
+		if (c == '\n')
+			c = '\0';
+		if (n < sizeof(line))
+			line[n] = c == (char)0x92 ? '\'' : c == '%' ? '.' : c;
+		if (c == '\0')
+			break;
+	}
+	line[sizeof(line) - 1] = '\0';
+	CmdArgs *args = t_tlsData->cmdArgs;
+	sub_142205D10(-1, 0, line, CMD_MAX_ARGV_POOL - args->totalUsedArgvPool, false, args);
+	bool handled = CL_DispatchConnectionlessPacket(localClientNum, from, msg);
+	Cmd_EndTokenizedString(t_tlsData->cmdArgs);
+	return handled;
 }
