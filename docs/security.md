@@ -4,6 +4,44 @@ Security findings in the original, with what the enhanced build should do about 
 `records/bugs.tsv`; this file holds the longer write-up. Public CVEs and the fixes community clients apply go here
 too, once confirmed against the reconstruction.
 
+## Status at a glance
+
+Every fix below is in the enhanced build only; the original exe is never changed. Each one was made the same way:
+the original function reconstructed and verified against the exe first (`tests/differential/`), then the enhanced
+version tested against it (`tests/enhanced/`), with the original's behaviour kept in the test as the attack, so a
+test fails if the attack stops reproducing. All of it is verified in the emulator; none of it has been run in a live
+match yet (the offline run still stops at startup on two missing sound banks).
+
+| Patch | Bug | What it stops | Who could do it |
+|---|---|---|---|
+| P0008 | B0004 | the Havok debugger listening on TCP 25001 | anyone who can reach the port |
+| P0035–P0040 | B0077–B0084 | lobby messages writing past their tables (join party, lists, heartbeat, info response, lobby state, votes) | anyone in the lobby |
+| P0041 | B0085 | instant messages running console commands | anyone who can send an instant message |
+| P0042, P0043 | B0086, B0087 | non-host players ending the match; out-of-range menu numbers crashing the host | any connected player |
+| P0044 | B0088 | join messages pulling a player into a session of the sender's choosing | anyone who can send an instant message |
+| P0045 | B0091 | someone else answering a player's lobby info probe | anyone who can send an instant message |
+| P0046 | B0092 | long lobby instant messages being parsed past their copy | anyone who can send an instant message |
+| P0047 | B0093 | a host's mod name loading files from outside `mods/` | a lobby host |
+| P0048 | B0095 | a burst of UDP packets overrunning a stack buffer (crash) | anyone who can reach the game's port |
+| P0049 | B0089 | spoofed stats commands dropping a player and taking over part of their connection | anyone who can reach the client's port |
+| P0050 | B0096 | an empty message size crashing the receiver | a host (its clients) or a client (its host) |
+
+Also in the enhanced build: official-server traffic cut (P0004, P0005), bounded string handling in reconstructed
+code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticated peer replay state kept (P0028).
+
+**Open** (recorded in `records/bugs.tsv`, planned):
+
+| Bug | What | Priority |
+|---|---|---|
+| B0098 | a game-state list fills a client table without bounds (host to client) | high |
+| B0090 | the server's stats deserializer reads past its copy (connected clients only) | medium |
+| B0097 | a server message's compressed length isn't checked against the message (read) | medium |
+| B0094 | LAN server-list replies aren't tied to a request (fake servers) | low |
+
+**Not yet audited:** the other client commands the host accepts (rest of T7-S07), host-sent script and Lua state
+(rest of T7-S11), the remaining parsers of received data (T7-S12, rest of T7-S16), and peer identity (T7-S13, which
+needs a design decision). `docs/t7-security-audit.md` has the item-by-item table.
+
 ## B0004: Havok Visual Debugger server on TCP 25001 (fixed in the enhanced build: P0008)
 
 The Store build runs Havok's Visual Debugger (VDB) server in retail. While a level's navigation volumes load
