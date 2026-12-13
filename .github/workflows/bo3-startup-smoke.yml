@@ -50,7 +50,7 @@ jobs:
       - env: {WINEARCH: win64, WINEDLLOVERRIDES: "mscoree,mshtml=", WINEDEBUG: "-all", DISPLAY: ":99"}
         run: |
           Xvfb :99 -screen 0 1280x800x24 -nolisten tcp > /tmp/x.log 2>&1 &
-          export WINEPREFIX="$RUNNER_TEMP/pfx"; timeout 120s wineboot -i
+          export WINEPREFIX="$RUNNER_TEMP/pfx"; timeout 120s wineboot -i; timeout 60s wineserver -w; ls "$WINEPREFIX"/*.reg
           python3 tools/enhanced/run_wine.py --package .work/enhanced-package --game .work/enhanced-package \
             --prefix "$WINEPREFIX" --out "$RUNNER_TEMP/run" --seconds 120 || true
           log="$RUNNER_TEMP/run/wine.log"
