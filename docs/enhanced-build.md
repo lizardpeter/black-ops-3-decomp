@@ -17,7 +17,7 @@ no Windows setting is changed, and the exe stays byte-identical; deleting the ad
 | File in the game folder | What it is |
 |---|---|
 | `XINPUT9_1_0.dll` | the loader (`runtime/loader`). The exe imports `XInputGetState`/`XInputSetState` from it, and Windows looks in the game folder first. It forwards all four of xinput9_1_0's exports to the system DLL, so controllers work as before. |
-| `xgameruntime.dll` | the offline GDK runtime (`enhanced/offline/xgameruntime_stub.cpp`): no Xbox user, licence, entitlement, cloud save or service |
+| `xgameruntime.dll` | the offline GDK runtime (`enhanced/offline/xgameruntime_stub.cpp`): one local player, signed in, from the launcher's `+direct_player <id> <name>` (`gdk_local_user.cpp`), with the task queue and async plumbing its operations complete through (`gdk_local_queue.cpp`, both from the MW3 repo, which uses the same GDK interface versions); no Xbox account, licence, entitlement, cloud save or service |
 | `recon.dll` | the enhanced build (`tools/build_recon.py --enhanced`) with its redirect table, `t7_redirects` (`tools/runtime_link.py`) |
 | `xcurl.dll`, `winhttp.dll`, `libScePad.dll` | fail-closed stand-ins for the other vendor DLLs the exe imports |
 | `gamechat2.dll` | an offline GameChat2: a chat manager with users but no voice, no packets and no relationships (`enhanced/offline/gamechat2_stub.cpp`). It has to succeed: the exe follows every GameChat2 call with `GameChatFailFastWithInform` and an `int3` when it fails |
@@ -133,15 +133,17 @@ Measured under Wine (local runs and the CI probe), with the loader and the 60 re
   the save-folder error's dialog (P0029), and the CI sandbox refusing netlink, which hung Wine's `gethostbyname`;
 - every startup fastfile loads, sound banks included: `core_pre_gfx`, `core_patch`, `core_gfx`, `core_post_gfx`,
   `core_ui`, `core_common`, `core_specialists`, `core_frontend_patch` and `core_frontend` (each with its `en_` zone);
-- then the front end starts: `------- Game Initialization -------` for the `core_frontend` map, the default config
-  runs and the client registers its config strings. The game then keeps running, without errors, until the probe
-  stops it (180 s);
-- nothing shows on screen yet. Under Wine on a software GPU, Wine's Direct3D-to-OpenGL layer can't compile many of
-  the game's shaders on llvmpipe (`textureLod` on a `samplerCubeArrayShadow`; `glUniform(program not linked)`), so
-  every screenshot is black. Whether the menu draws needs a real GPU (native Windows, or Wine with a hardware
-  driver) or the native Vulkan renderer (docs/vulkan.md).
+- then the front end starts (`core_frontend`), its local server and client connect, and the title screen draws:
+  the build number, "Press ENTER to Start" and the copyright. Pressing Enter shows the loading spinner, which stays
+  (what it waits for is the next thing to find);
+- the 3D scene behind the title stays black under Wine on a software GPU: Wine's Direct3D-to-OpenGL layer can't compile
+  many of the game's shaders on llvmpipe (`textureLod` on a `samplerCubeArrayShadow`). The 2D interface draws.
 
-Three things stopped startup before this, all fixed:
+The title screen needs the texture packs and the logo video, which aren't in the startup set (`zone/base.xpak`
+15.5 GB, `zone/initial.xpak` 8.9 GB, `zone/core_specialists.xpak` 7.5 GB, `video/BO3_Global_Logo_LogoSequence.mkv`):
+too big for the CI runner, so the probe stops at the front end's start.
+
+Four things stopped startup before this, all fixed:
 
 - the hybrid link emitted the exe-first thunks after the thread-local block without switching back to `.text`, so
   91 of them sat in a non-executable data section and the first call into one faulted (fixed in
@@ -149,7 +151,12 @@ Three things stopped startup before this, all fixed:
 - the GameChat2 stand-in failed `ChatManagerInitialize`, and the exe fail-fasts on that;
 - P0049's `CL_ConnectionlessPacket` handed the game's dispatcher the sender through a copy aligned to 8, where the
   Win64 ABI wants 16 and the game's code loads it with `movaps` (1413F8BDA): an access violation, then a stack
-  overflow in the exception handlers. The copy is now aligned (`tests/enhanced/test_cl_connectionless.py`).
+  overflow in the exception handlers. The copy is now aligned (`tests/enhanced/test_cl_connectionless.py`);
+- with no signed-in user, the player's id was 0 and the session "anonymous": the front end's server opened its netchan
+  channel to the client under the anonymous id (DEADFA11), the client acknowledged under its own id (0), the server
+  never matched the acknowledgement of its first reliable message (the game state), and with that message still
+  pending (`client->pending`, its event never set) it sent no snapshot: EXE_ERR_SERVER_TIMEOUT after about 150 s, then
+  the front end restarted, in a loop. The offline runtime now signs in the local profile, so both ends use its id.
 
 The startup assets are pinned in `records/bo3-startup-r2.tsv` (54 files, about 3.8 GB). Running locally under Ubuntu's
 Wine 9.0 also needs `/run/user/<uid>` to exist: without it, its wineserver aborts at start (`free(): invalid

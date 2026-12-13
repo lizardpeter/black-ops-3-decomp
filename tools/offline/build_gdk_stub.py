@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ("enhanced/offline/xgameruntime_stub.cpp",
            "enhanced/offline/gdk_feature.cpp",
            "enhanced/offline/gdk_package.cpp",
+           "enhanced/offline/gdk_local_user.cpp", "enhanced/offline/gdk_local_queue.cpp",
            "enhanced/direct/profile.cpp", "enhanced/direct/startup.cpp",
            "enhanced/direct/transport.cpp")
 
@@ -51,7 +52,8 @@ def build(out):
                     "    AcquireSRWLockExclusive\n    ReleaseSRWLockExclusive\n" +
                     "    GetModuleFileNameW\n    GetModuleHandleW\n" +
                     "    LoadLibraryW\n    GetProcAddress\n" +
-                    "    GetLastError\n    GetEnvironmentVariableA\n    VirtualQuery\n    FreeLibrary\n")
+                    "    GetLastError\n    GetEnvironmentVariableA\n    VirtualQuery\n    FreeLibrary\n" +
+                    "    GetTickCount64\n    QueueUserWorkItem\n    Sleep\n")
     lib = out / "kernel32.lib"
     run("llvm-lib", "/machine:x64", f"/def:{defs}", f"/out:{lib}")
     winsock = out / "ws2_32.def"

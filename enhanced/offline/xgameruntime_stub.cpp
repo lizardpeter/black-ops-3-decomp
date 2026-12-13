@@ -1,10 +1,12 @@
-// GDK fail-closed replacement for the unmodified BO3 Store EXE in a private Wine prefix.
-// Not an Xbox user, license, entitlement, party or online-service implementation.
+// GDK replacement for the unmodified BO3 Store EXE: the offline runtime.
+// Its only user is the launcher's local profile (gdk_local_user.cpp), signed in, with the task queue and async
+// plumbing its operations complete through. No Xbox account, license, entitlement, party or online service.
 // Called from inside the executable's normal (unmodified) GDK import boundary.
 // The first invocation also *attempts* to load the canonical package's app-local
 // recon.dll and call a harmless source-linked probe. Neither loading nor observing
 // GDK dispatches proves a menu, map or game-network engine hook.
 #include "gdk_feature.h"
+#include "gdk_local.h"
 #define T7_EXPORT extern "C" __declspec(dllexport)
 using HRESULT = long;
 using U64 = unsigned long long;
@@ -48,6 +50,14 @@ static CountObserver observedCount;
 // Freestanding compiler aggregate initialization may lower to memset even
 // with -fno-builtin. Supply it locally instead of linking an external CRT;
 // volatile stores prevent the optimizer from recreating a recursive call.
+extern "C" void *memcpy(void *destination, const void *source, U64 bytes)
+{
+    volatile unsigned char *out = (volatile unsigned char *)destination;
+    const unsigned char *in = (const unsigned char *)source;
+    for (U64 i = 0; i < bytes; ++i)
+        out[i] = in[i];
+    return destination;
+}
 extern "C" void *memset(void *destination, int value, U64 bytes)
 {
     volatile unsigned char *out = (volatile unsigned char *)destination;
@@ -249,6 +259,15 @@ T7_EXPORT HRESULT QueryApiImpl(const T7Guid *classId, const T7Guid *interfaceId,
         {
             localPackageEnabled = true;
             OutputDebugStringA("T7GDK:PACKAGE_OPT_IN_READ_FROM_QUERY");
+        }
+    }
+    // The local player and the async/task-queue plumbing (gdk_local_user.cpp).
+    if (IsOriginalGuid(classId) && IsOriginalGuid(interfaceId))
+    {
+        if (GdkInterface *local = T7LocalGdkInterface(classId, interfaceId))
+        {
+            if (out) *out = local;
+            return out ? 0 : static_cast<HRESULT>(0x80004003U);
         }
     }
     const U64 classFingerprint = GuidIdentity(classId);

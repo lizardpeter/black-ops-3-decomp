@@ -24,7 +24,9 @@ def audit(path):
     assert imported["kernel32.dll"] == {"GetCommandLineA", "OutputDebugStringA",
         "AcquireSRWLockExclusive", "ReleaseSRWLockExclusive",
         "GetModuleFileNameW", "GetModuleHandleW", "LoadLibraryW",
-        "GetProcAddress", "GetLastError", "GetEnvironmentVariableA", "VirtualQuery", "FreeLibrary"}, imported
+        "GetProcAddress", "GetLastError", "GetEnvironmentVariableA", "VirtualQuery", "FreeLibrary",
+        # the local task queue (gdk_local_queue.cpp): its clock, its worker threads and their back-off
+        "GetTickCount64", "QueueUserWorkItem", "Sleep"}, imported
     assert imported["ws2_32.dll"] == {"WSAStartup", "socket", "closesocket",
         "ioctlsocket", "bind", "getsockname", "sendto", "recvfrom"}, imported
     print("PASS: GDK shim includes custom local identity/UDP with no vendor or HTTP imports")
