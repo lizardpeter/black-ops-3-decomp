@@ -1,28 +1,22 @@
-# Evidence-gathering only. The downloaded EXE is pinned by target.toml and
-# never packaged into workflow artifacts. The job does NOT claim a menu launch.
-# The game-folder loader (runtime/loader) with the startup assets and their sound banks staged beside the exe.
-name: BO3 enhanced GDK startup probe
+name: BO3 startup bisect (temporary)
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/bo3-startup-smoke.yml
-# Avoid running obsolete probes against earlier enhanced builds as main changes.
-concurrency:
-  group: t7-canonical-enhanced-gdk-startup
-  cancel-in-progress: true
-
+    inputs:
+      shas:
+        description: JSON list of commits
+        required: true
 jobs:
-  wine-gdk-startup:
+  probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: ${{ fromJSON(inputs.shas) }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # Ghidra project archives and decompiled pseudo shards total hundreds
-          # of MiB but are not inputs to the enhanced runtime build.
+          ref: ${{ matrix.sha }}
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -39,141 +33,27 @@ jobs:
             /analysis/*/map/
             /analysis/*/pdb/
             /analysis/*/functions.tsv
-      - name: Install offline native toolchain and Wine
-        run: |
+      - run: |
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wine64 xvfb libseccomp2 clang llvm lld g++ imagemagick gstreamer1.0-libav gstreamer1.0-plugins-base gstreamer1.0-plugins-good
           python3 -m venv .work/venv
           .work/venv/bin/pip install --quiet pefile pillow
           echo "$PWD/.work/venv/bin" >> "$GITHUB_PATH"
-      - name: Retrieve exact pinned original Store EXE, no asset redistribution
-        run: python3 tools/fetch_originals.py BlackOps3_MSStore .work/originals --only exe
-      - name: Inventory exact pinned non-Wine controller library imports
-        run: |
-          python3 - <<'PY'
-          import pefile
-          exe = pefile.PE(".work/originals/BlackOps3_MSStore.exe", fast_load=True)
-          exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
-          for entry in getattr(exe, "DIRECTORY_ENTRY_IMPORT", []):
-              dll = entry.dll.decode("ascii", errors="replace").lower()
-              if dll in ("libscepad.dll", "gamechat2.dll"):
-                  imports = [imp.name.decode("ascii", errors="replace") if imp.name else f"ordinal:{imp.ordinal}" for imp in entry.imports]
-                  print("PINNED_IMPORTS", dll, len(imports), " ".join(imports))
-          PY
-      - name: Build source-linked enhanced reconstruction and canonical package
-        env:
-          T7_ORIGINALS: .work/originals
+      - run: python3 tools/fetch_originals.py BlackOps3_MSStore .work/originals --only exe
+      - env: {T7_ORIGINALS: .work/originals}
         run: |
           python3 tools/build_recon.py --build BlackOps3_MSStore --enhanced
           python3 tools/enhanced/build.py --original .work/originals/BlackOps3_MSStore.exe --recon build/BlackOps3_MSStore/enhanced/recon.dll --out .work/enhanced-package
-          python3 tools/enhanced/verify.py .work/enhanced-package
-          python3 -c 'import json; p=json.load(open(".work/enhanced-package/manifest.json")); print("PINNED_PE_IMAGE_LAYOUT="+json.dumps(p["image_layout"], sort_keys=True))'
-          python3 tests/direct/engine_bridge.py
-          python3 tests/direct/gdk_feature.py
-          python3 tests/direct/gdk_package.py
-      - name: Fetch authentic pinned FastFile startup subset from owner's R2
-        timeout-minutes: 18
-        run: |
-          python3 tools/enhanced/fetch_startup.py --dry-run
           python3 tools/enhanced/fetch_startup.py --out .work/originals --threads 4
-      - name: Stage original FastFiles beside the enhanced EXE without altering binaries
-        run: |
           python3 tools/enhanced/stage_assets.py --game .work/originals --package .work/enhanced-package
-      - name: Resolve the runner's own host name locally
-        # The game looks up the machine's own name at startup (engine networking, docs/network.md section 4). On a PC
-        # that resolves locally; on the runner it needs DNS, which the socket sandbox refuses, and the lookup hangs.
-        run: grep -qw "$(hostname)" /etc/hosts || echo "127.0.1.1 $(hostname)" | sudo tee -a /etc/hosts
-      - name: Initialize disposable Wine prefix on a private display
-        env:
-          WINEARCH: win64
-          WINEDLLOVERRIDES: "mscoree,mshtml="
-          WINEDEBUG: "-all"
-          DISPLAY: ":99"
+          grep -qw "$(hostname)" /etc/hosts || echo "127.0.1.1 $(hostname)" | sudo tee -a /etc/hosts
+      - env: {WINEARCH: win64, WINEDLLOVERRIDES: "mscoree,mshtml=", WINEDEBUG: "-all", DISPLAY: ":99"}
         run: |
-          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp > /tmp/t7-xvfb.log 2>&1 &
-          echo $! > /tmp/t7-xvfb.pid
-          export WINEPREFIX="$RUNNER_TEMP/t7-private-prefix"
-          timeout 120s wineboot -i
-          test -d "$WINEPREFIX/drive_c/windows/system32"
-      - name: Probe unchanged BO3 EXE with enhanced GDK shim (baseline)
-        continue-on-error: true
-        run: |
-          python3 tools/enhanced/run_wine.py --package .work/enhanced-package \
-            --game .work/enhanced-package --prefix "$RUNNER_TEMP/t7-private-prefix" \
-            --out "$RUNNER_TEMP/t7-run-baseline" --seconds 120 --trace-files --shot-every 15
-      - name: Probe the same package with offline-only XPackage COM
-        continue-on-error: true
-        run: |
-          python3 tools/enhanced/run_wine.py --package .work/enhanced-package \
-            --game .work/enhanced-package --prefix "$RUNNER_TEMP/t7-private-prefix" \
-            --out "$RUNNER_TEMP/t7-run-package" --seconds 120 --trace-files --shot-every 15 --local-package-interface
-      - name: Compare observed startup evidence only
-        if: always()
-        run: |
-          python3 tools/enhanced/compare_startup.py \
-            "$RUNNER_TEMP/t7-run-baseline/startup.json" \
-            "$RUNNER_TEMP/t7-run-package/startup.json" \
-            --probe-label local_package_probe \
-            --out "$RUNNER_TEMP/t7-startup-comparison.json"
-      - name: Summarize screenshots privately without uploading captured images
-        if: always()
-        run: |
-          for mode in baseline package; do
-            if [ -d "$RUNNER_TEMP/t7-run-$mode" ]; then
-              python3 tools/enhanced/frame_stats.py --run-dir "$RUNNER_TEMP/t7-run-$mode" \
-                --out "$RUNNER_TEMP/t7-run-$mode/frame_stats.json"
-            fi
-          done
-      - name: Require real BO3 enhanced recon probe and GDK callback evidence
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-          comparison = Path(os.environ["RUNNER_TEMP"]) / "t7-startup-comparison.json"
-          if not comparison.is_file():
-              raise SystemExit("FAIL: no startup comparison produced")
-          report = json.loads(comparison.read_text())
-          if not report.get("both_traces_present"):
-              raise SystemExit("FAIL: one or both real Wine startup traces missing")
-          for mode in ("baseline", "local_package_probe"):
-              entry = report[mode]
-              if not entry.get("recon_probe_observed"):
-                  raise SystemExit("FAIL: BO3 did not execute source-built recon probe in " + mode)
-              if not entry.get("recon_callback_execution_observed"):
-                  raise SystemExit("FAIL: BO3 GDK dispatch did not enter recon callback in " + mode)
-          print("PASS: both observed Wine runs entered source-linked enhanced recon")
-          print("NOTE: menus, FastFile opens and game engine hooks remain unverified")
-          PY
-      - name: Require the game-folder loader, its redirects and the core fastfile loads
-        if: always()
-        run: |
-          log="$RUNNER_TEMP/t7-run-baseline/wine.log"
-          # the game's console (P0030 mirrors it to the debugger output), its last lines
-          grep -o 'OutputDebugStringA "[^"]*' "$log" | sed 's/^OutputDebugStringA "//' | grep -v 'T7GDK:QUERY_' | tail -40 || true
-          # Wine's own errors (renderer, loader), deduplicated
-          grep -oE ':err:[a-z0-9_]+:[a-zA-Z0-9_]+ .{0,100}' "$log" | sort | uniq -c | sort -rn | head -25 || true
-          grep -q 'T7GDK:REDIRECTS_INSTALLED' "$log" || { echo "FAIL: loader redirects not installed"; exit 1; }
-          grep -q 'T7GDK:SAVE_FOLDER=00000000' "$log" || { echo "FAIL: game-folder save folder not set"; exit 1; }
-          for zone in core_pre_gfx core_patch core_gfx core_post_gfx; do
-            grep -q "FastFileLoad: Setting $zone to XZONE_LOADED" "$log" || { echo "FAIL: $zone not loaded"; exit 1; }
-          done
-          echo "PASS: loader active, save folder in the game folder, core fastfiles loaded (menu not verified)"
-      - name: Upload privacy-reduced result summaries (never executable or raw Wine log)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: t7-enhanced-startup-diagnostics
-          path: |
-            ${{ runner.temp }}/t7-run-baseline/startup.json
-            ${{ runner.temp }}/t7-run-baseline/asset_preflight.json
-            ${{ runner.temp }}/t7-run-baseline/result.json
-            ${{ runner.temp }}/t7-run-baseline/frame_stats.json
-            ${{ runner.temp }}/t7-run-package/startup.json
-            ${{ runner.temp }}/t7-run-package/asset_preflight.json
-            ${{ runner.temp }}/t7-run-package/result.json
-            ${{ runner.temp }}/t7-run-package/frame_stats.json
-            ${{ runner.temp }}/t7-startup-comparison.json
-          if-no-files-found: warn
-          retention-days: 7
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp > /tmp/x.log 2>&1 &
+          export WINEPREFIX="$RUNNER_TEMP/pfx"; timeout 120s wineboot -i
+          python3 tools/enhanced/run_wine.py --package .work/enhanced-package --game .work/enhanced-package \
+            --prefix "$WINEPREFIX" --out "$RUNNER_TEMP/run" --seconds 120 || true
+          log="$RUNNER_TEMP/run/wine.log"
+          grep -o 'OutputDebugStringA "[^"]*' "$log" | sed 's/^OutputDebugStringA "//' | grep -v 'T7GDK:QUERY_' | tail -25 || true
+          grep -oE ':err:[a-z0-9_]+:[a-zA-Z0-9_]+ .{0,100}' "$log" | sort | uniq -c | sort -rn | head -8 || true
+          grep -q "FastFileLoad: Setting core_pre_gfx to XZONE_LOADED" "$log" && echo "RESULT ${{ matrix.sha }} GOOD" || { echo "RESULT ${{ matrix.sha }} BAD"; exit 1; }
