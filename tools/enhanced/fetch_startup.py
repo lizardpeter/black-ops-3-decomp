@@ -53,7 +53,7 @@ def load_manifest(path):
                       parts[3].endswith((f".{parts[2]}.sabs", f".{parts[2]}.sabl"))))):
             raise ValueError("Unrecognized startup asset path: " + key)
         size = int(r["bytes"])
-        if size <= 0 or size > 2_000_000_000:
+        if size <= 0 or size > 4_000_000_000:  # core_post_gfx.all.sabs is 2.17 GB
             raise ValueError("Missing or oversized pinned asset: " + key)
         etag = r["etag"].lower()
         if not ETAG.fullmatch(etag) or local in seen:

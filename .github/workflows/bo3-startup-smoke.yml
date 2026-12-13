@@ -72,7 +72,7 @@ jobs:
           python3 tests/direct/gdk_feature.py
           python3 tests/direct/gdk_package.py
       - name: Fetch authentic pinned FastFile startup subset from owner's R2
-        timeout-minutes: 18
+        timeout-minutes: 30
         run: |
           python3 tools/enhanced/fetch_startup.py --dry-run
           python3 tools/enhanced/fetch_startup.py --out .work/originals --threads 4

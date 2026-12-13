@@ -43,7 +43,11 @@ void CL_RegisterDvars()
 	cl_disableHeroRenders = Dvar_RegisterBool(0xF6E7B260, "", true, 0x0, "", false);
 }
 
-bool CL_DispatchConnectionlessPacket(int localClientNum, netadr_t from, msg_t *msg);  // 1413F7750
+// 1413F7750, declared with the address by pointer: Win64 passes a 16-byte struct by reference to a copy the caller
+// makes, and that copy must be 16-byte aligned. The game's MSVC code relies on it (movaps from the copy at
+// 1413F8BDA); clang aligns its copy only to alignof(netadr_t), 4, which faulted in the game. So the copy is made here,
+// aligned, and passed as the pointer the ABI passes anyway.
+bool CL_DispatchConnectionlessPacket(int localClientNum, const netadr_t *from, msg_t *msg);
 
 // clientConnections (0x1440A9288): a pointer to the local clients' connections, 0x25378 bytes each; the server the
 // client is connected to is at 0x10
@@ -121,8 +125,10 @@ bool CL_ConnectionlessPacket(int localClientNum, netadr_t from, msg_t *msg)
 	const char *cmd = args->argc[args->nesting] > 0 ? args->argv[args->nesting][0] : "";
 	const netadr_t *server = (const netadr_t *)(clientConnections + (long long)localClientNum * CLIENT_CONNECTION_SIZE +
 	                                            CLIENT_CONNECTION_SERVER_ADDRESS);
-	if (!CL_IsStatsCommand(cmd) || CL_IsFromServer(&from, server))
-		handled = CL_DispatchConnectionlessPacket(localClientNum, from, msg);
+	if (!CL_IsStatsCommand(cmd) || CL_IsFromServer(&from, server)) {
+		alignas(16) netadr_t copy = from;
+		handled = CL_DispatchConnectionlessPacket(localClientNum, &copy, msg);
+	}
 	Cmd_EndTokenizedString(t_tlsData->cmdArgs);
 	return handled;
 }

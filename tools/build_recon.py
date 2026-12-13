@@ -158,6 +158,26 @@ def hybrid_entry(exe_base):
             "2:", "\tmovl $1, %eax", "\tretq"]
 
 
+def check_thunks_in_code(dll, map_path, hybrid_rows):
+    """Every function hybrid.s defines (thunks into the exe, exe-first thunks, traps) must be in an executable
+    section. One that lands in a data section (as after the thread-local block, before it switched back to .text)
+    links and passes the differential tests, which call the exe's copies directly, but faults in the game."""
+    import pefile
+    pe = pefile.PE(str(dll), fast_load=True)
+    executable = {i + 1 for i, s in enumerate(pe.sections) if s.Characteristics & 0x20000000}
+    kinds = ("function", "exe-first", "unresolved-function")
+    wanted = {r.split("\t")[0] for r in hybrid_rows if r.split("\t")[1] in kinds}
+    bad = []
+    for line in map_path.read_text(errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and ":" in parts[0] and parts[1] in wanted:
+            sec = int(parts[0].split(":")[0], 16)
+            if sec not in executable:
+                bad.append(f"{parts[1]} (section {sec})")
+    if bad:
+        sys.exit(f"{len(bad)} hybrid function(s) outside executable sections: " + ", ".join(bad[:8]))
+
+
 def check_no_exe_addresses(dll, exe_base, exe_size):
     """The linked DLL's code must hold no address inside the exe's image, as an immediate or as a RIP-relative
     target: those are the references that break when either image is loaded somewhere else. Only the slot table
@@ -432,7 +452,10 @@ def main():
         asm += ['\t.section .tls$, "dw"', "hybrid_tls_start:"]
         for off, q in sorted(tls):
             asm += [f"\t.skip {off} - (. - hybrid_tls_start)", f"\t.globl {q}", f"{q}:"]
-        asm += [f"\t.skip {max(tls_hi - tls_lo, own_tls[1] - own_tls[0])} - (. - hybrid_tls_start)"]
+        asm += [f"\t.skip {max(tls_hi - tls_lo, own_tls[1] - own_tls[0])} - (. - hybrid_tls_start)",
+                # back to code: the exe-first thunks below are code, and in .tls$ (data, not executable, no unwind
+                # info) the first call into one faults in the game
+                "\t.text"]
     redirects = []
     if enhanced:
         # exe first: a function src/ defines that the build identifies runs the exe's own copy (a thunk ahead of
@@ -487,6 +510,7 @@ def main():
         *ordered, *env_objs, quiet_duplicates=enhanced)
     check_no_exe_addresses(dll, exe_base, exe_size)
     if enhanced:
+        check_thunks_in_code(dll, BUILD / "recon.map", hybrid[1:])
         n = runtime_link.check_reachable(dll, BUILD / "recon.map", hybrid[1:], [u for _, u in redirects])
         print(f"runtime: {len(redirects)} exe functions replaced; {n} functions reachable from them, no trap")
     (BUILD / "recon.symbols.tsv").write_text("symbol\tsource\tva\n" + "\n".join(rows) + "\n")

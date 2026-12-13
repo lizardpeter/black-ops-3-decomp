@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Pinned BO3 Store GameChat2 import ABI inventory/PE boundary audit.
 
-The shim is *loader-compatibility only*: no actual Xbox chat API or signed-in
-identity is present. An exact PE export match never establishes ABI correctness
-or proves the game handles all API failures.
+The shim is the offline chat manager (enhanced/offline/gamechat2_stub.cpp): users,
+no voice, packets or Xbox services. This audit checks the exports and that it
+imports nothing; the Wine startup probe is what runs it in the game.
 """
 import argparse
 import csv

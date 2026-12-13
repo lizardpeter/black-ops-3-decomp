@@ -36,10 +36,9 @@ def build(out):
     for cmd in commands:
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode: raise RuntimeError(f"{cmd}\n{p.stdout}{p.stderr}")
-    # The original Store EXE statically imports 16 GameChat2 functions. Its
-    # native GDK library is absent in a minimal offline Wine diagnostic.
-    # Build a fail-closed, *loader only* replacement with no voice/account/
-    # networking provider. This shares the single canonical enhanced package.
+    # The original Store EXE statically imports 16 GameChat2 functions and
+    # fail-fasts when any of them fails. Build the offline chat manager: users
+    # but no voice, packets or Xbox services (enhanced/offline/gamechat2_stub.cpp).
     chatobj, chatdll = out / "gamechat2.obj", out / "gamechat2.dll"
     chatcmds = [
         ["clang++", "--target=x86_64-pc-windows-msvc", "-std=c++17", "-O2",

@@ -19,7 +19,8 @@ no Windows setting is changed, and the exe stays byte-identical; deleting the ad
 | `XINPUT9_1_0.dll` | the loader (`runtime/loader`). The exe imports `XInputGetState`/`XInputSetState` from it, and Windows looks in the game folder first. It forwards all four of xinput9_1_0's exports to the system DLL, so controllers work as before. |
 | `xgameruntime.dll` | the offline GDK runtime (`enhanced/offline/xgameruntime_stub.cpp`): no Xbox user, licence, entitlement, cloud save or service |
 | `recon.dll` | the enhanced build (`tools/build_recon.py --enhanced`) with its redirect table, `t7_redirects` (`tools/runtime_link.py`) |
-| `xcurl.dll`, `winhttp.dll`, `gamechat2.dll`, `libScePad.dll` | fail-closed stand-ins for the other vendor DLLs the exe imports |
+| `xcurl.dll`, `winhttp.dll`, `libScePad.dll` | fail-closed stand-ins for the other vendor DLLs the exe imports |
+| `gamechat2.dll` | an offline GameChat2: a chat manager with users but no voice, no packets and no relationships (`enhanced/offline/gamechat2_stub.cpp`). It has to succeed: the exe follows every GameChat2 call with `GameChatFailFastWithInform` and an `int3` when it fails |
 
 What happens at startup:
 
@@ -126,17 +127,35 @@ This is a **diagnostic** on a software GPU, not a validated playable release.
 
 ## Where it stands
 
-Measured under Wine (local runs and the CI probe), with the loader and the 42 redirects active:
+Measured under Wine (local runs and the CI probe), with the loader and the 60 redirects active:
 
 - the GDK fatal gate, the save-folder error and the old "pre-fastfile stall" are gone. That stall had two causes:
   the save-folder error's dialog (P0029), and the CI sandbox refusing netlink, which hung Wine's `gethostbyname`;
-- FS_Startup, then `en_core_pre_gfx`, `core_pre_gfx`, `en_core_patch`, `core_patch`, `en_core_gfx`, `core_gfx`,
-  `en_core_post_gfx`, `core_post_gfx`, `en_core_ui` and `core_ui` load (their sound banks too);
-- startup then stops on missing files, not code: `zone/snd/en/core_post_gfx.en.sabs` and
-  `zone/snd/all/core_post_gfx.all.sabs` are not in the R2 upload (`Com_ERROR: sound bank - name: core_post_gfx.en ...
-  failed to load`). The menu needs the complete install's `zone/snd`.
+- every startup fastfile loads, sound banks included: `core_pre_gfx`, `core_patch`, `core_gfx`, `core_post_gfx`,
+  `core_ui`, `core_common`, `core_specialists`, `core_frontend_patch` and `core_frontend` (each with its `en_` zone);
+- then the front end starts: `------- Game Initialization -------` for the `core_frontend` map, the default config
+  runs and the client registers its config strings. The game then keeps running, without errors, until the probe
+  stops it (180 s);
+- nothing shows on screen yet. Under Wine on a software GPU, Wine's Direct3D-to-OpenGL layer can't compile many of
+  the game's shaders on llvmpipe (`textureLod` on a `samplerCubeArrayShadow`; `glUniform(program not linked)`), so
+  every screenshot is black. Whether the menu draws needs a real GPU (native Windows, or Wine with a hardware
+  driver) or the native Vulkan renderer (docs/vulkan.md).
 
-Still open: the menu itself, native Windows, engine hosting for local play, and the security parity work in
+Three things stopped startup before this, all fixed:
+
+- the hybrid link emitted the exe-first thunks after the thread-local block without switching back to `.text`, so
+  91 of them sat in a non-executable data section and the first call into one faulted (fixed in
+  `tools/build_recon.py`, which now also refuses a build where any hybrid function is outside executable code);
+- the GameChat2 stand-in failed `ChatManagerInitialize`, and the exe fail-fasts on that;
+- P0049's `CL_ConnectionlessPacket` handed the game's dispatcher the sender through a copy aligned to 8, where the
+  Win64 ABI wants 16 and the game's code loads it with `movaps` (1413F8BDA): an access violation, then a stack
+  overflow in the exception handlers. The copy is now aligned (`tests/enhanced/test_cl_connectionless.py`).
+
+The startup assets are pinned in `records/bo3-startup-r2.tsv` (54 files, about 3.8 GB). Running locally under Ubuntu's
+Wine 9.0 also needs `/run/user/<uid>` to exist: without it, its wineserver aborts at start (`free(): invalid
+pointer`).
+
+Still open: the menu on screen, native Windows, engine hosting for local play, and the security parity work in
 docs/security.md.
 
 ## Source-linked in-process bridge
