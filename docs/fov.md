@@ -70,6 +70,23 @@ Weapon zooms go through the same lens and are narrowed the same way, but those a
   the original's zoom, so weapon zooms are unchanged; the transition stays continuous. Depth of field on, the
   cg_drawMinimap lens and fixed scripted-camera FOVs are untouched.
 
+- **P0051** (`enhanced/universal/dvar.cpp`, `enhanced/cgame/cg_camera.cpp`): a FOV user scale like BO2's
+  `cg_fovScale`. `cg_fovUserScale` (default **1.6**, 0.2–2) multiplies the gameplay view's FOV in degrees
+  (horizontal at 4:3) after the aim-down-sights blend, so hip fire and the aimed view widen alike, which is what keeps
+  aiming from zooming in hard at a wide FOV. Scripted cameras and the minimap lens ignore it. The game's own
+  `cg_fovScale` (default 1.0, 0.2–2) can't be used: nothing in the exe reads it, and 14095AE50 resets it to 1.0 or 0.75
+  as part of a mode preset. Not in the menu or `config.ini` yet (docs/menus.md); set it in the console for now.
+
+  With the defaults (FOV 80, scale 1.6) hip fire is 103.0° at 4:3. BO2's `cg_fov` 65 × 1.6 is 104°: that is BO3's FOV
+  at 80.24, since BO3's FOV is the horizontal FOV at 16:9 and 80.24 at 16:9 is 65 at 4:3.
+
+  **MW2019's "Affected" ADS FOV is the same model.** Read from the PC build (1.67; the symbol build's
+  `CG_View_GetFovUserScale` is a constant 1.0 for console): every frame 1456454F0 sets a user scale of
+  `2·atan(0.75·tan(FOV/2))` in degrees ÷ 65, the FOV's 4:3 equivalent over 65, clamped to 1/65–110/65; hip fire is 65 ×
+  that. `CG_View_ADSZoomFov` (1455E21D0), when `com_useAdsFovUserScale` is on (Affected), multiplies each zoom FOV
+  above 30° by it; zooms of 30° or less, strong scopes, are left as they are. So MW2019 at 120 with Affected is
+  BO2's 65 × 1.6126 (104.82° at 4:3), except for those scopes.
+
 Tests: `tests/enhanced/test_fov.py` runs the real `CG_CalcFOVfromLens` against both builds (hip FOV exact to 0.01° for
 60–120, Hor+ at 21:9, ADS identical to the original, the other lenses identical). The faithful
 `Dvar_Init` and `CG_CalcFov` pass their differential tests (`tests/differential/test_dvar.py`, `test_cg_camera.py`).

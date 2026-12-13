@@ -1,4 +1,4 @@
-"""P0015 and P0016: the FOV setting in MW2019's unit, shown exactly (docs/fov.md).
+"""P0015, P0016 and P0051: the FOV setting in MW2019's unit, shown exactly, and the FOV user scale (docs/fov.md).
 
 P0015: the enhanced Dvar_Init registers cg_fov_default with the range 60-120 (original 65-120), default 80, and
 makes every other registration exactly as the original (same calls, order, arguments and stored globals).
@@ -12,6 +12,11 @@ the player's FOV h: focal length 7 / (tan(h/2) * 9/16). Checked:
   FOV is the same at 21:9 (Hor+);
 - aimed down sights: exactly the original's values; half way: the original's tanHalfFovY plus half of 7/500;
 - depth of field on, the cg_drawMinimap lens, a fixed FOV from a scripted camera: exactly the original's values.
+
+P0051: the enhanced Dvar_Init also registers cg_fovUserScale (default 1.6, 0.2-2) right after cg_fov_default. With the
+scale (CG_GetFovUserScale, faked) at s, the gameplay view's FOV in degrees is s times the unscaled one, hip fire and
+aimed alike, capped at 160, with tan(vertical/2) = 0.75 tan(fov/2) and the aspect kept; depth of field on is scaled
+too; the minimap lens and scripted cameras' fixed FOVs ignore the scale.
 """
 import math
 import struct
@@ -45,14 +50,18 @@ def test_fov_minimum_60(env):
         original, enhanced = both(env, init.SYM, inp, "void", inp["fakes"])
         want = [list(c) for c in original[3]]
         changed = 0
-        for c in want:
+        for i, c in enumerate(want):
             if c[0] == "Dvar_RegisterFloat" and c[2] == b"cg_fov_default":
                 assert c[3:6] == [f32bits(80.0), f32bits(65.0), f32bits(120.0)], c
                 c[4] = f32bits(60.0)
                 changed += 1
+                at = i + 1
         assert changed == 1
-        assert [list(c) for c in enhanced[3]] == want
-        assert enhanced[2] == original[2]
+        got = [list(c) for c in enhanced[3]]
+        scale = got.pop(at)                                                    # P0051
+        assert scale[0] == "Dvar_RegisterFloat" and scale[2] == b"cg_fovUserScale", scale
+        assert scale[3:6] == [f32bits(1.6), f32bits(0.2), f32bits(2.0)] and scale[6] == 0x4400, scale
+        assert got == want
 
 
 # --- P0016 -------------------------------------------------------------------------------------------------------
@@ -83,7 +92,10 @@ def blend(mu):
 HOOKS = {0x1405B7E4C: inline_cg, 0x1405B1226: put_cg, 0x1405B2B21: put_cgs, **{a: decoder_cg for a in DECODER_RETS}}
 
 
-def run(env, h, ads=0.0, flags=0, minimap=False, fov=-1.0, aspect=16 / 9, original=False):
+SCALE = "?CG_GetFovUserScale@@YAMXZ"
+
+
+def run(env, h, ads=0.0, flags=0, minimap=False, fov=-1.0, aspect=16 / 9, original=False, scale=None):
     mu = env.machine.mu
     try:
         mu.mem_map(CG, 0x600000)
@@ -111,6 +123,8 @@ def run(env, h, ads=0.0, flags=0, minimap=False, fov=-1.0, aspect=16 / 9, origin
 
     fakes = {0x1405933F0: lambda mu: 0xB,                 # camera mode 11: the lens is set above, not updated
              "Dvar_GetBool": lambda mu: int(minimap), 0x14220B3A0: lambda mu: 0xFFFFFFFF, 0x14056A350: blend}
+    if scale is not None and not original:
+        fakes[SCALE] = lambda mu: mu.reg_write(UC_X86_REG_XMM0, f32bits(scale))
     value = env.call(SYM, [0, ("f", fov)], "void", setup, fakes, ret_site=RET_SITE, at=HOOKS, original=original)[0]
     assert value is None, value
     x, y, y2, deg = struct.unpack("<4f", bytes(mu.mem_read(CG + 0x131D68, 16)))
@@ -146,3 +160,39 @@ def test_other_lenses_unchanged(env):
     for h in (65, 80, 120):
         for kwargs in ({"flags": 0x10000}, {"flags": 0x20000}, {"minimap": True}, {"fov": 50.0}, {"fov": 0.0}):
             assert run(env, h, **kwargs) == run(env, h, original=True, **kwargs), (h, kwargs)
+
+
+# --- P0051 -------------------------------------------------------------------------------------------------------
+
+def scaled(x, y, deg, s):
+    want = min(deg * s, 160.0)
+    want_y = 0.75 * math.tan(math.radians(want) / 2)
+    return want, want_y, x / y
+
+
+def test_scale_hip_and_aimed(env):
+    for h in (65, 80, 120):
+        for ads in (0.0, 0.5, 1.0):
+            for s in (1.6, 0.5, 2.0, 1.0):
+                x, y, deg = run(env, h, ads=ads)                               # scale 1: P0016's view
+                sx, sy, sdeg = run(env, h, ads=ads, scale=s)
+                want, want_y, aspect = scaled(x, y, deg, s)
+                assert abs(sdeg - want) < 1e-3 and abs(sy - want_y) < 1e-5 * max(1, want_y), (h, ads, s, sdeg, want)
+                assert abs(sx / sy - aspect) < 1e-5, (h, ads, s)
+
+
+def test_scale_default_matches_bo2(env):
+    # BO2's cg_fov 65 x cg_fovScale 1.6 is 104 degrees at 4:3, MW2019's 119.26: the 16:9 FOV h whose 4:3 FOV is 65,
+    # scaled by 1.6, gives it
+    h = math.degrees(2 * math.atan(math.tan(math.radians(65) / 2) * 4 / 3))
+    _, _, deg = run(env, h, scale=1.6)
+    assert abs(deg - 104.0) < 0.01, deg
+
+
+def test_scale_ignored_elsewhere(env):
+    for kwargs in ({"minimap": True}, {"fov": 50.0}):
+        assert run(env, 80, scale=1.6, **kwargs) == run(env, 80, original=True, **kwargs), kwargs
+    x, y, deg = run(env, 80, flags=0x10000, original=True)
+    sx, sy, sdeg = run(env, 80, flags=0x10000, scale=1.6)                  # depth of field on: scaled too
+    want, want_y, aspect = scaled(x, y, deg, 1.6)
+    assert abs(sdeg - want) < 1e-3 and abs(sx / sy - aspect) < 1e-5

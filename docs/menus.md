@@ -62,7 +62,8 @@ with `Engine.SetDvar`. Those are not saved in `config.ini`.
 1. **Make `r_lateLatch` a hardware-profile setting**, so it is saved in `config.ini` and the video page can read and
    write it. The enhanced build gets a 59-entry list: the original 58 plus `LateLatch` / `r_lateLatch` / a comment.
    It also gets enhanced versions of the five functions, walking that list instead of the 58. They come from faithful
-   decomps with differential tests, as usual. Reflex is one more entry later.
+   decomps with differential tests, as usual. Reflex is one more entry later, and
+   so is `cg_fovUserScale` (P0051, "Field of View Scale", a slider 0.2–2 like BO2's).
 2. **Run a Lua chunk of the enhanced build's own once the UI is up**: compile it with `hksi_hksL_loadbuffer` on the
    primary VM and run it with `hksi_lua_pcall`, as BOIII does from its `UI_CoD_Init` hook. The chunk *wraps* the
    game's `DataSources.OptionGraphicsVideo` list function rather than replacing it. It calls the original and inserts

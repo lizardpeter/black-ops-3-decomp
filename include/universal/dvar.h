@@ -45,6 +45,10 @@ extern const dvar_t *r_cmdbuf_worker;
 extern const dvar_t *snd_losOcclusion;
 extern const dvar_t *cg_fov_default;             // the player's FOV: horizontal at 16:9, degrees (docs/fov.md)
 extern const dvar_t *cg_fov_default_thirdperson;
+// Enhanced build only (P0051): the FOV user scale, BO2's cg_fovScale (the game's own cg_fovScale is a mode preset
+// nothing reads, so this is a separate dvar)
+extern const dvar_t *cg_fovUserScale;
+float CG_GetFovUserScale();
 extern const dvar_t *cg_chatHeight;
 extern const dvar_t *sv_cheats;
 
