@@ -69,6 +69,9 @@ def run(package, game, prefix, out, seconds, name, wine, trace_files=False, loca
         with os.fdopen(fd, "w") as lock_file:
             lock_file.write("Private offline Wine diagnostic\n")
         profile = load_or_create(prefix / "t7-enhanced-player.json", name)
+        # The game writes BlackOps3.start while it runs and removes it at a clean exit; the probe always stops it, so
+        # a second run in the same folder would wait on the "start in Safe Mode?" box and never get past it.
+        (package / "BlackOps3.start").unlink(missing_ok=True)
         command = [
             sys.executable, str(ROOT / "tools/offline/wine_run.py"),
             "--exe", str(package / "BlackOps3.exe"),
