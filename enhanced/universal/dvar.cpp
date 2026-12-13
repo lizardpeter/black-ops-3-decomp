@@ -8,6 +8,9 @@
 // P0051: also registers cg_fovUserScale (default 1.6, 0.2-2), BO2's cg_fovScale: the gameplay view's FOV, in hip
 // fire and aimed down sights alike, is multiplied by it (enhanced/cgame/cg_camera.cpp). The game's own cg_fovScale
 // can't be used: 14095AE50 resets it to 1.0 or 0.75 as a mode preset whenever the mode changes, and nothing reads it.
+//
+// P0052: also registers ui_showBuildNumber (default false): the menus' version number is drawn only when it is set
+// (enhanced/ui/ui_main.cpp).
 
 #include "universal/dvar.h"
 
@@ -33,6 +36,9 @@ void Dvar_Init()
 	                                 "The font height of a chat message", false);
 	sv_cheats = Dvar_RegisterBool(0xF70E34E1, "", false, 0x84, "", false);              // sv_cheats
 	Dvar_RegisterBool(0xBFA02692, "", false, 0x1000, "", false);                       // allClientDvarsEnabled
+	// P0052
+	ui_showBuildNumber = Dvar_RegisterBool(Dvar_GenerateHash("ui_showBuildNumber"), "ui_showBuildNumber", false, 0,
+	                                       "Draw the version number in the top right of the menus", false);
 	Dvar_AddCommands();
 }
 

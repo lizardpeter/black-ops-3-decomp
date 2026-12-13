@@ -49,6 +49,9 @@ extern const dvar_t *cg_fov_default_thirdperson;
 // nothing reads, so this is a separate dvar)
 extern const dvar_t *cg_fovUserScale;
 float CG_GetFovUserScale();
+// Enhanced build only (P0052): draw the menus' version number (the game's ui_drawBuildNumber is read by nothing and
+// reset to true by the error cleanup, so this is a separate dvar)
+extern const dvar_t *ui_showBuildNumber;
 extern const dvar_t *cg_chatHeight;
 extern const dvar_t *sv_cheats;
 

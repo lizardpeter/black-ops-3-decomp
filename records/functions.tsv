@@ -148,3 +148,4 @@ BlackOps3_MSStore	142104A20	matches	src/ui/lua_cod_luacalls.cpp
 BlackOps3_MSStore	1423F2450	matches	src/win32/win_net.cpp	the -2/-9 check after the other packet source can't change the result (any negative length is refused just after)
 BlackOps3_MSStore	1413F8DD0	matches	src/client/cl_main.cpp	
 BlackOps3_MSStore	142223C90	matches	src/qcommon/msg.cpp	sizes of 0 and below in copy mode are not in the differential cases (the original's copy runs past every buffer: B0096); tests/enhanced/test_msg_compress.py covers them
+BlackOps3_MSStore	142363C10	matches	src/ui/ui_main.cpp	the inlined I_strncpyz's truncation at 256 bytes is unreachable (the version comes from a 128-byte buffer Live_SystemInfo terminates), so no case reaches it

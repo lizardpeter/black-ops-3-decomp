@@ -18,6 +18,21 @@ in the fastfiles (`zone/`, not in this repo). None of the UI is in the exe; the 
   `SetHardwareProfileValue` (1420E6E30). P0010's refresh-rate list is one of them (`GetAvailableRefreshRates`,
   docs/refresh-rate.md).
 
+## The version number in the corner
+
+The small version number in the top right of every menu ("33.1.9.1"-style) is not Lua: it is drawn by the exe.
+`UI_Refresh` (142364430) calls `UI_DrawBuildNumber` (142363C10, faithful in `src/ui/ui_main.cpp`) every frame
+while the client has a menu up. It takes `Live_SystemInfo` kind 0 (`SYSINFO_VERSION_NUMBER`, the same string the
+Options > Network page shows as "Version"), or "TIMEWARP: <time> - <version>" when `live_timewarp` is set, and draws it
+at (-10, 10) from the top right at 0.2 × the HUD scale squared.
+
+The PS4 builds gate it with `ui_drawBuildNumber` in `UI_Refresh`. The Store build still registers that dvar (default
+true, and the error cleanup at 142210320 sets it back to true), but nothing reads it: the draw is gated instead by an
+unnamed bool (hash 0x7C93E5BA, default false, cleared by `UI_CoD_Init`) that hides it when true.
+
+The enhanced build (P0052) draws it only with `ui_showBuildNumber` set (default off), like BO2's P0017 and MW3's
+P0019. The Lua scripts never draw a version in the corner; their only version is the Network page's.
+
 ## The graphics options
 
 Each options page is a Lua *data source*: a function that returns a list of items, which the page lays out as

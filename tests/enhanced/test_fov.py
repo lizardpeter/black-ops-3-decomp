@@ -61,6 +61,11 @@ def test_fov_minimum_60(env):
         scale = got.pop(at)                                                    # P0051
         assert scale[0] == "Dvar_RegisterFloat" and scale[2] == b"cg_fovUserScale", scale
         assert scale[3:6] == [f32bits(1.6), f32bits(0.2), f32bits(2.0)] and scale[6] == 0x4400, scale
+        build = [i for i, c in enumerate(got) if c[0] == "Dvar_RegisterBool" and c[2] == b"ui_showBuildNumber"]
+        assert len(build) == 1, got                                            # P0052 (tests/enhanced/test_ui_main.py)
+        shown = got.pop(build[0])
+        assert shown[3:5] == [0, 0], shown                                     # default false, flags 0
+        assert got[build[0]:] == [["Dvar_AddCommands"]], "not last before Dvar_AddCommands"
         assert got == want
 
 
