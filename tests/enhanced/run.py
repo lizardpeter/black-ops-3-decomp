@@ -65,13 +65,13 @@ class Env:
         return [va for va in (self.dll.exports.get(symbol), self.original(symbol)) if va]
 
     def call(self, symbol, args, ret="void", setup=None, fakes=None, observe=None, ret_site=None, at=None,
-             original=False):
+             original=False, limit=2_000_000):
         """original=True runs the original function even when the enhanced DLL defines one of that name."""
         hooks = {va: fn for s, fn in (fakes or {}).items() for va in self.at(s)}
         obs = {va: spec for s, spec in (observe or {}).items() for va in self.at(s)}
         mid = {va: fn for s, fn in (at or {}).items() for va in self.at(s)}
         target = self.original(symbol) if original else self.dll.exports.get(symbol) or self.original(symbol)
-        return self.machine.call(target, args, ret, setup, hooks, obs, ret_site, mid)
+        return self.machine.call(target, args, ret, setup, hooks, obs, ret_site, mid, limit=limit)
 
 
 def main():

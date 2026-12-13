@@ -147,3 +147,4 @@ BlackOps3_MSStore	1414F6710	matches	src/demonware/dw_instant.cpp	the overflow ch
 BlackOps3_MSStore	142104A20	matches	src/ui/lua_cod_luacalls.cpp	
 BlackOps3_MSStore	1423F2450	matches	src/win32/win_net.cpp	the -2/-9 check after the other packet source can't change the result (any negative length is refused just after)
 BlackOps3_MSStore	1413F8DD0	matches	src/client/cl_main.cpp	
+BlackOps3_MSStore	142223C90	matches	src/qcommon/msg.cpp	sizes of 0 and below in copy mode are not in the differential cases (the original's copy runs past every buffer: B0096); tests/enhanced/test_msg_compress.py covers them

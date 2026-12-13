@@ -431,7 +431,8 @@ class Machine:
             mu.reg_write(UC_X86_REG_RSP, rsp + 8)
             mu.reg_write(UC_X86_REG_RIP, ret)
 
-    def call(self, va, args, ret="int", setup=None, fakes=None, observe=None, ret_site=None, at=None):
+    def call(self, va, args, ret="int", setup=None, fakes=None, observe=None, ret_site=None, at=None,
+             limit=2_000_000):
         """args: ints, floats ('f', x), doubles ('d', x), or bytes (passed by pointer, read back after).
         ret: int (32-bit), int64, char, short, float, double, void, or cstr (a returned char pointer, compared as
         the string it points to: a string literal lives at different addresses in the original and the
@@ -487,9 +488,9 @@ class Machine:
         mu.reg_write(UC_X86_REG_MXCSR, 0x1F80)  # all SSE exceptions masked, round to nearest
         self._journal = {}
         try:
-            mu.emu_start(va, stop, count=2_000_000)
+            mu.emu_start(va, stop, count=limit)
             fault = None if mu.reg_read(UC_X86_REG_RIP) == stop else \
-                f"fault: did not return (2,000,000 instructions) at {mu.reg_read(UC_X86_REG_RIP):#x}"
+                f"fault: did not return ({limit:,} instructions) at {mu.reg_read(UC_X86_REG_RIP):#x}"
         except UcError as e:
             fault = f"fault: {e} at {mu.reg_read(UC_X86_REG_RIP):#x}"
         # Net changes only (storing the value a byte already had is not a behavioural difference), reported as

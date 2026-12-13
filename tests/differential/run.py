@@ -190,10 +190,10 @@ def main():
                                                 **(inp.get("at", {}) if isinstance(inp, dict) else {})}.items()}
                 # an input can name its own return kind ("void" where the original returns an uninitialised value)
                 ret = inp.get("ret", case["ret"]) if isinstance(inp, dict) else case["ret"]
-                want = m.call(va, args, ret, setup, fakes, observe, site, hooks)
+                want = m.call(va, args, ret, setup, fakes, observe, site, hooks, limit=case.get("limit", 2_000_000))
                 if isinstance(want[0], str) and want[0].startswith("fault"):
                     continue  # the original itself crashes on this input: not a usable case
-                got = m.call(target, args, ret, setup, fakes, observe, site, hooks)
+                got = m.call(target, args, ret, setup, fakes, observe, site, hooks, limit=case.get("limit", 2_000_000))
                 got = (*got[:3], [tuple(canonical_code(x, m, recon, recon_to_orig) if isinstance(x, int) else x
                                         for x in c) for c in got[3]])
                 used += 1

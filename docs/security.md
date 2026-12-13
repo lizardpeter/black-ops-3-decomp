@@ -527,3 +527,21 @@ datagrams of every size around the limits, IPv4 and not, every header nibble, ri
 source's results). The enhanced version lowers `maxsize` with every move of `data`, so `data + maxsize` stays the
 end of the buffer. tests/enhanced/test_win_net.py keeps the attack: a burst through one reused `msg_t` runs past the
 buffer in the original and stays inside it in the enhanced build.
+
+### B0096: an empty message size crashes the receiver (fixed in the enhanced build: P0050)
+
+`MSG_ReadBitsCompress` (142223C90) expands a received message: a mode byte, then size - 1 bytes copied (0),
+Huffman-decoded (1, through `msgHuff_decompressorTree`) or inflated (2), at most 0x10000 bytes out. It never checks
+`size`. In copy mode a size of 0 or less gets past `size - 1 <= 0x10000` and goes to `memcpy` as (size_t)-1 or more.
+`CL_ParseServerMessage` (141415E70) passes the signed 16-bit length in every server message, so a host can crash
+its clients; `SV_ExecuteClientMessage` (14231D7D0) passes what is left of a client's message, so a client can crash
+its host with a message that ends after its header.
+
+It is reconstructed and verified (tests/differential/test_msg_compress.py, 33 cases: every mode at the size limits,
+Huffman streams through a test tree that run past the output limit, off the tree, across byte boundaries and stop
+mid-code; the harness's instruction limit is now settable per case for these). The enhanced version returns -1 for
+a size below 1, which both callers already treat as a bad message. tests/enhanced/test_msg_compress.py keeps the
+attack.
+
+Also found (**B0097**, planned): `CL_ParseServerMessage` never checks that the compressed length fits in the rest of
+the message, so a server can make the client read up to 32 KB past it.
