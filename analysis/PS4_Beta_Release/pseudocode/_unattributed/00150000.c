@@ -7158,47 +7158,48 @@ sce_paf_json::list<sce::Json::Value,sce::Json::StlAlloc<sce::Json::Value>>::oper
 
 // 0015103A0  pair  (line unknown)
 
-/* WARNING: Unknown calling convention -- yet parameter storage is locked */
 /* sce_paf_json::pair<sce_paf_json::basic_string<char, sce_paf_json::char_traits<char>,
    sce::Json::StlAlloc<char> >, sce::Json::Object::Pair>::pair(sce_paf_json::basic_string<char,
    sce_paf_json::char_traits<char>, sce::Json::StlAlloc<char> > const&, sce::Json::Object::Pair
    const&) */
 
-void sce_paf_json::
-     pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
-     ::pair(basic_string *param_1,Pair *param_2)
+void __thiscall
+sce_paf_json::
+pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
+::pair(pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
+       *this,basic_string *param_1,Pair *param_2)
 
 {
   long lVar1;
   void *pvVar2;
-  String *in_RDX;
   
-  *(undefined1 **)param_1 =
+  *(undefined1 **)this =
        &basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>::empty_string;
-  *(undefined8 *)(param_1 + 8) = 0;
-  if (param_1 != (basic_string *)param_2) {
-    if (*(long *)(param_2 + 8) != 0) {
-      pvVar2 = (void *)sce::Json::Malloc(*(long *)(param_2 + 8) + 1);
-      *(void **)param_1 = pvVar2;
+  *(undefined8 *)(this + 8) = 0;
+  if (this != (pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
+               *)param_1) {
+    if (*(long *)(param_1 + 8) != 0) {
+      pvVar2 = (void *)sce::Json::Malloc(*(long *)(param_1 + 8) + 1);
+      *(void **)this = pvVar2;
       if (pvVar2 != (void *)0x0) {
-        lVar1 = *(long *)(param_2 + 8);
-        *(long *)(param_1 + 8) = lVar1;
-        memcpy(pvVar2,*(void **)param_2,lVar1 + 1);
+        lVar1 = *(long *)(param_1 + 8);
+        *(long *)(this + 8) = lVar1;
+        memcpy(pvVar2,*(void **)param_1,lVar1 + 1);
         goto LAB_0151040a;
       }
     }
-    *(undefined1 **)param_1 =
+    *(undefined1 **)this =
          &basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>::empty_string
     ;
-    *(undefined8 *)(param_1 + 8) = 0;
+    *(undefined8 *)(this + 8) = 0;
   }
 LAB_0151040a:
                     /* try { // try from 01510414 to 0151041e has its CatchHandler @ 01510449 */
-  sce::Json::String::String((String *)(param_1 + 0x18),in_RDX);
-  *(undefined4 *)(param_1 + 0x20) = *(undefined4 *)(in_RDX + 8);
+  sce::Json::String::String((String *)(this + 0x18),(String *)param_2);
+  *(undefined4 *)(this + 0x20) = *(undefined4 *)(param_2 + 8);
                     /* try { // try from 0151042e to 01510432 has its CatchHandler @ 0151044e */
-  sce::Json::Value::Value((Value *)(param_1 + 0x28),(Value *)(in_RDX + 0x10));
-  *(undefined4 *)(param_1 + 0x20) = *(undefined4 *)(in_RDX + 8);
+  sce::Json::Value::Value((Value *)(this + 0x28),(Value *)(param_2 + 0x10));
+  *(undefined4 *)(this + 0x20) = *(undefined4 *)(param_2 + 8);
   return;
 }
 
@@ -7232,7 +7233,8 @@ map<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::S
   sce::Json::Object::Pair::Pair(local_a8);
                     /* try { // try from 01510506 to 01510514 has its CatchHandler @ 01510586 */
   pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
-  ::pair((basic_string *)&local_78,(Pair *)param_1);
+  ::pair((pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
+          *)&local_78,param_1,local_a8);
                     /* try { // try from 0151051b to 0151052b has its CatchHandler @ 0151058b */
   lVar1 = _tree<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>,sce_paf_json::pair_less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair,sce_paf_json::less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>>>,sce::Json::StlAlloc<sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>>>
           ::_insert((_tree<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>,sce_paf_json::pair_less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair,sce_paf_json::less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>>>,sce::Json::StlAlloc<sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>>>

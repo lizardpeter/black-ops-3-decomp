@@ -1590,9 +1590,9 @@ int UI_LuaCall_UIElement_removeAllChildren(lua_State *luaVM)
   HksObject *pHVar14;
   cclosure *pcVar15;
   LUIElement *pLVar16;
-  HksRegister HVar17;
   HksRegister table;
   HksRegister key;
+  HksRegister HVar17;
   
                     /* Unresolved local var: LUIElement * self@[???] */
   pHVar2 = (luaVM->m_apistack).base;
@@ -5299,9 +5299,9 @@ int UI_LuaCall_UIElement_unsubscribeFromAllModelsInC(lua_State *luaVM)
   Node *pNVar15;
   UIModelSubscription *pUVar16;
   hksUint hVar17;
+  HksRegister HVar18;
   HksRegister table;
   HksRegister table_00;
-  HksRegister HVar18;
   HksRegister key;
   hksUint32 in_stack_fffffffffffffeb8;
   char local_138 [256];
@@ -8006,10 +8006,10 @@ int UI_LuaCall_UIElement_animateToState(lua_State *luaVM)
   LUIElement *element;
   LUIAnimationState *pLVar13;
   HksNumber HVar14;
-  HksRegister HVar15;
   HksRegister table;
   HksRegister key;
   HksRegister key_00;
+  HksRegister HVar15;
   int *local_48;
   float local_3c;
   long local_38;
@@ -9241,10 +9241,10 @@ int UI_LuaCall_UIElement_GC(lua_State *luaVM)
   HksObject *pHVar19;
   cclosure *pcVar20;
   hksUint hVar21;
+  HksRegister HVar22;
   HksRegister table;
   HksRegister table_00;
-  HksRegister HVar22;
-  HksRegister HVar23;
+  HksRegister table_01;
   hksUint32 in_stack_fffffffffffffeb8;
   char local_138 [256];
   long local_38;
@@ -9340,10 +9340,10 @@ LAB_010cb290:
   pHVar19 = (luaVM->m_apistack).top;
   HVar22._4_4_ = 0;
   HVar22.t = pHVar19[-1].t;
-  HVar23._0_8_ = CONCAT44(0,uVar11);
-  HVar23.v = (HksValue)(HksValue)HVar7.cClosure;
+  table._0_8_ = CONCAT44(0,uVar11);
+  table.v = (HksValue)(HksValue)HVar7.cClosure;
   HVar22.v.cClosure = pHVar19[-1].v.cClosure;
-  HVar22 = hks_obj_getfield(luaVM,HVar23,HVar22);
+  HVar22 = hks_obj_getfield(luaVM,table,HVar22);
   pHVar19 = (luaVM->m_apistack).top;
   pHVar19[-1].t = HVar22.t;
   pHVar19[-1].v = HVar22.v;
@@ -9355,7 +9355,7 @@ LAB_010cb290:
       goto switchD_010cb490_caseD_0;
     case 3:
                     /* Unresolved local var: int numSubscriptions@[???] */
-      hVar21 = hkss_stringPrint(local_138,HVar23._0_8_,"%0.8g",(double)HVar22.v._0_4_);
+      hVar21 = hkss_stringPrint(local_138,table._0_8_,"%0.8g",(double)HVar22.v._0_4_);
       break;
     case 4:
       hVar21 = *(hksUint *)&((pHVar19[-1].v.cClosure)->super_ChunkHeader).m_next;
@@ -9377,13 +9377,13 @@ LAB_010cb290:
         (pHVar19->v).number = (float)iVar16;
         pHVar19->t = 3;
         (luaVM->m_apistack).top = pHVar19 + 1;
-        table._4_4_ = 0;
-        table.t = pHVar19[-1].t;
-        table.v.cClosure = pHVar19[-1].v.cClosure;
-        HVar23 = hks_obj_gettable(luaVM,table,pHVar19);
+        table_00._4_4_ = 0;
+        table_00.t = pHVar19[-1].t;
+        table_00.v.cClosure = pHVar19[-1].v.cClosure;
+        HVar22 = hks_obj_gettable(luaVM,table_00,pHVar19);
         pHVar19 = (luaVM->m_apistack).top;
-        pHVar19[-1].t = HVar23.t;
-        pHVar19[-1].v = HVar23.v;
+        pHVar19[-1].t = HVar22.t;
+        pHVar19[-1].v = HVar22.v;
         pHVar13 = (luaVM->m_apistack).top;
         pHVar19 = pHVar13 + -1;
         uVar9 = 0;
@@ -9459,17 +9459,17 @@ switchD_010cb490_caseD_0:
   pHVar19[-1].t = 2;
   pHVar19->t = 0;
   (luaVM->m_apistack).top = pHVar19 + 1;
-  table_00._4_4_ = 0;
-  table_00.t = pHVar19[-2].t;
+  table_01._4_4_ = 0;
+  table_01.t = pHVar19[-2].t;
   HVar7 = (HksValue)pHVar19[-2].v.table;
   if (((pHVar19[-2].t & 0xf) == 5) &&
      ((Metatable *)(HVar7.cClosure)->m_function == (Metatable *)0x0)) {
     hks::HashTable::tableInsert(HVar7.table,luaVM,pHVar19 + -1,pHVar19);
   }
   else {
-    table_00.v.table = (HashTable *)HVar7.cClosure;
+    table_01.v.table = (HashTable *)HVar7.cClosure;
     hks::settable_event_outofline
-              (luaVM,table_00,pHVar19 + -1,pHVar19,(hksInstruction *)0x0,in_stack_fffffffffffffeb8);
+              (luaVM,table_01,pHVar19 + -1,pHVar19,(hksInstruction *)0x0,in_stack_fffffffffffffeb8);
   }
   (luaVM->m_apistack).top = (luaVM->m_apistack).top + -3;
   *(int *)&pcVar20[5].field_0x24 = -2;
@@ -11650,10 +11650,10 @@ void UI_RunPostDeploymentFunction(lua_State *luaVM)
   ulong uVar8;
   long *in_FS_OFFSET;
   bool bVar9;
-  HksRegister HVar10;
   HksRegister table;
   HksRegister key;
   HksRegister key_00;
+  HksRegister HVar10;
   uint local_48;
   ushort local_44;
   long local_40;
@@ -11948,8 +11948,8 @@ void UI_CallFunctionOnElement
   Node *pNVar16;
   long *in_FS_OFFSET;
   bool bVar17;
-  HksRegister table;
   HksRegister HVar18;
+  HksRegister table;
   HksRegister key;
   uint local_48;
   ushort local_44;

@@ -2024,8 +2024,8 @@ void VEH_UpdateAim(gentity_t *ent)
   undefined1 auVar92 [16];
   undefined1 auVar93 [16];
   undefined1 auVar94 [16];
-  vec3_t prevAngles;
   vec3_t tgtAngles;
+  vec3_t prevAngles;
   undefined1 local_188 [16];
   float topArc;
   undefined4 uStack_174;
@@ -2687,11 +2687,11 @@ LAB_008dea20:
   fVar68 = (pVVar14->turretViewLimits).horizSpanRight;
   fVar43 = -fVar68;
   auVar60 = vinsertps_avx(ZEXT416((uint)fVar70),ZEXT416((uint)fVar44),0x10);
-  prevAngles._0_8_ = auVar60._0_8_;
-  prevAngles.field_0.z = local_c8.field_0.x;
   tgtAngles.field_0.y = 0.0;
   tgtAngles.field_0.x = fVar70;
   tgtAngles._8_4_ = in_ZMM5._0_4_;
+  prevAngles._0_8_ = auVar60._0_8_;
+  prevAngles.field_0.z = local_c8.field_0.x;
   YawAimDebugRender(ent,(VehicleGunnerTags *)pvVar16,fVar43,fVar17,prevAngles,tgtAngles);
   fVar41 = pWVar4->turretRotateRate * pvVar3->turretRotScale;
   for (uVar55 = local_c8.field_0.x; 180.0 < (float)uVar55 - fVar70; uVar55 = (float)uVar55 + -360.0)

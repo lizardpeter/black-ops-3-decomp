@@ -2484,10 +2484,10 @@ char * hks::getPathString(lua_State *s,char *pathType)
   HksObject *pHVar6;
   char *extramsg;
   ulong uVar7;
-  HksRegister HVar8;
   HksRegister table;
   HksRegister key;
   HksRegister key_00;
+  HksRegister HVar8;
   
                     /* Unresolved local var: char * path@[???] */
   uVar3 = (s->globals).t;
@@ -5839,8 +5839,8 @@ void hks::createFileHandle(lua_State *s,HksFile *f,int type)
   HksValue HVar4;
   lua_State *plVar5;
   HksValue *pHVar6;
-  HksRegister HVar7;
   HksRegister key;
+  HksRegister HVar7;
   
                     /* Unresolved local var: io_file_handle * fh@[???] */
   plVar5 = getMemoryGeneric<hks::getMemoryNoSweepAllocator,_true>(s,0x30,Alloc_UserData);
@@ -16380,8 +16380,8 @@ int hks::base_getmetatable(lua_State *s)
   int iVar3;
   HksObject *ret;
   HksObject *pHVar4;
-  HksRegister HVar5;
   HksRegister key;
+  HksRegister HVar5;
   
   ret = (s->m_apistack).top;
   pHVar4 = (s->m_apistack).base;
@@ -18069,8 +18069,8 @@ hks::gettable_event_outofline_table
   Node *pNVar4;
   HksValue *pHVar5;
   HksObject *pHVar6;
-  HksRegister table_00;
   HksRegister HVar7;
+  HksRegister table_00;
   undefined4 in_stack_ffffffffffffffc4;
   
                     /* Unresolved local var: HksRegister h@[???]
@@ -27996,10 +27996,10 @@ int luaopen_math(lua_State *s)
   undefined4 uVar7;
   undefined8 uVar8;
   hksBool in_R8D;
+  HksRegister HVar9;
   HksRegister table;
   HksRegister table_00;
   HksRegister table_01;
-  HksRegister HVar9;
   HksRegister key;
   hksUint32 in_stack_ffffffffffffffb8;
   
@@ -28901,8 +28901,8 @@ hks::gettable_event_string_outofline_other
   HksObject *pHVar9;
   HashTable *pHVar10;
   uint uVar11;
-  HksRegister HVar12;
   HksRegister key_00;
+  HksRegister HVar12;
   undefined4 in_stack_ffffffffffffff9c;
   
   key_00.v = key.v;
@@ -29169,7 +29169,17 @@ hksInt32 hks::execute<0>(lua_State *s,hksInstruction *init_pc,hksInt32 call_dept
   float fVar73;
   undefined1 auVar74 [16];
   undefined1 auVar75 [16];
+  HksRegister HVar76;
+  HksRegister HVar77;
+  HksRegister HVar78;
+  HksRegister HVar79;
+  HksRegister HVar80;
+  HksRegister HVar81;
   HksRegister table_00;
+  HksRegister table_01;
+  HksRegister table_02;
+  HksRegister table_03;
+  HksRegister table_04;
   HksObject left;
   HksObject left_00;
   HksObject left_01;
@@ -29181,20 +29191,10 @@ hksInt32 hks::execute<0>(lua_State *s,hksInstruction *init_pc,hksInt32 call_dept
   HksObject left_07;
   HksObject left_08;
   HksObject left_09;
-  HksRegister table_01;
-  HksRegister table_02;
-  HksRegister table_03;
-  HksRegister table_04;
   HksRegister table_05;
   HksRegister table_06;
   HksRegister table_07;
   HksRegister table_08;
-  HksRegister HVar76;
-  HksRegister HVar77;
-  HksRegister HVar78;
-  HksRegister HVar79;
-  HksRegister HVar80;
-  HksRegister HVar81;
   HksRegister table_09;
   HksRegister table_10;
   HksRegister table_11;
@@ -29770,10 +29770,10 @@ LAB_011e9db4:
           h._4_4_ = in_stack_fffffffffffffebc;
           h.t = uVar23;
           h.v.cClosure = pHVar37->cClosure;
-          table_07.v.table = (HashTable *)HVar41.cClosure;
-          table_07._0_8_ = 5;
+          table_11.v.table = (HashTable *)HVar41.cClosure;
+          table_11._0_8_ = 5;
           key_07.v.cClosure = HVar59.cClosure;
-          HVar81 = gettable_event_string_outofline_tail(s,table_07,key_07,init_pc,h,0x20);
+          HVar81 = gettable_event_string_outofline_tail(s,table_11,key_07,init_pc,h,0x20);
           pHVar65 = (s->m_apistack).base;
           pHVar65[uVar55].t = HVar81.t;
           pHVar65[uVar55].v = HVar81.v;
@@ -29804,7 +29804,7 @@ LAB_011e9db4:
                        Unresolved local var: HksRegister v@[???] */
     uVar45 = uVar23 >> 0x11 & 0xff;
     uVar25 = pHVar65[uVar45].t;
-    table_03._0_8_ = CONCAT44(0,uVar25);
+    table_07._0_8_ = CONCAT44(0,uVar25);
     HVar36 = (HksValue)pHVar65[uVar45].v.table;
     uVar45 = uVar23 >> 8 & 0x1ff;
     if (uVar45 < 0x100) {
@@ -29841,11 +29841,11 @@ LAB_011e9db4:
       HVar81.t = pHVar65->t;
       if ((pHVar65->t & 0xf) == 0) {
         in_stack_fffffffffffffeb8 = 0x20;
-        table_06.v.table = (HashTable *)HVar36.cClosure;
-        table_06._0_8_ = table_03._0_8_;
+        table_10.v.table = (HashTable *)HVar36.cClosure;
+        table_10._0_8_ = table_07._0_8_;
         key_06.v.cClosure = HVar59.cClosure;
         key_06._0_8_ = key_02._0_8_;
-        HVar81 = gettable_event_string_outofline_table(s,table_06,key_06,init_pc,0x20);
+        HVar81 = gettable_event_string_outofline_table(s,table_10,key_06,init_pc,0x20);
       }
       else {
         HVar81.v.cClosure = pHVar37->cClosure;
@@ -29853,9 +29853,9 @@ LAB_011e9db4:
     }
     else {
       in_stack_fffffffffffffeb8 = 0x20;
-      table_03.v.table = (HashTable *)HVar36.cClosure;
+      table_07.v.table = (HashTable *)HVar36.cClosure;
       key_02.v.cClosure = HVar59.cClosure;
-      HVar81 = gettable_event_string_outofline_other(s,table_03,key_02,init_pc,0x20);
+      HVar81 = gettable_event_string_outofline_other(s,table_07,key_02,init_pc,0x20);
     }
     pHVar65 = (s->m_apistack).base;
     pHVar65[uVar55].t = HVar81.t;
@@ -30048,7 +30048,7 @@ LAB_011eae6f:
       goto LAB_011e914b;
     }
     uVar23 = uVar23 >> 0x11 & 0xff;
-    table_04._0_8_ = CONCAT44(0,pHVar65[uVar23].t);
+    table_08._0_8_ = CONCAT44(0,pHVar65[uVar23].t);
     HVar36 = (HksValue)pHVar65[uVar23].v.table;
     HVar59 = (HksValue)(pHVar63->v).cClosure;
     if ((pHVar65[uVar23].t & 0xf) == 5) {
@@ -30074,11 +30074,11 @@ LAB_011eae6f:
       HVar77.t = pHVar65->t;
       if ((pHVar65->t & 0xf) == 0) {
         in_stack_fffffffffffffeb8 = 0x20;
-        table_08.v.table = (HashTable *)HVar36.cClosure;
-        table_08._0_8_ = table_04._0_8_;
+        table_12.v.table = (HashTable *)HVar36.cClosure;
+        table_12._0_8_ = table_08._0_8_;
         key_08.v.cClosure = HVar59.cClosure;
         key_08._0_8_ = key_04._0_8_;
-        HVar77 = gettable_event_string_outofline_table(s,table_08,key_08,init_pc,0x20);
+        HVar77 = gettable_event_string_outofline_table(s,table_12,key_08,init_pc,0x20);
       }
       else {
         HVar77.v.cClosure = pHVar37->cClosure;
@@ -30086,9 +30086,9 @@ LAB_011eae6f:
     }
     else {
       in_stack_fffffffffffffeb8 = 0x20;
-      table_04.v.table = (HashTable *)HVar36.cClosure;
+      table_08.v.table = (HashTable *)HVar36.cClosure;
       key_04.v.cClosure = HVar59.cClosure;
-      HVar77 = gettable_event_string_outofline_other(s,table_04,key_04,init_pc,0x20);
+      HVar77 = gettable_event_string_outofline_other(s,table_08,key_04,init_pc,0x20);
     }
     goto LAB_011ead96;
   case 0xb:
@@ -30122,10 +30122,10 @@ LAB_011eae6f:
     fVar70 = (pHVar63->v).number;
     in_ZMM0 = ZEXT464((uint)fVar70);
     if ((uVar23 & 0xf) != 5) {
-      table_10.v.cClosure = (cclosure *)init_pc;
-      table_10._0_8_ = pHVar60;
+      table_01.v.cClosure = (cclosure *)init_pc;
+      table_01._0_8_ = pHVar60;
       HVar77 = gettable_event_number_outofline_other
-                         ((hks *)s,(lua_State *)(ulong)uVar23,table_10,fVar70,
+                         ((hks *)s,(lua_State *)(ulong)uVar23,table_01,fVar70,
                           (hksInstruction *)_init,(hksUint32)init_pc);
       goto LAB_011ead96;
     }
@@ -30161,10 +30161,10 @@ LAB_011e967f:
     HVar77._4_4_ = 0;
     HVar77.t = pHVar65->t;
     if ((pHVar65->t & 0xf) == 0) {
-      table_12.v.cClosure = (cclosure *)init_pc;
-      table_12._0_8_ = pHVar60;
+      table_03.v.cClosure = (cclosure *)init_pc;
+      table_03._0_8_ = pHVar60;
       HVar77 = gettable_event_number_outofline_table
-                         ((hks *)s,(lua_State *)(ulong)uVar23,table_12,fVar70,
+                         ((hks *)s,(lua_State *)(ulong)uVar23,table_03,fVar70,
                           (hksInstruction *)_init,(hksUint32)init_pc);
     }
     else {
@@ -30188,18 +30188,18 @@ LAB_011e967f:
     if ((uVar25 & 0xf) == 5) {
       HVar77 = HashTable::getValue(pHVar60,(HksObject *)HVar36.cClosure);
       if ((HVar77._0_8_ & 0xf) == 0) {
-        table_11.v.cClosure = HVar36.cClosure;
-        table_11._0_8_ = pHVar60;
+        table_02.v.cClosure = HVar36.cClosure;
+        table_02._0_8_ = pHVar60;
         HVar77 = gettable_event_outofline_table
-                           ((hks *)s,(lua_State *)(ulong)uVar25,table_11,(HksObject *)init_pc,
+                           ((hks *)s,(lua_State *)(ulong)uVar25,table_02,(HksObject *)init_pc,
                             (hksInstruction *)_init,in_stack_fffffffffffffeb8);
       }
     }
     else {
-      table_09.v.cClosure = HVar36.cClosure;
-      table_09._0_8_ = pHVar60;
+      table_00.v.cClosure = HVar36.cClosure;
+      table_00._0_8_ = pHVar60;
       HVar77 = gettable_event_outofline_other
-                         ((hks *)s,(lua_State *)(ulong)uVar25,table_09,(HksObject *)init_pc,
+                         ((hks *)s,(lua_State *)(ulong)uVar25,table_00,(HksObject *)init_pc,
                           (hksInstruction *)_init,in_stack_fffffffffffffeb8);
     }
 LAB_011ead96:
@@ -30385,13 +30385,13 @@ LAB_011e90d1:
     else {
 LAB_011e870f:
       local_b0 = HVar17.v;
-      table_02._0_8_ = HVar17._0_8_;
-      table_02.v = HVar81.v;
+      table_06._0_8_ = HVar17._0_8_;
+      table_06.v = HVar81.v;
       local_a8 = HVar81._0_8_;
       HVar81.v.cClosure = local_b0.cClosure;
       HVar81._0_8_ = local_a8;
       settable_event_outofline_string
-                (s,table_02,pIVar40,(HksObject *)HVar41.cClosure,init_pc,in_stack_fffffffffffffeb8);
+                (s,table_06,pIVar40,(HksObject *)HVar41.cClosure,init_pc,in_stack_fffffffffffffeb8);
     }
 LAB_011e90f5:
     pHVar65 = (s->m_apistack).base;
@@ -30647,15 +30647,15 @@ LAB_011e8946:
       pHVar49 = consts + (uVar23 >> 8 & 0xff);
     }
     uVar23 = (uint)((HVar36.cClosure)->super_ChunkHeader).super_GenericChunkHeader.m_flags;
-    table_00._4_4_ = 0;
-    table_00.t = uVar23;
+    table_04._4_4_ = 0;
+    table_04.t = uVar23;
     HVar36 = (HksValue)pHVar65[uVar55].v.table;
     if (((uVar23 & 0xf) == 5) && ((Metatable *)(HVar36.cClosure)->m_function == (Metatable *)0x0)) {
       HashTable::tableInsert(HVar36.table,s,pHVar63,pHVar49);
     }
     else {
-      table_00.v.table = (HashTable *)HVar36.cClosure;
-      settable_event_outofline(s,table_00,pHVar63,pHVar49,init_pc,in_stack_fffffffffffffeb8);
+      table_04.v.table = (HashTable *)HVar36.cClosure;
+      settable_event_outofline(s,table_04,pHVar63,pHVar49,init_pc,in_stack_fffffffffffffeb8);
     }
     goto LAB_011e90f5;
   case 0x16:
@@ -32301,7 +32301,7 @@ LAB_011e75d0:
                        Unresolved local var: HksRegister key@[???]
                        Unresolved local var: HksRegister v@[???] */
     uVar25 = uVar23 >> 0x11 & 0xff;
-    table_01._0_8_ = CONCAT44(0,pHVar65[uVar25].t);
+    table_05._0_8_ = CONCAT44(0,pHVar65[uVar25].t);
     HVar36 = (HksValue)pHVar65[uVar25].v.table;
     uVar23 = uVar23 >> 8 & 0xff;
     key_01._0_8_ = CONCAT44(0,consts[uVar23].t);
@@ -32329,11 +32329,11 @@ LAB_011e75d0:
       HVar80.t = pHVar65->t;
       if ((pHVar65->t & 0xf) == 0) {
         in_stack_fffffffffffffeb8 = 0x20;
-        table_05.v.table = (HashTable *)HVar36.cClosure;
-        table_05._0_8_ = table_01._0_8_;
+        table_09.v.table = (HashTable *)HVar36.cClosure;
+        table_09._0_8_ = table_05._0_8_;
         key_05.v.cClosure = HVar59.cClosure;
         key_05._0_8_ = key_01._0_8_;
-        HVar80 = gettable_event_string_outofline_table(s,table_05,key_05,init_pc,0x20);
+        HVar80 = gettable_event_string_outofline_table(s,table_09,key_05,init_pc,0x20);
       }
       else {
         HVar80.v.cClosure = pHVar37->cClosure;
@@ -32341,9 +32341,9 @@ LAB_011e75d0:
     }
     else {
       in_stack_fffffffffffffeb8 = 0x20;
-      table_01.v.table = (HashTable *)HVar36.cClosure;
+      table_05.v.table = (HashTable *)HVar36.cClosure;
       key_01.v.cClosure = HVar59.cClosure;
-      HVar80 = gettable_event_string_outofline_other(s,table_01,key_01,init_pc,0x20);
+      HVar80 = gettable_event_string_outofline_other(s,table_05,key_01,init_pc,0x20);
     }
     local_b0 = HVar80.v;
     pHVar65 = (s->m_apistack).base;
@@ -49368,7 +49368,6 @@ int hks::package_module(lua_State *s)
   hksShort16 *phVar16;
   HksObject *pHVar17;
   int iVar18;
-  HksRegister HVar19;
   HksRegister table;
   HksRegister table_00;
   HksRegister table_01;
@@ -49378,6 +49377,7 @@ int hks::package_module(lua_State *s)
   HksRegister key;
   HksRegister key_00;
   HksRegister key_01;
+  HksRegister HVar19;
   hksUint32 in_stack_fffffffffffffd78;
   lua_Debug local_280;
   long local_38;
@@ -51979,8 +51979,8 @@ void * luaL_checkudata(lua_State *s,int narg,char *tname)
   HksObject *pHVar10;
   HksObject *pHVar11;
   bool bVar12;
-  HksRegister HVar13;
   HksRegister key;
+  HksRegister HVar13;
   
   if (narg < -9999) {
     if (narg == -0x2712) {
@@ -68063,8 +68063,8 @@ int luaL_newmetatable(lua_State *s,char *tname)
   undefined4 uVar6;
   undefined8 uVar7;
   int iVar8;
-  HksRegister table;
   HksRegister HVar9;
+  HksRegister table;
   HksRegister key;
   HksValue allocations;
   

@@ -57938,10 +57938,6 @@ hksInt32 hks::execute<2>(lua_State *s,hksInstruction *init_pc,hksInt32 call_dept
   undefined1 auVar69 [16];
   undefined1 auVar70 [16];
   HksNumber HVar71;
-  HksRegister HVar72;
-  HksRegister HVar73;
-  HksRegister HVar74;
-  HksRegister HVar75;
   HksRegister table;
   HksObject left;
   HksObject left_00;
@@ -57959,6 +57955,14 @@ hksInt32 hks::execute<2>(lua_State *s,hksInstruction *init_pc,hksInt32 call_dept
   HksRegister table_02;
   HksRegister table_03;
   HksRegister table_04;
+  HksRegister HVar72;
+  HksRegister HVar73;
+  HksRegister HVar74;
+  HksRegister HVar75;
+  HksRegister table_05;
+  HksRegister table_06;
+  HksRegister table_07;
+  HksRegister table_08;
   HksRegister key;
   HksObject right;
   HksObject right_00;
@@ -57977,10 +57981,6 @@ hksInt32 hks::execute<2>(lua_State *s,hksInstruction *init_pc,hksInt32 call_dept
   HksRegister key_03;
   HksRegister key_04;
   HksRegister key_05;
-  HksRegister table_05;
-  HksRegister table_06;
-  HksRegister table_07;
-  HksRegister table_08;
   uint in_stack_fffffffffffffe58;
   undefined4 in_stack_fffffffffffffe5c;
   HksNativeValueAsInt in_stack_fffffffffffffe60;

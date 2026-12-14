@@ -2002,8 +2002,8 @@ qboolean G_ClientCanSpectateTeamOrLocalPlayer(gclient_t *client,clientState_t *c
   qboolean qVar12;
   ClientNum_t CVar13;
   undefined1 *puVar14;
-  netadr_t b;
   netadr_t a;
+  netadr_t b;
   undefined8 uStack_40;
   undefined1 auStack_38 [8];
   
@@ -2064,18 +2064,18 @@ qboolean G_ClientCanSpectateTeamOrLocalPlayer(gclient_t *client,clientState_t *c
         return 1;
       }
       *(undefined8 *)(puVar14 + -8) = 0x52d1af;
-      b.ipv4.a = (undefined1)uVar5;
-      b.ipv4.b = uVar5._1_1_;
-      b.ipv4.c = uVar5._2_1_;
-      b.ipv4.d = uVar5._3_1_;
-      b.port = uVar5._4_2_;
-      b._6_2_ = uVar5._6_2_;
       a.ipv4.a = (undefined1)uVar4;
       a.ipv4.b = uVar4._1_1_;
       a.ipv4.c = uVar4._2_1_;
       a.ipv4.d = uVar4._3_1_;
       a.port = uVar4._4_2_;
       a._6_2_ = uVar4._6_2_;
+      b.ipv4.a = (undefined1)uVar5;
+      b.ipv4.b = uVar5._1_1_;
+      b.ipv4.c = uVar5._2_1_;
+      b.ipv4.d = uVar5._3_1_;
+      b.port = uVar5._4_2_;
+      b._6_2_ = uVar5._6_2_;
       bVar11 = NetAdr_CompareIP(a,b);
       if ((bVar11) && (((uVar5 ^ uVar4) & 0xffff00000000) == 0)) {
         return 1;

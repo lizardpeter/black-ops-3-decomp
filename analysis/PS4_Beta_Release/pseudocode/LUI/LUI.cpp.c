@@ -797,9 +797,9 @@ LUIElement * UI_GetRootElement(char *rootName,lua_State *luaVM)
   size_t l;
   LUIElement *pLVar3;
   HksObject *pHVar4;
-  HksRegister HVar5;
   HksRegister table;
   HksRegister table_00;
+  HksRegister HVar5;
   HksRegister key;
   HksRegister key_00;
   HksRegister key_01;
@@ -7837,8 +7837,8 @@ int UI_LuaCall_UIElement_animateToState(lua_State *luaVM)
   uint uVar15;
   undefined8 *puVar16;
   HksNumber HVar17;
-  HksRegister HVar18;
   HksRegister table;
+  HksRegister HVar18;
   HksRegister key;
   HksRegister key_00;
   int *apiStack_40 [2];
@@ -17864,8 +17864,8 @@ LUIScopedEvent::LUIScopedEvent
   HksValue HVar4;
   hksUint32 hVar5;
   undefined4 uVar6;
-  HksRegister HVar7;
   HksRegister table;
+  HksRegister HVar7;
   HksRegister key;
   
   LuaScopedEvent::LuaScopedEvent(&this->super_LuaScopedEvent,luaVM,2,1);

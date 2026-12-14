@@ -1078,8 +1078,8 @@ void UI_CoD_Init(bool frontend)
   undefined1 auVar41 [16];
   undefined1 auVar42 [64];
   float fVar43;
-  HksRegister table;
   HksRegister HVar44;
+  HksRegister table;
   HksRegister key;
   hksUint32 in_stack_ffffffffffffff18;
   UIModelIndex *local_90;
@@ -5773,8 +5773,8 @@ UI_CoD_CacheQuads(LUIElement *element,lua_State *luaVM,short numQuads,vec3_t *xy
   HksValue *pHVar7;
   long lVar8;
   UIQuadCache *pUVar9;
-  HksRegister HVar10;
   HksRegister key;
+  HksRegister HVar10;
   
   if ((quadCache == (UIQuadCache *)0x0) || (pUVar9 = quadCache, quadCache->numQuads < numQuads)) {
                     /* Unresolved local var: UIQuadCache * oldCache@[???]

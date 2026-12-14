@@ -66611,7 +66611,7 @@ Pair * sce::Json::Object::insert(Pair *param_1)
   *this;
   long *plVar1;
   long lVar2;
-  long *in_RDX;
+  Pair *in_RDX;
   undefined8 *in_RSI;
   StlAlloc *pSVar3;
   long *plVar4;
@@ -66636,11 +66636,11 @@ Pair * sce::Json::Object::insert(Pair *param_1)
           *)*in_RSI;
   if (this != (_tree<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>,sce_paf_json::pair_less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair,sce_paf_json::less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>>>,sce::Json::StlAlloc<sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>>>
                *)0x0) {
-    if ((undefined8 *)*in_RDX == (undefined8 *)0x0) {
+    if (*(undefined8 **)in_RDX == (undefined8 *)0x0) {
       pSVar3 = (StlAlloc *)&::_L_str;
     }
     else {
-      pSVar3 = *(StlAlloc **)*in_RDX;
+      pSVar3 = (StlAlloc *)**(undefined8 **)in_RDX;
     }
                     /* try { // try from 00f587d1 to 00f587e3 has its CatchHandler @ 00f5889f */
     sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>::
@@ -66648,7 +66648,8 @@ Pair * sce::Json::Object::insert(Pair *param_1)
                     /* try { // try from 00f587e4 to 00f587f6 has its CatchHandler @ 00f588a1 */
     sce_paf_json::
     pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
-    ::pair((basic_string *)&local_80,(Pair *)&local_a0);
+    ::pair((pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>
+            *)&local_80,(basic_string *)&local_a0,in_RDX);
                     /* try { // try from 00f587f7 to 00f58809 has its CatchHandler @ 00f588a6 */
     lVar2 = sce_paf_json::
             _tree<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>,sce_paf_json::pair_less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair,sce_paf_json::less<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>>>,sce::Json::StlAlloc<sce_paf_json::pair<sce_paf_json::basic_string<char,sce_paf_json::char_traits<char>,sce::Json::StlAlloc<char>>,sce::Json::Object::Pair>>>

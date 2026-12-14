@@ -15,8 +15,8 @@ void DDL_LuaCreateUserData(lua_State *luaVM,DDLState *state,DDLContext *ddlConte
   char *str;
   hksUint32 hVar6;
   HksValue HVar7;
-  HksRegister HVar8;
   HksRegister key;
+  HksRegister HVar8;
   
                     /* Unresolved local var: DDLLuaUserData * newUserData@[???] */
   pUVar4 = hks::getMemoryGeneric<hks::getMemoryNoSweepAllocator,_true>(luaVM,0x48,Alloc_UserData);

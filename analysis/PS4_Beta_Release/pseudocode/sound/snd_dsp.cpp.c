@@ -9296,12 +9296,12 @@ void __thiscall SndDsp_SND_DspCopy_Test::TestBody(SndDsp_SND_DspCopy_Test *this)
 
 
 // 000D86700  TestBody  (sound/snd_dsp.cpp:1259)
-// decompile failed: Exception while decompiling 00d86700: Decompiler process died
-
-
-// 000D87E60  TestBody  (sound/snd_dsp.cpp:1278)
 // decompile failed: 
 Low-level Error: Free varnode has multiple descendants
+
+// 000D87E60  TestBody  (sound/snd_dsp.cpp:1278)
+// decompile failed: Exception while decompiling 00d87e60: Decompiler process died
+
 
 // 000D895C0  TestBody  (sound/snd_dsp.cpp:1297)
 // decompile failed: Exception while decompiling 00d895c0: Decompiler process died
@@ -9431,8 +9431,8 @@ testing::internal::CmpHelperEQ<float,_int>
 
 
 // 000D8F370  TestBody  (sound/snd_dsp.cpp:1380)
-// decompile failed: Exception while decompiling 00d8f370: Decompiler process died
-
+// decompile failed: 
+Low-level Error: Free varnode has multiple descendants
 
 // 000D90AD0  TestBody  (sound/snd_dsp.cpp:1399)
 // decompile failed: 

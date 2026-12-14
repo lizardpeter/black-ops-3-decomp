@@ -1585,10 +1585,10 @@ luaReturnCount_e Lua_CoD_LuaCall_RequestMultiLeaderboardData(lua_State *luaVM)
   luaReturnCount_e lVar17;
   long lVar18;
   HksNumber HVar19;
-  HksRegister HVar20;
   HksRegister table;
   HksRegister key;
   HksRegister key_00;
+  HksRegister HVar20;
   int requestType;
   int userFilter;
   ControllerIndex_t local_1a0;

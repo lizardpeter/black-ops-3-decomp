@@ -692,8 +692,8 @@ void Lua_PushID64(lua_State *luaVM,uint64_t value)
   HksValue HVar4;
   lua_State *plVar5;
   HksValue *pHVar6;
-  HksRegister HVar7;
   HksRegister key;
+  HksRegister HVar7;
   
                     /* Unresolved local var: uint64_t * entityID@[???] */
   plVar5 = hks::getMemoryGeneric<hks::getMemoryNoSweepAllocator,_true>(luaVM,0x28,Alloc_UserData);
@@ -1081,10 +1081,10 @@ void Lua_EndTableReadOnly(lua_State *luaVM)
   hksUint32 in_EAX;
   HksObject *pHVar3;
   HksObject *pHVar4;
+  HksRegister HVar5;
   HksRegister table;
   HksRegister table_00;
   HksRegister table_01;
-  HksRegister HVar5;
   HksRegister key;
   HksRegister key_00;
   

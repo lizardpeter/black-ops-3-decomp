@@ -94,10 +94,10 @@ luaReturnCount_e Lua_CoD_LuaCall_QoSProbeInitiate(lua_State *luaVM)
   undefined *puVar19;
   float fVar20;
   HksNumber HVar21;
+  HksRegister HVar22;
   HksRegister table;
   HksRegister table_00;
   HksRegister table_01;
-  HksRegister HVar22;
   HksRegister key;
   HksRegister key_00;
   HksRegister key_01;

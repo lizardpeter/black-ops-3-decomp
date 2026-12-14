@@ -53,12 +53,12 @@ luaReturnCount_e Lua_CoD_LuaCall_LobbyUpdateDemoInformation(lua_State *luaVM)
   uint64_t authorXUID;
   bool isUserFile;
   bool isLiveStream;
+  HksRegister HVar8;
   HksRegister table;
   HksRegister table_00;
   HksRegister table_01;
   HksRegister table_02;
   HksRegister table_03;
-  HksRegister HVar8;
   HksRegister key;
   HksRegister key_00;
   HksRegister key_01;
