@@ -1,5 +1,6 @@
 // What the local Demonware service's parts share (enhanced/offline/winhttp_stub.cpp: HTTP and auth;
-// demonware_lobby.cpp: the lobby). Compiled into the package's winhttp.dll only; no CRT, no Windows headers.
+// demonware_lobby.cpp: the lobby; demonware_datagram.cpp: bdNet's datagrams; demonware_fastfile.cpp: the fast file
+// of the day). Compiled into the package's winhttp.dll only; no CRT, no Windows headers.
 #pragma once
 
 namespace LocalDemonware
@@ -16,6 +17,8 @@ u32 Now(); // Unix time
 bool SessionKey(u8 out[24]);
 bool IssuedServerTicket(const u8 ticket[0x80]);
 void Copy(void *d, const void *s, u32 n);
+// The fast file of the day this service makes for a publisher file name (demonware_fastfile.cpp), or false.
+bool FastFileOfTheDay(const char *name, const u8 **data, u32 *size);
 bool Equal(const void *a, const void *b, u32 n);
 
 namespace Crypto

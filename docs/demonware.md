@@ -160,11 +160,32 @@ address are dropped; between sockets of the process, 127.0.0.1 is a loopback.
 
 ## The fast file of the day
 
-The publisher file `en_core_ffotd_tu32_593.ff` (asked for after the playlists) is a fast file with a 256-byte RSA
-signature in its header (at 0x138, as every shipped `.ff`), loaded as a zone from memory. 141FBB4E0 decides by the
-enum dvar 0x2FE97835 (`disabled`, `fallback` (default), `enabled`): downloaded, or with `fallback`/`enabled` a local
-`<zone>_tu32_593.ff` in the zone list; with neither it returns and J (and so Q and c) never set. The service has no
-such file to give (none exists outside Activision's servers).
+The publisher file `en_core_ffotd_tu32_593.ff` (asked for after the playlists) is a fast file, loaded from memory as a
+zone (flag 0x2000). 141FBB4E0 decides by the enum dvar 0x2FE97835 (`disabled`, `fallback` (default), `enabled`):
+downloaded, or with `fallback`/`enabled` a local `<zone>_tu32_593.ff` in the zone list; with neither it returns and J
+(and so Q, which starts in 141FB3DA0 only after J, and c) never set. J is set once a zone with flag 0x2000 has loaded.
+
+The service makes one (`enhanced/offline/demonware_fastfile.cpp`, served by getPublisherFile): an empty zone (an
+XAssetList with no strings and no assets, 0x30 bytes) in the shipped files' format: the 0x248-byte XFile header
+(the beta's `XFile`: version 0x251, PC, zlib, the shipped archive checksum and changelist), zlib blocks each with a
+16-byte header (compressed, decompressed, aligned size, file offset), an end block and zero padding.
+
+Every zone is signed. The loader's check (1414A1280, the beta's `DB_AuthLoad_End`) verifies an RSA-PSS signature
+(SHA-256, salt 8, the key built by 14149E3D0) through `rsa_verify_hash` (1429F6160) over a 16000-byte checksum buffer:
+the file name's characters, each four times, cycled, with the SHA-1 of every compressed block XORed in at
+`((stream + 4 * n) % 800) * 20` (stream = block index % 4, n counting that stream's blocks from 1). This model verifies
+the shipped `.ff` files with the exe's key. A failed check isn't reported: it adds 0x4000 to 147C79C0C. The service
+can't sign with Activision's key, so it puts a random token in the signature and keeps the checksum buffer it
+computed; the enhanced `rsa_verify_hash` (P0056) accepts exactly that token over exactly that buffer
+(`T7LocalSignatureIssued`) and checks everything else as before. Tested: `tests/direct/demonware_fastfile.py` reads the
+file back as the loader does and computes the buffer independently.
+
+In the game: `Loading fastfile 'en_core_ffotd_tu32_593'`, the service's signature accepted, `Setting
+en_core_ffotd_tu32_593 to XZONE_LOADED`; QoS then starts (`qosconfig4.csv`: none, so it finishes at once). The error
+code reads `A.B.C.-.-.F.G.H.I.J.K.-.-.N.-.-.Q.-.-.-.U.-.W.X.-.-.-.b.c.`: J, Q, b and c set; D, E, V, Y, Z, a remain.
+Lobby tasks still unanswered then: 0x50/132 and 0x50/204 (`ops3_wingdk`), 0x0F/2, 0x08/1, 0x68/1 (`en`), 0x04/1,
+getFile `metplayers`, 0x0A/16 (`stats_fr`, `cp_savegame_online`, `craft_paintjobs_8`, `custom_games_7`), and the
+publisher files `motd-english_tu32.gz`, `featured_cards-english_tu32.gz`, `keys.txt`, `pubupdate.dat`.
 
 ## Still to map
 

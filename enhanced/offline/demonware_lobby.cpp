@@ -350,7 +350,21 @@ u32 StorageTask(u8 task, const u8 *input, u32 inputSize, u8 *out, u32 capacity, 
 		bool playlists = true;
 		const char *want = "playlists_tu32.gz";
 		for (u32 i = 0; playlists && (name[i] || want[i]); ++i) playlists = name[i] == want[i];
-		return status == noFile && playlists ? LocalPlaylists(out, capacity, size) : status;
+		if (status == noFile && playlists) return LocalPlaylists(out, capacity, size);
+		const u8 *file;
+		u32 fileSize;
+		if (status == noFile && FastFileOfTheDay(name, &file, &fileSize)) {
+			if (capacity < 16 + fileSize) return serviceNotAvailable;
+			u8 *p = out;
+			Results(p, 1);
+			out[10] = 19;
+			out[11] = 8;
+			Put32(out + 12, fileSize);
+			Copy(out + 16, file, fileSize);
+			*size = 16 + fileSize;
+			return 0;
+		}
+		return status;
 	}
 	if (task == 12) // bdStorage::getFile (context, file name, owner)
 		return PlayerFilePath(name, path, sizeof(path), false) ? ReadResult(path, out, capacity, size) : serviceNotAvailable;

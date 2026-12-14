@@ -30,9 +30,10 @@ def build(out):
     # WinHTTP is a separate Windows system provider; offline imports are
     # redirected only when the isolated game actually loads this app-local DLL.
     # The local Demonware service: HTTP and auth (winhttp_stub.cpp), the in-process lobby (demonware_lobby.cpp) and
-    # the in-process datagram network with its discovery servers (demonware_datagram.cpp).
+    # the in-process datagram network with its discovery servers (demonware_datagram.cpp) and the fast file of the
+    # day (demonware_fastfile.cpp).
     sources = [ROOT / "enhanced/offline/winhttp_stub.cpp", ROOT / "enhanced/offline/demonware_lobby.cpp",
-               ROOT / "enhanced/offline/demonware_datagram.cpp"]
+               ROOT / "enhanced/offline/demonware_datagram.cpp", ROOT / "enhanced/offline/demonware_fastfile.cpp"]
     objs = [out / f"{s.stem}.obj" for s in sources]
     winhttp = out / "winhttp.dll"
     libdef = out / "kernel32.def"
