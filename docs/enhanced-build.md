@@ -163,6 +163,17 @@ The startup assets are pinned in `records/bo3-startup-r2.tsv` (54 files, about 3
 Wine 9.0 also needs `/run/user/<uid>` to exist: without it, its wineserver aborts at start (`free(): invalid
 pointer`).
 
+Wine 12 (WineHQ's `winehq-devel` for Ubuntu 24.04, run with `--wine /opt/wine-devel/bin/wine` and a fresh prefix):
+
+- it starts every process through its i386 preloader, which opens its wineserver socket with `socketcall`, whose
+  family a seccomp filter can't read. `tools/offline/wine_run.py` now puts the game in a network namespace of its own
+  (no reachable address at all) and only there lets i386 `socketcall(SYS_SOCKET)` through; its explicit two-ABI filter
+  keeps every other rule (no IPv4/IPv6/packet sockets, no io_uring, no x32) and `--self-test` checks the namespace;
+- it relocates the exe (ASLR), which found `T7ExeCall`'s hard-coded return gadget (docs/hybrid-link.md, "Checks");
+- its OpenGL backend fails the same shaders (148 here); its Vulkan backend on lavapipe draws the title screen but
+  takes about 4 minutes to get there, and the 3D scene is still black. Seeing the menu needs a real GPU or the native
+  Vulkan renderer (docs/vulkan.md).
+
 Still open: the menu on screen, native Windows, engine hosting for local play, and the security parity work in
 docs/security.md.
 

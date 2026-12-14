@@ -46,6 +46,9 @@ exe = { key = "bo3/DUMP/BlackOps3.exe", sha256 = "72c8a21763adbfac9e1b2bcd6f93b0
 # The hybrid link calls original functions with this exe address as their return address (`call ...; add rsp, 78h;
 # ret`): the game's pointer and dvar decoders hang when their caller is outside the exe (docs/obfuscation.md).
 exe_return = "14005D3F8"
+# T7ExeCall's return gadget (tools/recon/include/t7_exe_call.h): `call 140096E00; add rsp, 28h; ret` inside 140096ED0.
+# Reached through the rebased slot t7_exe_call_return, as the exe isn't always at its preferred base (ASLR).
+exe_call_return = "140096EE8"
 
 # Final Steam build (2023-02-25), as distributed in a torrent copy (R2 folder t7_tor_exe). Activision Authenticode
 # digest matches: an unmodified original. Arxan-protected: both .text sections are encrypted on disk (entropy 8.0).

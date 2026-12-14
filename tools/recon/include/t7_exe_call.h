@@ -9,7 +9,8 @@
 // enhanced function must not call such an original function (or a standalone decoder) directly.
 //
 // T7ExeCall(fn, args...) calls fn(args...) with an exe address as its return address: a call site in the
-// exe that is followed by `add rsp, 28h; ret` (T7_EXE_RETURN). When fn returns there, that epilogue drops 28h bytes
+// exe that is followed by `add rsp, 28h; ret` (target.toml `exe_call_return`, 140096EE8 in the Store build, read from
+// the hybrid link's rebased slot t7_exe_call_return: the exe is not always at its preferred base). When fn returns there, that epilogue drops 28h bytes
 // of the frame built below and returns to the real caller. At most five arguments (the fifth is copied into place;
 // a sixth would overlap the real return address). The return value (RAX or XMM0) passes through untouched.
 //
@@ -17,12 +18,12 @@
 //     char *cgArray = T7ExeCall(sub_141406ED0);
 #pragma once
 
-// 140096EE3: call 140096E00; 140096EE8: add rsp, 28h; ret (inside 140096ED0). Store build only.
-#define T7_EXE_RETURN 0x140096EE8ull
+// 140096EE3: call 140096E00; 140096EE8: add rsp, 28h; ret (inside 140096ED0). Store build only. Its address,
+// rebased to where the exe actually is, is in the slot t7_exe_call_return (tools/build_recon.py).
 
 // t7_exe_call(a1, a2, a3, a4, a5, target): a1-a5 in their usual places (RCX/RDX/R8/R9 or XMM0-3, fifth on the
 // stack at +28h), the target as a sixth argument at +30h. Frame for the target at S = entry - 30h:
-//   [S] = T7_EXE_RETURN, [S+8..S+27h] home space, [S+28h] = a5, [S+30h] = our caller's return address.
+//   [S] = the gadget, [S+8..S+27h] home space, [S+28h] = a5, [S+30h] = our caller's return address.
 static __attribute__((naked, unused)) void t7_exe_call()
 {
 	__asm__ volatile(
@@ -30,7 +31,7 @@ static __attribute__((naked, unused)) void t7_exe_call()
 		"movq 0x58(%rsp), %rax\n\t"
 		"movq %rax, 0x28(%rsp)\n\t"
 		"movq 0x60(%rsp), %rax\n\t"
-		"movabsq $0x140096EE8, %r10\n\t"
+		"movq t7_exe_call_return(%rip), %r10\n\t"
 		"movq %r10, (%rsp)\n\t"
 		"jmpq *%rax\n\t");
 }

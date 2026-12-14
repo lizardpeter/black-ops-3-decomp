@@ -8,8 +8,8 @@ the DLL reaches those addresses, which has to work wherever Windows loads both i
 
 - **The Store exe is ASLR-enabled.** `BlackOps3_MSStore.exe` is marked dynamic-base, high-entropy, and carries a
   relocation table. At run time Windows loads it at a random base, not 0x140000000. (Ghosts' Store exe isn't
-  ASLR-enabled, so ghosts-decomp can use fixed addresses.) Wine usually honours the preferred base, so Wine runs
-  don't show this.
+  ASLR-enabled, so ghosts-decomp can use fixed addresses.) Wine 9 honours the preferred base, so its runs didn't show
+  this; Wine 12 loads the exe high (0x7FF6...), as Windows does.
 - **The enhanced DLL is ASLR-relocatable too** (`/dynamicbase`), because it must not assume a free base inside the
   game's process (tools/enhanced/build.py).
 - **COFF can't express a 64-bit absolute symbol.** A symbol's value field is 32 bits, so `.set sym, 0x1440A9874`
@@ -27,6 +27,7 @@ Every exe address the DLL uses lives in one table of 8-byte slots in the DLL's `
 |---|---|
 | Original function | thunk: `jmp [rip+slot]` |
 | Original function, through the exe-return gadget (docs/obfuscation.md) | `mov r10, [rip+gadget_slot]` and `mov r10, [rip+slot]`; `jmp r10` |
+| `T7ExeCall` (tools/recon/include/t7_exe_call.h) | its `add rsp, 28h; ret` gadget from the slot `t7_exe_call_return` (target.toml `exe_call_return`) |
 | Import (Win32, CRT) | `mov rax, [rip+slot]` (the exe's IAT entry); `jmp [rax]` |
 | Global or static (`t7x@<symbol>`) | the unit's `movabsq $sym, %reg` becomes `movq "t7x@sym"(%rip), %reg` |
 | Unidentified data (trap) | a slot holding 0, after `t7_exe_slots_end`: never rebased, so it still faults at address 0 |
@@ -57,7 +58,10 @@ label-difference table that slips through.
 ### Checks
 
 - After linking, `check_no_exe_addresses` disassembles the DLL's `.text` and fails if any instruction holds an
-  address inside the exe's image, as an immediate or as a RIP-relative target. Only the slot table holds exe
+  address inside the exe's image, as an immediate or as a RIP-relative target. (It used to read only lines starting
+  with a space, which the enhanced DLL's 9-digit addresses at 0x400000000 don't: it checked nothing there, and
+  `T7ExeCall`'s gadget, then a `movabsq $0x140096EE8`, faulted as soon as Wine 12 relocated the exe.) The preferred
+  base itself is allowed: it is `t7_hybrid_entry`'s constant. Only the slot table holds exe
   addresses.
 - `tests/differential/run.py` maps a thunk back to its original function by reading the slot it jumps through, so it
   follows a rebase.

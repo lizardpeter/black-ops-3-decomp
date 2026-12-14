@@ -186,10 +186,13 @@ def check_no_exe_addresses(dll, exe_base, exe_size):
                          check=True, capture_output=True, text=True).stdout
     bad = []
     for line in out.splitlines():
-        if ":" not in line or not line.startswith(" "):
+        # instruction lines: an address, a colon, the instruction (the enhanced DLL's 9-digit addresses at
+        # 400000000 have no leading space, so don't rely on one)
+        if not re.match(r"\s*[0-9a-fA-F]+:\s", line):
             continue
         for h in re.findall(r"0x([0-9a-fA-F]+)", line.split(":", 1)[1]):
-            if exe_base <= int(h, 16) < exe_base + exe_size:
+            # the preferred base itself is t7_hybrid_entry's constant (actual base - preferred base), not a reference
+            if exe_base < int(h, 16) < exe_base + exe_size:
                 bad.append(line.strip())
                 break
     if bad:
@@ -247,6 +250,22 @@ def exe_return_gadget(build):
     if code[0] != 0xE8 or code[5:8] != b"\x48\x83\xc4" or code[9] != 0xC3:
         sys.exit(f"{build}: exe_return {va:09X} is not `call; add rsp, n; ret`: {code.hex()}")
     return va, code[8]
+
+
+def exe_call_return(build):
+    """T7ExeCall's return address in the exe (target.toml `exe_call_return`), checked: after a call instruction,
+    `add rsp, 28h; ret` (tools/recon/include/t7_exe_call.h builds its frame for exactly 28h). None without one."""
+    spec = symbols.build_spec(build)
+    if "exe_call_return" not in spec:
+        return None
+    import pefile
+    va = int(spec["exe_call_return"], 16)
+    path = Path(os.environ.get("T7_ORIGINALS", ROOT / ".work" / "originals")) / f"{build}.exe"
+    pe = pefile.PE(str(path), fast_load=True)
+    code = pe.get_data(va - 5 - pe.OPTIONAL_HEADER.ImageBase, 10)
+    if code[0] != 0xE8 or code[5:10] != b"\x48\x83\xc4\x28\xc3":
+        sys.exit(f"{build}: exe_call_return {va:09X} is not `call; add rsp, 28h; ret`: {code.hex()}")
+    return va
 
 
 def function_thunk(q, slot, gadget_slot, index, n=0):
@@ -334,7 +353,9 @@ def main():
                         rows.append(f"{parts[2]}\t{obj.relative_to(BUILD / 'obj').with_suffix('.cpp')}")
     for obj in env_objs:
         defined |= {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3}
-    undefined = sorted({p[-1] for o in objs + env_objs for p in nm(o, "--undefined-only")} - defined)
+    # the slots the hybrid link defines itself (t7_exe_call.h reads t7_exe_call_return)
+    undefined = sorted({p[-1] for o in objs + env_objs for p in nm(o, "--undefined-only")} - defined -
+                       {"t7_exe_call_return"})
 
     table = symbols.table(build)
     orig = {k: (va, kind == "function") for k, (va, kind) in table.items() if not k.startswith("t7s@")}
@@ -411,6 +432,9 @@ def main():
         exe_slots.append((label, va))
         return label
     gadget_slot = slot(gadget[0], "t7_exe_return_gadget") if gadget else None
+    call_return = exe_call_return(build)
+    if call_return:
+        slot(call_return, "t7_exe_call_return")
     ref_build = symbols.reference_build()
     tls_lo, tls_hi = original_tls_section(build if reference else ref_build)
     own_tls = original_tls_section(build)  # for symbols this build identifies itself

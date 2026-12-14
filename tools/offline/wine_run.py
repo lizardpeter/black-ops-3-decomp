@@ -37,38 +37,87 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def deny_ip_sockets():
+    """Refuse IP and packet sockets and io_uring for this process and its children, in both the x86-64 and the i386
+    ABI (newer Wine starts every process through its i386 preloader, which then talks to wineserver over AF_UNIX).
+
+    A classic BPF seccomp filter, written out here so each ABI's rule is exact:
+    - socket(family, ...): EPERM unless family is AF_UNIX (1) or AF_NETLINK (16). Netlink talks to the local kernel
+      only, and Wine's network-interface list (nsiproxy, behind gethostbyname) needs it; without it the game's local
+      host lookup at startup never returns.
+    - i386 socketcall(SYS_SOCKET, ...): its family is in memory a filter can't read, and Wine's i386 preloader makes
+      its AF_UNIX socket to wineserver this way. So the process first enters a network namespace of its own (no
+      interface but a loopback that is down: no address is reachable from it, whatever socket it opens), and only
+      then is socketcall allowed; where no namespace can be made it stays EPERM (32-bit Wine then can't start).
+    - io_uring_setup: EPERM (it could open sockets without the socket syscall).
+    - x32 syscalls on x86-64 (bit 30 set): EPERM.
+    Everything else is allowed."""
     if sys.platform != "linux" or platform.machine() != "x86_64":
-        raise RuntimeError("requires x86-64 Linux and libseccomp")
-    lib = ctypes.CDLL(ctypes.util.find_library("seccomp") or "libseccomp.so.2", use_errno=True)
-    lib.seccomp_init.argtypes = [ctypes.c_uint32]
-    lib.seccomp_init.restype = ctypes.c_void_p
-    lib.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
-    lib.seccomp_rule_add_array.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint,
-                                           ctypes.c_void_p]
-    lib.seccomp_load.argtypes = [ctypes.c_void_p]
-    lib.seccomp_release.argtypes = [ctypes.c_void_p]
+        raise RuntimeError("requires x86-64 Linux")
+    isolated = False
+    for flags in (os.CLONE_NEWNET, os.CLONE_NEWUSER | os.CLONE_NEWNET):
+        try:
+            os.unshare(flags)
+            isolated = True
+            break
+        except OSError:
+            pass
+    LD, JEQ, JSET, RET, K, ABS, W = 0x00, 0x10, 0x40, 0x06, 0x00, 0x20, 0x00
+    ALLOW, EPERM = 0x7FFF0000, 0x00050001
+    AUDIT_X86_64, AUDIT_I386 = 0xC000003E, 0x40000003
+    NR, ARCH, ARG0 = 0, 4, 16  # offsets in struct seccomp_data (args[0] low 32 bits, little endian)
 
-    class Compare(ctypes.Structure):
-        _fields_ = [("arg", ctypes.c_uint), ("op", ctypes.c_uint), ("a", ctypes.c_uint64), ("b", ctypes.c_uint64)]
+    def stmt(code, k):
+        return (code, 0, 0, k)
 
-    ctx = lib.seccomp_init(0x7FFF0000)  # SCMP_ACT_ALLOW
-    if not ctx:
-        raise RuntimeError("seccomp_init failed")
-    try:
-        # socket(family other than AF_UNIX (1) and AF_NETLINK (16)) -> EPERM (SCMP_ACT_ERRNO(1)); io_uring_setup ->
-        # EPERM. Netlink stays: it talks to the local kernel only, and Wine's network-interface list (nsiproxy, behind
-        # gethostbyname) needs it; without it the game's local host lookup at startup never returns.
-        # Compare ops: SCMP_CMP_EQ = 4, SCMP_CMP_GT = 6.
-        denied = [("socket", (Compare(0, 4, family, 0),)) for family in [0] + list(range(2, 16))]
-        for name, cmps in denied + [("socket", (Compare(0, 6, 16, 0),)), ("io_uring_setup", ())]:
-            nr = lib.seccomp_syscall_resolve_name(name.encode())
-            array = (Compare * max(1, len(cmps)))(*cmps)  # by pointer: structs through C varargs are not portable
-            if nr < 0 or lib.seccomp_rule_add_array(ctx, 0x50001, nr, len(cmps), array):
-                raise RuntimeError("cannot install socket policy: " + name)
-        if lib.seccomp_load(ctx):
-            raise RuntimeError("seccomp_load failed")
-    finally:
-        lib.seccomp_release(ctx)
+    def jump(code, k, jt, jf):
+        return (code, jt, jf, k)
+
+    def socket_rule(nr):
+        # at the syscall number in A: if nr is this socket syscall, allow only AF_UNIX and AF_NETLINK
+        return [jump(JEQ | K | 0x05, nr, 0, 5),
+                stmt(LD | W | ABS, ARG0),
+                jump(JEQ | K | 0x05, 1, 1, 0),
+                jump(JEQ | K | 0x05, 16, 0, 1),
+                stmt(RET | K, ALLOW),
+                stmt(RET | K, EPERM)]
+
+    x86_64 = [stmt(LD | W | ABS, NR),
+              jump(JSET | K | 0x05, 0x40000000, 0, 1), stmt(RET | K, EPERM),  # x32
+              jump(JEQ | K | 0x05, 425, 0, 1), stmt(RET | K, EPERM),  # io_uring_setup
+              *socket_rule(41),
+              stmt(LD | W | ABS, NR),
+              stmt(RET | K, ALLOW)]
+    i386 = [stmt(LD | W | ABS, NR),
+            jump(JEQ | K | 0x05, 425, 0, 1), stmt(RET | K, EPERM),  # io_uring_setup
+            jump(JEQ | K | 0x05, 102, 0, 3),  # socketcall
+            stmt(LD | W | ABS, ARG0),
+            jump(JEQ | K | 0x05, 1, 0, 1), stmt(RET | K, ALLOW if isolated else EPERM),  # SYS_SOCKET
+            stmt(LD | W | ABS, NR),
+            *socket_rule(359),
+            stmt(LD | W | ABS, NR),
+            stmt(RET | K, ALLOW)]
+    # a socket_rule's "not this syscall" branch jumps over its 5 following instructions, to a reload of the number
+    program = [stmt(LD | W | ABS, ARCH),
+               jump(JEQ | K | 0x05, AUDIT_X86_64, 0, len(x86_64)),
+               *x86_64,
+               jump(JEQ | K | 0x05, AUDIT_I386, 0, len(i386)),
+               *i386,
+               stmt(RET | K, EPERM)]  # any other ABI
+
+    class Filter(ctypes.Structure):
+        _fields_ = [("code", ctypes.c_uint16), ("jt", ctypes.c_uint8), ("jf", ctypes.c_uint8), ("k", ctypes.c_uint32)]
+
+    class Program(ctypes.Structure):
+        _fields_ = [("len", ctypes.c_uint16), ("filter", ctypes.POINTER(Filter))]
+
+    filters = (Filter * len(program))(*[Filter(c, jt, jf, k) for c, jt, jf, k in program])
+    prog = Program(len(program), filters)
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong]
+    if libc.prctl(38, 1, None, 0, 0):  # PR_SET_NO_NEW_PRIVS
+        raise RuntimeError("PR_SET_NO_NEW_PRIVS failed")
+    if libc.prctl(22, 2, ctypes.byref(prog), 0, 0):  # PR_SET_SECCOMP, SECCOMP_MODE_FILTER
+        raise RuntimeError("seccomp filter rejected: errno %d" % ctypes.get_errno())
 
 
 def self_test():
@@ -81,9 +130,12 @@ socket.socket(socket.AF_UNIX).close()
 r = subprocess.run([sys.executable, '-c', 'import socket; socket.socket(socket.AF_INET)'], capture_output=True)
 assert r.returncode == 1, 'child not covered'
 socket.socket(socket.AF_NETLINK, socket.SOCK_RAW).close()
-print('PASS: IP and packet sockets denied, AF_UNIX and netlink allowed, children inherit the policy')
+import os
+assert os.readlink('/proc/self/ns/net') != os.environ['T7_PARENT_NETNS'], 'no network namespace of its own'
+print('PASS: own network namespace; IP and packet sockets denied, AF_UNIX and netlink allowed, children inherit')
 """
-    subprocess.run([sys.executable, "-c", prog], preexec_fn=deny_ip_sockets, check=True)
+    env = dict(os.environ, T7_PARENT_NETNS=os.readlink("/proc/self/ns/net"))
+    subprocess.run([sys.executable, "-c", prog], preexec_fn=deny_ip_sockets, env=env, check=True)
 
 
 def sha256(path):
@@ -173,7 +225,7 @@ def main():
     report = {"exe": exe.name, "kind": kind, "build": build, "exe_sha256": digest, "exit_code": code,
               "timed_out": timed_out, "elapsed_seconds": round(time.monotonic() - start, 1),
               "arguments": redact_args(args), "screenshots": shots,
-              "socket_policy": "AF_UNIX and netlink only; IPv4/IPv6/packet sockets and io_uring_setup refused",
+              "socket_policy": "own network namespace (no reachable address); AF_UNIX and netlink only, IPv4/IPv6/packet sockets and io_uring_setup refused (i386 socketcall allowed inside the namespace only)",
               "renderer": "Wine on a virtual X display with a software GPU (Mesa llvmpipe/lavapipe)"}
     # The log may be truncated on abrupt termination; never infer missing milestones.
     trace = reduce_log((a.output / "wine.log").read_text(errors="replace"))
