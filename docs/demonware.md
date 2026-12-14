@@ -153,7 +153,9 @@ servers (127.0.0.2, and 127.0.0.3 as the second server). Their protocol is Demon
 DWARF-named `bdIPDiscoveryClient`, `bdNATTypeDiscoveryClient` and their `bdPacket` classes (the header of that file
 has the layouts). One difference in the Store build: its test 2 request is 3 (`sendForTest2` calls 1429E3D40 with 3),
 the beta's 1. The servers answer as an open NAT does. In the game: `Public IP discovered: 127.0.0.1:27017` (bdNet
-binds 27017), UPnP times out (no device, as at home without one), NAT discovery finishes. Datagrams to any other
+binds 27017), UPnP times out (no device, as at home without one), NAT discovery finishes. The online check's error code
+then reads `A.B.C.-.-.F.G.H.I.-.K.-.-.N.-.-.-.-.-.-.U.-.W.X.-.-.-.-.-.`: G is set; D, E, J, Q, V, Y, Z, a, b, c remain.
+Play Offline reaches the main menu (Campaign, Bonus; Multiplayer and Zombies greyed out: their content isn't installed). Datagrams to any other
 address are dropped; between sockets of the process, 127.0.0.1 is a loopback.
 
 ## The fast file of the day
