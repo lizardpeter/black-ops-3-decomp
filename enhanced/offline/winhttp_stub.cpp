@@ -10,6 +10,7 @@
 // Requests served (docs/demonware.md):
 //   POST https://auth3.{dev,prod}.demonware.net/auth/   the log-on (bdAuthXboxOne): code 700 with plain tickets
 //   *    https://{t7,ops3}-pc-qbl.*.demonware.net/...     the login queue
+//   POST https://{dev,cert,prod}.umbrella.demonware.net/v1.0/tokens/lsg/   the Umbrella access token
 // and, through the enhanced bdPlatformStreamSocket, the lobby (LSG) in process: demonware_lobby.cpp.
 // Replies are made here, for the local player of xgameruntime.dll (T7DirectPlayerId / T7DirectPlayerName).
 //
@@ -55,7 +56,7 @@ constexpr u32 bodyCapacity = 0x1400, pathCapacity = 0x400, uploadCapacity = 0x20
 using StatusCallback = void (*)(HINTERNET, DWORD_PTR, DWORD, void *, DWORD);
 
 enum Kind : u32 { None, Session, Connection, Request };
-enum Service : u32 { NoService, Auth, LoginQueue };
+enum Service : u32 { NoService, Auth, LoginQueue, Umbrella };
 
 struct Object {
 	Kind kind;
@@ -348,12 +349,39 @@ void ServeLoginQueue(Object *r)
 	Reply(r, 503, "{}");
 }
 
+// Umbrella, Demonware's single identity: after the title screen the game trades its lobby ticket for an Umbrella
+// access token (bdUmbrella::authenticate, 14299DD60: POST /v1.0/tokens/lsg/?client=..., body {"ticket",
+// "initialVectorSeed", "titleID"}). The reply is a bdUmbrellaAccessInfo (deserializer 1429BC9F0): a JSON object with
+// accessToken (a string), expires and umbrellaID (numbers). The token is a local random one that nothing outside
+// this process ever sees; the Umbrella id is the local player's.
+void ServeUmbrella(Object *r)
+{
+	if (!Same(r->verb, "POST") || !StartsWith(r->path, "/v1.0/tokens/lsg/")) {
+		Log("umbrella: not served: ", r->verb, r->path);
+		Reply(r, 404, "{}");
+		return;
+	}
+	u64 user = PlayerId();
+	u8 token[24];
+	if (!user || !Random(token, sizeof(token))) { Reply(r, 503, "{}"); return; }
+	char body[256];
+	Text t{body, sizeof(body), 0, true};
+	body[0] = 0;
+	t.Put("{\"accessToken\":\"local-"); t.PutHex(token, sizeof(token));
+	t.Put("\",\"expires\":"); t.PutNumber((u64)Now() + 24 * 3600);
+	t.Put(",\"umbrellaID\":"); t.PutNumber(user);
+	t.Put("}");
+	Reply(r, t.ok ? 200 : 500, t.ok ? body : "{}");
+	Log("umbrella: access token for the local player ", PlayerName());
+}
+
 void Serve(Object *r)
 {
 	Service service = r->parent ? r->parent->service : NoService;
 	Log(r->verb, " ", r->path);
 	if (service == Auth) ServeAuth(r);
 	else if (service == LoginQueue) ServeLoginQueue(r);
+	else if (service == Umbrella) ServeUmbrella(r);
 	else Reply(r, 404, "{}");
 }
 
@@ -362,6 +390,9 @@ Service ServiceOf(LPCWSTR host)
 	if (SameWide(host, "auth3.dev.demonware.net") || SameWide(host, "auth3.prod.demonware.net")) return Auth;
 	if (SameWide(host, "t7-pc-qbl.dev.demonware.net") || SameWide(host, "ops3-pc-qbl.prod.demonware.net"))
 		return LoginQueue;
+	if (SameWide(host, "dev.umbrella.demonware.net") || SameWide(host, "cert.umbrella.demonware.net") ||
+	    SameWide(host, "prod.umbrella.demonware.net"))
+		return Umbrella;
 	return NoService;
 }
 

@@ -397,7 +397,9 @@ bool WideStartsWith(const wchar_t *s, const char *prefix)
 bool LocalServiceUrl(const wchar_t *url)
 {
 	static const char *const hosts[] = {"https://auth3.prod.demonware.net", "https://auth3.dev.demonware.net",
-	                                    "https://ops3-pc-qbl.prod.demonware.net", "https://t7-pc-qbl.dev.demonware.net"};
+	                                    "https://ops3-pc-qbl.prod.demonware.net", "https://t7-pc-qbl.dev.demonware.net",
+	                                    "https://dev.umbrella.demonware.net", "https://cert.umbrella.demonware.net",
+	                                    "https://prod.umbrella.demonware.net"};
 	for (const char *host : hosts)
 		if (url && WideStartsWith(url, host))
 			return true;

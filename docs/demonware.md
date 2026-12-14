@@ -115,8 +115,14 @@ gametypes or playlists yet; the grammar is the PS4 beta's `ui/ui_playlists.cpp`:
 `script`, `rule`, `name`, `category`, ...), zlib-stored so it needs no trailer. P0055 accepts exactly that content.
 The front end stops asking for it.
 
-And the Umbrella single-identity log-on (`bdUmbrella::authenticate`, HTTPS to the UNO/Umbrella hosts) is refused by
-the service for now.
+After "Press ENTER to Start" the game trades its lobby ticket for an Umbrella (single identity) access token:
+`bdUmbrella::authenticate` (14299DD60), `POST https://dev.umbrella.demonware.net/v1.0/tokens/lsg/?client=treyarch-cod-ops3-wingdk`
+with `{"ticket", "initialVectorSeed", "titleID"}`. The service answers it (`bdUmbrellaAccessInfo`, deserializer
+1429BC9F0: `accessToken` string, `expires`, `umbrellaID`) with a local random token and the local player's id; the
+offline runtime's certificate-pin answer covers the Umbrella hosts too. Before, it failed and retried every ~26 s.
+
+Still open after Enter: a dialog stays over the title screen (a grey band with a rule; its text doesn't render under
+llvmpipe here), so the main menu isn't confirmed yet.
 
 ## Still to map
 
