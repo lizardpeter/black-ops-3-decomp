@@ -187,6 +187,24 @@ Lobby tasks still unanswered then: 0x50/132 and 0x50/204 (`ops3_wingdk`), 0x0F/2
 getFile `metplayers`, 0x0A/16 (`stats_fr`, `cp_savegame_online`, `craft_paintjobs_8`, `custom_games_7`), and the
 publisher files `motd-english_tu32.gz`, `featured_cards-english_tu32.gz`, `keys.txt`, `pubupdate.dat`.
 
+## The player's files, and the online menu
+
+The online check's D (all ten stats files: `stats_mp`, `stats_cp`, `stats_cp_nightmare`, `stats_zm`, `stats_fr` and
+their `_offline` copies; ids into the storage file table at 143384B70, which lists every storage file by name), E (the
+six loadouts files, table 143361090) and V (the campaign save games, ids 2 to 5) wait on the storage files
+(14234EBC0: an entry's state 1). The online ones come from Demonware: `bdStorage::getFiles` (0x0A/16: context, owners
+(u64 id and account type), file names; one `bdFileQueryResult` each: owner, account type, name, u32 error, blob) and,
+for a new player, back with `bdStorage::uploadFiles` (0x0A/18: context, owner, then per file name, blob, u32, bool).
+The service answers getFiles from `players\demonware\<sha1 of the name>` (BD_NO_FILE for a file never uploaded) and
+writes uploadFiles there. On first run the game asks for each file, finds none, makes fresh stats, loadouts, save
+games and craft files, and uploads them.
+
+Also answered: `bdStats::writeStats` (0x04/1), `bdKeyArchive::read` (0x0F/2: no keys), `bdMarketingComms` 0x68/1 (no
+messages), `bdMarketplace` 0x50/0x84 and 0x50/0xCC (142981DD0, 142981F30; newer than the beta: nothing in the
+inventory). With these the online check passes: Enter on the title goes to the online main menu (party leader, party
+privacy open, NAT type Open, Play Offline offered instead of Play Online). Unanswered still: 0x8B/4 (`ops3_wingdk`) and
+0x08/1; and the lobby connection once timed out and reconnected during the first run (bdLobbyConnection::pump).
+
 ## Still to map
 
 - The login queue's HTTP exchange, if a reply ever needs it (`bdLoginQueue`: PUT/GET/DELETE

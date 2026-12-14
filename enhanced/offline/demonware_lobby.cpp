@@ -250,18 +250,29 @@ u32 GamePath(char *path, u32 capacity, const char *relative)
 	return n;
 }
 
-u32 ReadResult(const char *path, u8 *out, u32 capacity, u32 *size)
+// A file's bytes into out (at most capacity); 0, BD_NO_FILE or BD_SERVICE_NOT_AVAILABLE.
+u32 ReadInto(const char *path, u8 *out, u32 capacity, u32 *length)
 {
 	Handle file = CreateFileA(path, 0x80000000u /* GENERIC_READ */, 1 | 4, nullptr, 3 /* OPEN_EXISTING */, 0, nullptr);
 	if (file == invalidHandle()) {
 		u32 error = GetLastError();
 		return error == 2 || error == 3 ? noFile : serviceNotAvailable;
 	}
-	u32 high = 0, length = GetFileSize(file, &high), read = 0;
-	bool ok = !high && length <= maxFile && capacity >= 16 + length &&
-	          (!length || (ReadFile(file, out + 16, length, &read, nullptr) && read == length));
+	u32 high = 0, size = GetFileSize(file, &high), read = 0;
+	bool ok = !high && size <= maxFile && size <= capacity &&
+	          (!size || (ReadFile(file, out, size, &read, nullptr) && read == size));
 	CloseHandle(file);
 	if (!ok) return serviceNotAvailable;
+	*length = size;
+	return 0;
+}
+
+u32 ReadResult(const char *path, u8 *out, u32 capacity, u32 *size)
+{
+	u32 length = 0;
+	if (capacity < 16) return serviceNotAvailable;
+	u32 status = ReadInto(path, out + 16, capacity - 16, &length);
+	if (status) return status;
 	u8 *p = out;
 	Results(p, 1);
 	out[10] = 19;
@@ -333,8 +344,147 @@ u32 LocalPlaylists(u8 *out, u32 capacity, u32 *size)
 	return 0;
 }
 
+u32 Length(const char *s) { u32 n = 0; while (s[n]) ++n; return n; }
+
+// The player's file, written whole (a temporary file moved over it); 0, 4 (bad arguments) or 108.
+u32 WritePlayerFile(const char *name, const u8 *data, u32 size)
+{
+	char path[300];
+	if (size > maxFile || !PlayerFilePath(name, path, sizeof(path) - 4, true)) return 4;
+	char temporary[304];
+	u32 n = 0;
+	while (path[n]) temporary[n] = path[n], ++n;
+	Copy(temporary + n, ".tmp", 5);
+	Handle file = CreateFileA(temporary, 0x40000000u /* GENERIC_WRITE */, 0, nullptr, 2 /* CREATE_ALWAYS */, 0, nullptr);
+	if (file == invalidHandle()) return serviceNotAvailable;
+	u32 written = 0;
+	bool ok = !size || (WriteFile(file, data, size, &written, nullptr) && written == size);
+	CloseHandle(file);
+	ok = ok && MoveFileExA(temporary, path, 1 | 8); // replace, write through
+	if (!ok) { DeleteFileA(temporary); return serviceNotAvailable; }
+	Log("lobby: stored ", name);
+	return 0;
+}
+
+// Reads typed task arguments in order.
+struct Reader {
+	const u8 *p;
+	u32 size, i;
+	bool ok;
+	bool Type(u8 t) { ok = ok && i < size && p[i] == t; i += ok; return ok; }
+	u32 U32() { if (!Type(8) || i + 4 > size) return ok = false, 0; u32 v = Get32(p + i); i += 4; return v; }
+	u64 U64()
+	{
+		if (!Type(10) || i + 8 > size) return ok = false, 0;
+		u64 v = Get32(p + i) | (u64)Get32(p + i + 4) << 32;
+		i += 8;
+		return v;
+	}
+	const u8 *Blob(u32 *n)
+	{
+		if (!Type(19)) return nullptr;
+		*n = U32();
+		if (!ok || *n > size - i) return ok = false, nullptr;
+		const u8 *b = p + i;
+		i += *n;
+		return b;
+	}
+	bool Bool() { if (!(i < size && (p[i] == 1 || p[i] == 3))) return ok = false; i += 2; return ok && i <= size && p[i - 1]; }
+	const char *String()
+	{
+		if (!Type(16)) return nullptr;
+		u32 n = 0;
+		while (i + n < size && p[i + n]) ++n;
+		if (i + n >= size) return ok = false, nullptr;
+		const char *s = (const char *)p + i;
+		i += n + 1;
+		return s;
+	}
+};
+
+u8 *PutString(u8 *p, const char *s)
+{
+	*p++ = 16;
+	while (*s) *p++ = (u8)*s++;
+	*p++ = 0;
+	return p;
+}
+
+// bdStorage::getFiles (task 16): context; a u32 count and that many owners (bdUserAccountID: u64 id, account type
+// string); a u32 count and that many file names (the PS4 beta's bdStorage::getFiles). One bdFileQueryResult per
+// name (its deserialize): owner id and account type, file name, u32 error, blob. A file the player never uploaded
+// gets BD_NO_FILE (1000) and no data, as a missing file does; the task itself succeeds.
+u32 GetFiles(const u8 *input, u32 inputSize, u8 *out, u32 capacity, u32 *size)
+{
+	Reader r{input, inputSize, 0, true};
+	r.String();
+	u32 owners = r.U32();
+	if (!r.ok || owners > 16) return 4;
+	u64 ownerIds[16];
+	const char *accountTypes[16];
+	for (u32 i = 0; i < owners; ++i) ownerIds[i] = r.U64(), accountTypes[i] = r.String();
+	for (u32 i = 0; r.ok && i < owners; ++i)
+		if (Length(accountTypes[i]) > 32) return 4;
+	u32 count = r.U32();
+	if (!r.ok || !count || count > 16 || !owners) return 4;
+	const char *names[16];
+	for (u32 i = 0; i < count; ++i) names[i] = r.String();
+	if (!r.ok) return 4;
+	for (u32 i = 0; i < count; ++i)
+		if (Length(names[i]) > 127) return 4;
+	u8 *p = out;
+	Results(p, count);
+	for (u32 i = 0; i < count; ++i) {
+		const u32 o = i < owners ? i : 0;
+		u32 need = 9 + 2 + 66 + 2 + 130 + 5 + 6;
+		if ((u32)(p - out) + need > capacity) return serviceNotAvailable;
+		*p++ = 10; Put64(p, ownerIds[o]); p += 8;
+		p = PutString(p, accountTypes[o] ? accountTypes[o] : "");
+		p = PutString(p, names[i]);
+		char path[300];
+		u32 length = 0;
+		u32 status = PlayerFilePath(names[i], path, sizeof(path), false)
+		                 ? ReadInto(path, p + 11, capacity - (u32)(p + 11 - out), &length)
+		                 : serviceNotAvailable;
+		*p = 8; Put32(p + 1, status); p += 5;
+		p[0] = 19; p[1] = 8; Put32(p + 2, length); p += 6 + length;
+		Log(status ? "lobby: getFiles: no file " : "lobby: getFiles: ", names[i]);
+	}
+	*size = (u32)(p - out);
+	return 0;
+}
+
+// bdStorage::uploadFiles (task 18): context; the owner (u64 id, account type); a u32 count and per file its name,
+// contents (blob), a u32 and a bool (the PS4 beta's bdStorage::uploadFiles). Every file is written, or none is
+// reported done; the task answers no results, as uploadFile's answer does.
+u32 UploadFiles(const u8 *input, u32 inputSize, u8 *out, u32 *size)
+{
+	Reader r{input, inputSize, 0, true};
+	r.String();
+	r.U64();
+	r.String();
+	u32 count = r.U32();
+	if (!r.ok || !count || count > 16) return 4;
+	for (u32 i = 0; i < count; ++i) {
+		const char *name = r.String();
+		u32 length = 0;
+		const u8 *data = r.Blob(&length);
+		r.U32();
+		r.Bool();
+		if (!r.ok || !data) return 4;
+		u32 status = WritePlayerFile(name, data, length);
+		if (status) return status;
+	}
+	u8 *p = out;
+	Results(p, 0);
+	*size = (u32)(p - out);
+	return 0;
+}
+
 u32 StorageTask(u8 task, const u8 *input, u32 inputSize, u8 *out, u32 capacity, u32 *size)
 {
+	if (task == 16) return GetFiles(input, inputSize, out, capacity, size);
+	if (task == 18) return UploadFiles(input, inputSize, out, size);
 	Arguments a = Parse(input, inputSize);
 	if (!a.ok || !a.stringCount) return 4; // BD_HANDLE_TASK_FAILED
 	const char *name = a.strings[a.stringCount - 1];
@@ -369,18 +519,9 @@ u32 StorageTask(u8 task, const u8 *input, u32 inputSize, u8 *out, u32 capacity, 
 	if (task == 12) // bdStorage::getFile (context, file name, owner)
 		return PlayerFilePath(name, path, sizeof(path), false) ? ReadResult(path, out, capacity, size) : serviceNotAvailable;
 	if (task == 10) { // bdStorage::uploadFile (context, file name, visibility, contents, ...)
-		if (!a.blob || a.blobSize > maxFile || !PlayerFilePath(name, path, sizeof(path) - 4, true)) return 4;
-		char temporary[304];
-		u32 n = 0;
-		while (path[n]) temporary[n] = path[n], ++n;
-		Copy(temporary + n, ".tmp", 5);
-		Handle file = CreateFileA(temporary, 0x40000000u /* GENERIC_WRITE */, 0, nullptr, 2 /* CREATE_ALWAYS */, 0, nullptr);
-		if (file == invalidHandle()) return serviceNotAvailable;
-		u32 written = 0;
-		bool ok = !a.blobSize || (WriteFile(file, a.blob, a.blobSize, &written, nullptr) && written == a.blobSize);
-		CloseHandle(file);
-		ok = ok && MoveFileExA(temporary, path, 1 | 8); // replace, write through
-		if (!ok) { DeleteFileA(temporary); return serviceNotAvailable; }
+		if (!a.blob) return 4;
+		u32 status = WritePlayerFile(name, a.blob, a.blobSize);
+		if (status) return status;
 		u8 *p = out;
 		Results(p, 0);
 		*size = (u32)(p - out);
@@ -412,6 +553,12 @@ u32 Task(u8 service, u8 task, const u8 *input, u32 inputSize, u8 *out, u32 capac
 		// bdDDL::verifyDDLFiles (the MD5s of gamedata/storage/storage_validation.csv's definitions; its results are
 		// bdDDLDefinitionChecksum, which has no deserializer: success alone says they're current) and
 		// bdStats::readStatsByEntityID (no stats are kept for anyone yet: no rows).
+		Results(p, 0);
+	} else if ((service == 0x04 && task == 1) || (service == 0x0F && task == 2) || (service == 0x68 && task == 1) ||
+	           (service == 0x50 && (task == 0x84 || task == 0xCC))) {
+		// bdStats::writeStats (a report: nothing is kept); bdKeyArchive::read (no keys); bdMarketingComms task 1 (no
+		// messages); bdMarketplace tasks 0x84 and 0xCC (142981DD0, 142981F30: context and counts, results bound up to
+		// those counts; newer than the beta's bdMarketplace): nothing in the player's inventory or balances.
 		Results(p, 0);
 	} else if (service == 0x1B && task == 3) {
 		// bdDML::getUserHierarchicalData: one bdDMLHierarchicalInfo (1429BC820 and its caller): country code, country,
