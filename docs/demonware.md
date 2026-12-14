@@ -48,9 +48,39 @@ The client ticket's first word is its magic, 0xEFBDADDE: a ticket that already s
 otherwise it is decrypted with the `iv_seed` (vtable +0x30). Its fields then fill the auth object (title, user, the
 session key, ...): "Cross Authentication completed".
 
+## The local service, so far
+
+Auth works in process. With the enhanced package the log-on goes:
+
+1. `XUserGetTokenAndSignatureAsync` (XUser slot 23) for the auth URL: the offline runtime returns a placeholder token
+   and signature (`gdk_local_user.cpp`), only for `https://auth3.{prod,dev}.demonware.net`. They are not credentials
+   for anything; the local service doesn't read them.
+2. The HTTP worker (P0006) opens its session only on the package's `winhttp.dll`, the local service
+   (`enhanced/offline/winhttp_stub.cpp`, P0023): it checks for that DLL's `T7LocalDemonwareService` export first.
+3. Before each request the worker asks `XNetworkingQuerySecurityInformationForUrlUtf16Async` (XNetworking slots
+   0x58/0x60/0x68) for the URL's certificate pins. The offline runtime answers for the local service's hosts only: TLS
+   1.2, no pins (no certificate is ever presented in process). Any other URL is refused as before.
+4. `POST https://auth3.dev.demonware.net:443/auth/` (the build picks the Development environment). The body is JSON
+   with every number as a string: `{"auth_task": "44", "iv_seed": "...", "title_id": "2705", "identity": "...",
+   "extra_data": "{\"version\": \"0\", \"token\": ..., \"extended_data\": true}"}`.
+5. The service replies 200 with `auth_task` 45 (the request's + 1: the parser's only caller passes 0x2D), `code` 700,
+   `iv_seed`, a plain `client_ticket` and `server_ticket` (0x80 bytes each, magic 0xEFBDADDE, so no decryption: title,
+   issue and expiry times, the local player's id and name, and a session key made once per process), and `extra_data`
+   `{"dpi": <40 hex digits>, "sbx": "RETAIL", "extended_data": "{}"}`. The `X-Signature` header is a fresh random
+   256-byte token; the enhanced `bdRSAKey::verifySignatureSHA256` (P0054) accepts it only through the service's
+   `T7LocalDemonwareVerifyReply`, which matches token and body against the replies it made in this process.
+6. Demonware logs "Auth traffic verified" and "Cross Authentication completed".
+
+State 3 then skips the login queue: the auth object's vtable +0x18 returns false for this reply, so `141ED4750` runs
+directly. It resolves the LSG host (`lsg.2705.dev.demonware.net`, selector 149F941D0) with
+`bdPlatformSocket::getHostByName` (1429C4620), which P0004 makes find nothing, so the log-on retries from there. That
+is where the next step starts: the LSG connection.
+
 ## Still to map
 
-- The login queue's HTTP exchange (`bdLoginQueue`, `%s/v1.0/tokens/lsg/?client=%s`, `bdLoginQueueTicket::encrypt`).
+- The login queue's HTTP exchange, if a reply ever needs it (`bdLoginQueue`: PUT/GET/DELETE
+  `https://{t7,ops3}-pc-qbl.*.demonware.net:<port>/v1.0/title/<title>/queue/<queue>/member/<user>`, DW-Server-Ticket and
+  DW-Client-Ticket headers). The service accepts the hosts but doesn't answer the queue yet (503).
 - The LSG connection: `bdLobbyService::connect` (142986A20), `bdLobbyConnection`, the hello / protocol version check
   ("doesn't support this client's protocol"), the ticket frame, and the task frames' encryption (the library has
   `bdCypher3Des`, `bdCypherAES`, `bdHMacSHA1`, `bdHMacSHA256`, `bdHashTiger192`).

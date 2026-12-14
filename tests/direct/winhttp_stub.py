@@ -2,10 +2,12 @@
 """Audit BO3's app-local offline WinHTTP shim against the pinned import inventory."""
 import argparse
 import csv
+import sys
 from pathlib import Path
 import pefile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 
 def audit(path):
@@ -18,15 +20,17 @@ def audit(path):
     if pe.FILE_HEADER.Machine != 0x8664 or pe.OPTIONAL_HEADER.Magic != 0x20B:
         raise ValueError("WinHTTP shim must be an x64 DLL")
     exported = {symbol.name.decode() for symbol in pe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
+    exported -= {"T7LocalDemonwareService", "T7LocalDemonwareVerifyReply", "T7LocalDemonwareSessionKey"}
     if exported != expected:
         raise ValueError(f"WinHTTP export mismatch: missing={sorted(expected-exported)} "
                          f"extra={sorted(exported-expected)}")
     imports = {dll.dll.decode().lower():
                {symbol.name.decode() for symbol in dll.imports if symbol.name}
                for dll in getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])}
-    if imports != {"kernel32.dll": {"SetLastError"}}:
+    from tools.offline.build_vendor_stubs import WINHTTP_KERNEL32
+    if imports != {"kernel32.dll": WINHTTP_KERNEL32, "bcrypt.dll": {"BCryptGenRandom"}}:
         raise ValueError(f"WinHTTP shim unexpectedly imports dependencies: {imports}")
-    print("PASS: 16 pinned WinHTTP exports; no sockets, vendor modules or HTTP provider imports")
+    print("PASS: 16 pinned WinHTTP exports + the local Demonware service; no sockets, vendor modules or HTTP provider imports")
 
 
 if __name__ == "__main__":

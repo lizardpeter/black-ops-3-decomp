@@ -4,6 +4,9 @@ import argparse
 import subprocess
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
+# What the local Demonware HTTP service (enhanced/offline/winhttp_stub.cpp) may import: no sockets, no HTTP provider.
+WINHTTP_KERNEL32 = {"SetLastError", "QueueUserWorkItem", "OutputDebugStringA", "GetModuleHandleW",
+                    "GetProcAddress", "GetSystemTimeAsFileTime"}
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
     obj, dll = out / "xcurl.obj", out / "xcurl.dll"
@@ -22,16 +25,20 @@ def build(out):
     src = ROOT / "enhanced/offline/winhttp_stub.cpp"
     obj, winhttp = out / "winhttp.obj", out / "winhttp.dll"
     libdef = out / "kernel32.def"
-    libdef.write_text("LIBRARY kernel32.dll\nEXPORTS\n    SetLastError\n")
+    libdef.write_text("LIBRARY kernel32.dll\nEXPORTS\n" + "".join(
+        f"    {name}\n" for name in sorted(WINHTTP_KERNEL32)))
     lib = out / "kernel32.lib"
+    bcryptdef, bcryptlib = out / "bcrypt.def", out / "bcrypt.lib"
+    bcryptdef.write_text("LIBRARY bcrypt.dll\nEXPORTS\n    BCryptGenRandom\n")
     commands = [
         ["clang++", "--target=x86_64-pc-windows-msvc", "-std=c++17", "-O2",
          "-fno-exceptions", "-fno-rtti", "-ffreestanding", "-fno-builtin",
          "-fno-stack-protector", "-mno-stack-arg-probe", "-Wall", "-Werror",
          "-c", str(src), "-o", str(obj)],
         ["llvm-lib", "/machine:x64", f"/def:{libdef}", f"/out:{lib}"],
+        ["llvm-lib", "/machine:x64", f"/def:{bcryptdef}", f"/out:{bcryptlib}"],
         ["lld-link", "/dll", "/entry:_DllMainCRTStartup", "/nodefaultlib",
-         "/subsystem:windows", f"/out:{winhttp}", str(obj), str(lib)],
+         "/subsystem:windows", f"/out:{winhttp}", str(obj), str(lib), str(bcryptlib)],
     ]
     for cmd in commands:
         p = subprocess.run(cmd, capture_output=True, text=True)

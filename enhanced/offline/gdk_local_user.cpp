@@ -38,6 +38,7 @@ using Handle = Profile *;
 constexpr u64 kMarker = 0x5437474B4C4F4341ull;  // "T7GKLOCA"
 const char kAddIdentity[] = "T7LocalProfileAdd";
 const char kTokenIdentity[] = "T7LocalDemonwareToken";
+const char kSecurityIdentity[] = "T7LocalDemonwareSecurity";
 
 // The token the game attaches to its Demonware auth request. It goes only to the local Demonware service in the
 // enhanced DLL (docs/demonware.md), which issues its own tickets and doesn't read it: a placeholder, not a credential
@@ -67,7 +68,8 @@ bool Read(XAsyncBlock *block, Completion &c)
 	if (!block)
 		return false;
 	Gdk_Copy(&c, block->internal, sizeof(c));
-	return c.tag == kMarker && (c.identity == kAddIdentity || c.identity == kTokenIdentity);
+	return c.tag == kMarker && (c.identity == kAddIdentity || c.identity == kTokenIdentity ||
+	                             c.identity == kSecurityIdentity);
 }
 
 void Completed(void *context, bool)
@@ -376,6 +378,74 @@ HRESULT TokenResult(GdkInterface *, XAsyncBlock *block, size_t capacity, void *b
 	return GDK_S_OK;
 }
 
+// XNetworkingQuerySecurityInformationForUrlUtf16Async and its results, for Demonware's HTTP worker, which asks before
+// each request (bdHTTPWorkerWinHTTPImpl::QuerySecurityInformation). Only for the hosts the local Demonware service in
+// the package's winhttp.dll answers (enhanced/offline/winhttp_stub.cpp): TLS 1.2 and no certificate pins, since no
+// certificate is ever presented in process. Any other URL is refused as before.
+struct SecurityInformation
+{
+	u32 enabledHttpSecurityProtocolFlags, thumbprintCount;
+	void *thumbprints;
+};
+static_assert(sizeof(SecurityInformation) == 16, "XNetworkingSecurityInformation");
+bool WideStartsWith(const wchar_t *s, const char *prefix)
+{
+	while (*prefix && *s == static_cast<wchar_t>(static_cast<u8>(*prefix)))
+		++s, ++prefix;
+	return !*prefix && (!*s || *s == L'/' || *s == L':');
+}
+bool LocalServiceUrl(const wchar_t *url)
+{
+	static const char *const hosts[] = {"https://auth3.prod.demonware.net", "https://auth3.dev.demonware.net",
+	                                    "https://ops3-pc-qbl.prod.demonware.net", "https://t7-pc-qbl.dev.demonware.net"};
+	for (const char *host : hosts)
+		if (url && WideStartsWith(url, host))
+			return true;
+	return false;
+}
+HRESULT SecurityAsync(GdkInterface *, const wchar_t *url, XAsyncBlock *block)
+{
+	if (!block)
+		return GDK_E_POINTER;
+	if (!LocalServiceUrl(url))
+		return GDK_E_NOINTERFACE;
+	return BeginCompletion(block, kSecurityIdentity, sizeof(SecurityInformation), 0);
+}
+HRESULT SecuritySize(GdkInterface *, XAsyncBlock *block, size_t *out)
+{
+	if (!out)
+		return GDK_E_POINTER;
+	*out = 0;
+	Completion c{};
+	if (!Read(block, c) || c.identity != kSecurityIdentity)
+		return GDK_E_INVALIDARG;
+	*out = c.size;
+	return c.result;
+}
+HRESULT SecurityResult(GdkInterface *, XAsyncBlock *block, size_t capacity, size_t *used, void *buffer, void **out)
+{
+	if (out)
+		*out = nullptr;
+	if (used)
+		*used = 0;
+	if (!out)
+		return GDK_E_POINTER;
+	Completion c{};
+	if (!Read(block, c) || c.identity != kSecurityIdentity)
+		return GDK_E_INVALIDARG;
+	if (capacity < sizeof(SecurityInformation))
+		return GDK_E_NOT_SUFFICIENT_BUFFER;
+	if (!buffer)
+		return GDK_E_POINTER;
+	SecurityInformation info{0x800 /* TLS 1.2 */, 0, nullptr};
+	Gdk_Copy(buffer, &info, sizeof(info));
+	*out = buffer;
+	if (used)
+		*used = sizeof(info);
+	Gdk_Zero(block->internal, sizeof(block->internal));
+	return GDK_S_OK;
+}
+
 // The local profile never changes (no sign-out, gamertag or privilege change): a registration is accepted and never
 // called.
 u64 changeTokens;
@@ -414,12 +484,18 @@ void *const asyncSlots[] = {
 	V(LocalQueueClose), V(LocalQueueSubmit), V(LocalQueueDelay), U, U, V(LocalQueueTerminate), U, U,
 	V(LocalQueueCurrent), V(LocalQueueSetCurrent), U, U, V(Noop)};
 static_assert(sizeof(asyncSlots) / sizeof(*asyncSlots) == 0xe8 / 8 + 1, "XAsync slots");
+// XNetworking: the security-information query only (slots 0x58, 0x60, 0x68); the highest slot the EXE uses is 0x88.
+void *const networkingSlots[] = {
+	V(QueryInterface), V(AddRef), V(Release), U, U, U, U, U, U, U, U,
+	V(SecurityAsync), V(SecuritySize), V(SecurityResult), U, U, U, U};
+static_assert(sizeof(networkingSlots) / sizeof(*networkingSlots) == 0x88 / 8 + 1, "XNetworking slots");
 #undef U
 #undef V
 
 GdkInterface localUser = {userSlots};
 GdkInterface localGamertag = {tagSlots};
 GdkInterface localAsync = {asyncSlots};
+GdkInterface localNetworking = {networkingSlots};
 
 struct Guid
 {
@@ -430,6 +506,8 @@ struct Guid
 constexpr Guid userIid = {0x01acd177, 0x91f9, 0x4763, {0xa3, 0x8e, 0xcc, 0xbb, 0x55, 0xce, 0x32, 0xe0}};
 constexpr Guid userClass = {0x079415e3, 0x6727, 0x437f, {0x8e, 0x9d, 0x8f, 0x8f, 0x9b, 0x24, 0x39, 0xf7}};
 constexpr Guid tagClass = {0xcef4fac0, 0x7676, 0x4a94, {0xa1, 0x19, 0x4c, 0x43, 0xf9, 0xeb, 0x5b, 0x74}};
+constexpr Guid networkingFirst = {0x37e56907, 0x2f10, 0x41e8, {0xb7, 0x2f, 0x36, 0xed, 0xb1, 0x85, 0x33, 0x1a}};
+constexpr Guid networkingSecond = {0xbf2346b2, 0x39af, 0x4658, {0xb5, 0xea, 0x44, 0x71, 0x3c, 0x7e, 0x83, 0xb3}};
 constexpr Guid asyncIid = {0x073b7dcb, 0x1fcf, 0x4030, {0x94, 0xbe, 0xe3, 0xc9, 0xeb, 0x62, 0x34, 0x28}};
 
 bool Same(const Guid &want, const void *have)
@@ -453,6 +531,8 @@ GdkInterface *T7LocalGdkInterface(const void *first, const void *second)
 		return HaveProfile() ? &localGamertag : nullptr;
 	if (Same(asyncIid, first) && Same(asyncIid, second))
 		return &localAsync;
+	if (Same(networkingFirst, first) && Same(networkingSecond, second))
+		return &localNetworking;
 	return nullptr;
 }
 
