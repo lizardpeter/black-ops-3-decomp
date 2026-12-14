@@ -21,7 +21,8 @@ def audit(path):
         raise ValueError("WinHTTP shim must be an x64 DLL")
     exported = {symbol.name.decode() for symbol in pe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
     exported -= {"T7LocalDemonwareService", "T7LocalDemonwareVerifyReply", "T7LocalLobbyOpen", "T7LocalLobbyConnect",
-                 "T7LocalLobbySend", "T7LocalLobbyReceive", "T7LocalLobbyState", "T7LocalLobbyClose"}
+                 "T7LocalLobbySend", "T7LocalLobbyReceive", "T7LocalLobbyState", "T7LocalLobbyClose",
+                 "T7LocalPublisherFileOwned"}
     if exported != expected:
         raise ValueError(f"WinHTTP export mismatch: missing={sorted(expected-exported)} "
                          f"extra={sorted(exported-expected)}")

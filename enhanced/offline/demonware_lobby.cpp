@@ -287,6 +287,52 @@ bool PlayerFilePath(const char *name, char *path, u32 capacity, bool create)
 	return true;
 }
 
+// The playlists file when publisher\ has none: the game's publisher-file check (LiveStorage_VerifyPublisherFile,
+// 141FBA790) wants a first line with Activision's RSA signature; the enhanced check (P0055) accepts instead exactly
+// the content this service made in this process, whose first line carries a random token. The playlist itself is
+// the smallest the parser (Playlist_ParsePlaylists, 14236C870) takes: "version 1", no gametypes or playlists, which
+// is what it reads for an empty set; parsing it is what marks the playlists fetched. The content ends with a NUL so
+// the parser stops there. Sent zlib-stored (not deflated), so it is no larger unpacked than packed and needs no
+// trailer (141FB4A10).
+constexpr char playlistText[] = "version 1\n";
+u8 publisherContent[160];
+u32 publisherContentSize;
+
+u32 LocalPlaylists(u8 *out, u32 capacity, u32 *size)
+{
+	u8 token[24];
+	if (!Random(token, sizeof(token))) return serviceNotAvailable;
+	static const char b64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	u8 *c = publisherContent;
+	const char *prefix = "T7LOCL";
+	for (u32 i = 0; i < 6; ++i) *c++ = (u8)prefix[i];
+	for (u32 i = 0; i < sizeof(token); i += 3) {
+		u32 v = token[i] << 16 | token[i + 1] << 8 | token[i + 2];
+		*c++ = b64[v >> 18 & 63]; *c++ = b64[v >> 12 & 63]; *c++ = b64[v >> 6 & 63]; *c++ = b64[v & 63];
+	}
+	*c++ = '\n';
+	for (u32 i = 0; playlistText[i]; ++i) *c++ = (u8)playlistText[i];
+	*c++ = 0;
+	u32 n = (u32)(c - publisherContent);
+	publisherContentSize = n;
+	u32 stream = 2 + 5 + n + 4;
+	if (capacity < 16 + stream) return serviceNotAvailable;
+	u8 *p = out;
+	Results(p, 1);
+	p[0] = 19; p[1] = 8; Put32(p + 2, stream);
+	u8 *z = p + 6;
+	*z++ = 0x78; *z++ = 0x01; *z++ = 0x01; // zlib, one final stored block
+	*z++ = (u8)n; *z++ = (u8)(n >> 8); *z++ = (u8)~n; *z++ = (u8)(~n >> 8);
+	Copy(z, publisherContent, n);
+	z += n;
+	u32 a = 1, b = 0;
+	for (u32 i = 0; i < n; ++i) a = (a + publisherContent[i]) % 65521, b = (b + a) % 65521;
+	u32 adler = b << 16 | a;
+	*z++ = (u8)(adler >> 24); *z++ = (u8)(adler >> 16); *z++ = (u8)(adler >> 8); *z++ = (u8)adler;
+	*size = (u32)(z - out);
+	return 0;
+}
+
 u32 StorageTask(u8 task, const u8 *input, u32 inputSize, u8 *out, u32 capacity, u32 *size)
 {
 	Arguments a = Parse(input, inputSize);
@@ -299,7 +345,12 @@ u32 StorageTask(u8 task, const u8 *input, u32 inputSize, u8 *out, u32 capacity, 
 		u32 n = 10;
 		for (u32 i = 0; name[i]; ++i) relative[n++] = name[i];
 		relative[n] = 0;
-		return GamePath(path, sizeof(path), relative) ? ReadResult(path, out, capacity, size) : serviceNotAvailable;
+		if (!GamePath(path, sizeof(path), relative)) return serviceNotAvailable;
+		u32 status = ReadResult(path, out, capacity, size);
+		bool playlists = true;
+		const char *want = "playlists_tu32.gz";
+		for (u32 i = 0; playlists && (name[i] || want[i]); ++i) playlists = name[i] == want[i];
+		return status == noFile && playlists ? LocalPlaylists(out, capacity, size) : status;
 	}
 	if (task == 12) // bdStorage::getFile (context, file name, owner)
 		return PlayerFilePath(name, path, sizeof(path), false) ? ReadResult(path, out, capacity, size) : serviceNotAvailable;
@@ -614,4 +665,14 @@ T7_EXPORT int T7LocalLobbyClose(int handle)
 	if (c) c->state = Free;
 	Unlock();
 	return c != nullptr;
+}
+
+// For the enhanced LiveStorage_VerifyPublisherFile (P0055): true only for exactly the publisher file content this
+// service made in this process (the playlists above).
+T7_EXPORT int T7LocalPublisherFileOwned(const char *data, unsigned int size)
+{
+	Lock();
+	int ok = data && publisherContentSize && size == publisherContentSize && Equal(data, publisherContent, size);
+	Unlock();
+	return ok;
 }
