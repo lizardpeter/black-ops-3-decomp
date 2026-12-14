@@ -7,6 +7,8 @@
 // (P0030). Nothing else changes: no subscriber is called, no state is kept.
 #include <stdarg.h>
 
+#include "libs/DemonWareGDK/bdCore/bdLogMessage.h"
+
 extern "C" void OutputDebugStringA(const char *lpOutputString);
 
 namespace
@@ -134,8 +136,9 @@ void Format(Out &o, const char *f, va_list ap)
 }
 }  // namespace
 
-void bdLogMessage(int type, const char *channelPrefix, const char *channel, const char *file, const char *function,
-                  unsigned int line, const char *format, ...)
+void bdLogMessage(const bdLogMessageType type, const char *const baseChannel, const char *const channel,
+                  const char *const file, const char *const function, const unsigned int line,
+                  const char *const format, ...)
 {
 	char text[640];
 	Out o{text, text + sizeof(text) - 2};
