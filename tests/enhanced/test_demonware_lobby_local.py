@@ -1,9 +1,8 @@
-"""P0004 and P0005 with the local Demonware service: the lobby goes to it in process, nothing else changes.
+"""P0005 with the local Demonware service: the lobby goes to it in process, nothing else changes.
 
 winhttp.dll and its T7LocalLobby* exports are faked (GetModuleHandleA, GetProcAddress); each export is a fake at a
 stand-in address that records its arguments. Checked:
-- getHostByName resolves exactly the two LSG host names to 127.0.0.1 (one address), only with the service; every
-  other name, and every name without the service, finds nothing; Winsock is never called;
+(getHostByName, which gives the lobby hosts their address, is P0004: test_bdPlatformSocket_local.py.)
 - bdPlatformStreamSocket: create opens a service stream (IPv4 only); connect hands it the address and port as given;
   send and receive pass the handle, buffer and size through and return the service's result; isWritable and checkSocketException follow the service's state; close
   releases the handle there and never calls closesocket; handle -1 never reaches the service.
@@ -12,7 +11,6 @@ import struct
 
 from test_bdHTTPWorkerWinHTTP import arg
 from test_bdPlatformSocket_offline import WS2, forbid
-import test_bdPlatformSocket as udp
 import test_bdPlatformStreamSocket as tcp
 
 MODULE = "kernel32.dll!GetModuleHandleA"
@@ -54,17 +52,6 @@ def call(env, symbol, args, results=None, present=True, ret="int"):
 
 def addr(ip):
     return struct.pack("<I", ip) + bytes(0x80 - 4) + struct.pack("<H", 2) + bytes(6)
-
-
-def test_lobby_hosts_resolve_to_the_service(env):
-    for name, present, want in ((b"lsg.2705.dev.demonware.net", True, 1), (b"lsg.2710.prod.demonware.net", True, 1),
-                                (b"lsg.2705.dev.demonware.net", False, 0), (b"auth3.dev.demonware.net", True, 0),
-                                (b"lsg.2705.dev.demonware.net.evil", True, 0), (b"example.com", True, 0)):
-        out = bytes(0x88 * 2)
-        value, buffers, writes, _ = call(env, udp.HOST, [name + b"\0", out, 2, -1], present=present)
-        assert value == want and not writes, (name, value, writes)
-        resolved = struct.unpack_from("<I", buffers[1])[0]
-        assert resolved == (0x0100007F if want else 0) and buffers[1][4:] == out[4:], (name, buffers[1][:8])
 
 
 def test_streams_go_to_the_service(env):

@@ -134,14 +134,35 @@ with the beta's names where it has them:
 |---|---|---|---|
 | 3 | D | 141FADF30(controller, 2) | `LiveStats_Core_Ready` |
 | 4 | E | an entry of the table at 143361094 (6 entries of 0x30) not marked | `LiveStats_Loadouts_Ready` |
-| 6 | G | the Demonware net status 1430F7E7C == 8 | `g_dwNetStatus == DW_NET_STARTED_ONLINE`: bdNet, Demonware's UDP layer, which P0004 keeps from starting ("Failed to create socket") |
-| 9 | J | 1548F776E | `LiveStorage_ValidateFFOTD` |
-| 16 | Q | 1549196EC >= 4 | `Live_Qos_Finished` (QoS probes go through bdNet too) |
+| 6 | G | the Demonware net status 1430F7E7C == 8 | `g_dwNetStatus == DW_NET_STARTED_ONLINE`: bdNet, Demonware's UDP layer. Now served: see "bdNet" below |
+| 9 | J | 1548F776E | `LiveStorage_ValidateFFOTD`: set (141FBB4E0) only when the fast file of the day has loaded as a zone (flag 0x2000, state 3 or 4). See "The fast file of the day" below |
+| 16 | Q | 1549196EC >= 4 | `Live_Qos_Finished`: QoS starts (141FB3DA0, after fetching the publisher file `qosconfig4.csv`) only after J and 154A8C744, so it waits on the fast file of the day |
 | 21 | V | 14234EBC0(controller, 3 and 5, and 2 and 4 unless 158A58664) | (newer than the beta) |
 | 24 | Y | 14B61DD10 == 4 and 14B60A47C == 3 | (newer) |
 | 25, 26 | Z, a | 1548F744F; 1548F776C[controller] (masked off by dvars 148D06938, 148D06928) | (newer) |
 | 27 | b | dvar 148DE3D58 off, or the controller's flags at 14C7132C3/C4 | (newer) |
 | 28 | c | Demonware ready, the fast file of the day, its validation, playlists, and dvar 148D06920 off | (newer) |
+
+## bdNet
+
+bdNet (`bdNetImpl`, started by 1414F7F00 with the four `stun.{us,eu,au,jp}.demonware.net` hosts) is Demonware's UDP
+layer: a socket, UPnP, then IP discovery and NAT type discovery against the STUN hosts; it reports itself started
+(status 2, so `g_dwNetStatus` 7 -> 8 in 1414F8F50) once both finish. Its socket is the local service's
+(`enhanced/offline/demonware_datagram.cpp`, through P0004), and the STUN hosts resolve to that service's discovery
+servers (127.0.0.2, and 127.0.0.3 as the second server). Their protocol is Demonware's own, read from the PS4 beta's
+DWARF-named `bdIPDiscoveryClient`, `bdNATTypeDiscoveryClient` and their `bdPacket` classes (the header of that file
+has the layouts). One difference in the Store build: its test 2 request is 3 (`sendForTest2` calls 1429E3D40 with 3),
+the beta's 1. The servers answer as an open NAT does. In the game: `Public IP discovered: 127.0.0.1:27017` (bdNet
+binds 27017), UPnP times out (no device, as at home without one), NAT discovery finishes. Datagrams to any other
+address are dropped; between sockets of the process, 127.0.0.1 is a loopback.
+
+## The fast file of the day
+
+The publisher file `en_core_ffotd_tu32_593.ff` (asked for after the playlists) is a fast file with a 256-byte RSA
+signature in its header (at 0x138, as every shipped `.ff`), loaded as a zone from memory. 141FBB4E0 decides by the
+enum dvar 0x2FE97835 (`disabled`, `fallback` (default), `enabled`): downloaded, or with `fallback`/`enabled` a local
+`<zone>_tu32_593.ff` in the zone list; with neither it returns and J (and so Q and c) never set. The service has no
+such file to give (none exists outside Activision's servers).
 
 ## Still to map
 
@@ -154,6 +175,6 @@ with the beta's names where it has them:
 ## The plan
 
 As BO2 and MW3, with one difference: no socket at all. The leaves are redirected (the HTTP worker to the package's
-`winhttp.dll`, the LSG host lookup to 127.0.0.1, the stream socket to that DLL's in-process lobby), and auth, queue and
-lobby are served by that DLL, with the profile's files in the game's folder. Nothing reaches a network, and the
+`winhttp.dll`, the LSG host lookup to 127.0.0.1, the stream socket to that DLL's in-process lobby, the datagram socket
+to its in-process datagram network), and auth, queue, lobby and bdNet's discovery are served by that DLL, with the profile's files in the game's folder. Nothing reaches a network, and the
 launcher's socket block can stay on.

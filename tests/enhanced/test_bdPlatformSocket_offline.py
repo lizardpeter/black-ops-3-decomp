@@ -43,3 +43,13 @@ def test_bind_send_receive_report_no_network(env):
 
 def test_host_lookup_finds_nothing(env):
     check(env, faithful.HOST, faithful.host_inputs(), lambda a: 0)
+
+
+def test_close_releases_nothing(env):
+    # no handle is ever made without the service; any other is released as a closed, invalid one is
+    for inp in faithful.close_inputs():
+        hooks = {name: forbid for name in WS2 + [faithful.LOG]}
+        value, buffers, writes, observed = env.call(faithful.CLOSE, inp["args"], ret="char", fakes=hooks)
+        handle = handle_of(inp["args"])
+        assert value == (1 if handle == -1 else 0), (handle, value)
+        assert buffers[0] == b"\xff\xff\xff\xff" and not writes and not observed, (handle, buffers, writes)

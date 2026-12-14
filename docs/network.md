@@ -114,8 +114,15 @@ for local and LAN play and later the user's own server; none of the functions ab
 
 The STUN/QoS probe (1414F7F00) is not engine traffic: it fills a Demonware `bdSocketRouterConfig` with the four STUN
 hosts and starts Demonware's socket router, whose socket comes from `bdSocket::create` (14297B660) and so from
-`bdPlatformSocket::create`. With P0004 that creation fails, the router does not start (the probe records state 0), and
-no STUN packet or lookup is sent. 141ED4750's direct `bdPlatformSocket::getHostByName` call is cut the same way.
+`bdPlatformSocket::create`. With P0004 and no local Demonware service that creation fails, the router does not start
+(the probe records state 0), and no STUN packet or lookup is sent. With the local service the socket is one of its
+in-process datagram sockets and the STUN hosts are its discovery servers (docs/demonware.md, "bdNet"): bdNet starts,
+and still nothing reaches a network. 141ED4750's direct `bdPlatformSocket::getHostByName` call is cut the same way.
+
+Once bdNet runs, `Sys_GetPacket` (1423F2450) reads from Demonware (1414F9E80) whenever the engine's own socket
+(159B81268) isn't open, so online-mode game packets go through bdNet's socket too: with the local service they stay in
+the process (loopback only). Play between machines needs either the engine socket (LAN) or a real path for these
+datagrams (the user's own server, later).
 
 ### 5. Voice chat (GameChat2)
 
@@ -153,7 +160,8 @@ the core fastfile loads: `WSAStartup`, `gethostname`, `gethostbyname`/`getaddrin
 2. **Demonware leaves** (the 25 functions in section 1): cuts lobby, auth, storage, NAT, UPnP and relays at once.
    **UDP layer done:** the seven `bdPlatformSocket` methods are decompiled
    (`src/libs/DemonWareGDK/bdPlatform/bdPlatformSocket/bdPlatformSocket-xboxone.cpp`, all match) and overridden
-   (P0004): no socket is created and no name is looked up. **TCP layer done:** the nine `bdPlatformStreamSocket`
+   (P0004): no Winsock socket is created and no name is looked up; with the local Demonware service its sockets are
+   that service's in-process datagram sockets. **TCP layer done:** the nine `bdPlatformStreamSocket`
    methods (`.../bdPlatformStreamSocket-xboxone.cpp`, all match; P0005). **HTTP done:** the worker's every
    request needs the WinHTTP session `initializeWinHTTP` (142D14BA0) opens, and its thread takes no request until
    that succeeds; it is decompiled (matches) and overridden to never open one (P0006), as if the network never came
