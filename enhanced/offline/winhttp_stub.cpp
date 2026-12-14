@@ -10,6 +10,7 @@
 // Requests served (docs/demonware.md):
 //   POST https://auth3.{dev,prod}.demonware.net/auth/   the log-on (bdAuthXboxOne): code 700 with plain tickets
 //   *    https://{t7,ops3}-pc-qbl.*.demonware.net/...     the login queue
+// and, through the enhanced bdPlatformStreamSocket, the lobby (LSG) in process: demonware_lobby.cpp.
 // Replies are made here, for the local player of xgameruntime.dll (T7DirectPlayerId / T7DirectPlayerName).
 //
 // Demonware checks an auth reply's X-Signature with Activision's RSA key. The enhanced bdRSAKey::verifySignatureSHA256
@@ -35,6 +36,7 @@ extern "C" __declspec(dllimport) void *GetProcAddress(void *, const char *);
 extern "C" __declspec(dllimport) void GetSystemTimeAsFileTime(u64 *);
 extern "C" __declspec(dllimport) long BCryptGenRandom(void *, u8 *, u32, u32);
 extern "C" int __stdcall _DllMainCRTStartup(void *, unsigned int, void *) { return 1; }
+#include "demonware_local.h"
 
 extern "C" void *memset(void *d, int c, decltype(sizeof 0) n)
 { u8 *p = (u8 *)d; while (n--) *p++ = (u8)c; return d; }
@@ -254,9 +256,12 @@ u32 Now()
 	return (u32)(filetime / 10000000ull - 11644473600ull);
 }
 
-// The session key Demonware derives the lobby (LSG) keys from; made at the first log-on of the process.
+// The session key Demonware derives the lobby (LSG) keys from; made at the first log-on of the process. The server
+// ticket the client hands to the lobby is remembered, so the lobby accepts only a ticket this service issued.
 u8 sessionKey[24];
 bool haveSessionKey;
+u8 issuedServer[0x80];
+bool haveIssuedServer;
 
 // Replies this process produced with a signature token, for T7LocalDemonwareVerifyReply.
 struct Signed { u8 token[signatureSize]; char body[bodyCapacity]; u32 size; };
@@ -325,6 +330,8 @@ void ServeAuth(Object *r)
 	t.Put("}");
 	if (!t.ok || !e.ok) { Reply(r, 500, "{}"); return; }
 	Reply(r, 200, body);
+	memcpy(issuedServer, server, sizeof(server));
+	haveIssuedServer = true;
 	Text s{r->signature, sizeof(r->signature), 0, true};
 	s.PutBase64(token, sizeof(token));
 	Signed &record = signedReplies[signedNext++ % 4];
@@ -372,6 +379,44 @@ BOOL PutWide(const char *value, void *buffer, DWORD *size)
 }
 } // namespace
 
+namespace LocalDemonware
+{
+void Log(const char *a, const char *b, const char *c) { ::Log(a, b, c); }
+void LogNumber(const char *what, u64 value)
+{
+	char digits[24];
+	Text t{digits, sizeof(digits), 0, true};
+	digits[0] = 0;
+	t.PutNumber(value);
+	::Log(what, digits);
+}
+bool Equal(const void *a, const void *b, u32 n)
+{
+	const u8 *x = (const u8 *)a, *y = (const u8 *)b;
+	u8 diff = 0;
+	for (u32 i = 0; i < n; ++i) diff |= (u8)(x[i] ^ y[i]);
+	return !diff;
+}
+bool Random(u8 *out, u32 size) { return ::Random(out, size); }
+u32 Now() { return ::Now(); }
+bool SessionKey(u8 out[24])
+{
+	Lock();
+	bool ok = haveSessionKey;
+	if (ok) memcpy(out, sessionKey, sizeof(sessionKey));
+	Unlock();
+	return ok;
+}
+bool IssuedServerTicket(const u8 ticket[0x80])
+{
+	Lock();
+	bool ok = haveIssuedServer && Equal(ticket, issuedServer, sizeof(issuedServer));
+	Unlock();
+	return ok;
+}
+void Copy(void *d, const void *s, u32 n) { memcpy(d, s, n); }
+} // namespace LocalDemonware
+
 // The marker the enhanced Demonware HTTP worker looks for before it opens a session (enhanced
 // bdHTTPWorkerWinHTTP.cpp): this winhttp.dll is the local service, so a session can reach nothing outside.
 T7_EXPORT unsigned int T7LocalDemonwareService() { return 1; }
@@ -394,13 +439,6 @@ T7_EXPORT int T7LocalDemonwareVerifyReply(const unsigned char *signature, unsign
 	return ok;
 }
 
-// For the local lobby service: the session key of the current log-on, 24 bytes.
-T7_EXPORT int T7LocalDemonwareSessionKey(unsigned char *out, unsigned int size)
-{
-	if (!out || size != sizeof(sessionKey) || !haveSessionKey) return 0;
-	memcpy(out, sessionKey, sizeof(sessionKey));
-	return 1;
-}
 
 T7_EXPORT HINTERNET WinHttpOpen(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, DWORD)
 {

@@ -6,7 +6,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 # What the local Demonware HTTP service (enhanced/offline/winhttp_stub.cpp) may import: no sockets, no HTTP provider.
 WINHTTP_KERNEL32 = {"SetLastError", "QueueUserWorkItem", "OutputDebugStringA", "GetModuleHandleW",
-                    "GetProcAddress", "GetSystemTimeAsFileTime"}
+                    "GetProcAddress", "GetSystemTimeAsFileTime",
+                    # the lobby's storage: publisher\ and players\demonware\ in the game's folder only
+                    "CreateFileA", "ReadFile", "WriteFile", "GetFileSize", "CloseHandle", "GetModuleFileNameA",
+                    "CreateDirectoryA", "MoveFileExA", "DeleteFileA", "GetLastError"}
+# ... and CNG for the lobby's SHA-1, HMAC-SHA1, AES-128-CBC and random numbers.
+WINHTTP_BCRYPT = {"BCryptGenRandom", "BCryptOpenAlgorithmProvider", "BCryptCloseAlgorithmProvider", "BCryptCreateHash",
+                  "BCryptHashData", "BCryptFinishHash", "BCryptDestroyHash", "BCryptGenerateSymmetricKey",
+                  "BCryptSetProperty", "BCryptEncrypt", "BCryptDecrypt", "BCryptDestroyKey"}
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
     obj, dll = out / "xcurl.obj", out / "xcurl.dll"
@@ -22,23 +29,25 @@ def build(out):
         if p.returncode: raise RuntimeError(f"{cmd}\n{p.stdout}{p.stderr}")
     # WinHTTP is a separate Windows system provider; offline imports are
     # redirected only when the isolated game actually loads this app-local DLL.
-    src = ROOT / "enhanced/offline/winhttp_stub.cpp"
-    obj, winhttp = out / "winhttp.obj", out / "winhttp.dll"
+    # The local Demonware service: HTTP and auth (winhttp_stub.cpp) and the in-process lobby (demonware_lobby.cpp).
+    sources = [ROOT / "enhanced/offline/winhttp_stub.cpp", ROOT / "enhanced/offline/demonware_lobby.cpp"]
+    objs = [out / f"{s.stem}.obj" for s in sources]
+    winhttp = out / "winhttp.dll"
     libdef = out / "kernel32.def"
     libdef.write_text("LIBRARY kernel32.dll\nEXPORTS\n" + "".join(
         f"    {name}\n" for name in sorted(WINHTTP_KERNEL32)))
     lib = out / "kernel32.lib"
     bcryptdef, bcryptlib = out / "bcrypt.def", out / "bcrypt.lib"
-    bcryptdef.write_text("LIBRARY bcrypt.dll\nEXPORTS\n    BCryptGenRandom\n")
+    bcryptdef.write_text("LIBRARY bcrypt.dll\nEXPORTS\n" + "".join(f"    {name}\n" for name in sorted(WINHTTP_BCRYPT)))
     commands = [
         ["clang++", "--target=x86_64-pc-windows-msvc", "-std=c++17", "-O2",
          "-fno-exceptions", "-fno-rtti", "-ffreestanding", "-fno-builtin",
          "-fno-stack-protector", "-mno-stack-arg-probe", "-Wall", "-Werror",
-         "-c", str(src), "-o", str(obj)],
+         "-c", str(src), "-o", str(obj)] for src, obj in zip(sources, objs)] + [
         ["llvm-lib", "/machine:x64", f"/def:{libdef}", f"/out:{lib}"],
         ["llvm-lib", "/machine:x64", f"/def:{bcryptdef}", f"/out:{bcryptlib}"],
         ["lld-link", "/dll", "/entry:_DllMainCRTStartup", "/nodefaultlib",
-         "/subsystem:windows", f"/out:{winhttp}", str(obj), str(lib), str(bcryptlib)],
+         "/subsystem:windows", f"/out:{winhttp}", *map(str, objs), str(lib), str(bcryptlib)],
     ]
     for cmd in commands:
         p = subprocess.run(cmd, capture_output=True, text=True)

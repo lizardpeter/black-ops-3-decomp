@@ -20,15 +20,16 @@ def audit(path):
     if pe.FILE_HEADER.Machine != 0x8664 or pe.OPTIONAL_HEADER.Magic != 0x20B:
         raise ValueError("WinHTTP shim must be an x64 DLL")
     exported = {symbol.name.decode() for symbol in pe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
-    exported -= {"T7LocalDemonwareService", "T7LocalDemonwareVerifyReply", "T7LocalDemonwareSessionKey"}
+    exported -= {"T7LocalDemonwareService", "T7LocalDemonwareVerifyReply", "T7LocalLobbyOpen", "T7LocalLobbyConnect",
+                 "T7LocalLobbySend", "T7LocalLobbyReceive", "T7LocalLobbyState", "T7LocalLobbyClose"}
     if exported != expected:
         raise ValueError(f"WinHTTP export mismatch: missing={sorted(expected-exported)} "
                          f"extra={sorted(exported-expected)}")
     imports = {dll.dll.decode().lower():
                {symbol.name.decode() for symbol in dll.imports if symbol.name}
                for dll in getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])}
-    from tools.offline.build_vendor_stubs import WINHTTP_KERNEL32
-    if imports != {"kernel32.dll": WINHTTP_KERNEL32, "bcrypt.dll": {"BCryptGenRandom"}}:
+    from tools.offline.build_vendor_stubs import WINHTTP_BCRYPT, WINHTTP_KERNEL32
+    if imports != {"kernel32.dll": WINHTTP_KERNEL32, "bcrypt.dll": WINHTTP_BCRYPT}:
         raise ValueError(f"WinHTTP shim unexpectedly imports dependencies: {imports}")
     print("PASS: 16 pinned WinHTTP exports + the local Demonware service; no sockets, vendor modules or HTTP provider imports")
 

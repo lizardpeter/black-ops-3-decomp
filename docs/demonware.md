@@ -72,23 +72,50 @@ Auth works in process. With the enhanced package the log-on goes:
 6. Demonware logs "Auth traffic verified" and "Cross Authentication completed".
 
 State 3 then skips the login queue: the auth object's vtable +0x18 returns false for this reply, so `141ED4750` runs
-directly. It resolves the LSG host (`lsg.2705.dev.demonware.net`, selector 149F941D0) with
-`bdPlatformSocket::getHostByName` (1429C4620), which P0004 makes find nothing, so the log-on retries from there. That
-is where the next step starts: the LSG connection.
+directly: it resolves the LSG host (`lsg.2705.dev.demonware.net`, selector 149F941D0) and connects.
+
+7. `bdPlatformSocket::getHostByName` (P0004) resolves the two LSG host names, and only those, to 127.0.0.1 when the
+   local service is there; nothing is looked up.
+8. `bdPlatformStreamSocket` (P0005) is the service's in-process lobby (`enhanced/offline/demonware_lobby.cpp`,
+   `T7LocalLobby*`): connect to 127.0.0.1 port 3074 succeeds, bytes move in process, no socket is made.
+9. Protocol 210, as MW3's local Demonware: hello (BO3 asks for frames up to 0x1FFFE bytes), challenge, the client's
+   auth frame for title 2705 with the server ticket the auth reply issued and a proof from its session key; "Completed
+   authentication procedure. Connected to MatchMaking.", "Received LSG connection ID".
+10. Lobby tasks. Answered so far: `bdAntiCheat::reportExtendedAuthInfo` (service 0x26 task 6; the log-on disconnects
+    after a few failures of it) and `bdTitleUtilities::getServerTime` (0x0C task 6). The rest get
+    BD_SERVICE_NOT_AVAILABLE and are logged as `lobby: service <hex> task <n>`.
+
+With the connection up, the front end loads `core_frontend` (the main menu's zone). The tasks it asks for (names
+from the PS4 beta's symbols, or the Store build's log strings):
+
+| service/task | what | the service |
+|---|---|---|
+| 0x26/6 | `bdAntiCheat::reportExtendedAuthInfo` | success, no results |
+| 0x0C/6 | `bdTitleUtilities::getServerTime` | the time |
+| 0x32/3 | `bdContentStreaming::listAllPublisherFiles` | none |
+| 0x5F/1 | `bdPublisherVariables::retrievePublisherVariables` (title 2705) | none ("Couldn't access majorVersion in namespace[client]") |
+| 0x44/1 | `bdRichPresenceService::setInfo` | success |
+| 0x43/6 | `bdEventLog::initializeFiltering` | none |
+| 0x0A/21 | `bdStorage::getPublisherFile`: `keys.txt`, `en_core_ffotd_tu32_593.ff`, `playlists_tu32.gz`, `motd-english_tu32.gz`, `featured_cards-english_tu32.gz` | `publisher\<name>` next to the exe, else BD_NO_FILE (1000) |
+| 0x0A/12, 0x0A/10 | `bdStorage::getFile`, `uploadFile`: the player's files | `players\demonware\<sha1 of the name>` |
+| 0x60/1 | `bdDDL::verifyDDLFiles` | not yet |
+| 0x1B/3 | `bdDML::getUserHierarchicalData` | not yet |
+| 0x04/3 | `bdStats::readStatsByEntityID` | not yet |
+
+And the Umbrella single-identity log-on (`bdUmbrella::authenticate`, HTTPS to the UNO/Umbrella hosts) is refused by
+the service for now.
 
 ## Still to map
 
 - The login queue's HTTP exchange, if a reply ever needs it (`bdLoginQueue`: PUT/GET/DELETE
   `https://{t7,ops3}-pc-qbl.*.demonware.net:<port>/v1.0/title/<title>/queue/<queue>/member/<user>`, DW-Server-Ticket and
   DW-Client-Ticket headers). The service accepts the hosts but doesn't answer the queue yet (503).
-- The LSG connection: `bdLobbyService::connect` (142986A20), `bdLobbyConnection`, the hello / protocol version check
-  ("doesn't support this client's protocol"), the ticket frame, and the task frames' encryption (the library has
-  `bdCypher3Des`, `bdCypherAES`, `bdHMacSHA1`, `bdHMacSHA256`, `bdHashTiger192`).
-- Which lobby tasks the front end needs before the main menu: storage (the profile's files), stats, publisher files
+- What each of the tasks above is and what the front end needs from it: storage (the profile's files), stats, publisher files
   (`Live_LocalClient_StorageAndStats_Ready` 141F000B0), as BO2's service answers.
 
 ## The plan
 
-As BO2: redirect the leaves (host lookup to loopback for the auth, queue and LSG hosts only; the stream socket to the
-service's own loopback port; the HTTP worker answered in process), and serve auth, queue and lobby from a service in
-the enhanced DLL, with the profile's files in the game's folder. Nothing else reaches a network.
+As BO2 and MW3, with one difference: no socket at all. The leaves are redirected (the HTTP worker to the package's
+`winhttp.dll`, the LSG host lookup to 127.0.0.1, the stream socket to that DLL's in-process lobby), and auth, queue and
+lobby are served by that DLL, with the profile's files in the game's folder. Nothing reaches a network, and the
+launcher's socket block can stay on.
