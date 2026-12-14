@@ -343,6 +343,21 @@ u32 Task(u8 service, u8 task, const u8 *input, u32 inputSize, u8 *out, u32 capac
 		// bdRichPresenceService::setInfo (a report); bdContentStreaming::listAllPublisherFiles,
 		// bdPublisherVariables::retrievePublisherVariables, bdEventLog::initializeFiltering: none on this service.
 		Results(p, 0);
+	} else if ((service == 0x60 && task == 1) || (service == 0x04 && task == 3)) {
+		// bdDDL::verifyDDLFiles (the MD5s of gamedata/storage/storage_validation.csv's definitions; its results are
+		// bdDDLDefinitionChecksum, which has no deserializer: success alone says they're current) and
+		// bdStats::readStatsByEntityID (no stats are kept for anyone yet: no rows).
+		Results(p, 0);
+	} else if (service == 0x1B && task == 3) {
+		// bdDML::getUserHierarchicalData: one bdDMLHierarchicalInfo (1429BC820 and its caller): country code, country,
+		// region, city, latitude, longitude, ASN, time zone, then five uint32s. "Local", nowhere.
+		static const u8 location[] = {16, 'Z', 'Z', 0, 16, 'L', 'o', 'c', 'a', 'l', 0, 16, 'L', 'o', 'c', 'a', 'l', 0,
+		                              16, 'L', 'o', 'c', 'a', 'l', 0, 13, 0, 0, 0, 0, 13, 0, 0, 0, 0, 8, 0, 0, 0, 0,
+		                              16, 'U', 'T', 'C', 0, 8, 0, 0, 0, 0, 8, 0, 0, 0, 0, 8, 0, 0, 0, 0,
+		                              8, 0, 0, 0, 0, 8, 0, 0, 0, 0};
+		Results(p, 1);
+		Copy(p, location, sizeof(location));
+		p += sizeof(location);
 	} else if (service == 0x0A) {
 		return StorageTask(task, input, inputSize, out, capacity, size);
 	} else {

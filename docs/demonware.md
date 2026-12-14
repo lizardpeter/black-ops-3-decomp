@@ -98,9 +98,20 @@ from the PS4 beta's symbols, or the Store build's log strings):
 | 0x43/6 | `bdEventLog::initializeFiltering` | none |
 | 0x0A/21 | `bdStorage::getPublisherFile`: `keys.txt`, `en_core_ffotd_tu32_593.ff`, `playlists_tu32.gz`, `motd-english_tu32.gz`, `featured_cards-english_tu32.gz` | `publisher\<name>` next to the exe, else BD_NO_FILE (1000) |
 | 0x0A/12, 0x0A/10 | `bdStorage::getFile`, `uploadFile`: the player's files | `players\demonware\<sha1 of the name>` |
-| 0x60/1 | `bdDDL::verifyDDLFiles` | not yet |
-| 0x1B/3 | `bdDML::getUserHierarchicalData` | not yet |
-| 0x04/3 | `bdStats::readStatsByEntityID` | not yet |
+| 0x60/1 | `bdDDL::verifyDDLFiles` (MD5s of `gamedata/storage/storage_validation.csv`'s definitions) | success: its results (`bdDDLDefinitionChecksum`) have no deserializer, so success says they're current |
+| 0x1B/3 | `bdDML::getUserHierarchicalData` | one `bdDMLHierarchicalInfo` (deserializer 1429BC820 and its caller): "Local", nowhere, UTC |
+| 0x04/3 | `bdStats::readStatsByEntityID` | no rows (no stats kept yet) |
+
+With all of these answered the front end settles into a steady loop: rich presence (0x44/1), event-log filtering
+(0x43/6), stats (0x04/3) and `playlists_tu32.gz` again about every 30 s, with the player's file (0x0A/12) asked once.
+
+**Playlists.** `playlists_tu32.gz` is the only publisher file the front end keeps asking for. It is signed: the
+publisher-file table (1433611D0, 0xC0 per entry: playlists, motd, featured_cards, experiments) hands it to
+`141FBA790`, which reads the first line as a base64 RSA signature, checks the Tiger hash of the rest against a public
+key loaded at run time, and only then gives the text to the playlist parser (`141FBA9D0` → `14236C870`), which sets
+the "playlists loaded" flag 143361278 that matchmaking and the playlist UI test. A local playlist needs both its text
+(the parser's grammar: `gametype`, `playlist`, `name`, `rule`, `category`, ... see the exe's "Playlist error" strings)
+and an enhanced check that accepts it, as P0054 does for auth.
 
 And the Umbrella single-identity log-on (`bdUmbrella::authenticate`, HTTPS to the UNO/Umbrella hosts) is refused by
 the service for now.
