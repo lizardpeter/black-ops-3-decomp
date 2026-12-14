@@ -170,9 +170,13 @@ Wine 12 (WineHQ's `winehq-devel` for Ubuntu 24.04, run with `--wine /opt/wine-de
   (no reachable address at all) and only there lets i386 `socketcall(SYS_SOCKET)` through; its explicit two-ABI filter
   keeps every other rule (no IPv4/IPv6/packet sockets, no io_uring, no x32) and `--self-test` checks the namespace;
 - it relocates the exe (ASLR), which found `T7ExeCall`'s hard-coded return gadget (docs/hybrid-link.md, "Checks");
-- its OpenGL backend fails the same shaders (148 here); its Vulkan backend on lavapipe draws the title screen but
-  takes about 4 minutes to get there, and the 3D scene is still black. Seeing the menu needs a real GPU or the native
-  Vulkan renderer (docs/vulkan.md).
+- its OpenGL backend fails the same shaders (148 here): wined3d's GLSL backend packs a cube-array shadow sample's
+  reference into the coordinate (`textureLod(samplerCubeArrayShadow, vec4(coord.xyzw, ref), 0)`, five components),
+  where GLSL takes it as a separate argument. A one-function patch to wined3d (`sample_c`/`sample_c_lz` on
+  `TEXTURE_CUBEARRAY`: `texture(s, P, ref)`, or `textureLod(s, P, ref, 0.0)` with EXT_texture_shadow_lod), built as
+  just `wined3d.dll` from the 12.0-rc2 source, compiles all of them. With it, on llvmpipe, the title screen and its
+  3D scene render fully (after several minutes), and so do the menus' dialogs. The game then needs more than the
+  VM's 8 GB: a swap file. The Vulkan backend on lavapipe is slower still.
 
 Still open: the menu on screen, native Windows, engine hosting for local play, and the security parity work in
 docs/security.md.

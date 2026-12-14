@@ -121,8 +121,27 @@ with `{"ticket", "initialVectorSeed", "titleID"}`. The service answers it (`bdUm
 1429BC9F0: `accessToken` string, `expires`, `umbrellaID`) with a local random token and the local player's id; the
 offline runtime's certificate-pin answer covers the Umbrella hosts too. Before, it failed and retried every ~26 s.
 
-Still open after Enter: a dialog stays over the title screen (a grey band with a rule; its text doesn't render under
-llvmpipe here), so the main menu isn't confirmed yet.
+Still open after Enter: the dialog (readable with the patched wined3d, docs/enhanced-build.md) is "NOTICE: Cannot
+connect to Call of Duty: Black Ops III online services. ... Error Code: A.B.C.-.-.F.-.H.I.-.K.-.-.N.-.-.-.-.-.-.U.-.W.X.
+-.-.-.-.-." with Play Offline and Retry. The code is the online-readiness bitmask of 141F00270 (the PS4 beta's
+`Live_GetConnectivityInformation`, live/live.cpp): one letter per bit that is set (`A` + bit, `a`.. from bit 26), and
+the front end goes online only when every bit of its required mask (0x1FF123DE, less bit 2 for a signed-in sponsor,
+less bits 25/26/27 under dvar conditions) is set. Set: not a guest (A), signed in (B), signed in to Demonware (C),
+the fast file of the day (H), playlists (I), time synced (K), geolocation (N), publisher variables (U), W, X. Missing,
+with the beta's names where it has them:
+
+| bit | letter | what it tests (Store build) | beta name |
+|---|---|---|---|
+| 3 | D | 141FADF30(controller, 2) | `LiveStats_Core_Ready` |
+| 4 | E | an entry of the table at 143361094 (6 entries of 0x30) not marked | `LiveStats_Loadouts_Ready` |
+| 6 | G | the Demonware net status 1430F7E7C == 8 | `g_dwNetStatus == DW_NET_STARTED_ONLINE`: bdNet, Demonware's UDP layer, which P0004 keeps from starting ("Failed to create socket") |
+| 9 | J | 1548F776E | `LiveStorage_ValidateFFOTD` |
+| 16 | Q | 1549196EC >= 4 | `Live_Qos_Finished` (QoS probes go through bdNet too) |
+| 21 | V | 14234EBC0(controller, 3 and 5, and 2 and 4 unless 158A58664) | (newer than the beta) |
+| 24 | Y | 14B61DD10 == 4 and 14B60A47C == 3 | (newer) |
+| 25, 26 | Z, a | 1548F744F; 1548F776C[controller] (masked off by dvars 148D06938, 148D06928) | (newer) |
+| 27 | b | dvar 148DE3D58 off, or the controller's flags at 14C7132C3/C4 | (newer) |
+| 28 | c | Demonware ready, the fast file of the day, its validation, playlists, and dvar 148D06920 off | (newer) |
 
 ## Still to map
 
