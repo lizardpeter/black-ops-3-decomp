@@ -37,6 +37,20 @@ using Handle = Profile *;
 // What an XAsyncBlock holds while a local operation's result waits to be taken (its 32 internal bytes).
 constexpr u64 kMarker = 0x5437474B4C4F4341ull;  // "T7GKLOCA"
 const char kAddIdentity[] = "T7LocalProfileAdd";
+const char kTokenIdentity[] = "T7LocalDemonwareToken";
+
+// The token the game attaches to its Demonware auth request. It goes only to the local Demonware service in the
+// enhanced DLL (docs/demonware.md), which issues its own tickets and doesn't read it: a placeholder, not a credential
+// for any real service.
+constexpr char kTokenText[] = "T7-LOCAL-DEMONWARE-NOT-A-CREDENTIAL";
+constexpr char kSignatureText[] = "T7-LOCAL-DEMONWARE-NOT-A-SIGNATURE";
+struct TokenData
+{
+	size_t tokenSize, signatureSize;
+	const char *token, *signature;
+};
+static_assert(sizeof(TokenData) == 32, "XUserGetTokenAndSignatureData");
+constexpr size_t kTokenBytes = sizeof(TokenData) + sizeof(kTokenText) + sizeof(kSignatureText);
 struct Completion
 {
 	u64 tag;
@@ -53,7 +67,7 @@ bool Read(XAsyncBlock *block, Completion &c)
 	if (!block)
 		return false;
 	Gdk_Copy(&c, block->internal, sizeof(c));
-	return c.tag == kMarker && c.identity == kAddIdentity;
+	return c.tag == kMarker && (c.identity == kAddIdentity || c.identity == kTokenIdentity);
 }
 
 void Completed(void *context, bool)
@@ -127,7 +141,7 @@ HRESULT AddResult(GdkInterface *, XAsyncBlock *block, Handle *out)
 		return GDK_E_POINTER;
 	*out = nullptr;
 	Completion c{};
-	if (!Read(block, c))
+	if (!Read(block, c) || c.identity != kAddIdentity)
 		return GDK_E_INVALIDARG;
 	if (c.size != sizeof(Handle) || !Retain(false))
 		return GDK_E_FAIL;
@@ -295,6 +309,73 @@ HRESULT Gamertag(GdkInterface *, Handle h, u32 kind, size_t capacity, char *out,
 	return GDK_S_OK;
 }
 
+bool StartsWith(const char *s, const char *prefix)
+{
+	while (*prefix)
+		if (*s++ != *prefix++)
+			return false;
+	return true;
+}
+
+// XUserGetTokenAndSignatureAsync: only the Demonware auth request gets a token (a POST to the auth host, retail or
+// development; the library picks by the console's sandbox). Any other URL has none, as for a user Xbox services
+// don't know.
+HRESULT TokenAsync(GdkInterface *, Handle h, u32, const char *method, const char *url, size_t, const void *, size_t,
+                   const void *, XAsyncBlock *block)
+{
+	if (!block)
+		return GDK_E_POINTER;
+	if (!Valid(h) || !method || !url || !StartsWith(method, "POST") || method[4])
+		return GDK_E_NOINTERFACE;
+	if (!StartsWith(url, "https://auth3.prod.demonware.net") && !StartsWith(url, "https://auth3.dev.demonware.net"))
+		return GDK_E_NOINTERFACE;
+	const char *rest = url + (url[14] == 'p' ? sizeof("https://auth3.prod.demonware.net") - 1
+	                                          : sizeof("https://auth3.dev.demonware.net") - 1);
+	if (*rest && *rest != '/')
+		return GDK_E_NOINTERFACE;
+	return BeginCompletion(block, kTokenIdentity, static_cast<u32>(kTokenBytes), 0);
+}
+
+HRESULT TokenSize(GdkInterface *, XAsyncBlock *block, size_t *out)
+{
+	if (!out)
+		return GDK_E_POINTER;
+	*out = 0;
+	Completion c{};
+	if (!Read(block, c) || c.identity != kTokenIdentity)
+		return GDK_E_INVALIDARG;
+	*out = c.size;
+	return c.result;
+}
+
+HRESULT TokenResult(GdkInterface *, XAsyncBlock *block, size_t capacity, void *buffer, void **out, size_t *used)
+{
+	if (out)
+		*out = nullptr;
+	if (used)
+		*used = 0;
+	if (!out)
+		return GDK_E_POINTER;
+	Completion c{};
+	if (!Read(block, c) || c.identity != kTokenIdentity)
+		return GDK_E_INVALIDARG;
+	if (capacity < kTokenBytes)
+		return GDK_E_NOT_SUFFICIENT_BUFFER;
+	if (!buffer)
+		return GDK_E_POINTER;
+	char *bytes = static_cast<char *>(buffer);
+	char *t = bytes + sizeof(TokenData), *sig = t + sizeof(kTokenText);
+	TokenData data{sizeof(kTokenText), sizeof(kSignatureText), t, sig};
+	Gdk_Copy(bytes, &data, sizeof(data));
+	Gdk_Copy(t, kTokenText, sizeof(kTokenText));
+	Gdk_Copy(sig, kSignatureText, sizeof(kSignatureText));
+	*out = buffer;
+	if (used)
+		*used = kTokenBytes;
+	Gdk_Zero(block->internal, sizeof(block->internal));
+	return GDK_S_OK;
+}
+
 // The local profile never changes (no sign-out, gamertag or privilege change): a registration is accepted and never
 // called.
 u64 changeTokens;
@@ -312,7 +393,7 @@ HRESULT RegisterChange(GdkInterface *, XTaskQueueHandle, void *, void *callback,
 void UnregisterChange(GdkInterface *, u64) {}
 bool IsStoreUser(GdkInterface *, Handle) { return false; }
 
-// Tokens for Xbox services, sign-in UI, pictures and the rest: none.
+// Sign-in UI, pictures and the rest: none.
 HRESULT Unavailable() { return GDK_E_NOINTERFACE; }
 void Noop() {}
 
@@ -322,7 +403,7 @@ void *const userSlots[] = {
 	V(QueryInterface), V(AddRef), V(Release),
 	V(Duplicate), V(Close), V(Compare), V(MaxUsers), V(AddAsync), V(AddResult),
 	V(LocalId), V(FindLocal), V(GetId), V(FindAccount), V(IsGuest), V(State), U,
-	U, U, U, V(Age), V(CheckPrivilege), U, U, U, U, U,
+	U, U, U, V(Age), V(CheckPrivilege), U, U, V(TokenAsync), V(TokenSize), V(TokenResult),
 	U, U, U, U, U, U, U, V(RegisterChange), V(UnregisterChange), U, U, U, U, U, U, U, V(IsStoreUser)};
 static_assert(sizeof(userSlots) / sizeof(*userSlots) == 0x150 / 8 + 1, "XUser slots");
 void *const tagSlots[] = {V(QueryInterface), V(AddRef), V(Release), V(Gamertag)};
