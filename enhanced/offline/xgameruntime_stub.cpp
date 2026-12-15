@@ -270,6 +270,15 @@ T7_EXPORT HRESULT QueryApiImpl(const T7Guid *classId, const T7Guid *interfaceId,
             return out ? 0 : static_cast<HRESULT>(0x80004003U);
         }
     }
+    // The local content packages' Store licenses (gdk_store.cpp), with the local package interface below.
+    if (localPackageEnabled && IsOriginalGuid(classId) && IsOriginalGuid(interfaceId))
+    {
+        if (GdkInterface *store = T7LocalStoreInterface(classId, interfaceId))
+        {
+            if (out) *out = store;
+            return out ? 0 : static_cast<HRESULT>(0x80004003U);
+        }
+    }
     const U64 classFingerprint = GuidIdentity(classId);
     if (observeDispatch)
     {

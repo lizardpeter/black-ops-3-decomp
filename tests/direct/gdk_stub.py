@@ -24,6 +24,8 @@ def audit(path):
     assert imported["kernel32.dll"] == {"GetCommandLineA", "OutputDebugStringA",
         "AcquireSRWLockExclusive", "ReleaseSRWLockExclusive",
         "GetModuleFileNameW", "GetModuleHandleW", "LoadLibraryW",
+        # the local content packages (gdk_store.cpp): whether a mode's files are in the game folder
+        "GetFileAttributesW",
         "GetProcAddress", "GetLastError", "GetEnvironmentVariableA", "VirtualQuery", "FreeLibrary",
         # the local task queue (gdk_local_queue.cpp): its clock, its worker threads and their back-off
         "GetTickCount64", "QueueUserWorkItem", "Sleep"}, imported

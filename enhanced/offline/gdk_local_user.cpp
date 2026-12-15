@@ -69,7 +69,8 @@ bool Read(XAsyncBlock *block, Completion &c)
 		return false;
 	Gdk_Copy(&c, block->internal, sizeof(c));
 	return c.tag == kMarker && (c.identity == kAddIdentity || c.identity == kTokenIdentity ||
-	                             c.identity == kSecurityIdentity);
+	                             c.identity == kSecurityIdentity || c.identity == kLocalMountIdentity ||
+	                             c.identity == kLocalProductsIdentity || c.identity == kLocalLicenseIdentity);
 }
 
 void Completed(void *context, bool)
@@ -559,4 +560,27 @@ size_t Gdk_StrLen(const char *s)
 	while (s && s[n])
 		++n;
 	return n;
+}
+
+// The completion plumbing for the other local operations (gdk_store.cpp: package mounts, Store queries, licenses).
+const char kLocalMountIdentity[] = "T7LocalPackageMount";
+const char kLocalProductsIdentity[] = "T7LocalStoreProducts";
+const char kLocalLicenseIdentity[] = "T7LocalStoreLicense";
+
+HRESULT T7LocalBeginCompletion(XAsyncBlock *block, const char *kind, u64 payload)
+{
+	return BeginCompletion(block, kind, sizeof(u64), payload);
+}
+
+HRESULT T7LocalTakeCompletion(XAsyncBlock *block, const char *kind, u64 *payload)
+{
+	if (!payload)
+		return GDK_E_POINTER;
+	*payload = 0;
+	Completion c{};
+	if (!Read(block, c) || c.identity != kind)
+		return GDK_E_INVALIDARG;
+	*payload = c.payload;
+	Gdk_Zero(block->internal, sizeof(block->internal));
+	return GDK_S_OK;
 }

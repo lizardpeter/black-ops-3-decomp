@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ("enhanced/offline/xgameruntime_stub.cpp",
            "enhanced/offline/gdk_feature.cpp",
-           "enhanced/offline/gdk_package.cpp",
+           "enhanced/offline/gdk_package.cpp", "enhanced/offline/gdk_store.cpp",
            "enhanced/offline/gdk_local_user.cpp", "enhanced/offline/gdk_local_queue.cpp",
            "enhanced/direct/profile.cpp", "enhanced/direct/startup.cpp",
            "enhanced/direct/transport.cpp")
@@ -50,7 +50,7 @@ def build(out):
     defs.write_text("LIBRARY kernel32.dll\nEXPORTS\n" +
                     "    GetCommandLineA\n    OutputDebugStringA\n" +
                     "    AcquireSRWLockExclusive\n    ReleaseSRWLockExclusive\n" +
-                    "    GetModuleFileNameW\n    GetModuleHandleW\n" +
+                    "    GetModuleFileNameW\n    GetModuleHandleW\n    GetFileAttributesW\n" +
                     "    LoadLibraryW\n    GetProcAddress\n" +
                     "    GetLastError\n    GetEnvironmentVariableA\n    VirtualQuery\n    FreeLibrary\n" +
                     "    GetTickCount64\n    QueueUserWorkItem\n    Sleep\n")
