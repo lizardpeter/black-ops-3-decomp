@@ -9,8 +9,9 @@ plumbing does on the game's immediate queues). Checked:
 - XPackageEnumeratePackages lists the multiplayer package (store id 9N7LLT9RG1V8, details laid out as the game reads
   them) only when zone/mp_common.ff is in the game folder, and nothing for XPackageKind::Game; the mount path is the
   game folder; an unknown package doesn't mount;
-- the Store object answers its class with each IXStoreImpl interface; the entitled durables are the installed
-  packages' products; a package's license is valid only when it is installed and with a context.
+- the Store object answers its class with each IXStoreImpl interface; the entitled durables are the full game's two
+  mode products, installed or not (one alone is the Multiplayer Starter Pack); a package's license is valid only when
+  it is installed and with a context.
 """
 import ctypes as C
 import os
@@ -160,7 +161,7 @@ def run(game):
         products = []
         pcb = PCB(lambda product, ctx: products.append(product[0]) or True)
         enumerate_products = C.CFUNCTYPE(C.c_int32, C.c_void_p, C.c_void_p, C.c_void_p, PCB)(slots[15])
-        for kinds, want in ((2, [b"9N7LLT9RG1V8"] if installed else []), (1, [])):
+        for kinds, want in ((2, [b"9N7LLT9RG1V8", b"9P0MP154GX38"]), (1, [])):
             products.clear()
             block = Async()
             assert entitled(store, context, kinds, 25, C.byref(block)) == 0

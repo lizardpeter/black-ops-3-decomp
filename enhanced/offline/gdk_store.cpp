@@ -7,8 +7,10 @@
 // package is installed: XPackageEnumeratePackages names it, XStoreAcquireLicenseForPackageAsync licenses it, and
 // XPackageMountWithUiAsync mounts it (its mount path is where the game looks for the mode's files).
 //
-// Here a package is installed when its files are in the game folder (the multiplayer package when
-// zone\mp_common.ff is there, the zombies/campaign one when zone\zm_common.ff or zone\cp_common.ff is), and it mounts
+// Both products are owned: they are the full game's (a player with only the multiplayer one is a Multiplayer Starter
+// Pack owner to the game, 142222BF0, capped at level 55). Whether a mode is there is whether its package is
+// installed, and here a package is installed when its files are in the game folder (the multiplayer package when
+// zone\mp_common.ff is there, the zombies/campaign one when zone\zm_common.ff or zone\cp_common.ff is); it mounts
 // at the game folder itself. Nothing is downloaded, bought or checked with any service: the files the player put in
 // the game folder are the content, as an installed package would be. Every other Store operation (prices, purchases,
 // consumables, UI) reports E_NOTIMPL, as before.
@@ -245,7 +247,7 @@ void CloseContext(GdkInterface *, Context *) {}
 
 bool ValidContext(const Context *c) { return c == &context; }
 
-// XStoreQueryEntitledProductsAsync(context, kinds, maxItems, async): the add-ons whose packages are installed. They
+// XStoreQueryEntitledProductsAsync(context, kinds, maxItems, async): the full game's add-ons, installed or not. They
 // are durables (XStoreProductKind 2).
 HRESULT EntitledAsync(GdkInterface *, Context *c, u32 kinds, u32 maxItems, XAsyncBlock *block)
 {
@@ -287,11 +289,8 @@ HRESULT EnumerateProducts(GdkInterface *, Query *q, void *callerContext, Product
 		return GDK_E_INVALIDARG;
 	if (!__atomic_load_n(&queryListsDurables, __ATOMIC_ACQUIRE))
 		return GDK_S_OK;
-	Probe();
 	for (u32 i = 0; i < contentCount; ++i)
 	{
-		if (!present[i])
-			continue;
 		Product product{};
 		product.storeId = catalog[i].storeId;
 		product.title = catalog[i].displayName;

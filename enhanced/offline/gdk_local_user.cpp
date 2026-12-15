@@ -36,6 +36,9 @@ using Handle = Profile *;
 
 // What an XAsyncBlock holds while a local operation's result waits to be taken (its 32 internal bytes).
 constexpr u64 kMarker = 0x5437474B4C4F4341ull;  // "T7GKLOCA"
+// A completed local operation whose result was taken: XAsyncGetStatus still answers its result, as the GDK's does,
+// and the block can start another operation.
+constexpr u64 kTakenMarker = 0x5437474B54414B4Eull;  // "T7GKTAKN"
 const char kAddIdentity[] = "T7LocalProfileAdd";
 const char kTokenIdentity[] = "T7LocalDemonwareToken";
 const char kSecurityIdentity[] = "T7LocalDemonwareSecurity";
@@ -68,7 +71,7 @@ bool Read(XAsyncBlock *block, Completion &c)
 	if (!block)
 		return false;
 	Gdk_Copy(&c, block->internal, sizeof(c));
-	return c.tag == kMarker && (c.identity == kAddIdentity || c.identity == kTokenIdentity ||
+	return (c.tag == kMarker || c.tag == kTakenMarker) && (c.identity == kAddIdentity || c.identity == kTokenIdentity ||
 	                             c.identity == kSecurityIdentity || c.identity == kLocalMountIdentity ||
 	                             c.identity == kLocalProductsIdentity || c.identity == kLocalLicenseIdentity);
 }
@@ -86,7 +89,7 @@ HRESULT BeginCompletion(XAsyncBlock *block, const void *kind, u32 size, u64 payl
 	if (!block)
 		return GDK_E_POINTER;
 	Completion old{};
-	if (Read(block, old))
+	if (Read(block, old) && old.tag == kMarker)
 		return GDK_E_INVALIDARG;
 	Completion c{kMarker, kind, GDK_S_OK, size, payload};
 	XTaskQueueHandle queue = nullptr;
@@ -578,9 +581,11 @@ HRESULT T7LocalTakeCompletion(XAsyncBlock *block, const char *kind, u64 *payload
 		return GDK_E_POINTER;
 	*payload = 0;
 	Completion c{};
-	if (!Read(block, c) || c.identity != kind)
+	if (!Read(block, c) || c.tag != kMarker || c.identity != kind)
 		return GDK_E_INVALIDARG;
 	*payload = c.payload;
-	Gdk_Zero(block->internal, sizeof(block->internal));
+	c.tag = kTakenMarker;
+	c.payload = 0;
+	Gdk_Copy(block->internal, &c, sizeof(c));
 	return GDK_S_OK;
 }

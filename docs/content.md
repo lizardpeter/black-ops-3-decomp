@@ -33,8 +33,10 @@ with IXPackageImpl3 (e2a4734b-2f4a-456d-aa8f-d065e04fb209) and XStoreImpl with I
 
 `enhanced/offline/gdk_store.cpp` (in the package's `xgameruntime.dll`, with `T7_ENHANCED_LOCAL_PACKAGE=1`): a package
 is installed when its files are in the game folder (`zone\mp_common.ff` for Multiplayer; `zone\zm_common.ff` or
-`zone\cp_common.ff` for Zombies and Campaign) and mounts at the game folder. Its product is entitled and its license
-valid. Nothing is bought, downloaded or checked with a service; every other Store call (prices, purchases,
+`zone\cp_common.ff` for Zombies and Campaign) and mounts at the game folder, and its license is valid. Both mode
+products are entitled whether installed or not: they are the full game's. The game calls a player who owns the
+multiplayer product without the other a Multiplayer Starter Pack owner (`IsStarterPack`, 142222BF0: owned[0] and not
+owned[1]), capped at level 55 with "Purchase a Full Upgrade". Nothing is bought, downloaded or checked with a service; every other Store call (prices, purchases,
 consumables, UI) answers E_NOTIMPL. Tested by `tests/direct/gdk_package.py`.
 
 The package object used to answer E_NOINTERFACE: its IXPackageImpl3 constant had wrong bytes (and its test the same).
@@ -51,3 +53,15 @@ Not in the Store dump. R2 has a Steam install's:
 Their headers are the Store format (version 0x251, PC, zlib) and their signatures verify with the exe's key. The exe
 accepts 13 archive checksums (1414A2CA0): `mp_common`/`mp_nuketown_x`'s (7ec26b82...) is one; Steam's newest
 patch zones (`mp_patch`, `core_*`: 3a5725b4..., changelist 0x2B4CF6) are not.
+
+## In the game
+
+With `mp_common`, `mp_nuketown_x` and their `en_` zones in `zone\`: Multiplayer is selectable on the online main
+menu, without the Starter Pack banner. Selecting it starts loading the multiplayer zones and stops with
+"ERROR: Could not find zone 'en_mp_patch'": the mode needs `mp_patch` and `en_mp_patch`, and the Steam ones in R2 are
+from a patch (archive checksum 3a5725b4..., changelist 0x2B4CF6) whose checksum this exe doesn't accept. The Store
+build's own `mp_patch.ff` and `en_mp_patch.ff` come with its Multiplayer package.
+
+The local completions keep their status after their result is taken (XAsyncGetStatus answers it, as the GDK's does):
+the entitled-products callback (141EED1D0) checks it before listing the products, and without it the game saw no
+products and called the player a Starter Pack owner.
