@@ -76,7 +76,7 @@ def make_fakes(dvar_value):
         "MSG_Init": lambda mu: rec(mu, ("MSG_Init",)),
         "Dvar_GetBool": dvar,
         "Com_Error_": com_error,
-        "CL_ParseGamestate": gamestate,
+        "?CL_ParseGamestate@@YAXHPEAUmsg_t@@@Z": gamestate,
         "CL_ParseSnapshot": snapshot,
         "sub_141FD17E0": tail,
     }

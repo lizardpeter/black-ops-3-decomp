@@ -27,6 +27,7 @@ match yet (the offline run still stops at startup on two missing sound banks).
 | P0050 | B0096 | an empty message size crashing the receiver | a host (its clients) or a client (its host) |
 | P0057 | B0097 | a server message's compressed length reading past the message buffer (up to 32 KB) | a server (its clients) |
 | P0058 | B0090 | a completed stats transfer decompressing past its 0x25800-byte copy | a connected client sending `stats` |
+| P0059 | B0098 | a game-state item list writing past its 32-entry per-client table and entries | a host (its clients) |
 
 Also in the enhanced build: official-server traffic cut (P0004, P0005), bounded string handling in reconstructed
 code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticated peer replay state kept (P0028).
@@ -35,7 +36,6 @@ code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticate
 
 | Bug | What | Priority |
 |---|---|---|
-| B0098 | a game-state list fills a client table without bounds (host to client) | high |
 | B0094 | LAN server-list replies aren't tied to a request (fake servers) | low |
 
 **Not yet audited:** the other client commands the host accepts (rest of T7-S07), host-sent script and Lua state
@@ -620,3 +620,28 @@ The enhanced copy in `enhanced/server/sv_client.cpp` only calls `sub_14234F850` 
 original's failed-unpack path (`EXE_BAD_STATS` drop, then reset and statresponse). Counts 1..126 are unchanged.
 tests/enhanced/test_sv_client.py runs every differential input (identical except the refused count), checks the
 original still calls the unpacker with 127 while the enhanced build does not, and that 126 still calls it.
+
+### B0098: a game-state item list writes past its table and entries (fixed in the enhanced build: P0059)
+
+`CL_ParseGamestate` (1414153C0) parses the gamestate command 1 of a server message. After the header checks and
+the 0x0E end marker it reads a 0x3FF-terminated list of entries: a 16-bit id, a count byte, then count 16-bit
+values. Entry `index` of local client `lc` is stored at `(lc * 0x20 + index) * 0x84` from `149375CF0`, with the
+index taken from the client's list count (`14933D0B0`), which the packet can push past 0x20: the 33rd entry of
+client 0 lands at `149376D70`, client 1's table (and further entries land further). Each entry's count is a raw
+packet byte (0..255) stored into `entry->values`, which holds 64 unsigned shorts in the entry's 0x80-byte payload:
+65 values write the first value of the next entry, and larger counts write attacker-chosen 16-bit values over the
+entries after it. A host or anyone posing as one can send this to every client.
+
+The faithful function is reconstructed in `src/client/cl_parse.cpp` and verified against the Store build
+(tests/differential/test_cl_parse_gamestate.py, 330 cases: early-return guard combinations, BSP/bitfield/config/
+Lua checksum outcomes, commands 0x02/0x03/0x04 and unknown commands, truncation at many offsets, list counts
+0..255 and 1..48 entries beyond 32, entity-state loops, the default-weapon/clientUIActive branch, configstring
+registration and faction colours, both local clients). The helpers it calls are faked and observed.
+
+The enhanced copy in `enhanced/client/cl_parse.cpp` requires the entry index to be below 32 for the local
+client and the value count at most 64; otherwise it marks the message overflowed (`cursize = readcount`,
+`splitSize = 0`) and returns before writing the entry or running the later setup. In-range lists behave exactly as
+the original. tests/enhanced/test_cl_parse_gamestate.py runs every differential input, checks the count-65 attack
+still writes past the original's entry while the enhanced build does not touch the table, checks the 33rd-entry
+attack still writes `table + 0x1080` in the original while the enhanced build stops at 32 entries, and checks 32
+entries with 64 values still match the original exactly.

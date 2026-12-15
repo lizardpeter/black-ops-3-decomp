@@ -10409,3 +10409,56 @@ BlackOps3_MSStore	141FD8C60	function		sub_141FD8C60		unnamed	0	called by SV_Rece
 BlackOps3_MSStore	148F8CD84	data		sv_transferTime		behaviour	0.5	copied into the client record's +0x55E0 each time a stats transfer block is stored
 BlackOps3_MSStore	149AD2128	data		sv_transferDvar		behaviour	0.5	dvar pointer passed to Dvar_GetBool during stats transfer handling; returned bool is not used in the Store function
 BlackOps3_MSStore	147F0CF90	data		sv_playerStateTable		behaviour	0.5	base pointer added to entnum * 0x171F0 for the +0x16CA0 qword store after sub_1416A5160, in SV_ReceiveTransferData
+BlackOps3_MSStore	140095C60	function		sscanf		ghidra name	0.95	Ghidra names this function sscanf: wrapper around __stdio_common_vsscanf with varargs; CL_ParseGamestate command 2 calls it with '%f %f %f'
+BlackOps3_MSStore	1414150E0	function		sub_1414150E0		unnamed	0	callback passed to sub_1414151B0 by CL_ParseGamestate command 2; appends a string to the 149F01E08 pool and indexes 149EFAC98
+BlackOps3_MSStore	1414151B0	function		sub_1414151B0		unnamed	0	called by CL_ParseGamestate command 2 with the message, its total size and the 1414150E0 callback
+BlackOps3_MSStore	1413E4FE0	function		sub_1413E4FE0		unnamed	0	called first by CL_ParseGamestate with the local client number
+BlackOps3_MSStore	141406C50	function		sub_141406C50		unnamed	0	called by CL_ParseGamestate with the local client number before the gamestate checksums
+BlackOps3_MSStore	141414DC0	function		sub_141414DC0		unnamed	0	called by CL_ParseGamestate with the local client number before CL_InitCGame
+BlackOps3_MSStore	141561AB0	function		sub_141561AB0		unnamed	0	called by CL_ParseGamestate with the msg_t and local client number after the local fields
+BlackOps3_MSStore	14155F6E0	function		sub_14155F6E0		unnamed	0	called by CL_ParseGamestate with the local client number after the item list and entity loop
+BlackOps3_MSStore	1414E1610	function		sub_1414E1610		unnamed	0	returns the local checksum compared with the gamestate's BSP checksum in CL_ParseGamestate
+BlackOps3_MSStore	14220C7F0	function		sub_14220C7F0		unnamed	0	returns whether the gamestate settings message is valid; CL_ParseGamestate raises EXE_GAMESETTINGS when zero
+BlackOps3_MSStore	142223C00	function		sub_142223C00		unnamed	0	reads a bit/flag from a msg_t; used by CL_ParseGamestate command 4 and sub_1414151B0
+BlackOps3_MSStore	142224D40	function		sub_142224D40		unnamed	0	reads bits from a msg_t; used by CL_ParseGamestate command 4 with 4 and 10 bits
+BlackOps3_MSStore	142224900	function		sub_142224900		unnamed	0	called by CL_ParseGamestate on the msg_t before sub_14220C7F0
+BlackOps3_MSStore	14223E9F0	function		sub_14223E9F0		unnamed	0	called by CL_ParseGamestate command 4 with (msg, 0, local state buffer, clientGlobals+0x11B8F8+baseline*0x1F0, baseline)
+BlackOps3_MSStore	1423836C0	function		sub_1423836C0		unnamed	0	called by CL_ParseGamestate on the 0x20-byte checksum string before the configstring checksum check
+BlackOps3_MSStore	142662590	function		sub_142662590		unnamed	0	called by CL_ParseGamestate with the pre-increment readcount, local client, msg_t, 1 and 0 when 1494B2C98 is non-null
+BlackOps3_MSStore	1427C9D20	function		sub_1427C9D20		unnamed	0	called by CL_ParseGamestate twice in the default-weapon setup branch
+BlackOps3_MSStore	1427CB570	function		sub_1427CB570		unnamed	0	called by CL_ParseGamestate as ('defaultweapon', mode, 1, 1) in the default-weapon setup branch
+BlackOps3_MSStore	1427CC390	function		sub_1427CC390		unnamed	0	called by CL_ParseGamestate with the default-weapon mode
+BlackOps3_MSStore	1409BE030	function		sub_1409BE030		unnamed	0	called by CL_ParseGamestate with the local client number in the clientUIActive branch
+BlackOps3_MSStore	140137770	function		BG_Cache_Init		PS4 symbols+match	0.9	called by CL_ParseGamestate with 1 in the default-weapon setup branch
+BlackOps3_MSStore	140138970	function		sub_140138970		unnamed	0	called by CL_ParseGamestate with 1 in the default-weapon setup branch
+BlackOps3_MSStore	140138E80	function		BG_Cache_RegisterSupportedConfigStringAtIndex		PS4 symbols+match	0.9	called by CL_ParseGamestate for indices 0x1AF..0xCA9 whose configstring is non-empty
+BlackOps3_MSStore	1401C93A0	function		BG_GetFactionColor		PS4 symbols+match	0.9	called by CL_ParseGamestate with each 142EDA6F0 pointer and a 3-float output; true writes the colour into 14EEE8CA0
+BlackOps3_MSStore	1427CA7F0	function		BG_LoadDefaultWeaponAttachment		PS4 symbols+match	0.9	called by CL_ParseGamestate in the default-weapon setup branch
+BlackOps3_MSStore	1440E5A00	data		cl_gamestateGuardDvar		behaviour	0.6	bool dvar tested by CL_ParseGamestate's early-return guard
+BlackOps3_MSStore	1440E59F8	data		cl_gamestateBspDvar		behaviour	0.6	bool dvar tested before CL_ParseGamestate raises BSP checksum mismatch
+BlackOps3_MSStore	1440E59F0	data		cl_gamestateBitfieldDvar		behaviour	0.6	bool dvar tested before CL_ParseGamestate raises Bitfield checksum mismatch
+BlackOps3_MSStore	148DEE388	data		cl_gamestateLuaDvar		behaviour	0.6	bool dvar tested before CL_ParseGamestate raises EXE_WRONGLUACHECKSUM
+BlackOps3_MSStore	1494B2DC8	data		cl_gamestateMode		behaviour	0.6	int compared with 2 throughout CL_ParseGamestate (checksum checks, default-weapon setup)
+BlackOps3_MSStore	149BB4748	data		cl_gamestateFloatVec		behaviour	0.6	three floats zeroed then parsed by sscanf in CL_ParseGamestate command 2
+BlackOps3_MSStore	149F11E14	data		cl_gamestateChecksums		behaviour	0.6	five consecutive dwords read by CL_ParseGamestate (first three also XORed with the selected entry's low dword)
+BlackOps3_MSStore	149F11E08	data		cl_stringPoolPos		behaviour	0.6	set to 1 by CL_ParseGamestate before its command loop; the 1414150E0 callback uses it as the string pool cursor
+BlackOps3_MSStore	149F11E10	data		cl_gamestateConfigIndex		behaviour	0.6	set by CL_ParseGamestate command 3 from MSG_ReadLong
+BlackOps3_MSStore	149F01E08	data		cl_stringPool		behaviour	0.6	string pool that CL_ParseGamestate indexes with 149EFACCC (sscanf), 149EFACA4 (atoi) and the configstring index table
+BlackOps3_MSStore	149EFAC98	data		cl_gamestateStrings		behaviour	0.6	0x38B8-byte buffer zeroed by CL_ParseGamestate before its command loop
+BlackOps3_MSStore	149EFB354	data		cl_configStringIndexTable		behaviour	0.6	int offsets into cl_stringPool indexed 0x1AF..0xCA9 by CL_ParseGamestate's configstring registration loop
+BlackOps3_MSStore	149EFACA4	data		cl_stringPoolAtoiOffset		behaviour	0.6	offset into cl_stringPool passed to atoi by CL_ParseGamestate
+BlackOps3_MSStore	149EFACCC	data		cl_stringPoolVecOffset		behaviour	0.6	offset into cl_stringPool passed to sscanf by CL_ParseGamestate command 2
+BlackOps3_MSStore	149E736C0	data		cl_gamestateParsedInt		behaviour	0.6	written with the atoi result in CL_ParseGamestate, also stored into clientGlobals+0xB674
+BlackOps3_MSStore	148E57394	data		cl_gamestateBitfieldChecksum		behaviour	0.6	compared with the bitfield checksum read by CL_ParseGamestate
+BlackOps3_MSStore	1599B6E70	data		cl_gamestateConfigChecksum		behaviour	0.6	expected configstring checksum compared in CL_ParseGamestate
+BlackOps3_MSStore	1585C9954	data		cl_gamestateLuaChecksumExpected		behaviour	0.6	expected Lua checksum compared in CL_ParseGamestate
+BlackOps3_MSStore	148DE43D0	data		cl_gamestateEntryState		behaviour	0.6	pointer to the structure whose +0x228 count and +0x230 array CL_ParseGamestate walks after the item list
+BlackOps3_MSStore	142EDA6F0	data		cl_factionColorPointers		behaviour	0.6	pointer table walked by CL_ParseGamestate for the 21 faction colours
+BlackOps3_MSStore	14EEE8CA0	data		cl_factionColors		behaviour	0.6	0x100-byte colour buffer filled by CL_ParseGamestate when not already ready
+BlackOps3_MSStore	14EEE8D9C	data		cl_factionColorsReady		behaviour	0.6	byte set to 1 after CL_ParseGamestate fills the faction colour buffer
+BlackOps3_MSStore	14933D0B0	data		cl_gamestateListCount		behaviour	0.6	int per local client: number of item-list entries stored so far, cleared then incremented by CL_ParseGamestate
+BlackOps3_MSStore	149375CF0	data		cl_gamestateListEntries		behaviour	0.6	per-client item-list table of 32 GamestateListEntry (0x84) entries written by CL_ParseGamestate (B0098)
+BlackOps3_MSStore	1494B2C98	data		cl_gamestateBufferKey		behaviour	0.5	qword checked non-null before CL_ParseGamestate calls sub_142662590
+BlackOps3_MSStore	14A86073F	data		cl_defaultWeaponLoading		behaviour	0.6	byte saved, forced to 1 when cl_gamestateMode==2, stored back before/after sub_1427CB570/sub_1427CC390
+BlackOps3_MSStore	158FAB404	data		cl_defaultWeaponState		behaviour	0.6	int state handled around the default-weapon setup in CL_ParseGamestate (set to 0/2)
+BlackOps3_MSStore	14E8BCE60	data		cl_defaultWeaponLoadBuffer		behaviour	0.6	0x800-byte buffer zeroed by CL_ParseGamestate in the default-weapon setup

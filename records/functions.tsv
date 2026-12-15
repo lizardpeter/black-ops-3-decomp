@@ -152,3 +152,4 @@ BlackOps3_MSStore	142363C10	matches	src/ui/ui_main.cpp	the inlined I_strncpyz's 
 BlackOps3_MSStore	1429F6160	matches	src/libs/DemonWareGDK/external/libtomcrypt/src/pk/rsa/rsa_verify_hash.cpp	
 BlackOps3_MSStore	141415E70	matches	src/client/cl_parse.cpp	
 BlackOps3_MSStore	1423155E0	matches	src/server/sv_client.cpp	
+BlackOps3_MSStore	1414153C0	matches	src/client/cl_parse.cpp	
