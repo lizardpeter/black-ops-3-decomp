@@ -91,11 +91,13 @@ def check_targets(build, exe_path, pe, redirects):
     hits = []
     if interiors and disasm.is_dir():
         inside = "|".join(f"0x{a:x}" for a in interiors)
-        scan = subprocess.run(["grep", "-rhiE", rf"(J[A-Z]*|CALL)\s+({inside})\b", str(disasm)],
-                              capture_output=True, text=True)
-        if scan.returncode not in (0, 1):
-            sys.exit(scan.stderr)
-        hits = scan.stdout.splitlines()
+        # Scan in Python: a single grep regex with every inside address exceeds Windows' command-line limit.
+        branch_line = re.compile(rf"(?:J[A-Z]*|CALL)\s+(?:{inside})\b", re.IGNORECASE)
+        for path in sorted(disasm.rglob("*.asm")):
+            with path.open(errors="replace") as f:
+                for line in f:
+                    if branch_line.search(line):
+                        hits.append(line.rstrip("\r\n"))
     elif interiors:
         branch = re.compile(r"\b(?:j\w+|callq?)\s+0x([0-9a-f]+)\b", re.IGNORECASE)
         with subprocess.Popen(["llvm-objdump", "-d", "--no-show-raw-insn", "--section=.text", str(exe_path)],

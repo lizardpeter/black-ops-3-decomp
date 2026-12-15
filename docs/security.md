@@ -25,6 +25,8 @@ match yet (the offline run still stops at startup on two missing sound banks).
 | P0048 | B0095 | a burst of UDP packets overrunning a stack buffer (crash) | anyone who can reach the game's port |
 | P0049 | B0089 | spoofed stats commands dropping a player and taking over part of their connection | anyone who can reach the client's port |
 | P0050 | B0096 | an empty message size crashing the receiver | a host (its clients) or a client (its host) |
+| P0057 | B0097 | a server message's compressed length reading past the message buffer (up to 32 KB) | a server (its clients) |
+| P0058 | B0090 | a completed stats transfer decompressing past its 0x25800-byte copy | a connected client sending `stats` |
 
 Also in the enhanced build: official-server traffic cut (P0004, P0005), bounded string handling in reconstructed
 code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticated peer replay state kept (P0028).
@@ -34,8 +36,6 @@ code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticate
 | Bug | What | Priority |
 |---|---|---|
 | B0098 | a game-state list fills a client table without bounds (host to client) | high |
-| B0090 | the server's stats deserializer reads past its copy (connected clients only) | medium |
-| B0097 | a server message's compressed length isn't checked against the message (read) | medium |
 | B0094 | LAN server-list replies aren't tied to a request (fake servers) | low |
 
 **Not yet audited:** the other client commands the host accepts (rest of T7-S07), host-sent script and Lua state
@@ -454,7 +454,7 @@ command; the last entry of each cache still works. tests/enhanced/test_menu_resp
 runs a remote player's `endround`) and checks the host, its ban, campaign transitions and ordinary responses still
 behave as before.
 
-### T7-S06: connectionless packets (mapped; B0089 and B0090 open)
+### T7-S06: connectionless packets (mapped; B0089 fixed by P0049, B0090 fixed by P0058)
 
 **Server** (`SV_ConnectionlessPacket`, 1423249E0). The command line is read into a 1024-byte buffer with a bound and
 tokenized. `getstatus` goes to `SVC_Status`, `cfl` to `SV_ConnectFromLobby` (142317600), `connect` to
@@ -464,7 +464,7 @@ handlers. Everything else, `rcon` and `steamauth` included, falls through to the
 there is no remote console. `stats`, `loadoutChanged` and the migration commands first look the client up by address
 and qport (142324340) and do nothing for an unknown sender. `stats` takes block indexes 0..0x7E and clips each block
 to the 0x25800-byte buffer; the deserializer can still read 0x240 bytes past its copy at the maximum block count
-(**B0090**). `loadoutChanged` reads at most 0x25800 bytes.
+(**B0090**, fixed by P0058 below). `loadoutChanged` reads at most 0x25800 bytes.
 
 **Client** (`CL_DispatchConnectionlessPacket`, 1413F7750, called only from 1413F8DD0, the PS4's
 `CL_ConnectionlessPacket`). `error`, `disconnect`, `loadingnewmap` and `fastrestart` compare the sender with
@@ -581,5 +581,42 @@ mid-code; the harness's instruction limit is now settable per case for these). T
 a size below 1, which both callers already treat as a bad message. tests/enhanced/test_msg_compress.py keeps the
 attack.
 
-Also found (**B0097**, planned): `CL_ParseServerMessage` never checks that the compressed length fits in the rest of
-the message, so a server can make the client read up to 32 KB past it.
+Also found (**B0097**, fixed by P0057 below): `CL_ParseServerMessage` never checks that the compressed length fits in
+the rest of the message, so a server can make the client read up to 32 KB past it.
+
+### B0097: a server message's compressed length is not checked against the message (fixed in the enhanced build: P0057)
+
+`CL_ParseServerMessage` (141415E70) reads a signed 16-bit compressed length, errors only when *more* than 0x10000
+bytes remain, and then calls `MSG_ReadBitsCompress` with that length on the bytes at the current read position. A
+short message can therefore make the client decompress up to 32 KB from past the end of its message buffer (a read;
+the output is bounded to 0x10000 bytes). The faithful function is reconstructed in `src/client/cl_parse.cpp` and
+verified against the Store build (tests/differential/test_cl_parse.py, 188 cases: end-only, gamestate, snapshot and
+configstring commands, zero runs, 1024/1025-character configstrings, indices around the 0x7f mask, 15/16 trailing
+bytes, the over-0x10000 error, message sizes and read positions; the helpers it calls are faked and observed).
+
+The enhanced copy in `enhanced/client/cl_parse.cpp` requires the length to be at least 1 and no more than the bytes
+left in the message; otherwise it calls the same `Com_Error_` ("Compressed msg overflow in
+CL_ParseServerMessage") and marks the message overflowed (`cursize = readcount`, `splitSize = 0`) without calling
+`MSG_ReadBitsCompress` or writing `cl_serverMessageBuffer`. Legal lengths are handled exactly as the original.
+tests/enhanced/test_cl_parse.py runs every differential input (identical except the refused lengths), keeps an
+attack case where the original copies 0xFF heap bytes into the decompressed buffer and advances readcount to 0x102,
+and checks zero/negative lengths are refused cleanly.
+
+### B0090: a completed stats transfer decompresses past its 0x25800-byte copy (fixed in the enhanced build: P0058)
+
+`SV_ReceiveTransferData` (1423155E0) handles a connected client's connectionless `stats` packet: after the qport it
+reads a block index and a block count, looks the client up by address and qport, and copies each block into the
+client's 0x25800-byte transfer buffer at index * 0x4C0 (clipped to what fits). Index 0..0x7E is accepted. When every
+bit below the count is set, `sub_14234F850` (14234F850) copies the 0x25800 bytes and inflates
+`count * 0x4C0` bytes of the copy. A count of 127 is reachable (indexes 0..126 set bits 0..126) and asks for
+0x25B40 bytes from the 0x25800-byte copy, 0x340 bytes past it (a read; the destination is bounded). The faithful
+function is reconstructed in `src/server/sv_client.cpp` and verified (tests/differential/test_sv_client.py, 397
+cases: packet lengths 0..8, block-index boundaries, counts up to 0xFF, all-bits-set early return, partial masks and
+statresponse numbers on both sides of 0x40, complete transfers accepted/failed/continued, object and no-object
+paths, session-mode fields).
+
+The enhanced copy in `enhanced/server/sv_client.cpp` only calls `sub_14234F850` when
+`blockCount * 0x4C0 <= 0x25800` (count at most 126). A larger completed count skips the unpacker and takes the
+original's failed-unpack path (`EXE_BAD_STATS` drop, then reset and statresponse). Counts 1..126 are unchanged.
+tests/enhanced/test_sv_client.py runs every differential input (identical except the refused count), checks the
+original still calls the unpacker with 127 while the enhanced build does not, and that 126 still calls it.

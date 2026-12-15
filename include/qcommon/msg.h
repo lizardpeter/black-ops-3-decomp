@@ -4,6 +4,10 @@
 #include "lobby/lobby_msg.h"  // msg_t
 
 int MSG_ReadLong(msg_t *msg);  // 142224810
+short MSG_ReadShort(msg_t *msg);  // 142224770
+void MSG_ReadData(msg_t *msg, void *data, int len);  // 142224E60
+// 142224AA0: read a string into buf (at most maxSize bytes, always terminated; 0x92 -> ', % -> .); returns buf
+char *sub_142224AA0(msg_t *msg, char *buf, unsigned int maxSize);
 
 // A node of the message Huffman tree: an inner node's symbol is HUFF_INTERNAL_NODE
 struct HuffNode
