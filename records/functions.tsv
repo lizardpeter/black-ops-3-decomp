@@ -150,3 +150,4 @@ BlackOps3_MSStore	1413F8DD0	matches	src/client/cl_main.cpp
 BlackOps3_MSStore	142223C90	matches	src/qcommon/msg.cpp	sizes of 0 and below in copy mode are not in the differential cases (the original's copy runs past every buffer: B0096); tests/enhanced/test_msg_compress.py covers them
 BlackOps3_MSStore	142363C10	matches	src/ui/ui_main.cpp	the inlined I_strncpyz's truncation at 256 bytes is unreachable (the version comes from a 128-byte buffer Live_SystemInfo terminates), so no case reaches it
 BlackOps3_MSStore	1429F6160	matches	src/libs/DemonWareGDK/external/libtomcrypt/src/pk/rsa/rsa_verify_hash.cpp	
+BlackOps3_MSStore	141EEA680	matches	src/win32/win_voice.cpp	
