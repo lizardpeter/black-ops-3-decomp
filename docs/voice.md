@@ -36,8 +36,42 @@ Tests:
   every winmm call logged and compared (64 cases).
 - `tests/enhanced/test_voice.py` checks that the enhanced one makes no winmm call and leaves the table empty.
 
-Still open (B0101): `winvoice_mic_mute` and the menu's microphone level now do nothing. They belong on the game's
-own capture: mute what is sent, as modern-warfare-3-decomp's P0021 does, and scale the captured samples. That needs
-the capture and send path, which isn't identified yet.
+## What is sent: GameChat2's data frames
 
-Voice itself is offline in the enhanced build: its GameChat2 stand-in has no voice (docs/enhanced-build.md).
+The Store build's voice is GameChat2's: GameChat2.dll captures from the device, encodes and decodes on its own, and
+the exe only moves its packets.
+
+- **Taking the frames:** once a frame, `sub_141EE98E0` takes GameChat2's data frames
+  (`ChatManagerStartProcessingDataFrames`), under critical section 0x6E. It returns at once while
+  `s_voiceChatInitialized` (1548A63CF) is false.
+- **Guaranteed frames** (GameChat2's control traffic) are queued for each target endpoint in `s_voiceEndpoints`
+  (14B605290, 18 queues), and `sub_141EE9650` sends them reliably.
+- **Best-effort frames** are the audio. They go into one queue for everyone (`s_voiceSendQueue`, 14A860848), but only
+  while local client 0 holds +talk (`playersKb[0][48]`) or `winvoice_open_mic` (hash 0x75DE62DC) is set. The client's
+  voice send (`sub_141FF5C30`) drains that queue through `sub_141EE91E0`, which also marks the player as talking.
+- **Mute in the original:** `winvoice_mic_mute` plays no part here. Its only effect was muting the Windows device.
+
+## The enhanced build's mute (P0058)
+
+With P0057 leaving the devices alone, mute had to move into the game (B0101). The enhanced `sub_141EE98E0` queues no
+audio packet while `winvoice_mic_mute` is set, whether +talk is held or the mic is open. Guaranteed packets are
+queued as before.
+
+Muting at the queue, rather than at the send as modern-warfare-3-decomp's P0021 does, means nothing piles up while
+muted. Unmuting sends only new speech, and the drain doesn't mark a muted player as talking.
+
+Tests:
+
+- The faithful function is verified first. `tests/differential/test_win_voice.py` runs it on model GameChat2
+  frames, with the queues in every state (new, grown, preset maps) and the thread-safe static's first use (50 cases).
+- `tests/enhanced/test_voice.py` checks three things:
+  - unmuted, the enhanced function is the original;
+  - muted, it queues exactly what the original queues when nobody is talking;
+  - reliable packets still go out while muted.
+
+Still open (B0102): the menu's microphone level (`winvoice_mic_reclevel`) does nothing now. It should scale what is
+captured, but GameChat2's flat API, as the exe imports it, has no capture gain. So it belongs in whatever captures
+audio for the enhanced build.
+
+Voice itself is offline in the enhanced build: its GameChat2 stand-in captures nothing and sends no frames
+(docs/enhanced-build.md). The mute takes effect as soon as there is voice to send.

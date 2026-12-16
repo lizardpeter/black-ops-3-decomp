@@ -12,7 +12,11 @@
 #include <mmsystem.h>
 #include <windows.h>
 
+#include "client/client.h"
+#include "universal/dvar.h"
+#include "universal/sys_critsect.h"
 #include "win32/win_voice.h"
+#include "win32/win_voice_frames.h"
 
 // Reads one control (volume or mute) of a mixer line, or `failed`. Inlined twice into Mixer_InitWaveInLineInfo
 // (black-ops-2-decomp's Mixer_GetRecordLevel and Mixer_GetMuteState).
@@ -88,4 +92,47 @@ void Mixer_InitWaveInLineInfo()
 		}
 		mixerClose(phmx);
 	}
+}
+
+// ---- GameChat2's data frames ------------------------------------------------------------------------------------
+// The Store build's voice is GameChat2's: it captures, encodes and decodes, and once a frame hands the game the
+// packets it wants sent. Guaranteed (reliable) packets are queued per endpoint for sub_141EE9650, which sends them
+// at once; best-effort ones (the audio) are queued for everyone and sent with the client's voice packets
+// (sub_141FF5C30 drains them through sub_141EE91E0), but only while the local player holds +talk or winvoice_open_mic
+// is set. Original names unknown.
+
+// 141EE98E0  win32/win_voice.cpp
+void sub_141EE98E0(int localClientNum)
+{
+	if (!s_voiceChatInitialized)
+		return;
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_VOICE, SCOPED_CRITSECT_NORMAL);
+	Voice_ChatManagerInstance();
+	unsigned int frameCount;
+	game_chat_data_frame_array frames;
+	HRESULT hr = ChatManagerStartProcessingDataFrames(&frameCount, &frames);
+	if (hr < 0)
+	{
+		GameChatFailFastWithInform(hr, L"xbox::services::game_chat_2::chat_manager::start_processing_data_frames");
+		__debugbreak();
+	}
+	VoiceFramePacket packet;
+	for (unsigned int i = 0; i < frameCount; ++i)
+	{
+		const game_chat_data_frame *frame = frames[i];
+		if (frame->transport_requirement == game_chat_data_frame_transport_requirement_guaranteed)
+			Voice_QueueGuaranteedFrame(frame, &packet);
+		else if (playersKb[0][KB_TALK].active || Dvar_GetBool(winvoice_open_mic))
+			Voice_QueueAudioFrame(frame, &packet);
+	}
+	Voice_ChatManagerInstance();
+	hr = ChatManagerFinishProcessingDataFrames(frames);
+	if (hr < 0)
+	{
+		GameChatFailFastWithInform(hr, L"xbox::services::game_chat_2::chat_manager::finish_processing_data_frames");
+		__debugbreak();
+	}
+	sub_141EE9650(localClientNum);
+	ScopedCriticalSection_Destruct(&lock);
 }
