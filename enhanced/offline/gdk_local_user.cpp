@@ -6,9 +6,9 @@
 // the channel it opened for it, so its first reliable message is never acknowledged and no snapshot follows (the
 // client times out with EXE_ERR_SERVER_TIMEOUT).
 //
-// The player is the launcher's local profile (+direct_player <id> <name>): signed in, every privilege, its id and
-// name. Not an Xbox account: no token is issued for any service and nothing here talks to the network. Without a
-// profile on the command line there is no user, as before.
+// The player is the local profile (enhanced/direct: the game folder's players\profile.json, made on the first start,
+// or the command line's +direct_player): signed in, every privilege, its id and name. Not an Xbox account: no token
+// is issued for any service and nothing here talks to the network. Without a profile there is no user.
 //
 // From lizardpeter/modern-warfare-3-decomp (enhanced/gdk/gdk_local_user.cpp), which has the same interface versions;
 // the DemonWare token and HTTP security parts are left out (BO3 has no local DemonWare).

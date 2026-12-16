@@ -14,7 +14,27 @@ and the enhanced build must not forge Xbox users, licensing, entitlements, or ve
   player names/tokens and never the IID data; it reports unavailable APIs with `E_NOTIMPL`, clearing the output
   pointer. The replacement imports reviewed Kernel32 loader/diagnostic functions and Winsock (for explicitly started private UDP); no GDK initialization socket is intentionally opened.
 - `enhanced/direct/profile.cpp` and `startup.cpp` validate a local, user-generated 64-bit identity and
-  name from a single `+direct_player <16hex> "<name>"` argument. This is independent, not an XUID or XUser.
+  name. It comes from a single `+direct_player <16hex> "<name>"` argument when there is one (the diagnostic
+  launcher's). Otherwise it comes from the game folder's `players\profile.json` (`profile_file.cpp`, P0059): the
+  first start makes it, with a random id and the name "Unknown Soldier", and later starts read it. This is
+  independent, not an XUID or XUser.
+
+## The player's name
+
+The Store build takes the player's name only from the signed-in user's gamertag (`XUserGetGamertag`); it registers
+no `name` dvar. So the name lives with the local runtime's user, which is the profile above. The menus' player
+card, lobbies, the scoreboard and what peers are told all get it through the game's own calls, with nothing in
+the game changed for it.
+
+To rename the player, close the game and edit `"name"` in `players\profile.json`: 1 to 31 letters, digits,
+spaces, `_` or `-`, not starting or ending with a space. The id must stay as it is: it is the player's identity in
+sessions and the local Demonware service.
+
+- A name that breaks those rules keeps the id, and the player is "Unknown Soldier" for that run.
+- A file that isn't a profile at all means no player.
+- Neither kind of file is ever rewritten, so a typo costs nothing but the name.
+- An in-game way to change the name would need the runtime to report a gamertag change to the game
+  (`XUserRegisterForChangeEvent`). That isn't done yet.
 - `enhanced/direct/transport.cpp` is an isolated IPv4 UDP implementation with numeric endpoints, bounded
   payloads, framing, checksums, explicit peer selection, and no DNS or vendor infrastructure.
   **It has NOT yet been wired into BO3's engine packet send/receive and session admission. The Win32 transport initializes Winsock once per process (rather

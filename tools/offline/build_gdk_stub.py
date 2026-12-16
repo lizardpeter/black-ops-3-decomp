@@ -16,7 +16,7 @@ SOURCES = ("enhanced/offline/xgameruntime_stub.cpp",
            "enhanced/offline/gdk_feature.cpp",
            "enhanced/offline/gdk_package.cpp", "enhanced/offline/gdk_store.cpp",
            "enhanced/offline/gdk_local_user.cpp", "enhanced/offline/gdk_local_queue.cpp",
-           "enhanced/direct/profile.cpp", "enhanced/direct/startup.cpp",
+           "enhanced/direct/profile.cpp", "enhanced/direct/profile_file.cpp", "enhanced/direct/startup.cpp",
            "enhanced/direct/transport.cpp")
 
 def run(*args):
@@ -53,7 +53,9 @@ def build(out):
                     "    GetModuleFileNameW\n    GetModuleHandleW\n    GetFileAttributesW\n" +
                     "    LoadLibraryW\n    GetProcAddress\n" +
                     "    GetLastError\n    GetEnvironmentVariableA\n    VirtualQuery\n    FreeLibrary\n" +
-                    "    GetTickCount64\n    QueueUserWorkItem\n    Sleep\n")
+                    "    GetTickCount64\n    QueueUserWorkItem\n    Sleep\n" +
+                    "    CreateFileW\n    ReadFile\n    WriteFile\n    CloseHandle\n    CreateDirectoryW\n" +
+                    "    MoveFileExW\n    DeleteFileW\n")
     lib = out / "kernel32.lib"
     run("llvm-lib", "/machine:x64", f"/def:{defs}", f"/out:{lib}")
     winsock = out / "ws2_32.def"
@@ -63,11 +65,16 @@ def build(out):
                                 "bind", "getsockname", "sendto", "recvfrom")))
     winsock_lib = out / "ws2_32.lib"
     run("llvm-lib", "/machine:x64", f"/def:{winsock}", f"/out:{winsock_lib}")
+    # the local profile's random id (profile_file.cpp)
+    bcrypt = out / "bcrypt.def"
+    bcrypt.write_text("LIBRARY bcrypt.dll\nEXPORTS\n    BCryptGenRandom\n")
+    bcrypt_lib = out / "bcrypt.lib"
+    run("llvm-lib", "/machine:x64", f"/def:{bcrypt}", f"/out:{bcrypt_lib}")
     dll = out / "xgameruntime.dll"
     run("lld-link", "/dll", "/entry:_DllMainCRTStartup", "/nodefaultlib",
         "/base:0x190000000", "/subsystem:windows", f"/out:{dll}",
         *[f"/export:{name}" for name in local_api],
-        *objects, lib, winsock_lib)
+        *objects, lib, winsock_lib, bcrypt_lib)
     print(f"Built {dll} ({dll.stat().st_size} bytes): local enhanced runtime compiled; BO3 engine packet entrypoints NOT hooked")
     return dll
 
