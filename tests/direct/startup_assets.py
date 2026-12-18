@@ -9,8 +9,12 @@ sys.path.insert(0,str(ROOT/"tools/enhanced"))
 from fetch_startup import load_manifest, DEFAULT_MANIFEST
 
 items=load_manifest(DEFAULT_MANIFEST)
-assert len(items)==51, len(items)
-assert sum(x[2] for x in items)==1237670860
+assert len(items)==54, len(items)
+assert sum(x[2] for x in items)==3805392972
+# the front end's own sound banks, added when startup first got through core_frontend (399b407)
+for bank in ("core_frontend.all.sabs", "core_post_gfx.all.sabs"):
+    assert "zone/snd/all/"+bank in {x[1] for x in items}, bank
+assert "zone/snd/en/core_post_gfx.en.sabs" in {x[1] for x in items}
 names={x[1] for x in items}
 assert "zone/core_pre_gfx.ff" in names
 assert "zone/core_frontend.ff" in names
