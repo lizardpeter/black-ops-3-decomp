@@ -32,4 +32,4 @@ with tempfile.TemporaryDirectory() as root:
         try: load_manifest(bad)
         except ValueError: pass
         else: raise AssertionError("Unsafe/out-of-scope R2 startup key accepted: "+name)
-print("PASS: 51 pinned BO3 original startup R2 objects (~1.15 GiB: fastfiles, xpaks, their sound banks), no base.xpak, no traversal")
+print("PASS: 54 pinned BO3 original startup R2 objects (~3.5 GiB: fastfiles, xpaks, their sound banks), no base.xpak, no traversal")
