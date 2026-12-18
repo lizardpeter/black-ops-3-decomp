@@ -152,3 +152,15 @@ BlackOps3_MSStore	142363C10	matches	src/ui/ui_main.cpp	the inlined I_strncpyz's 
 BlackOps3_MSStore	1429F6160	matches	src/libs/DemonWareGDK/external/libtomcrypt/src/pk/rsa/rsa_verify_hash.cpp	
 BlackOps3_MSStore	141EEA680	matches	src/win32/win_voice.cpp	
 BlackOps3_MSStore	141EE98E0	matches	src/win32/win_voice.cpp	
+BlackOps3_MSStore	1420E6D90	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E6E30	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E6F00	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E6F30	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E7020	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1423BC330	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BC760	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BC930	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCB10	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCB50	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCBB0	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCCF0	matches	src/universal/hardware_profile.cpp	

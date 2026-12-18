@@ -9,7 +9,11 @@
 extern "C" {
 #endif
 
+typedef struct _iobuf FILE;
+
 int sprintf(char *buffer, const char *format, ...);
+unsigned long long fread(void *buffer, unsigned long long size, unsigned long long count, FILE *stream);
+int fclose(FILE *stream);
 
 #ifdef __cplusplus
 }

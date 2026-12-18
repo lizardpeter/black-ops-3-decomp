@@ -7,6 +7,7 @@
 #include "gfx_d3d/r_init.h"
 #include "qcommon/common.h"
 #include "universal/dvar.h"
+#include "universal/hardware_profile.h"
 
 // 1420E7490  ui/lua_cod_luacalls.cpp
 // GetAvailableRefreshRates(width, height, monitor): a table {"144.000", "120.000", ...} of the refresh rates of the
@@ -70,5 +71,95 @@ int Lua_CoD_LuaCall_Mods_SetMod(lua_State *luaVM)
 	if (dvar != nullptr && *(const int *)((const char *)dvar + 0x1C) == 0xF)
 		dvar = Dvar_GetSessionModeSpecificDvarInternal(dvar, (int)(com_sessionModeState << 28) >> 28);
 	Dvar_SetStringFromSource(dvar, name, 0);
+	return 0;
+}
+
+// 1420E6D90  ui/lua_cod_luacalls.cpp
+// GetHardwareProfileValueAsString(dvarName): the setting's stored string in the hardware profile (players/config.ini,
+// universal/hardware_profile.h), or nil when the profile isn't loaded or the dvar isn't one of its 58 settings.
+int Lua_CoD_LuaCall_GetHardwareProfileValueAsString(lua_State *luaVM)
+{
+	const char *dvarName = sub_14013D590(luaVM, 1);
+	if (s_hardwareProfile.loaded)
+	{
+		unsigned int hash = Dvar_GenerateHash(dvarName);
+		for (int i = 0; i < HARDWARE_PROFILE_SETTING_COUNT; i++)
+		{
+			if (hash == s_hardwareProfileSettings[i].dvarHash)
+			{
+				lua_pushstring(luaVM, s_hardwareProfile.values[i]);
+				return 1;
+			}
+		}
+	}
+	lua_pushnil(luaVM);
+	return 1;
+}
+
+// 1420E6E30  ui/lua_cod_luacalls.cpp
+// SetHardwareProfileValue(dvarName, value): stores value (up to 63 characters; nil stores "") as the setting's string
+// and marks the profile changed, so SaveHardwareProfile writes it. Nothing happens when the profile isn't loaded or the
+// dvar isn't one of its settings. Returns no values.
+int Lua_CoD_LuaCall_SetHardwareProfileValue(lua_State *luaVM)
+{
+	const char *dvarName = sub_14013D590(luaVM, 1);
+	const char *value = sub_14013D590(luaVM, 2);
+	if (!s_hardwareProfile.loaded)
+		return 0;
+	unsigned int hash = Dvar_GenerateHash(dvarName);
+	int i = 0;
+	while (hash != s_hardwareProfileSettings[i].dvarHash)
+	{
+		if (++i >= HARDWARE_PROFILE_SETTING_COUNT)
+			return 0;
+	}
+	// I_strncpyz(s_hardwareProfile.values[i], value, HARDWARE_PROFILE_VALUE_SIZE), inlined
+	char *out = s_hardwareProfile.values[i];
+	if (!value)
+		out[0] = 0;
+	else
+	{
+		int n = 0;
+		while ((out[n] = value[n]) != 0)
+		{
+			if (++n == HARDWARE_PROFILE_VALUE_SIZE)
+			{
+				out[HARDWARE_PROFILE_VALUE_SIZE - 1] = 0;
+				break;
+			}
+		}
+	}
+	s_hardwareProfile.changed = true;
+	return 0;
+}
+
+// 1420E6F00  ui/lua_cod_luacalls.cpp
+// SaveHardwareProfile(): writes config.ini if the profile changed. Returns no values.
+int Lua_CoD_LuaCall_SaveHardwareProfile(lua_State *luaVM)
+{
+	(void)luaVM;
+	if (s_hardwareProfile.changed)
+	{
+		HardwareProfile_Write(&s_hardwareProfile);
+		s_hardwareProfile.changed = false;
+	}
+	return 0;
+}
+
+// 1420E6F30  ui/lua_cod_luacalls.cpp
+// ApplyHardwareProfileSettings(): applies the stored values to the dvars. Returns no values.
+int Lua_CoD_LuaCall_ApplyHardwareProfileSettings(lua_State *luaVM)
+{
+	(void)luaVM;
+	HardwareProfile_Apply();
+	return 0;
+}
+
+// 1420E7020  ui/lua_cod_luacalls.cpp
+// SyncHardwareProfileWithDvars(): stores the dvars' current values. Returns no values.
+int Lua_CoD_LuaCall_SyncHardwareProfileWithDvars(lua_State *luaVM)
+{
+	(void)luaVM;
+	HardwareProfile_SyncWithDvars(false);
 	return 0;
 }
