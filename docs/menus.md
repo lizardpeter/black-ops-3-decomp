@@ -67,31 +67,56 @@ there:
 | 1420E6E30 `Lua_CoD_LuaCall_SetHardwareProfileValue` | stores a new string, marks the profile changed (159B7E211) |
 | 1423BC330 | reads `players/config.ini` (`Key = value`) into the stored strings |
 | 1423BC760 | applies the stored strings to the dvars |
-| 1414F1A70 | writes them back out as a "settings" section, on the save path (called from 1414F2250, which mentions `OnKVSFlush`) |
+| 1414F1A70 | reports them as a "settings" section with a disk id, on the telemetry save path (called from 1414F2250, which mentions `OnKVSFlush`) |
 
 Settings the page doesn't know about are plain dvars: BOIII's quick settings use `CoD.OptionsUtility.CreateDvarSettings`
 with `Engine.SetDvar`. Those are not saved in `config.ini`.
 
-## Adding an option (the plan)
+## Adding an option
 
-1. **Make `r_lateLatch` a hardware-profile setting**, so it is saved in `config.ini` and the video page can read and
-   write it. The enhanced build gets a 59-entry list: the original 58 plus `LateLatch` / `r_lateLatch` / a comment.
-   It also gets enhanced versions of the five functions, walking that list instead of the 58. They come from faithful
-   decomps with differential tests, as usual. Reflex is one more entry later, and
-   so is `cg_fovUserScale` (P0051, "Field of View Scale", a slider 0.2–2 like BO2's).
-2. **Run a Lua chunk of the enhanced build's own once the UI is up**: compile it with `hksi_hksL_loadbuffer` on the
-   primary VM and run it with `hksi_lua_pcall`, as BOIII does from its `UI_CoD_Init` hook. The chunk *wraps* the
-   game's `DataSources.OptionGraphicsVideo` list function rather than replacing it. It calls the original and inserts
-   one checkbox after V-Sync, so the game's own items, order and behaviour stay as they are:
+### 1. Saving it with the game's settings (P0060, done)
 
-   ```lua
-   local original = DataSources.OptionGraphicsVideo.prepare  -- ListSetup's list function (name to be confirmed)
-   -- ... returns the original list with {label = "Late Latch", description = "...",
-   --     profileVarName = "r_lateLatch", widgetType = "checkbox"} inserted after r_vsync
-   ```
-3. **Where to run it.** `UI_CoD_Init` is too large to replace just to add a call after it. The better hook is a small
-   function on the path that loads Lua files, run once the options scripts are loaded. That function still has to be
-   found (`Lua_CoD_GetRawFile`-like, under hks `require`).
+The setting list and its functions are reconstructed and verified first (`src/universal/hardware_profile.cpp`, the
+Lua calls in `src/ui/lua_cod_luacalls.cpp`, 12 functions; `tests/differential/test_hardware_profile.py`). Besides the
+five functions above, `1423BCBB0` stores each dvar's current value, `1423BCB50` applies the values, `1423BCB10` loads
+them at start-up, `1423BCCF0` syncs and writes on the way out, and three more Lua calls wrap them
+(`SaveHardwareProfile`, `ApplyHardwareProfileSettings`, `SyncHardwareProfileWithDvars`). 1414F1A70 only reports the
+values to telemetry, which is cut anyway, so it keeps the original list.
+
+The enhanced build adds its own settings after the game's 58 (`enhanced/universal/hardware_profile.cpp`). Its
+entries and values live in the DLL, numbered from 58, and the seven functions that walk the list go up to the end of
+it. The game's 58 entries and values stay where the exe has them. So far there are two:
+
+| Key | Dvar | Default |
+| --- | --- | --- |
+| `LateLatch` | `r_lateLatch` | on |
+| `FieldOfViewScale` | `cg_fovUserScale` | 1.6 |
+
+`config.ini` gets them at the end, under an "Enhanced build" heading, written the way the game writes its own:
+`Key = "value" // domain`. The renderer's dvars are registered before the profile loads (the 21st and 27th calls of
+the startup function), so both are applied from the file at start-up. Reflex will be one more entry.
+
+### 2. Running a Lua chunk of the enhanced build's own (to do)
+
+Once the UI is up, the plan is to compile a chunk with `hksi_hksL_loadbuffer` on the primary VM and run it with
+`hksi_lua_pcall`, as BOIII does from its `UI_CoD_Init` hook. The chunk *wraps* the game's
+`DataSources.OptionGraphicsVideo` list function rather than replacing it. It calls the original and inserts a
+checkbox after V-Sync, so the game's own items, order and behaviour stay as they are:
+
+```lua
+local original = DataSources.OptionGraphicsVideo.prepare  -- ListSetup's list function (name to be confirmed)
+-- ... returns the original list with {label = "Late Latch", description = "...",
+--     profileVarName = "r_lateLatch", widgetType = "checkbox"} inserted after r_vsync
+```
+
+Because the enhanced settings are now hardware-profile settings, the page's own `GetHardwareProfileValueAsString` and
+`SetHardwareProfileValue` read and store them, and `SaveHardwareProfile` writes them.
+
+### 3. Where to run it (to do)
+
+`UI_CoD_Init` is too large to replace just to add a call after it. The better hook is a small function on the path
+that loads Lua files, run once the options scripts are loaded. That function still has to be found
+(`Lua_CoD_GetRawFile`-like, under hks `require`).
 
 Still to find: the Store build's own options scripts. They are in the fastfiles, and BOIII's copy is the Steam
 build's, so they need reading to confirm the data source's name, its `ListSetup` field and the checkbox properties
