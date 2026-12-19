@@ -15,6 +15,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            src
+            include
+            enhanced
+            tools
+            tests
+            records
+            analysis/BlackOps3_MSStore/disasm
+            analysis/BlackOps3_MSStore/match
+            analysis/PS4_Beta_Ship/map
+            analysis/PS4_Beta_Release/map
       - name: Test dispatched and scalar CPU kernels
         run: |
           python3 tests/cpu/run.py --bench

@@ -10,9 +10,11 @@ static inline __m128 Corner(__m128 coefficient, float low, float high)
 
 extern "C" int sub_141D81490(const float *lo, const float *hi, const ClipPlane *planes, int count)
 {
-    // With a short tail, test one plane first so a trivially rejected box
+    // With a short tail, test the remainder first so a trivially rejected box
     // can exit without setting up the transpose.
-    if (count > 0 && (count & 3)) {
+    if (count <= 0)
+        return 0;
+    while (count & 3) {
         const float *p = planes->coeff;
         float d = p[3] + p[0]*(p[0] >= 0.f ? hi[0] : lo[0])
                        + p[1]*(p[1] >= 0.f ? hi[1] : lo[1])
@@ -32,14 +34,6 @@ extern "C" int sub_141D81490(const float *lo, const float *hi, const ClipPlane *
         d = d + y*Corner(y, lo[1], hi[1]);
         d = d + z*Corner(z, lo[2], hi[2]);
         if (_mm_movemask_ps(_mm_cmple_ps(d, _mm_setzero_ps())))
-            return 1;
-    }
-    for (; count > 0; --count, ++planes) {
-        const float *p = planes->coeff;
-        float d = p[3];
-        for (int j = 0; j < 3; ++j)
-            d += p[j]*(p[j] >= 0.f ? hi[j] : lo[j]);
-        if (d <= 0.f)
             return 1;
     }
     return 0;

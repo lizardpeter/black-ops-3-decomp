@@ -62,6 +62,21 @@ void BlendGroups8(int count, const unsigned *skip, float weight, const PoseRecor
                 _mm256_storeu_ps(dst[i+j].v, d[j]);
             continue;
         }
+        // Avoid eight scalar blends when just a few lanes are skipped.
+        unsigned pairs = bits - ((bits >> 1) & 0x55u);
+        unsigned quads = (pairs & 0x33u) + ((pairs >> 2) & 0x33u);
+        if (((quads + (quads >> 4)) & 15u) <= 3) {
+            for (int j = 0; j < 8; ++j) {
+                bool ignored = bits & (128u >> j);
+                s[j] = ignored ? _mm256_setzero_ps() : _mm256_loadu_ps(src[i+j].v);
+                d[j] = ignored ? _mm256_setzero_ps() : _mm256_loadu_ps(dst[i+j].v);
+            }
+            BlendEight(weight, s, d);
+            for (int j = 0; j < 8; ++j)
+                if (!(bits & (128u >> j)))
+                    _mm256_storeu_ps(dst[i+j].v, d[j]);
+            continue;
+        }
         // Iterate only active records. Never touch ignored bones, even for a masked store.
         unsigned live = (~bits & 255u) << 24;
         while (live) {
