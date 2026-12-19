@@ -10462,3 +10462,7 @@ BlackOps3_MSStore	1494B2C98	data		cl_gamestateBufferKey		behaviour	0.5	qword che
 BlackOps3_MSStore	14A86073F	data		cl_defaultWeaponLoading		behaviour	0.6	byte saved, forced to 1 when cl_gamestateMode==2, stored back before/after sub_1427CB570/sub_1427CC390
 BlackOps3_MSStore	158FAB404	data		cl_defaultWeaponState		behaviour	0.6	int state handled around the default-weapon setup in CL_ParseGamestate (set to 0/2)
 BlackOps3_MSStore	14E8BCE60	data		cl_defaultWeaponLoadBuffer		behaviour	0.6	0x800-byte buffer zeroed by CL_ParseGamestate in the default-weapon setup
+BlackOps3_MSStore	14C5A8C60	data		cl_serverListCount		behaviour	0.7	count of LAN server-list entries (0..128) reset/read by LobbyServerList_Init and Lua_CoD_LuaCall_LobbyServerRefreshLocalServers, incremented by LobbyServerList_Insert
+BlackOps3_MSStore	14C5A8C68	data		cl_serverListEntries		behaviour	0.7	LAN server-list entry array, 128 entries of 0x490 bytes; each entry is a Msg_InfoResponseLobbyServer parsed by LobbyServerList_Insert
+BlackOps3_MSStore	14C5CD468	data		cl_serverListDeadline		behaviour	0.7	LAN refresh deadline in Sys_Milliseconds time: set to now+500 by the refresh broadcast, checked and reset to -1 when the results are collected, set to 0 by LobbyServerList_Insert when a response arrives while -1
+BlackOps3_MSStore	143142168	data		cl_serverListMainModeFilter		behaviour	0.7	LAN server-list main-mode filter: -1 any, otherwise 0 CP, 1 MP, 2 ZM; compared by LobbyServerList_Insert

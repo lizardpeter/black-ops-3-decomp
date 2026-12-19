@@ -28,6 +28,7 @@ match yet (the offline run still stops at startup on two missing sound banks).
 | P0057 | B0097 | a server message's compressed length reading past the message buffer (up to 32 KB) | a server (its clients) |
 | P0058 | B0090 | a completed stats transfer decompressing past its 0x25800-byte copy | a connected client sending `stats` |
 | P0059 | B0098 | a game-state item list writing past its 32-entry per-client table and entries | a host (its clients) |
+| P0063 | B0094 | unsolicited LAN server-list replies accepted outside a refresh (window-bound, no wire nonce) | a LAN peer |
 
 Also in the enhanced build: official-server traffic cut (P0004, P0005), bounded string handling in reconstructed
 code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticated peer replay state kept (P0028).
@@ -36,7 +37,6 @@ code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticate
 
 | Bug | What | Priority |
 |---|---|---|
-| B0094 | LAN server-list replies aren't tied to a request (fake servers) | low |
 
 **Not yet audited:** the other client commands the host accepts (rest of T7-S07), host-sent script and Lua state
 (rest of T7-S11), the remaining parsers of received data (T7-S12, rest of T7-S16), and peer identity (T7-S13, which
@@ -645,3 +645,25 @@ the original. tests/enhanced/test_cl_parse_gamestate.py runs every differential 
 still writes past the original's entry while the enhanced build does not touch the table, checks the 33rd-entry
 attack still writes `table + 0x1080` in the original while the enhanced build stops at 32 entries, and checks 32
 entries with 64 values still match the original exactly.
+
+
+### B0094: LAN server-list replies accepted outside a refresh (partially mitigated in the enhanced build: P0063)
+
+`LobbyServerList_Insert` (141FDF980) is the network lobby handler for an InfoResponseLobbyServer, called from the
+lobby message dispatcher 141FF9E00 as `(controller, sender, arg3, LobbyMsg*)`. The original ignores the sender and
+accepts a well-formed response at any time: when the refresh deadline (`14C5CD468`) is -1 it sets it to 0 (ending
+the refresh at the next check), and otherwise inserts the entry up to the 128 slots. A LAN peer can therefore fill
+or poison the browser, or end a refresh early, without being asked.
+
+The faithful handler is reconstructed in `src/lobby/lobby_serverlist.cpp` and verified against the Store build
+(tests/differential/test_lobby_serverlist.py, 110 cases). The enhanced copy in `enhanced/lobby/lobby_serverlist.cpp`
+accepts a response only while a local refresh is active: the deadline must be set (not -1) and
+`Sys_Milliseconds()` must not be past it; otherwise the response is dropped before parsing. During an active
+refresh the original logic (platform, main-mode filter, duplicate xuid, 128-entry limit, deadline handling) is
+unchanged. tests/enhanced/test_lobby_serverlist.py checks the differential inputs, that unsolicited and expired
+responses no longer insert or set the deadline while the original still does, and that active-window responses are
+identical.
+
+**Residual limitation:** the message carries no request nonce, so this is a window bound rather than a
+cryptographic binding to the request; adding a nonce needs a matching change to the LAN broadcast/response protocol
+and is still tracked here rather than claimed complete.

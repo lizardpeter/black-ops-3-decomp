@@ -153,3 +153,4 @@ BlackOps3_MSStore	1429F6160	matches	src/libs/DemonWareGDK/external/libtomcrypt/s
 BlackOps3_MSStore	141415E70	matches	src/client/cl_parse.cpp	
 BlackOps3_MSStore	1423155E0	matches	src/server/sv_client.cpp	
 BlackOps3_MSStore	1414153C0	matches	src/client/cl_parse.cpp	
+BlackOps3_MSStore	141FDF980	matches	src/lobby/lobby_serverlist.cpp	
