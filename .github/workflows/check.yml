@@ -37,6 +37,8 @@ jobs:
           pip install -q unicorn==2.1.4 pefile
           python3 tools/fetch_originals.py BlackOps3_MSStore .work/originals --only exe
           export T7_ORIGINALS=.work/originals
+          # The enhanced runner imports tests that load the faithful DLL at module scope.
+          python3 tools/build_recon.py
           python3 tools/build_recon.py --build BlackOps3_MSStore --enhanced
           python3 tests/enhanced/run.py -k cpu_
 

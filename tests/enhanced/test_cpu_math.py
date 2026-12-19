@@ -45,3 +45,51 @@ def test_cpu_visibility(env):
                 coeff = [1, 0, 0, -4 if j == n-1 else 0]
             planes.extend(struct.pack("<4fI", *coeff, 23))
         compare(env, "sub_141D81490", [lo, hi, bytes(planes), n], "int")
+
+
+def test_cpu_wide_poses(env):
+    """Use the Store implementation as oracle for the native SIMD path, beyond Unicorn's ISA."""
+    import ctypes as ct
+    import os
+    import platform
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    if platform.system() != "Linux" or platform.machine() != "x86_64":
+        return
+    rng = random.Random(610)
+    cpu = Path(__file__).resolve().parents[2] / "enhanced" / "cpu"
+    with tempfile.TemporaryDirectory() as tmp:
+        cc = [os.environ.get("CXX", "clang++"), "-std=c++17", "-O3", "-ffp-contract=off", "-fPIC"]
+        objects = []
+        for unit in ("pose", "pose_avx2"):
+            obj = str(Path(tmp) / (unit + ".o"))
+            flags = ["-mavx2"] if unit.endswith("_avx2") else []
+            subprocess.run(cc + flags + ["-c", str(cpu / (unit + ".cpp")), "-o", obj], check=True)
+            objects.append(obj)
+        library = str(Path(tmp) / "pose.so")
+        subprocess.run(cc + ["-shared"] + objects + ["-o", library], check=True)
+        native = ct.CDLL(library)
+        for masked in (False, True):
+            name = "sub_142406ED0" if masked else "sub_142407170"
+            blend = getattr(native, name)
+            blend.argtypes = [ct.c_int, ct.c_void_p, ct.c_float, ct.c_void_p, ct.c_void_p]
+            blend.restype = None
+            for n in (8, 9, 31, 32, 33, 63, 128, 131):
+                for mask in ((0, 0x01802040, 0x55555555, 0xffffffff) if masked else (0,)):
+                    ctx = bytes(0x18030) + struct.pack("<I", mask)*5
+                    src = [rng.uniform(-2, 2) for _ in range(n*8)]
+                    for i in range(0, n, 7):
+                        src[8*i:8*i+4] = [0.0]*4
+                    for i in range(1, n, 5):
+                        src[8*i+7] = -0.0
+                    src = struct.pack(f"<{8*n}f", *src)
+                    dst = struct.pack(f"<{8*n}f", *(rng.uniform(-2, 2) for _ in range(8*n)))
+                    weight = rng.uniform(-1, 1)
+                    args = [n, ctx if masked else 0, ("f", weight), src, dst]
+                    value, buffers, _, _ = env.call(name, args, "void", original=True)
+                    assert value is None, (name, n, mask, value)
+                    output = ct.create_string_buffer(dst, len(dst))
+                    blend(n, ctx if masked else None, weight, src, output)
+                    assert output.raw == buffers[-1], (name, n, mask)

@@ -77,12 +77,9 @@ void BlendGroups8(int count, const unsigned *skip, float weight, const PoseRecor
                     _mm256_storeu_ps(dst[i+j].v, d[j]);
             continue;
         }
-        // Iterate only active records. Never touch ignored bones, even for a masked store.
-        unsigned live = (~bits & 255u) << 24;
-        while (live) {
-            int j = __builtin_clz(live);
-            BlendOne(weight, src[i+j], dst[i+j]);
-            live ^= 0x80000000u >> j;
-        }
+        // No packing for sparse groups. Keep forward order without a loop-carried bit scan.
+        for (int j = 0; j < 8; ++j)
+            if (!(bits & (128u >> j)))
+                BlendOne(weight, src[i+j], dst[i+j]);
     }
 }
