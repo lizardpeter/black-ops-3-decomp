@@ -73,7 +73,9 @@ do not expose the enhanced game to untrusted Internet peers.
 - **T7-S07 / client commands:** the Store `ClientCommand` (141A52DA0) command table includes `god`, `demigod`,
   `give`, `take`, `kill`, `ufo`, `vote`, `say`, `chat`, `sl`, `scn`, `setcca`, `ai`, `mr`, `mrp` alongside the
   already reviewed menu-response pair. `mr`/`mrp` are fixed by P0042/P0043 and `say`/`chat` were reviewed under
-  T7-S09. The remaining commands are server-side gameplay/debug commands whose handlers still need Store-build
-  authorization (cheat/host) checks audited before any can be called fixed; no remote command-execution finding
-  is claimed yet.
+  T7-S09. The cheat-style commands (`give` 141A154D0, `take` 141A15ED0, `god` 141A18410, `demigod` 141A19F00, `ufo`
+  141A1B9F0 and the inline `kill`/`ai`/`sl`/`scn`/`setcca` handlers) call the common gate FUN_141A11C60, which
+  checks a bool dvar (GAME_CHEATSNOTENABLED reply when off) before acting; with sv_cheats off they refuse. Their
+  in-gate string/item parsing and the `vote` path still need a full Store differential audit before being called
+  fixed; no remote command-execution finding is claimed yet.
 - **T7-S11, T7-S12, T7-S16, T7-S13:** still open as listed above; not claimed fixed by this pass.

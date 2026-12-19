@@ -40,21 +40,21 @@ GfxStateMap *sub_141DEFC30(GfxStateMap *first, GfxStateMap *last, const GfxState
 	return first;
 }
 
-// 141DED880  gfx_d3d/r_state.cpp
-// One render target's blend bits as the device's description. Bits 2-5, 6-8 and 9-12 are the colour source
-// factor, operation and destination factor; bits 13-16, 17-19 and 20-23 the same for alpha; bits 24-27 the write
-// mask. An operation of 0 is "off": blending is enabled when either is on, and the one that is off then keeps
-// what the target has (zero source, one destination). The factor index is four bits wide and the table has
-// twelve entries (B0067). The first parameter is not used. (The PS4 builds have this as a lambda in
-// R_HW_CreateBlendStateInternal.)
+// P0067 (B0067): blend factors are four bits but the table has 12 entries; values 12..15 used to read the
+// culling table after it (the last, 0, is not a D3D11_BLEND value). An out-of-range factor is D3D11_BLEND_ZERO (1).
+static unsigned int BlendFactor(unsigned int index)
+{
+	return index < 12 ? unk_142ED1540[index] : 1u;
+}
+
 void sub_141DED880(void *, const unsigned int *blend, D3D11_RENDER_TARGET_BLEND_DESC *desc)
 {
 	desc->BlendEnable = (*blend & 0x1C0) || (*blend & 0xE0000) ? 1 : 0;
 	if (*blend & 0x1C0)
 	{
-		desc->SrcBlend = unk_142ED1540[(*blend >> 2) & 0xF];
+		desc->SrcBlend = BlendFactor((*blend >> 2) & 0xF);
 		desc->BlendOp = (*blend >> 6) & 7;
-		desc->DestBlend = unk_142ED1540[(*blend >> 9) & 0xF];
+		desc->DestBlend = BlendFactor((*blend >> 9) & 0xF);
 	}
 	else
 	{
@@ -64,9 +64,9 @@ void sub_141DED880(void *, const unsigned int *blend, D3D11_RENDER_TARGET_BLEND_
 	}
 	if (*blend & 0xE0000)
 	{
-		desc->SrcBlendAlpha = unk_142ED1540[(*blend >> 13) & 0xF];
+		desc->SrcBlendAlpha = BlendFactor((*blend >> 13) & 0xF);
 		desc->BlendOpAlpha = (*blend >> 17) & 7;
-		desc->DestBlendAlpha = unk_142ED1540[(*blend >> 20) & 0xF];
+		desc->DestBlendAlpha = BlendFactor((*blend >> 20) & 0xF);
 	}
 	else
 	{
@@ -184,7 +184,8 @@ void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap)
 	memset(&desc, 0, sizeof(desc));
 	desc.DepthEnable = (key.depth & 0xE) != 0;
 	desc.DepthWriteMask = key.depth & 1;
-	desc.DepthFunc = unk_142ECC618[(key.depth >> 1) & 7];
+	const unsigned int depthFunc = (key.depth >> 1) & 7;
+	desc.DepthFunc = depthFunc < 6 ? unk_142ECC618[depthFunc] : 1u;  // P0067: 0 is not a D3D11_COMPARISON value
 	if ((key.stencilFront & 1) || (key.stencilBack & 1))
 	{
 		desc.StencilEnable = 1;
@@ -232,7 +233,8 @@ void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char dept
 	desc.AntialiasedLineEnable = 0;
 	desc.ScissorEnable = 1;
 	desc.FillMode = (~(key.flags >> 5) & 1) | 2;
-	desc.CullMode = unk_142ED1570[(key.flags >> 1) & 3];
+	const unsigned int cullMode = (key.flags >> 1) & 3;
+	desc.CullMode = cullMode < 3 ? unk_142ED1570[cullMode] : 1u;  // P0067: 0 is not a D3D11_CULL_MODE value
 	const unsigned int bias = (key.flags >> 3) & 3;
 	if (bias == 3)
 	{
