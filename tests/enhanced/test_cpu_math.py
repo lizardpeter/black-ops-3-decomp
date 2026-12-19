@@ -93,3 +93,55 @@ def test_cpu_wide_poses(env):
                     output = ct.create_string_buffer(dst, len(dst))
                     blend(n, ctx if masked else None, weight, src, output)
                     assert output.raw == buffers[-1], (name, n, mask)
+                    # Additive layers write back to both arrays, even when only the
+                    # base contributes to the final animation.
+                    add_name = "sub_1424073B0" if masked else "sub_1424076D0"
+                    add = getattr(native, add_name)
+                    args = [dst, src, ("f", weight), n]
+                    types = [ct.c_void_p, ct.c_void_p, ct.c_float, ct.c_int]
+                    base = ct.create_string_buffer(dst, len(dst))
+                    delta = ct.create_string_buffer(src, len(src))
+                    params = [base, delta, weight, n]
+                    if masked:
+                        args.append(ctx)
+                        types.append(ct.c_void_p)
+                        params.append(ctx)
+                    add.argtypes = types
+                    add.restype = None
+                    value, buffers, _, _ = env.call(add_name, args, "void", original=True)
+                    assert value is None, (add_name, n, mask, value)
+                    add(*params)
+                    assert base.raw == buffers[0], (add_name, n, mask, "base")
+                    assert delta.raw == buffers[1], (add_name, n, mask, "delta")
+
+
+def test_cpu_additive(env):
+    rng = random.Random(63)
+    for masked in (False, True):
+        name = "sub_1424073B0" if masked else "sub_1424076D0"
+        for i in range(32):
+            n = i % 8
+            src = [rng.uniform(-2, 2) for _ in range(56)]
+            dst = [rng.uniform(-2, 2) for _ in range(56)]
+            if i & 2:
+                src[:4] = [-0.0, 0.0, 0.0, 0.0]
+            w = (0.0, 1.0, -.75, rng.uniform(-1, 1))[i//8]
+            args = [struct.pack("<56f", *dst), struct.pack("<56f", *src), ("f", w), n]
+            if masked:
+                args.append(bytes(0x18030) + struct.pack("<I", rng.getrandbits(32) if i & 8 else 0))
+            compare(env, name, args, "void")
+
+
+def test_cpu_fx_segment(env):
+    rng = random.Random(64)
+    for i in range(128):
+        n = i % 17
+        start, end = (struct.pack("<3f", *(rng.uniform(-2, 2) for _ in range(3))) for _ in range(2))
+        radius = rng.uniform(0, 1)
+        planes = bytes(16) + struct.pack("<68f", *(rng.uniform(-1, 1) for _ in range(68)))
+        if i % 3 == 0 and n:
+            planes = bytes(16) + struct.pack("<4f", 1, 0, 0, -2)*(n-1) + struct.pack("<4f", 1, 0, 0, 1)
+            radius = .5
+            start = struct.pack("<3f", .5, 0, 0)
+            end = struct.pack("<3f", .5 if i%2 else .75, 0, 0)
+        compare(env, "sub_141574CB0", [planes, n, start, end, ("f", radius)], "char")

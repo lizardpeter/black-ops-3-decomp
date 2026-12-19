@@ -55,3 +55,31 @@ extern "C" void sub_142407170(int n, const void *, float weight, const PoseRecor
 {
     Blend(n, nullptr, weight, src, dst);
 }
+
+// Additive layers have a different ABI and mutate the input rotation. Use the
+// scalar order for any overlap, including an in-place operation.
+static void AddLayer(PoseRecord *base, PoseRecord *delta, float weight, int n, const unsigned *skip)
+{
+    int i = 0;
+    if (n >= 8 && HasAvx2()) {
+        auto a = (unsigned long long)base, b = (unsigned long long)delta;
+        if ((a > b ? a - b : b - a) >= sizeof(PoseRecord)*(unsigned long long)n) {
+            i = n & ~7;
+            AddGroups8(i, skip, weight, base, delta);
+        }
+    }
+    for (; i < n; ++i)
+        if (!skip || !(skip[i/32] & (0x80000000u >> (i%32))))
+            AddOne(weight, base[i], delta[i]);
+}
+
+extern "C" void sub_1424073B0(PoseRecord *base, PoseRecord *delta, float weight, int n, const void *context)
+{
+    if (n > 0)
+        AddLayer(base, delta, weight, n, (const unsigned *)((const char *)context + 0x18030));
+}
+
+extern "C" void sub_1424076D0(PoseRecord *base, PoseRecord *delta, float weight, int n)
+{
+    AddLayer(base, delta, weight, n, nullptr);
+}

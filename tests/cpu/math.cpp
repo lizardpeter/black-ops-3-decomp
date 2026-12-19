@@ -35,6 +35,72 @@ static __attribute__((noinline)) int Box(const float *lo, const float *hi, const
     return 0;
 }
 
+static __attribute__((noinline)) void AddReference(PoseRecord *base, PoseRecord *delta, float weight,
+                                                 int n, const void *ctx)
+{
+    const Mask *m = static_cast<const Mask *>(ctx);
+    for (int i = 0; i < n; ++i)
+        if (!m || !(m->skip[i/32] & (0x80000000u >> (i%32))))
+            AddOne(weight, base[i], delta[i]);
+}
+
+static __attribute__((noinline)) bool Segment(const void *view, unsigned count, const float *a,
+                                             const float *b, float radius)
+{
+    const float *p = static_cast<const float *>(view) + 4;
+    for (unsigned i = 0; i < count; ++i, p += 4) {
+        auto outside = [&](const float *v) {
+            return !(v[0]*p[0] + v[1]*p[1] + v[2]*p[2] - p[3] > -radius);
+        };
+        if (outside(a) && outside(b))
+            return true;
+    }
+    return false;
+}
+
+static void CheckLayersAndSegments()
+{
+    Mask m = {};
+    PoseRecord a[522], b[522];
+    for (int pass = 0; pass < 6000; ++pass) {
+        int n = pass%258 - 1;
+        int dst = 2, delta = pass%5 < 3 ? 263 : pass%3+1;
+        for (auto &rec : a) {
+            for (float &x : rec.v) x = number();
+            if (rng()%7 == 0) std::memset(rec.v, 0, 16);
+        }
+        for (unsigned &word : m.skip)
+            word = pass%7 == 0 ? ~0u : pass%7 == 1 ? 0u : rng();
+        std::memcpy(b, a, sizeof a);
+        float w = pass%17 == 0 ? 0.f : number();
+        bool masked = pass%4 != 0;
+        AddReference(a+dst, a+delta, w, n, masked ? &m : nullptr);
+        if (masked) sub_1424073B0(b+dst, b+delta, w, n, &m);
+        else sub_1424076D0(b+dst, b+delta, w, n);
+        assert(!std::memcmp(a, b, sizeof a));
+    }
+    sub_1424073B0(nullptr, nullptr, 0, -1, nullptr);
+    sub_1424076D0(nullptr, nullptr, 0, 0);
+    assert(!sub_141574CB0(nullptr, 0, nullptr, nullptr, 0));
+    for (unsigned pass = 0; pass < 16000; ++pass) {
+        unsigned n = pass%17;
+        float view[4+16*4], a[] = {number(),number(),number()}, b[] = {number(),number(),number()};
+        for (float &f : view) f = number();
+        float radius = number();
+        if (pass%5 == 0 && n) {
+            for (unsigned j = 0; j < n; ++j) {
+                float *p = view+4+4*j;
+                p[0] = 1.f;
+                p[1] = p[2] = 0.f;
+                p[3] = j == n-1 ? 1.f : -2.f;
+            }
+            a[0] = b[0] = .5f;
+            radius = .5f;
+        }
+        assert(Segment(view, n, a, b, radius) == sub_141574CB0(view, n, a, b, radius));
+    }
+}
+
 static void Check()
 {
     Mask m = {};
@@ -128,13 +194,58 @@ static void Benchmark()
     }
 }
 
+static void BenchmarkLayersAndSegments()
+{
+    Mask m = {};
+    PoseRecord original[256], a[256], b[256];
+    for (auto &r : original)
+        for (float &x : r.v) x = number();
+    for (unsigned pct : {0u, 25u, 50u, 75u}) {
+        std::memset(m.skip, 0, sizeof m.skip);
+        for (int i = 0; i < 128; ++i)
+            if (rng()%100 < pct) m.skip[i/32] |= 0x80000000u >> (i%32);
+        // Both inputs change. Charge the same reset cost to both measurements.
+        auto run = [&](auto fn, PoseRecord *data) {
+            return Time([&](int){
+                std::memcpy(data, original, sizeof original);
+                fn(data, data+128, .625f, 128, &m);
+            });
+        };
+        double ref = run(AddReference, a), opt = run(sub_1424073B0, b);
+        assert(!std::memcmp(a, b, sizeof a));
+        std::printf("Additive 128, %u%% skip: %.1f -> %.1f ns (%.2fx)\n", pct, ref, opt, ref/opt);
+    }
+    float view[] = {0,0,0,0, 1,0,1,0, -1,0,1,0, 0,1,1,0, 0,-1,1,0, 0,0,1,1, 0,0,-1,-100};
+    float segments[1024][6];
+    for (float extent : {25.f, 90.f, -120.f}) {
+        for (auto &s : segments)
+            for (int j = 0; j < 3; ++j) {
+                s[j] = j == 2 ? 50.f : extent < 0 ? extent : extent*number();
+                s[j+3] = s[j] + 25.f*number();
+            }
+        for (unsigned n : {5u, 6u}) {
+            int sum = 0;
+            auto run = [&](auto fn) {
+                return Time([&](int i){ auto s = segments[i%1024]; sum += fn(view, n, s, s+3, 1.f); });
+            };
+            double ref = run(Segment), opt = run(sub_141574CB0);
+            std::printf("Segment %u planes, %.0f%% rejected: %.2f -> %.2f ns (%.2fx)\n",
+                        n, 100.*sum/(2*11*12000), ref, opt, ref/opt);
+        }
+    }
+}
+
 int main(int argc, char **)
 {
     Check();
+    CheckLayersAndSegments();
 #ifdef T7_CPU_SCALAR_ONLY
     std::puts("Forced scalar animation passed");
 #else
     std::printf("Dispatch passed (host AVX2 = %d)\n", !!__builtin_cpu_supports("avx2"));
 #endif
-    if (argc > 1) Benchmark();
+    if (argc > 1) {
+        Benchmark();
+        BenchmarkLayersAndSegments();
+    }
 }

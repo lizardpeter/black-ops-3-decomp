@@ -45,6 +45,14 @@ static inline void BlendEight(float weight, V *s, V *d)
     Transpose(d);
 }
 
+// Three or fewer skipped lanes. Avoid requiring POPCNT on the baseline path.
+static inline bool Dense(unsigned bits)
+{
+    unsigned pairs = bits - ((bits >> 1) & 0x55u);
+    unsigned quads = (pairs & 0x33u) + ((pairs >> 2) & 0x33u);
+    return ((quads + (quads >> 4)) & 15u) <= 3;
+}
+
 void BlendGroups8(int count, const unsigned *skip, float weight, const PoseRecord *src, PoseRecord *dst)
 {
     for (int i = 0; i < count; i += 8) {
@@ -63,9 +71,7 @@ void BlendGroups8(int count, const unsigned *skip, float weight, const PoseRecor
             continue;
         }
         // Avoid eight scalar blends when just a few lanes are skipped.
-        unsigned pairs = bits - ((bits >> 1) & 0x55u);
-        unsigned quads = (pairs & 0x33u) + ((pairs >> 2) & 0x33u);
-        if (((quads + (quads >> 4)) & 15u) <= 3) {
+        if (Dense(bits)) {
             for (int j = 0; j < 8; ++j) {
                 bool ignored = bits & (128u >> j);
                 s[j] = ignored ? _mm256_setzero_ps() : _mm256_loadu_ps(src[i+j].v);
@@ -81,5 +87,68 @@ void BlendGroups8(int count, const unsigned *skip, float weight, const PoseRecor
         for (int j = 0; j < 8; ++j)
             if (!(bits & (128u >> j)))
                 BlendOne(weight, src[i+j], dst[i+j]);
+    }
+}
+
+// P0063. A full sqrt and division are observable here. Do not substitute the
+// reciprocal approximation used by BlendEight, or cancel root against inv.
+static inline void AddEight(float weight, V *d, V *s)
+{
+    Transpose(d);
+    Transpose(s);
+    V one = _mm256_set1_ps(1.f), factor = _mm256_set1_ps(weight);
+    V len = s[0]*s[0] + s[1]*s[1] + s[2]*s[2] + s[3]*s[3];
+    V valid = _mm256_cmp_ps(len, _mm256_setzero_ps(), _CMP_NEQ_UQ);
+    V root = _mm256_sqrt_ps(_mm256_blendv_ps(one, len, valid));
+    V inv = one/root, scale = root*factor;
+    V a = (s[0]*inv)*scale, b = (s[1]*inv)*scale, c = (s[2]*inv)*scale;
+    V t = (s[3]*inv)*scale + (one - scale);
+    V x = d[0], y = d[1], z = d[2], w = d[3];
+    d[0] = _mm256_blendv_ps(x, t*x + a*w + y*c - z*b, valid);
+    d[1] = _mm256_blendv_ps(y, w*b - x*c + y*t + a*z, valid);
+    d[2] = _mm256_blendv_ps(z, x*b + w*c - a*y + z*t, valid);
+    d[3] = _mm256_blendv_ps(w, w*t - x*a - y*b - z*c, valid);
+    s[0] = _mm256_blendv_ps(s[0], a, valid);
+    s[1] = _mm256_blendv_ps(s[1], b, valid);
+    s[2] = _mm256_blendv_ps(s[2], c, valid);
+    s[3] = _mm256_blendv_ps(s[3], t, valid);
+    for (int j = 4; j < 7; ++j)
+        d[j] += factor*s[j];
+    Transpose(d);
+    Transpose(s);
+}
+
+template<bool masked>
+static inline void AddBlock(float weight, PoseRecord *base, PoseRecord *delta, unsigned bits)
+{
+    V s[8], d[8];
+    for (int j = 0; j < 8; ++j) {
+        bool ignored = masked && (bits & (128u >> j));
+        d[j] = ignored ? _mm256_setzero_ps() : _mm256_loadu_ps(base[j].v);
+        s[j] = ignored ? _mm256_setzero_ps() : _mm256_loadu_ps(delta[j].v);
+    }
+    AddEight(weight, d, s);
+    for (int j = 0; j < 8; ++j) {
+        if (masked && (bits & (128u >> j)))
+            continue;
+        _mm256_storeu_ps(base[j].v, d[j]);
+        _mm_storeu_ps(delta[j].v, _mm256_castps256_ps128(s[j]));
+    }
+}
+
+void AddGroups8(int count, const unsigned *skip, float weight, PoseRecord *base, PoseRecord *delta)
+{
+    for (int i = 0; i < count; i += 8) {
+        unsigned bits = skip ? (skip[i/32] >> (24 - i%32)) & 255u : 0;
+        if (bits == 255)
+            continue;
+        if (!bits)
+            AddBlock<false>(weight, base+i, delta+i, bits);
+        else if (Dense(bits))
+            AddBlock<true>(weight, base+i, delta+i, bits);
+        else
+            for (int j = 0; j < 8; ++j)
+                if (!(bits & (128u >> j)))
+                    AddOne(weight, base[i+j], delta[i+j]);
     }
 }

@@ -38,3 +38,41 @@ extern "C" int sub_141D81490(const float *lo, const float *hi, const ClipPlane *
     }
     return 0;
 }
+
+// P0064. The FX view starts with a 16-byte header. Unlike ClipPlane, each
+// subsequent plane occupies exactly 16 bytes, with distance subtracted.
+static inline __m128 FxDistance(__m128 x, __m128 y, __m128 z, __m128 w, const float *point)
+{
+    return x*_mm_set1_ps(point[0]) + y*_mm_set1_ps(point[1]) + z*_mm_set1_ps(point[2]) - w;
+}
+
+extern "C" bool sub_141574CB0(const void *view, unsigned count, const float *start, const float *end, float radius)
+{
+    if (!count)
+        return false;
+    const float *p = (const float *)((const char *)view + 16);
+    float cutoff = -radius;
+    while (count & 3) {
+        float a = start[1]*p[1] + start[0]*p[0] + start[2]*p[2] - p[3];
+        if (!(a > cutoff)) {
+            float b = end[0]*p[0] + end[1]*p[1] + end[2]*p[2] - p[3];
+            if (!(b > cutoff))
+                return true;
+        }
+        --count;
+        p += 4;
+    }
+    for (; count; count -= 4, p += 16) {
+        __m128 x = _mm_loadu_ps(p), y = _mm_loadu_ps(p+4);
+        __m128 z = _mm_loadu_ps(p+8), w = _mm_loadu_ps(p+12);
+        _MM_TRANSPOSE4_PS(x, y, z, w);
+        __m128 limit = _mm_set1_ps(cutoff);
+        __m128 outside = _mm_cmpngt_ps(FxDistance(x, y, z, w, start), limit);
+        if (!_mm_movemask_ps(outside))
+            continue;
+        __m128 other = _mm_cmpngt_ps(FxDistance(x, y, z, w, end), limit);
+        if (_mm_movemask_ps(_mm_and_ps(outside, other)))
+            return true;
+    }
+    return false;
+}

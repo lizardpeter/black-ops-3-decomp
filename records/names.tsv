@@ -10441,3 +10441,6 @@ BlackOps3_MSStore	1491000D8	data		dvar_1491000D8		behaviour	0.7	a string dvar re
 BlackOps3_MSStore	141D81490	function		sub_141D81490		behaviour	0	Original name unknown. Two XYZ bounds, 20-byte planes and signed count, selects the positive support corner and rejects at distance <= 0 (141D814A0-141D81516).
 BlackOps3_MSStore	142406ED0	function		sub_142406ED0		behaviour	0	Original name unknown. 142405A92 calls this weighted pose accumulation loop with MSB-first ignore bits at context + 18030h and 32-byte records.
 BlackOps3_MSStore	142407170	function		sub_142407170		behaviour	0	Original name unknown. 142405AA6 calls the unmasked sibling of 142406ED0, same count, XMM2 weight and source/destination convention, unused second argument.
+BlackOps3_MSStore	1424073B0	function		sub_1424073B0		behaviour	0	Original name unknown. Called at 142405BC8, weights and composes 32-byte poses, writes back delta rotation, mask at context + 18030h.
+BlackOps3_MSStore	1424076D0	function		sub_1424076D0		behaviour	0	Original name unknown. 142405C17 calls the unmasked version of the additive layer operation at 1424073B0.
+BlackOps3_MSStore	141574CB0	function		sub_141574CB0		behaviour	0	Original name unknown. Calls at 141574EAA and 1415751E6 test two endpoints and a radius against 16-byte planes at view + 10h. Boolean in AL.
