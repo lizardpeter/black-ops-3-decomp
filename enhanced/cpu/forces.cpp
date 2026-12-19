@@ -23,26 +23,41 @@ extern "C" void sub_1424AC650()
 {
     const int count = data_149380304;
     const ForceEntry *entries = data_1493C0630;
+    ForceBody *active = nullptr;
+    __m128 position = _mm_setzero_ps(), linear = _mm_setzero_ps(), angular = _mm_setzero_ps();
+    // Keep one running result. Resolve each handle once and flush on a body
+    // change without sorting the queue or changing the order of additions.
     for (int i = 0; i < count; ++i) {
         ForceBody *body = entries[i].handle->body;
-        if (!body)
-            continue;
-        __m128 position = ReadXYZ(body->position);
-        __m128 linear = ReadXYZ(body->linear);
-        __m128 angular = ReadXYZ(body->angular);
-        // Retain only consecutive contributions to the same body. Reordering
-        // even two additions would change rounding for some contact sequences.
-        for (;;) {
-            __m128 f = ReadXYZ(entries[i].force);
-            __m128 r = ReadXYZ(entries[i].point) - position;
-            linear = f + linear;
-            angular = YZX(r*YZX(f) - YZX(r)*f) + angular;
-            if (i+1 == count || entries[i+1].handle->body != body)
-                break;
-            ++i;
+        if (body != active) {
+            if (active) {
+                WriteXYZ(active->linear, linear);
+                WriteXYZ(active->angular, angular);
+            }
+            active = body;
+            if (active) {
+                position = ReadXYZ(active->position);
+                linear = ReadXYZ(active->linear);
+                angular = ReadXYZ(active->angular);
+            }
         }
-        WriteXYZ(body->linear, linear);
-        WriteXYZ(body->angular, angular);
+        if (!active)
+            continue;
+        // Two overlapping loads cover the six adjacent floats without crossing
+        // an entry boundary. Only XYZ enters a stored result.
+        const char *entry = reinterpret_cast<const char *>(entries+i);
+        __m128 point;
+        __m128i tail;
+        __builtin_memcpy(&point, entry+8, 16);
+        __builtin_memcpy(&tail, entry+16, 16);
+        __m128 f = _mm_castsi128_ps(_mm_srli_si128(tail, 4));
+        __m128 r = point - position;
+        linear = f + linear;
+        angular = YZX(r*YZX(f) - YZX(r)*f) + angular;
+    }
+    if (active) {
+        WriteXYZ(active->linear, linear);
+        WriteXYZ(active->angular, angular);
     }
     data_149380304 = 0;
 }
