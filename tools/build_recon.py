@@ -325,10 +325,10 @@ def main():
                 continue  # the standalone offline DLL, built by tools/offline/build_dll.py
             obj = BUILD / "obj" / "enhanced" / rel.with_suffix(".obj")
             obj.parent.mkdir(parents=True, exist_ok=True)
-            # P0061/P0062: optimize only the self-contained CPU kernels. Dispatch and
+            # P0061-P0065: optimize only the self-contained CPU kernels. Dispatch and
             # visibility stay at the x64 baseline. Never contract a multiply and add.
             flags = unit_flags
-            if rel.as_posix() in ("cpu/pose.cpp", "cpu/pose_avx2.cpp", "cpu/visibility.cpp"):
+            if rel.as_posix() in ("cpu/pose.cpp", "cpu/pose_avx2.cpp", "cpu/visibility.cpp", "cpu/forces.cpp"):
                 flags = unit_flags + ["-O3", "-ffp-contract=off"]
                 if rel.name == "pose_avx2.cpp":
                     flags += ["-mavx2"]

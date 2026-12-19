@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for scalar in (False, True):
         flags = ["-DT7_CPU_SCALAR_ONLY"] if scalar else []
         objects = []
-        for unit in ("pose", "visibility", "pose_avx2"):
+        for unit in ("pose", "visibility", "forces", "pose_avx2"):
             if unit == "pose_avx2" and scalar:
                 continue
             obj = str(Path(tmp) / (unit + ".o"))

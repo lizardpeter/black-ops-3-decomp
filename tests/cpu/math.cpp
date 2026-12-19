@@ -1,4 +1,5 @@
 #include "pose.h"
+#include "forces.h"
 #include <algorithm>
 #include <cassert>
 #include <chrono>
@@ -235,10 +236,77 @@ static void BenchmarkLayersAndSegments()
     }
 }
 
+int data_149380304;
+ForceEntry data_1493C0630[256];
+
+static __attribute__((noinline)) void ForceReference()
+{
+    for (int i = 0; i < data_149380304; ++i) {
+        auto &e = data_1493C0630[i];
+        auto b = e.handle->body;
+        if (!b)
+            continue;
+        float x = e.point[0] - b->position[0];
+        float y = e.point[1] - b->position[1];
+        float z = e.point[2] - b->position[2];
+        for (int j = 0; j < 3; ++j)
+            b->linear[j] += e.force[j];
+        b->angular[0] += y*e.force[2] - z*e.force[1];
+        b->angular[1] += z*e.force[0] - x*e.force[2];
+        b->angular[2] += x*e.force[1] - y*e.force[0];
+    }
+    data_149380304 = 0;
+}
+
+static void CheckForces(bool bench)
+{
+    static ForceBody a[128], b[128];
+    static ForceHandle handles[256] = {};
+    for (int i = 0; i < 256; ++i)
+        data_1493C0630[i].handle = handles+i;
+    for (int pass = 0; pass < 2000; ++pass) {
+        int n = pass%258 - 1;
+        for (auto &body : a) {
+            std::memset(&body, 0xa5, sizeof body);
+            for (float &v : body.position) v = number();
+            for (float &v : body.linear) v = number();
+            for (float &v : body.angular) v = number();
+        }
+        std::memcpy(b, a, sizeof a);
+        for (int i = 0; i < n; ++i) {
+            auto &e = data_1493C0630[i];
+            for (float &v : e.point) v = number();
+            for (float &v : e.force) v = number();
+            unsigned index = pass%3 == 0 ? 0 : pass%3 == 1 ? rng()%128 : (i/4)%128;
+            handles[i].body = rng()%11 ? a+index : nullptr;
+        }
+        data_149380304 = n;
+        ForceReference();
+        for (int i = 0; i < n; ++i)
+            if (handles[i].body)
+                handles[i].body = b+(handles[i].body-a);
+        data_149380304 = n;
+        sub_1424AC650();
+        assert(!data_149380304 && !std::memcmp(a, b, sizeof a));
+    }
+    if (!bench) return;
+    for (int bodies : {1, 4, 128}) {
+        auto run = [&](auto fn, ForceBody *array) {
+            for (int i = 0; i < 128; ++i)
+                handles[i].body = array+i%bodies;
+            return Time([&](int){ data_149380304 = 128; fn(); });
+        };
+        double ref = run(ForceReference, a), opt = run(sub_1424AC650, b);
+        assert(!std::memcmp(a, b, sizeof a));
+        std::printf("Forces 128 entries, body count %d: %.1f -> %.1f ns (%.2fx)\n", bodies, ref, opt, ref/opt);
+    }
+}
+
 int main(int argc, char **)
 {
     Check();
     CheckLayersAndSegments();
+    CheckForces(argc > 1);
 #ifdef T7_CPU_SCALAR_ONLY
     std::puts("Forced scalar animation passed");
 #else

@@ -145,3 +145,34 @@ def test_cpu_fx_segment(env):
             start = struct.pack("<3f", .5, 0, 0)
             end = struct.pack("<3f", .5 if i%2 else .75, 0, 0)
         compare(env, "sub_141574CB0", [planes, n, start, end, ("f", radius)], "char")
+
+
+def test_cpu_forces(env):
+    """Compare all body bytes, including the fourth float next to each XYZ field."""
+    rng = random.Random(65)
+    name = "sub_1424AC650"
+    assert name in env.dll.exports
+    for count in (-1, 0, 1, 2, 3, 4, 5, 7, 8, 13, 32, 65, 128):
+        for mode in ("same", "alternating", "runs", "missing", "mixed"):
+            bodies = [struct.pack("<60f", *(rng.uniform(-10, 10) for _ in range(60))) for _ in range(8)]
+            entries = []
+            for i in range(count):
+                index = {"same": 1, "alternating": i%2, "runs": (i//5)%8,
+                         "missing": -1, "mixed": rng.randrange(-1, 8)}[mode]
+                entries.append((index, struct.pack("<6f", *(rng.uniform(-10, 10) for _ in range(6)))))
+
+            def run(original):
+                pointers = []
+
+                def setup(writer):
+                    pointers.extend(writer.alloc(body) for body in bodies)
+                    writer.u32(0x149380304, count)
+                    for i, (index, payload) in enumerate(entries):
+                        handle = writer.alloc(struct.pack("<QQ", 0, pointers[index] if index >= 0 else 0))
+                        writer.write(0x1493C0630 + 32*i, struct.pack("<Q", handle) + payload)
+
+                result = env.call(name, [], "void", setup=setup, original=original)
+                assert result[0] is None, (mode, count, result[0])
+                return result, [bytes(env.machine.mu.mem_read(p, 240)) for p in pointers]
+
+            assert run(True) == run(False), (count, mode)
