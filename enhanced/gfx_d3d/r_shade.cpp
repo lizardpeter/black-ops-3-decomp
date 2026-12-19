@@ -322,19 +322,29 @@ void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgume
 	while (arg->type == MTL_ARG_MATERIAL_TEXTURE)
 	{
 		const int count = *(const unsigned char *)(material + MATERIAL_TEXTURE_COUNT);
-		const char *entry = *(const char *const *)(material + MATERIAL_TEXTURES);
+		const char *base = *(const char *const *)(material + MATERIAL_TEXTURES);
+		const char *entry = base;
+		bool found = false;
 		for (int i = 0; i < count; ++i, entry += MATERIAL_TEXTURE_SIZE)
 		{
 			if (*(const unsigned int *)(entry + MATERIAL_TEXTURE_NAME_HASH) == arg->value)
+			{
+				found = true;
 				break;
+			}
 		}
-		const char *image = *(const char *const *)(entry + MATERIAL_TEXTURE_IMAGE);
-		if (*(const unsigned char *)(entry + MATERIAL_TEXTURE_REPLACEABLE)
-			&& *(const int *)(*(const char **)(state + STATE_BACKEND_DATA) + BACKEND_DATA_REPLACE_TEXTURES) != 0)
-			image = unk_1486EFA98;
-		const char *texture =
-			image + (*(const unsigned char *)(image + IMAGE_USES_SECOND_TEXTURE) ? IMAGE_SECOND_TEXTURE : IMAGE_TEXTURE);
-		R_SetShaderTexture(state, (MaterialShaderType)arg->shader, arg->dest, texture);
+		// P0068 (B0066): a texture name the material does not have is skipped instead of reading the entry past
+		// the table (its image and replacement flag belong to another entry or beyond the material data).
+		if (found)
+		{
+			const char *image = *(const char *const *)(entry + MATERIAL_TEXTURE_IMAGE);
+			if (*(const unsigned char *)(entry + MATERIAL_TEXTURE_REPLACEABLE)
+				&& *(const int *)(*(const char **)(state + STATE_BACKEND_DATA) + BACKEND_DATA_REPLACE_TEXTURES) != 0)
+				image = unk_1486EFA98;
+			const char *texture =
+				image + (*(const unsigned char *)(image + IMAGE_USES_SECOND_TEXTURE) ? IMAGE_SECOND_TEXTURE : IMAGE_TEXTURE);
+			R_SetShaderTexture(state, (MaterialShaderType)arg->shader, arg->dest, texture);
+		}
 		++arg;
 		if (!--argCount)
 			return;
@@ -344,14 +354,23 @@ void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgume
 	{
 		const unsigned int shader = arg->shader;
 		const int count = *(const unsigned char *)(material + MATERIAL_SAMPLER_COUNT);
-		const char *entry = *(const char *const *)(material + MATERIAL_SAMPLERS);
+		const char *base = *(const char *const *)(material + MATERIAL_SAMPLERS);
+		const char *entry = base;
+		bool found = false;
 		for (int i = 0; i < count; ++i, entry += 8)
 		{
 			if (*(const unsigned int *)entry == arg->value)
+			{
+				found = true;
 				break;
+			}
 		}
-		const unsigned short samplerState = *(const unsigned short *)(entry + 4) & SAMPLER_STATE_MASK;
-		SetShaderSampler(*(void **)(state + STATE_DEVICE), shader, arg->dest, samplerState);
+		// P0068 (B0066): a sampler name the material does not have binds no sampler.
+		if (found)
+		{
+			const unsigned short samplerState = *(const unsigned short *)(entry + 4) & SAMPLER_STATE_MASK;
+			SetShaderSampler(*(void **)(state + STATE_DEVICE), shader, arg->dest, samplerState);
+		}
 		++arg;
 		if (!--argCount)
 			return;

@@ -76,6 +76,9 @@ do not expose the enhanced game to untrusted Internet peers.
   T7-S09. The cheat-style commands (`give` 141A154D0, `take` 141A15ED0, `god` 141A18410, `demigod` 141A19F00, `ufo`
   141A1B9F0 and the inline `kill`/`ai`/`sl`/`scn`/`setcca` handlers) call the common gate FUN_141A11C60, which
   checks a bool dvar (GAME_CHEATSNOTENABLED reply when off) before acting; with sv_cheats off they refuse. Their
-  in-gate string/item parsing and the `vote` path still need a full Store differential audit before being called
-  fixed; no remote command-execution finding is claimed yet.
+  in-gate string/item parsing still needs a full Store differential audit before being called fixed. The `vote`
+  handler (141A3E7C0) starts by refusing when no vote is active (`GAME_NOVOTEINPROGRESS`); its arguments are
+  fetched with the same bounded 1024-byte copies as the other command handlers (e.g. 141A4B490), and no unbounded
+  write was found in the checked paths, but the full vote-state machine is still unaudited; no remote
+  command-execution finding is claimed yet.
 - **T7-S11, T7-S12, T7-S16, T7-S13:** still open as listed above; not claimed fixed by this pass.
