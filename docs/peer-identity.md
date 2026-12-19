@@ -9,8 +9,9 @@ already exists.
 
 ## What exists
 
-- **A local identity** (`enhanced/direct/profile.cpp`): a 64-bit id and a name from `+direct_player <16hex>
-  "<name>"`. Self-asserted: anyone can type anyone's id.
+- **A local identity** (`enhanced/direct/profile.cpp`): a 64-bit id and a name, from the game folder's
+  `players\profile.json` (made on the first start with a random id and "Unknown Soldier") or from `+direct_player
+  <16hex> "<name>"`. Self-asserted: anyone can type anyone's id.
 - **A keyed transport** (`enhanced/direct/transport.cpp`, `wire_auth.h`, wire v3): IPv4 UDP with one shared
   128-bit key (`T7DirectSetKey`). Every packet carries a SipHash-2-4 tag over its header, a sequence number and
   its data, bound to the sender's direction (client or server) so a packet can't be reflected back. A replay window

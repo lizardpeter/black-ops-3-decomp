@@ -1,4 +1,4 @@
-"""P0063: LAN server-list info responses are accepted only during an active local refresh (B0094).
+"""P0072: LAN server-list info responses are accepted only during an active local refresh (B0094).
 
 LobbyServerList_Insert is run, original and enhanced, on every differential input
 (tests/differential/test_lobby_serverlist.py). Responses while the refresh deadline is active (deadline != -1

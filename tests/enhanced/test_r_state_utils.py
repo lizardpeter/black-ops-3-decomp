@@ -1,4 +1,4 @@
-"""P0064: R_FlushConstantBuffers / sub_141DF1D00 check Map's result (B0053).
+"""P0073: R_FlushConstantBuffers / sub_141DF1D00 check Map's result (B0053).
 
 Successful flushes (differential inputs sample) are identical to the original. When Map fails (negative HRESULT),
 the original copies into the (uninitialised) mapped pointer, unmaps the buffer and clears the dirty byte anyway;

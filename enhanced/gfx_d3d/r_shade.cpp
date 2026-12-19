@@ -116,7 +116,7 @@ static void ForgetStage(char *state, unsigned int stage)
 	((const char **)(state + STATE_PIXEL_SHADER))[stage] = nullptr;
 }
 
-// P0060 (B0060): a pipeline with no geometry shader unbinds one the state last bound, instead of only forgetting
+// P0069 (B0060): a pipeline with no geometry shader unbinds one the state last bound, instead of only forgetting
 // the state's record of it while the device keeps drawing with it.
 static void UnsetStage(char *state, unsigned int stage, D3D11ContextSlot method)
 {
@@ -333,7 +333,7 @@ void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgume
 				break;
 			}
 		}
-		// P0068 (B0066): a texture name the material does not have is skipped instead of reading the entry past
+		// P0077 (B0066): a texture name the material does not have is skipped instead of reading the entry past
 		// the table (its image and replacement flag belong to another entry or beyond the material data).
 		if (found)
 		{
@@ -365,7 +365,7 @@ void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgume
 				break;
 			}
 		}
-		// P0068 (B0066): a sampler name the material does not have binds no sampler.
+		// P0077 (B0066): a sampler name the material does not have binds no sampler.
 		if (found)
 		{
 			const unsigned short samplerState = *(const unsigned short *)(entry + 4) & SAMPLER_STATE_MASK;

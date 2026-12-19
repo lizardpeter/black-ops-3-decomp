@@ -11,7 +11,7 @@
 #include "universal/sys_critsect.h"
 
 // Appends the tess vertices to the dynamic vertex buffer and returns the offset they went to (the engine's
-// R_SetVertexData, inline in the exe). The buffer is discarded when nothing in it is in use. P0061 (B0065): the
+// R_SetVertexData, inline in the exe). The buffer is discarded when nothing in it is in use. P0070 (B0065): the
 // buffer starts over at 0 when the vertices would not fit, and nothing is copied when Map fails.
 static int SetTessVertexData()
 {
@@ -20,7 +20,7 @@ static int SetTessVertexData()
 	ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
 	const long long bytes = (long long)vertexCount * TESS_VERTEX_SIZE;
 	void *buffer = gfxBuf_dynamicVertexBuffer.buffer;
-	// P0061 (B0065): the vertices must fit the dynamic vertex buffer; the PS4 build starts the buffer over at 0
+	// P0070 (B0065): the vertices must fit the dynamic vertex buffer; the PS4 build starts the buffer over at 0
 	// when they do not (a negative count is refused the same way).
 	if (bytes < 0 || (long long)gfxBuf_dynamicVertexBuffer.used + bytes > gfxBuf_dynamicVertexBuffer.total)
 		gfxBuf_dynamicVertexBuffer.used = 0;

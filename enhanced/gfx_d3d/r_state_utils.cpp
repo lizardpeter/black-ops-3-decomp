@@ -1,5 +1,5 @@
 // gfx_d3d/r_state_utils.cpp, enhanced: the constant-buffer flush with the Map result checked
-// (P0064 / B0053). Other functions in this translation unit stay the faithful src/ ones.
+// (P0073 / B0053). Other functions in this translation unit stay the faithful src/ ones.
 
 #include <string.h>
 
@@ -37,7 +37,7 @@ static void FlushConstantBuffers(char *state)
 }
 
 // 141DF1E00  gfx_d3d/r_state_utils.cpp
-// P0064 (B0053): a failed Map (negative HRESULT or no mapped pointer) copies nothing, does not call Unmap and
+// P0073 (B0053): a failed Map (negative HRESULT or no mapped pointer) copies nothing, does not call Unmap and
 // leaves the buffer's dirty byte set so the upload is tried again; successful uploads are the original's.
 void R_FlushConstantBuffers(char *state)
 {
@@ -50,7 +50,7 @@ void sub_141DF1D00(char *state)
 	FlushConstantBuffers(state);
 }
 
-// ---- sampler states (P0065 / B0072) ----------------------------------------------------------------
+// ---- sampler states (P0074 / B0072) ----------------------------------------------------------------
 
 // What the game's sampler-state bits stand for (d3d11.h values), as 141D4A500 reads them.
 static const unsigned int s_samplerFilter[16] = {
@@ -100,7 +100,7 @@ void sub_141D4A500(unsigned short samplerState)
 		return;
 	const unsigned int bits = samplerState;
 	int quality = Dvar_GetInt(r_texFilterQuality);
-	// P0065 (B0072): the table has rows 0..2; clamp so the index cannot read the stack.
+	// P0074 (B0072): the table has rows 0..2; clamp so the index cannot read the stack.
 	if (quality < 0)
 		quality = 0;
 	else if (quality > 2)

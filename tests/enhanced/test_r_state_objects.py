@@ -1,4 +1,4 @@
-"""P0062: the three state-object caches hold 64 entries and never write past them (B0068); a failed Create*State
+"""P0071: the three state-object caches hold 64 entries and never write past them (B0068); a failed Create*State
 stores and returns nothing instead of an uninitialised pointer (B0069).
 
 In-range cases from the differential inputs (every eighth) match the original. At 64 entries, a new state is

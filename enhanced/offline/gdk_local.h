@@ -59,7 +59,17 @@ void LocalQueueSetCurrent(GdkInterface *, XTaskQueueHandle);
 
 // The interfaces QueryApiImpl hands out (gdk_local_user.cpp), or null for any other.
 GdkInterface *T7LocalGdkInterface(const void *classId, const void *interfaceId);
+// The local Store object (gdk_store.cpp), or null.
+GdkInterface *T7LocalStoreInterface(const void *classId, const void *interfaceId);
 
 void Gdk_Copy(void *dst, const void *src, size_t n);
 void Gdk_Zero(void *dst, size_t n);
 size_t Gdk_StrLen(const char *s);
+
+// Local asynchronous operations: complete at once, with one 64-bit result for the matching *Result call
+// (gdk_local_user.cpp). XAsyncGetStatus and XAsyncGetResultSize answer for them like for the others.
+extern const char kLocalMountIdentity[];
+extern const char kLocalProductsIdentity[];
+extern const char kLocalLicenseIdentity[];
+HRESULT T7LocalBeginCompletion(XAsyncBlock *block, const char *kind, u64 payload);
+HRESULT T7LocalTakeCompletion(XAsyncBlock *block, const char *kind, u64 *payload);

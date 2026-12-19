@@ -325,7 +325,14 @@ def main():
                 continue  # the standalone offline DLL, built by tools/offline/build_dll.py
             obj = BUILD / "obj" / "enhanced" / rel.with_suffix(".obj")
             obj.parent.mkdir(parents=True, exist_ok=True)
-            compile_unit(src, obj, unit_flags)
+            # P0061-P0065: optimize only the self-contained CPU kernels. Dispatch and
+            # visibility stay at the x64 baseline. Never contract a multiply and add.
+            flags = unit_flags
+            if rel.as_posix() in ("cpu/pose.cpp", "cpu/pose_avx2.cpp", "cpu/visibility.cpp", "cpu/forces.cpp"):
+                flags = unit_flags + ["-O3", "-ffp-contract=off"]
+                if rel.name == "pose_avx2.cpp":
+                    flags += ["-mavx2"]
+            compile_unit(src, obj, flags)
             enhanced_objs.append(obj)
             enhanced_defs |= {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3 and p[1] in ("T", "t")}
             # T7_REDIRECT (tools/recon/include/t7_redirect.h): src/ functions the game runs from the DLL
@@ -527,11 +534,18 @@ def main():
     # exe first: hybrid.obj's thunks come before src/'s definitions (/force:multiple keeps the first)
     ordered = ([o for o in objs if o not in src_objs] + [BUILD / "hybrid.obj"] + src_objs if enhanced
                else objs + [BUILD / "hybrid.obj"])
-    run("lld-link", "/dll", "/entry:t7_hybrid_entry", "/nodefaultlib", *image_link, f"/out:{dll}",
+    link_args = ["lld-link", "/dll", "/entry:t7_hybrid_entry", "/nodefaultlib", *image_link, f"/out:{dll}",
         *[f"/export:{e}" for e in exports],  # x64: no leading underscore on C names
         *(["/export:t7_redirects,DATA", "/export:t7_redirects_identity,DATA"] if enhanced else []),
         *(["/force:multiple", f"/map:{BUILD / 'recon.map'}"] if enhanced else []),
-        *ordered, *env_objs, quiet_duplicates=enhanced)
+        *ordered, *env_objs]
+    flat = " ".join(f'"{a}"' if " " in str(a) else str(a) for a in link_args)
+    if len(flat) > 30000:  # Windows' process command line limit: pass the link through a response file
+        rsp = BUILD / "link.rsp"
+        rsp.write_text("\n".join(f'"{a}"' if " " in str(a) else str(a) for a in link_args[1:]) + "\n")
+        run(link_args[0], f"@{rsp}", quiet_duplicates=enhanced)
+    else:
+        run(*link_args, quiet_duplicates=enhanced)
     check_no_exe_addresses(dll, exe_base, exe_size)
     if enhanced:
         check_thunks_in_code(dll, BUILD / "recon.map", hybrid[1:])

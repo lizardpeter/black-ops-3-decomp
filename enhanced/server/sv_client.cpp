@@ -24,7 +24,7 @@ namespace
 }
 
 // 1423155E0  server/sv_client.cpp
-// P0058 (B0090): the transfer buffer is 0x25800 bytes and sub_14234F850 decompresses count * 0x4C0 bytes of it,
+// P0067 (B0090): the transfer buffer is 0x25800 bytes and sub_14234F850 decompresses count * 0x4C0 bytes of it,
 // so a completed transfer whose count does not fit (count * 0x4C0 > 0x25800; the packet's byte allows 127, which is
 // 0x340 over) is refused as bad stats before the unpacker is called. Counts 1..126 are the original's.
 // Reads a block index and a block count (both bytes) after the qport, looks the client up by the sender's

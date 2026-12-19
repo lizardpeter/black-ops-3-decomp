@@ -1,9 +1,12 @@
-// T7 local bootstrap: prepare the independent, self-asserted offline profile from
-// the launcher's command line, never an Xbox account. Bootstrap is not yet wired to engine startup.
+// T7 local bootstrap: prepare the independent, self-asserted offline profile, never an Xbox account: from the
+// command line's +direct_player when there is one (the diagnostic launcher's), else from the game folder's
+// players\profile.json, made on the first start (profile_file.cpp, P0059).
 // Original Ghosts P0029: bootstrap the independent local profile from the same command line
 // used by LaunchDirect.ps1. This does not touch vendor user/license state, game
 // dvars, networking, client connection state, or the engine command buffer.
 #include "profile.h"
+
+extern "C" int T7DirectLoadFolderProfile();
 
 #ifdef _WIN32
 extern "C" __declspec(dllimport) char *GetCommandLineA();
@@ -75,7 +78,8 @@ extern "C" int T7DirectLoadStartupProfile()
         if (NextToken(cursor, end, name, sizeof(name)) != 1) return 0;
     }
     if (cursor < end && *cursor) return 0; // too many tokens or incomplete scan
-    if (matches != 1 || !T7DirectPlayerConfigure(id, name)) return 0;
+    if (!matches) return T7DirectLoadFolderProfile();
+    if (!T7DirectPlayerConfigure(id, name)) return 0;
     // The engine may not yet have registered its own name dvar. Its normal
     // direct_player command can synchronise those later without affecting us.
     T7DirectStartupMilestone("T7D:LOCAL_PROFILE_PREPARED");

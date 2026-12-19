@@ -12,6 +12,8 @@ int rand(void);
 void *malloc(unsigned long long size);
 void *realloc(void *block, unsigned long long size);
 void free(void *block);
+int *_errno(void);
+void _invalid_parameter_noinfo(void);
 
 #ifdef __cplusplus
 }

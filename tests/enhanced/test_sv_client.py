@@ -1,4 +1,4 @@
-"""P0058: a completed stats transfer whose block count does not fit the 0x25800-byte buffer is refused (B0090).
+"""P0067: a completed stats transfer whose block count does not fit the 0x25800-byte buffer is refused (B0090).
 
 SV_ReceiveTransferData is run, original and enhanced, on every differential input
 (tests/differential/test_sv_client.py). When a completed transfer's count * 0x4C0 would exceed 0x25800 (the only

@@ -1,7 +1,7 @@
 // gfx_d3d/r_state.cpp state objects, enhanced: the faithful state creators plus limits on their cache arrays and
 // checks of the device's Create*State result.
 //
-// P0062 (B0068, B0069): each of the three arrays holds 64 entries; when full, a new state is returned but not
+// P0071 (B0068, B0069): each of the three arrays holds 64 entries; when full, a new state is returned but not
 // stored instead of writing the next array (or past the last one) and the count stays 64. A failed Create*State
 // (negative HRESULT or a null object) stores and returns nothing instead of an uninitialised stack pointer.
 
@@ -40,7 +40,7 @@ GfxStateMap *sub_141DEFC30(GfxStateMap *first, GfxStateMap *last, const GfxState
 	return first;
 }
 
-// P0067 (B0067): blend factors are four bits but the table has 12 entries; values 12..15 used to read the
+// P0076 (B0067): blend factors are four bits but the table has 12 entries; values 12..15 used to read the
 // culling table after it (the last, 0, is not a D3D11_BLEND value). An out-of-range factor is D3D11_BLEND_ZERO (1).
 static unsigned int BlendFactor(unsigned int index)
 {
@@ -185,7 +185,7 @@ void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap)
 	desc.DepthEnable = (key.depth & 0xE) != 0;
 	desc.DepthWriteMask = key.depth & 1;
 	const unsigned int depthFunc = (key.depth >> 1) & 7;
-	desc.DepthFunc = depthFunc < 6 ? unk_142ECC618[depthFunc] : 1u;  // P0067: 0 is not a D3D11_COMPARISON value
+	desc.DepthFunc = depthFunc < 6 ? unk_142ECC618[depthFunc] : 1u;  // P0076: 0 is not a D3D11_COMPARISON value
 	if ((key.stencilFront & 1) || (key.stencilBack & 1))
 	{
 		desc.StencilEnable = 1;
@@ -234,7 +234,7 @@ void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char dept
 	desc.ScissorEnable = 1;
 	desc.FillMode = (~(key.flags >> 5) & 1) | 2;
 	const unsigned int cullMode = (key.flags >> 1) & 3;
-	desc.CullMode = cullMode < 3 ? unk_142ED1570[cullMode] : 1u;  // P0067: 0 is not a D3D11_CULL_MODE value
+	desc.CullMode = cullMode < 3 ? unk_142ED1570[cullMode] : 1u;  // P0076: 0 is not a D3D11_CULL_MODE value
 	const unsigned int bias = (key.flags >> 3) & 3;
 	if (bias == 3)
 	{

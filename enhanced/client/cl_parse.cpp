@@ -12,7 +12,7 @@ extern "C" int sscanf(const char *s, const char *format, ...);
 extern "C" int atoi(const char *s);
 
 // 141415E70  client/cl_parse.cpp
-// P0057 (B0097): the signed 16-bit compressed length must be at least 1 and no more than the bytes left in the
+// P0066 (B0097): the signed 16-bit compressed length must be at least 1 and no more than the bytes left in the
 // message. The original checks only the opposite (more than 0x10000 bytes left), so a shorter message makes
 // MSG_ReadBitsCompress read up to 32 KB past the message buffer. A length outside 1..remaining fails the message
 // as the original's overflow check does: the same Com_Error_, then the msg_t marked overflowed with nothing read
@@ -179,7 +179,7 @@ static void gamestateSkipByte(msg_t *msg)
 // (command 4), hud-visibility config info (command 3), then after the 0x0E end marker the item list - an
 // 0x3FF-terminated sequence of (id, count, count 16-bit values) entries stored in the per-local-client table
 // (32 entries per client, stride 0x84, at 149375CF0) - followed by the rest of the frame setup.
-// P0059 (B0098): the entry index must stay below 32 per local client and the per-entry value count at most 64;
+// P0068 (B0098): the entry index must stay below 32 per local client and the per-entry value count at most 64;
 // a larger index or count fails the message (overflowed, nothing stored past the table or entry). Everything else
 // is the original's.
 void CL_ParseGamestate(int localClientNum, msg_t *msg)

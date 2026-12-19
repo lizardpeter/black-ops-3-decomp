@@ -134,7 +134,8 @@ static_assert(sizeof(kbutton_t) == 0x18, "kbutton_t");
 
 // playersKb (14F2C6B20): kbutton_t[MAX_LOCAL_CLIENTS][49] on the PC ([4][47] on the PS4). Button 8 is the strafe
 // button and 13 mouse look, at the same indices on both (PS4 CL_MouseMove reads playersKb[lc][8] and [13]).
-enum { KB_BUTTON_COUNT = 49, KB_STRAFE = 8, KB_MLOOK = 13 };
+// Button 48 is +talk (CL_ExecBinding's bindings 0x69/0x6A); voice reads only local client 0's (sub_141EE98E0).
+enum { KB_BUTTON_COUNT = 49, KB_STRAFE = 8, KB_MLOOK = 13, KB_TALK = 48 };
 extern kbutton_t playersKb[][KB_BUTTON_COUNT];
 extern int cls_aimFrametime;             // 149BB4714
 extern const dvar_t *aim_mouseDirection; // 14E418348: a vec2 dvar CL_MouseMove writes the mouse direction to

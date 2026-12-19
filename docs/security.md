@@ -25,10 +25,10 @@ match yet (the offline run still stops at startup on two missing sound banks).
 | P0048 | B0095 | a burst of UDP packets overrunning a stack buffer (crash) | anyone who can reach the game's port |
 | P0049 | B0089 | spoofed stats commands dropping a player and taking over part of their connection | anyone who can reach the client's port |
 | P0050 | B0096 | an empty message size crashing the receiver | a host (its clients) or a client (its host) |
-| P0057 | B0097 | a server message's compressed length reading past the message buffer (up to 32 KB) | a server (its clients) |
-| P0058 | B0090 | a completed stats transfer decompressing past its 0x25800-byte copy | a connected client sending `stats` |
-| P0059 | B0098 | a game-state item list writing past its 32-entry per-client table and entries | a host (its clients) |
-| P0063, P0066 | B0094 | unsolicited LAN server-list replies accepted outside a refresh, and one sender filling the list (window and per-sender bound, no wire nonce) | a LAN peer |
+| P0066 | B0097 | a server message's compressed length reading past the message buffer (up to 32 KB) | a server (its clients) |
+| P0067 | B0090 | a completed stats transfer decompressing past its 0x25800-byte copy | a connected client sending `stats` |
+| P0068 | B0098 | a game-state item list writing past its 32-entry per-client table and entries | a host (its clients) |
+| P0072, P0075 | B0094 | unsolicited LAN server-list replies accepted outside a refresh, and one sender filling the list (window and per-sender bound, no wire nonce) | a LAN peer |
 
 Also in the enhanced build: official-server traffic cut (P0004, P0005), bounded string handling in reconstructed
 code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticated peer replay state kept (P0028).
@@ -454,7 +454,7 @@ command; the last entry of each cache still works. tests/enhanced/test_menu_resp
 runs a remote player's `endround`) and checks the host, its ban, campaign transitions and ordinary responses still
 behave as before.
 
-### T7-S06: connectionless packets (mapped; B0089 fixed by P0049, B0090 fixed by P0058)
+### T7-S06: connectionless packets (mapped; B0089 fixed by P0049, B0090 fixed by P0067)
 
 **Server** (`SV_ConnectionlessPacket`, 1423249E0). The command line is read into a 1024-byte buffer with a bound and
 tokenized. `getstatus` goes to `SVC_Status`, `cfl` to `SV_ConnectFromLobby` (142317600), `connect` to
@@ -464,7 +464,7 @@ handlers. Everything else, `rcon` and `steamauth` included, falls through to the
 there is no remote console. `stats`, `loadoutChanged` and the migration commands first look the client up by address
 and qport (142324340) and do nothing for an unknown sender. `stats` takes block indexes 0..0x7E and clips each block
 to the 0x25800-byte buffer; the deserializer can still read 0x240 bytes past its copy at the maximum block count
-(**B0090**, fixed by P0058 below). `loadoutChanged` reads at most 0x25800 bytes.
+(**B0090**, fixed by P0067 below). `loadoutChanged` reads at most 0x25800 bytes.
 
 **Client** (`CL_DispatchConnectionlessPacket`, 1413F7750, called only from 1413F8DD0, the PS4's
 `CL_ConnectionlessPacket`). `error`, `disconnect`, `loadingnewmap` and `fastrestart` compare the sender with
@@ -581,10 +581,10 @@ mid-code; the harness's instruction limit is now settable per case for these). T
 a size below 1, which both callers already treat as a bad message. tests/enhanced/test_msg_compress.py keeps the
 attack.
 
-Also found (**B0097**, fixed by P0057 below): `CL_ParseServerMessage` never checks that the compressed length fits in
+Also found (**B0097**, fixed by P0066 below): `CL_ParseServerMessage` never checks that the compressed length fits in
 the rest of the message, so a server can make the client read up to 32 KB past it.
 
-### B0097: a server message's compressed length is not checked against the message (fixed in the enhanced build: P0057)
+### B0097: a server message's compressed length is not checked against the message (fixed in the enhanced build: P0066)
 
 `CL_ParseServerMessage` (141415E70) reads a signed 16-bit compressed length, errors only when *more* than 0x10000
 bytes remain, and then calls `MSG_ReadBitsCompress` with that length on the bytes at the current read position. A
@@ -602,7 +602,7 @@ tests/enhanced/test_cl_parse.py runs every differential input (identical except 
 attack case where the original copies 0xFF heap bytes into the decompressed buffer and advances readcount to 0x102,
 and checks zero/negative lengths are refused cleanly.
 
-### B0090: a completed stats transfer decompresses past its 0x25800-byte copy (fixed in the enhanced build: P0058)
+### B0090: a completed stats transfer decompresses past its 0x25800-byte copy (fixed in the enhanced build: P0067)
 
 `SV_ReceiveTransferData` (1423155E0) handles a connected client's connectionless `stats` packet: after the qport it
 reads a block index and a block count, looks the client up by address and qport, and copies each block into the
@@ -621,7 +621,7 @@ original's failed-unpack path (`EXE_BAD_STATS` drop, then reset and statresponse
 tests/enhanced/test_sv_client.py runs every differential input (identical except the refused count), checks the
 original still calls the unpacker with 127 while the enhanced build does not, and that 126 still calls it.
 
-### B0098: a game-state item list writes past its table and entries (fixed in the enhanced build: P0059)
+### B0098: a game-state item list writes past its table and entries (fixed in the enhanced build: P0068)
 
 `CL_ParseGamestate` (1414153C0) parses the gamestate command 1 of a server message. After the header checks and
 the 0x0E end marker it reads a 0x3FF-terminated list of entries: a 16-bit id, a count byte, then count 16-bit
@@ -647,7 +647,7 @@ attack still writes `table + 0x1080` in the original while the enhanced build st
 entries with 64 values still match the original exactly.
 
 
-### B0094: LAN server-list replies accepted outside a refresh (partially mitigated in the enhanced build: P0063)
+### B0094: LAN server-list replies accepted outside a refresh (partially mitigated in the enhanced build: P0072)
 
 `LobbyServerList_Insert` (141FDF980) is the network lobby handler for an InfoResponseLobbyServer, called from the
 lobby message dispatcher 141FF9E00 as `(controller, sender, arg3, LobbyMsg*)`. The original ignores the sender and
@@ -664,7 +664,7 @@ unchanged. tests/enhanced/test_lobby_serverlist.py checks the differential input
 responses no longer insert or set the deadline while the original still does, and that active-window responses are
 identical.
 
-P0066 adds one-response-per-sender within the refresh: the enhanced handler stores the sender address of each
+P0075 adds one-response-per-sender within the refresh: the enhanced handler stores the sender address of each
 inserted entry (static `cl_serverListSources[128]`) and drops a second response from an address already in the
 current list before parsing. A refresh resets the count, so stale slots are ignored and overwritten.
 

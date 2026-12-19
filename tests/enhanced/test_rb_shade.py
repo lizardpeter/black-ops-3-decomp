@@ -1,4 +1,4 @@
-"""P0061: tess vertices must fit the dynamic vertex buffer and Map failures must not copy (B0065).
+"""P0070: tess vertices must fit the dynamic vertex buffer and Map failures must not copy (B0065).
 
 R_DrawTessTechnique / its SetTessVertexData helper: in-range copies match the original exactly. When used + bytes
 does not fit, the enhanced build restarts the buffer at 0 (as the PS4 build does) instead of copying past it.

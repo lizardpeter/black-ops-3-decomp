@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-// P0066 (B0094 hardening): the sender address of each entry inserted in the current list. A refresh resets
+// P0075 (B0094 hardening): the sender address of each entry inserted in the current list. A refresh resets
 // cl_serverListCount to 0, so only entries below the count are consulted; a second response from the same sender
 // is dropped instead of filling the remaining slots.
 static netadr_t cl_serverListSources[0x80];
@@ -37,7 +37,7 @@ static const char *ModeName(int mode)
 // platform must be 0 (PC), the main mode must match the filter when one is set (otherwise rejected with a message),
 // and the server xuid (entry + 0xB0) must not already be listed. Nothing ties a response to a request: a response
 // received outside a refresh (deadline -1) is accepted too, setting the deadline to 0 so the next refresh check
-// finishes immediately (records/bugs.tsv B0094). P0063: a response is accepted only while a refresh the local
+// finishes immediately (records/bugs.tsv B0094). P0072: a response is accepted only while a refresh the local
 // player started is waiting for answers (deadline not -1 and not yet past); other responses are dropped before
 // parsing, so a LAN peer cannot insert entries at will or end a refresh early.
 void LobbyServerList_Insert(int controller, const netadr_t *from, void *arg3, LobbyMsg *lobbyMsg)

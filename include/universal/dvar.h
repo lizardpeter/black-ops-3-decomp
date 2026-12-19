@@ -70,3 +70,95 @@ float Dvar_GetFloat(const dvar_t *dvar);
 
 // 1423AAC80: set a string dvar; the last argument is the source (0 from the Lua mod calls)
 void Dvar_SetStringFromSource(const dvar_t *dvar, const char *value, int source);
+
+// ---- The dvar itself -----------------------------------------------------------------------------------------------
+// The layout is PS4_Beta_Release's (its debug types: dvar_t, DvarValue, DvarLimits, dvarType_t) with the PC build's
+// sizes: every value is 32 bytes here (current at 0x28, latched 0x48, reset 0x68, as Dvar_SetVariant and the hardware
+// profile code read them) and the domain 16 (0x88, Dvar_DomainToString_Internal's argument). Code reconstructed before
+// this definition reads the same fields by offset.
+enum dvarType_t
+{
+	DVAR_TYPE_INVALID = 0,
+	DVAR_TYPE_BOOL = 1,
+	DVAR_TYPE_FLOAT = 2,
+	DVAR_TYPE_FLOAT_2 = 3,
+	DVAR_TYPE_FLOAT_3 = 4,
+	DVAR_TYPE_FLOAT_4 = 5,
+	DVAR_TYPE_INT = 6,
+	DVAR_TYPE_ENUM = 7,
+	DVAR_TYPE_STRING = 8,
+	DVAR_TYPE_COLOR = 9,
+	DVAR_TYPE_INT64 = 10,
+	DVAR_TYPE_UINT64 = 11,
+	DVAR_TYPE_LINEAR_COLOR_RGB = 12,
+	DVAR_TYPE_COLOR_XYZ = 13,
+	DVAR_TYPE_COLOR_LAB = 14,
+	DVAR_TYPE_SESSIONMODE_BASE_DVAR = 15,  // one dvar per session mode: Dvar_GetSessionModeSpecificDvarInternal
+	DVAR_TYPE_COUNT = 16,
+};
+
+union DvarValue
+{
+	bool enabled;
+	int integer;
+	unsigned int unsignedInt;
+	long long integer64;
+	unsigned long long unsignedInt64;
+	float value;
+	float vector[4];
+	const char *string;
+	unsigned char color[4];
+	const dvar_t *indirect[3];
+	unsigned char raw[32];
+};
+static_assert(sizeof(DvarValue) == 32, "DvarValue (PC)");
+
+union DvarLimits
+{
+	struct
+	{
+		int stringCount;
+		const char **strings;
+	} enumeration;
+	struct
+	{
+		int min;
+		int max;
+	} integer;
+	struct
+	{
+		float min;
+		float max;
+	} value;
+	unsigned char raw[16];
+};
+static_assert(sizeof(DvarLimits) == 16, "DvarLimits");
+
+struct dvar_t
+{
+	unsigned int name;  // Dvar_GenerateHash of the name
+	const char *debugName;
+	const char *description;
+	unsigned int flags;
+	dvarType_t type;
+	bool modified;
+	DvarValue current;
+	DvarValue latched;
+	DvarValue reset;
+	DvarLimits domain;
+	dvar_t *hashNext;
+};
+static_assert(__builtin_offsetof(dvar_t, type) == 0x1C && __builtin_offsetof(dvar_t, current) == 0x28 &&
+                  __builtin_offsetof(dvar_t, latched) == 0x48 && __builtin_offsetof(dvar_t, reset) == 0x68 &&
+                  __builtin_offsetof(dvar_t, domain) == 0x88,
+              "dvar_t (PC)");
+
+const dvar_t *Dvar_GetSessionModeSpecificDvarInternal(const dvar_t *dvar, int sessionMode);
+
+dvar_t *Dvar_FindVar(unsigned int hash);
+void Dvar_SetVariant(const dvar_t *dvar, DvarValue value, DvarSetSource source);
+void Dvar_SetFromStringFromSource(const dvar_t *dvar, const char *string, DvarSetSource source);
+void Dvar_Reset(const dvar_t *dvar, DvarSetSource source);
+const char *Dvar_ValueToString(const dvar_t *dvar, DvarValue value);
+bool Dvar_ValuesEqual(dvarType_t type, DvarValue a, DvarValue b);
+const char *Dvar_DomainToString_Internal(dvarType_t type, DvarLimits domain, char *outBuffer);

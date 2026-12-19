@@ -6,9 +6,9 @@
 // the channel it opened for it, so its first reliable message is never acknowledged and no snapshot follows (the
 // client times out with EXE_ERR_SERVER_TIMEOUT).
 //
-// The player is the launcher's local profile (+direct_player <id> <name>): signed in, every privilege, its id and
-// name. Not an Xbox account: no token is issued for any service and nothing here talks to the network. Without a
-// profile on the command line there is no user, as before.
+// The player is the local profile (enhanced/direct: the game folder's players\profile.json, made on the first start,
+// or the command line's +direct_player): signed in, every privilege, its id and name. Not an Xbox account: no token
+// is issued for any service and nothing here talks to the network. Without a profile there is no user.
 //
 // From lizardpeter/modern-warfare-3-decomp (enhanced/gdk/gdk_local_user.cpp), which has the same interface versions;
 // the DemonWare token and HTTP security parts are left out (BO3 has no local DemonWare).
@@ -36,6 +36,9 @@ using Handle = Profile *;
 
 // What an XAsyncBlock holds while a local operation's result waits to be taken (its 32 internal bytes).
 constexpr u64 kMarker = 0x5437474B4C4F4341ull;  // "T7GKLOCA"
+// A completed local operation whose result was taken: XAsyncGetStatus still answers its result, as the GDK's does,
+// and the block can start another operation.
+constexpr u64 kTakenMarker = 0x5437474B54414B4Eull;  // "T7GKTAKN"
 const char kAddIdentity[] = "T7LocalProfileAdd";
 const char kTokenIdentity[] = "T7LocalDemonwareToken";
 const char kSecurityIdentity[] = "T7LocalDemonwareSecurity";
@@ -68,8 +71,9 @@ bool Read(XAsyncBlock *block, Completion &c)
 	if (!block)
 		return false;
 	Gdk_Copy(&c, block->internal, sizeof(c));
-	return c.tag == kMarker && (c.identity == kAddIdentity || c.identity == kTokenIdentity ||
-	                             c.identity == kSecurityIdentity);
+	return (c.tag == kMarker || c.tag == kTakenMarker) && (c.identity == kAddIdentity || c.identity == kTokenIdentity ||
+	                             c.identity == kSecurityIdentity || c.identity == kLocalMountIdentity ||
+	                             c.identity == kLocalProductsIdentity || c.identity == kLocalLicenseIdentity);
 }
 
 void Completed(void *context, bool)
@@ -85,7 +89,7 @@ HRESULT BeginCompletion(XAsyncBlock *block, const void *kind, u32 size, u64 payl
 	if (!block)
 		return GDK_E_POINTER;
 	Completion old{};
-	if (Read(block, old))
+	if (Read(block, old) && old.tag == kMarker)
 		return GDK_E_INVALIDARG;
 	Completion c{kMarker, kind, GDK_S_OK, size, payload};
 	XTaskQueueHandle queue = nullptr;
@@ -559,4 +563,29 @@ size_t Gdk_StrLen(const char *s)
 	while (s && s[n])
 		++n;
 	return n;
+}
+
+// The completion plumbing for the other local operations (gdk_store.cpp: package mounts, Store queries, licenses).
+const char kLocalMountIdentity[] = "T7LocalPackageMount";
+const char kLocalProductsIdentity[] = "T7LocalStoreProducts";
+const char kLocalLicenseIdentity[] = "T7LocalStoreLicense";
+
+HRESULT T7LocalBeginCompletion(XAsyncBlock *block, const char *kind, u64 payload)
+{
+	return BeginCompletion(block, kind, sizeof(u64), payload);
+}
+
+HRESULT T7LocalTakeCompletion(XAsyncBlock *block, const char *kind, u64 *payload)
+{
+	if (!payload)
+		return GDK_E_POINTER;
+	*payload = 0;
+	Completion c{};
+	if (!Read(block, c) || c.tag != kMarker || c.identity != kind)
+		return GDK_E_INVALIDARG;
+	*payload = c.payload;
+	c.tag = kTakenMarker;
+	c.payload = 0;
+	Gdk_Copy(block->internal, &c, sizeof(c));
+	return GDK_S_OK;
 }

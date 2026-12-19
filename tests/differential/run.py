@@ -201,7 +201,9 @@ def main():
                 want_w = normalize_writes(want[2], m, recon, recon_to_orig)
                 got_w = normalize_writes(got[2], m, recon, recon_to_orig)
                 if not (same(want[0], got[0]) and want[1] == got[1] and want_w == got_w and want[3] == got[3]):
-                    verdict = (f"FAIL args={args!r}\n       original={want[0]!r} bufs_equal={want[1] == got[1]} "
+                    shown = repr(args)
+                    shown = shown if len(shown) <= 300 else shown[:300] + f"... ({len(shown)} characters)"
+                    verdict = (f"FAIL args={shown}\n       original={want[0]!r} bufs_equal={want[1] == got[1]} "
                                f"globals_equal={want_w == got_w} calls_equal={want[3] == got[3]}"
                                + ("" if want[3] == got[3] else first_call_difference(want[3], got[3]))
                                + ("" if want_w == got_w else first_global_difference(want_w, got_w))

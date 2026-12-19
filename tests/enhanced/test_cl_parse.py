@@ -1,4 +1,4 @@
-"""P0057: the compressed length of a server message must fit in the message (B0097).
+"""P0066: the compressed length of a server message must fit in the message (B0097).
 
 CL_ParseServerMessage is run, original and enhanced, on every differential input
 (tests/differential/test_cl_parse.py). A compressed length below 1 or above the bytes left after the 16-bit

@@ -150,6 +150,20 @@ BlackOps3_MSStore	1413F8DD0	matches	src/client/cl_main.cpp
 BlackOps3_MSStore	142223C90	matches	src/qcommon/msg.cpp	sizes of 0 and below in copy mode are not in the differential cases (the original's copy runs past every buffer: B0096); tests/enhanced/test_msg_compress.py covers them
 BlackOps3_MSStore	142363C10	matches	src/ui/ui_main.cpp	the inlined I_strncpyz's truncation at 256 bytes is unreachable (the version comes from a 128-byte buffer Live_SystemInfo terminates), so no case reaches it
 BlackOps3_MSStore	1429F6160	matches	src/libs/DemonWareGDK/external/libtomcrypt/src/pk/rsa/rsa_verify_hash.cpp	
+BlackOps3_MSStore	141EEA680	matches	src/win32/win_voice.cpp	
+BlackOps3_MSStore	141EE98E0	matches	src/win32/win_voice.cpp	
+BlackOps3_MSStore	1420E6D90	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E6E30	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E6F00	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E6F30	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1420E7020	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	1423BC330	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BC760	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BC930	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCB10	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCB50	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCBB0	matches	src/universal/hardware_profile.cpp	
+BlackOps3_MSStore	1423BCCF0	matches	src/universal/hardware_profile.cpp	
 BlackOps3_MSStore	141415E70	matches	src/client/cl_parse.cpp	
 BlackOps3_MSStore	1423155E0	matches	src/server/sv_client.cpp	
 BlackOps3_MSStore	1414153C0	matches	src/client/cl_parse.cpp	

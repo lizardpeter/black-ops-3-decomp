@@ -1,4 +1,4 @@
-"""P0059: the gamestate item list is bounded to its 32-entry per-client table and 64-value entries (B0098).
+"""P0068: the gamestate item list is bounded to its 32-entry per-client table and 64-value entries (B0098).
 
 CL_ParseGamestate is run, original and enhanced, on every differential input
 (tests/differential/test_cl_parse_gamestate.py). In-range lists are identical; an entry index at or past 32 for
