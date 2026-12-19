@@ -11,6 +11,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cpu-math:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test dispatched and scalar CPU kernels
+        run: |
+          python3 tests/cpu/run.py --bench
+          CXX=clang++ python3 tests/cpu/run.py --sanitize
+      - name: Build and compare enhanced Store CPU functions
+        run: |
+          sudo apt-get install -y -q clang lld llvm >/dev/null
+          pip install -q unicorn==2.1.4 pefile
+          python3 tools/fetch_originals.py BlackOps3_MSStore .work/originals --only exe
+          export T7_ORIGINALS=.work/originals
+          python3 tools/build_recon.py --build BlackOps3_MSStore --enhanced
+          python3 tests/enhanced/run.py -k cpu_
+
   check:
     runs-on: ubuntu-latest
     steps:

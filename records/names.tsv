@@ -10438,3 +10438,6 @@ BlackOps3_MSStore	1423B2C80	function		Com_GetParseThreadInfo	universal/com_parse
 BlackOps3_MSStore	1423B3240	function		Com_ParseExt	universal/com_parse.cpp	behaviour+PS4 analogue	0.7	(const char **data_p, bool allowLineBreaks): the next token; PS4_Beta_Release's Com_ParseExt
 BlackOps3_MSStore	142CFDC8C	function		__report_rangecheckfailure		behaviour	0.7	the MSVC range check: __raise_securityfailure(8)
 BlackOps3_MSStore	1491000D8	data		dvar_1491000D8		behaviour	0.7	a string dvar registered with the GDK save directory (1548F7560) as its value, hash 0xE3F20801; both config.ini functions read it and drop the result
+BlackOps3_MSStore	141D81490	function		sub_141D81490		behaviour	0	Original name unknown. Two XYZ bounds, 20-byte planes and signed count, selects the positive support corner and rejects at distance <= 0 (141D814A0-141D81516).
+BlackOps3_MSStore	142406ED0	function		sub_142406ED0		behaviour	0	Original name unknown. 142405A92 calls this weighted pose accumulation loop with MSB-first ignore bits at context + 18030h and 32-byte records.
+BlackOps3_MSStore	142407170	function		sub_142407170		behaviour	0	Original name unknown. 142405AA6 calls the unmasked sibling of 142406ED0, same count, XMM2 weight and source/destination convention, unused second argument.

@@ -325,7 +325,14 @@ def main():
                 continue  # the standalone offline DLL, built by tools/offline/build_dll.py
             obj = BUILD / "obj" / "enhanced" / rel.with_suffix(".obj")
             obj.parent.mkdir(parents=True, exist_ok=True)
-            compile_unit(src, obj, unit_flags)
+            # P0061/P0062: optimize only the self-contained CPU kernels. Dispatch and
+            # visibility stay at the x64 baseline. Never contract a multiply and add.
+            flags = unit_flags
+            if rel.as_posix() in ("cpu/pose.cpp", "cpu/pose_avx2.cpp", "cpu/visibility.cpp"):
+                flags = unit_flags + ["-O3", "-ffp-contract=off"]
+                if rel.name == "pose_avx2.cpp":
+                    flags += ["-mavx2"]
+            compile_unit(src, obj, flags)
             enhanced_objs.append(obj)
             enhanced_defs |= {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3 and p[1] in ("T", "t")}
             # T7_REDIRECT (tools/recon/include/t7_redirect.h): src/ functions the game runs from the DLL
