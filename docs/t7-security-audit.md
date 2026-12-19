@@ -62,3 +62,18 @@ hooks cannot be copied directly into this Store decomp. The known existing
 BO3 protections are mainly vendor-network isolation and disabling the Havok
 debug listener. Until the native multiplayer message parsers are secured,
 do not expose the enhanced game to untrusted Internet peers.
+
+
+## Audit progress notes (continuing gate items)
+
+- **T7-S06 / B0094:** the LAN server-list response handler `LobbyServerList_Insert` (141FDF980) now (P0063/P0066)
+  accepts responses only inside an active `cl_serverListDeadline` refresh window and at most one per sender
+  address. The field remains open to the wire-nonce design: the message has no nonce field, and the LAN responder
+  writer still needs a matching protocol change so a response can be cryptographically tied to a request.
+- **T7-S07 / client commands:** the Store `ClientCommand` (141A52DA0) command table includes `god`, `demigod`,
+  `give`, `take`, `kill`, `ufo`, `vote`, `say`, `chat`, `sl`, `scn`, `setcca`, `ai`, `mr`, `mrp` alongside the
+  already reviewed menu-response pair. `mr`/`mrp` are fixed by P0042/P0043 and `say`/`chat` were reviewed under
+  T7-S09. The remaining commands are server-side gameplay/debug commands whose handlers still need Store-build
+  authorization (cheat/host) checks audited before any can be called fixed; no remote command-execution finding
+  is claimed yet.
+- **T7-S11, T7-S12, T7-S16, T7-S13:** still open as listed above; not claimed fixed by this pass.

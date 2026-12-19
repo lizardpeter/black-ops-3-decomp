@@ -6,6 +6,21 @@
 
 #include <string.h>
 
+// P0066 (B0094 hardening): the sender address of each entry inserted in the current list. A refresh resets
+// cl_serverListCount to 0, so only entries below the count are consulted; a second response from the same sender
+// is dropped instead of filling the remaining slots.
+static netadr_t cl_serverListSources[0x80];
+
+static bool SameSender(const netadr_t &a, const netadr_t &b)
+{
+	if (a.type != b.type)
+		return false;
+	if (a.type == NA_BOT || a.type == NA_LOOPBACK)
+		return a.port == b.port;
+	return a.port == b.port && a.ip[0] == b.ip[0] && a.ip[1] == b.ip[1] && a.ip[2] == b.ip[2] &&
+	       a.ip[3] == b.ip[3];
+}
+
 static const char *ModeName(int mode)
 {
 	if (mode == 0)
@@ -40,6 +55,14 @@ void LobbyServerList_Insert(int controller, const netadr_t *from, void *arg3, Lo
 	const int count = cl_serverListCount;
 	if (count >= 0x80)
 		return;
+	if (from != nullptr)
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			if (SameSender(cl_serverListSources[i], *from))
+				return;
+		}
+	}
 	unsigned char *entry = cl_serverListEntries + (long long)count * 0x490;
 	memset(entry, 0, 0x490);
 	if (!((Msg_InfoResponseLobbyServer *)entry)->Package(lobbyMsg))
@@ -81,5 +104,9 @@ void LobbyServerList_Insert(int controller, const netadr_t *from, void *arg3, Lo
 		}
 	}
 	if (accepted)
+	{
+		if (from != nullptr)
+			cl_serverListSources[count] = *from;
 		cl_serverListCount = count + 1;
+	}
 }

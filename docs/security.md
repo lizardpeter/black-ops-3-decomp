@@ -28,7 +28,7 @@ match yet (the offline run still stops at startup on two missing sound banks).
 | P0057 | B0097 | a server message's compressed length reading past the message buffer (up to 32 KB) | a server (its clients) |
 | P0058 | B0090 | a completed stats transfer decompressing past its 0x25800-byte copy | a connected client sending `stats` |
 | P0059 | B0098 | a game-state item list writing past its 32-entry per-client table and entries | a host (its clients) |
-| P0063 | B0094 | unsolicited LAN server-list replies accepted outside a refresh (window-bound, no wire nonce) | a LAN peer |
+| P0063, P0066 | B0094 | unsolicited LAN server-list replies accepted outside a refresh, and one sender filling the list (window and per-sender bound, no wire nonce) | a LAN peer |
 
 Also in the enhanced build: official-server traffic cut (P0004, P0005), bounded string handling in reconstructed
 code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticated peer replay state kept (P0028).
@@ -664,6 +664,10 @@ unchanged. tests/enhanced/test_lobby_serverlist.py checks the differential input
 responses no longer insert or set the deadline while the original still does, and that active-window responses are
 identical.
 
-**Residual limitation:** the message carries no request nonce, so this is a window bound rather than a
-cryptographic binding to the request; adding a nonce needs a matching change to the LAN broadcast/response protocol
-and is still tracked here rather than claimed complete.
+P0066 adds one-response-per-sender within the refresh: the enhanced handler stores the sender address of each
+inserted entry (static `cl_serverListSources[128]`) and drops a second response from an address already in the
+current list before parsing. A refresh resets the count, so stale slots are ignored and overwritten.
+
+**Residual limitation:** the message carries no request nonce, so this is a window and per-sender bound rather than
+a cryptographic binding to the request; adding a nonce needs a matching change to the LAN broadcast/response
+protocol and is still tracked here rather than claimed complete.

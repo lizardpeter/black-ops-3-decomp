@@ -23,6 +23,11 @@ def deadline_of(inp):
     return inp["deadline"]
 
 
+def filter_static(env, writes):
+    base = env.data("cl_serverListSources")
+    return {k: v for k, v in writes.items() if not (base <= k < base + 0x80 * 16)}
+
+
 def test_differential_inputs(env):
     refused = same = 0
     for inp in T.inputs():
@@ -32,7 +37,7 @@ def test_differential_inputs(env):
         if dl == -1 or dl < 256:
             c = inp["flags"]
             if not (c["dvar"] and c["running"] and c["count"] < 128):
-                assert (got[0], got[1], got[2], got[3]) == (want[0], want[1], want[2], want[3]), dl
+                assert (got[0], got[1], filter_static(env, got[2]), got[3]) == (want[0], want[1], want[2], want[3]), dl
                 same += 1
                 continue
             # enhanced dropped before parsing: no table/count/deadline change, no rejection message
@@ -41,7 +46,7 @@ def test_differential_inputs(env):
             assert not any(call[0] == "va" for call in got[3]), dl
             refused += 1
         else:
-            assert (got[0], got[1], got[2], got[3]) == (want[0], want[1], want[2], want[3]), dl
+            assert (got[0], got[1], filter_static(env, got[2]), got[3]) == (want[0], want[1], want[2], want[3]), dl
             same += 1
     assert refused >= 4 and same >= 80, (refused, same)
 
@@ -71,4 +76,26 @@ def test_active_refresh_response_is_unchanged(env):
     inp = T.make_input(T.response_packet(platform=0, mainmode=1, xuid=0x4242), deadline=300)
     want = run(env, inp, True)
     got = run(env, inp, False)
-    assert (got[0], got[1], got[2], got[3]) == (want[0], want[1], want[2], want[3])
+    assert (got[0], got[1], filter_static(env, got[2]), got[3]) == (want[0], want[1], want[2], want[3])
+
+
+def test_second_response_from_the_same_sender_is_dropped(env):
+    static = env.data("cl_serverListSources")
+    inp = T.make_input(T.response_packet(platform=0, xuid=0x7777), count=1, deadline=300)
+    sender = inp["args"][1]
+
+    def setup(w):
+        inp["setup"](w)
+        w.write(static, sender)  # entry 0 was inserted from this sender
+
+    seeded = dict(inp, setup=setup)
+    want = run(env, seeded, True)
+    got = run(env, seeded, False)
+    assert want[2].get(COUNT) == b"\x02", "original accepted a second response from the same sender"
+    assert COUNT not in got[2], "enhanced accepted a second response from the same sender"
+    # and a different sender is still accepted
+    other = dict(inp, setup=setup)
+    other["args"] = list(inp["args"])
+    other["args"][1] = bytes([192, 168, 1, 21]) + bytes(12)
+    got2 = run(env, other, False)
+    assert got2[2].get(COUNT) == b"\x02"
