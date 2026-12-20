@@ -23,7 +23,8 @@ GET = faithful.GET
 SET = faithful.SET
 
 
-RETURNS = {READ: "int", LOAD: "int", WRITE: "void", APPLY: "void", SYNC: "void"}
+# the two bool functions set only AL, so only that byte is compared
+RETURNS = {READ: "char", LOAD: "char", WRITE: "void", APPLY: "void", SYNC: "void"}
 
 
 def call(env, symbol, case, original=False, setup=None):

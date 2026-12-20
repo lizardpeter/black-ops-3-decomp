@@ -488,9 +488,9 @@ def profile_cases(n, **kw):
 
 
 CASES += [
-    {"symbol": "?HardwareProfile_ReadFile@@YA_NPEAXPEAUHardwareProfile@@@Z", "ret": "int", "fakes": PROFILE_FAKES,
+    {"symbol": "?HardwareProfile_ReadFile@@YA_NPEAXPEAUHardwareProfile@@@Z", "ret": "char", "fakes": PROFILE_FAKES,
      "inputs": profile_cases(40, args=lambda b: [0, b])},
-    {"symbol": "?HardwareProfile_Load@@YA_NPEAUHardwareProfile@@@Z", "ret": "int", "fakes": PROFILE_FAKES,
+    {"symbol": "?HardwareProfile_Load@@YA_NPEAUHardwareProfile@@@Z", "ret": "char", "fakes": PROFILE_FAKES,
      "inputs": profile_cases(30)},
     {"symbol": "?HardwareProfile_Write@@YAXPEBUHardwareProfile@@@Z", "ret": "void", "fakes": PROFILE_FAKES,
      "inputs": profile_cases(30)},
