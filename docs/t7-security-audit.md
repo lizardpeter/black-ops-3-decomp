@@ -96,4 +96,26 @@ do not expose the enhanced game to untrusted Internet peers.
   conclusion, not an enhanced change; nothing is claimed fixed because nothing needed fixing. Still unreviewed under
   T7-S07: the non-string client commands a host accepts (`follownext`, `setviewpos`, `printentities`,
   `install_chunks`, the spawn-debug handler and the rest), which take numeric or no arguments and so are lower risk.
-- **T7-S11, T7-S12, T7-S16, T7-S13:** still open as listed above; not claimed fixed by this pass.
+- **T7-S16 / T7-S11 — reliable server commands, host to client (2026-12-20):** the channel a host uses to send
+  commands to a client (the mirror of the client-command path above) was traced end to end.
+  - *Receive and store (memory safety).* `CL_ParseServerMessage` (141415E70) reads each reliable server command
+    with `MSG_ReadString` (142224AA0) into a 0x400 stack buffer — the size (`0x400` in `R8D` at 14141606C) bounds
+    the write and the terminator is placed at `size - 1`. It is stored in a 128-entry ring of 0x400 buffers at
+    `+0x454c`, indexed by `sequence & 0x7f`, copied with a 0x400 bound and a null at `0x3ff`, and kept only when the
+    sequence advances. No overflow; the `& 0x7f` keeps the index in range whatever sequence a host sends.
+  - *Dispatch (command execution).* The client fetches each command with `CL_CGameNeedsServerCommand` (1413C8810,
+    which rejects one that has cycled out of the ring) and the obfuscated dispatcher 141041880 hands it to exactly
+    one worker, `CG_DeployServerCommand` (14103B810). That handler's 73 callees **do not include `Cbuf_AddText`
+    (142204960)**: it matches the command name with `I_strnicmp` (1423B4750) and routes to a fixed set of typed
+    cgame handlers (`CG_BoldGameMessageCenter`, `CG_ParseLUINotify`, `DDL_Lookup_MoveToName`,
+    `dwConsumePlayerInventoryItems`, `LiveStats_*`, `UI_CloseInGameMenu`, `Com_DecodeYEnc`, …). So **a host cannot
+    make a client run an arbitrary console command through the reliable server-command channel** — the
+    arbitrary-command-execution class is closed by the engine's own design, not by an enhanced change.
+  - *Spot check.* `CG_ParseLUINotify` (141039D70), the host-to-client string handler most likely to copy into a
+    fixed buffer, instead guards the argument count, matches the notify name against a fixed 0x408-stride table and
+    passes the arguments to the Lua UI event as pointers (no fixed-buffer copy). No finding.
+  - *Still open (recorded, not claimed clean).* The individual typed handlers above each parse host-controlled data
+    and need a per-handler bounds review (`DDL_Lookup_MoveToName`, `dwConsumePlayerInventoryItems`, `LiveStats_*`,
+    `Com_DecodeYEnc`), and the snapshot/entity/configstring parser `CL_ParseSnapshot` (1414168F0) is a separate
+    large receive surface still to sweep.
+- **T7-S11 (script/Lua state), T7-S12, T7-S13:** still open as listed above; not claimed fixed by this pass.

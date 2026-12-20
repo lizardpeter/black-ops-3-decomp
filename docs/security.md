@@ -38,8 +38,16 @@ code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticate
 | Bug | What | Priority |
 |---|---|---|
 
-**Not yet audited:** the other client commands the host accepts (rest of T7-S07), host-sent script and Lua state
-(rest of T7-S11), the remaining parsers of received data (T7-S12, rest of T7-S16), and peer identity (T7-S13, which
+**Audited, no finding (no enhanced change needed):** `callvote`/`vote`, the one client command that builds an engine
+command string, validates and bounds its input (T7-S07). The reliable server-command channel a host uses to send
+commands to a client is bounded on receive and, on dispatch, routes to a fixed set of typed cgame handlers with no
+`Cbuf_AddText`, so a host cannot run an arbitrary console command on a client (T7-S16/T7-S11 command path). See
+`docs/t7-security-audit.md`.
+
+**Not yet audited:** the non-string client commands the host accepts (rest of T7-S07, numeric/no-argument, lower
+risk); the typed cgame server-command handlers' own bounds (`DDL_Lookup_MoveToName`, `dwConsumePlayerInventoryItems`,
+`LiveStats_*`, `Com_DecodeYEnc`) and the snapshot/configstring parser `CL_ParseSnapshot` (rest of T7-S16); host-sent
+script and Lua state (rest of T7-S11); defensive string/index handling (T7-S12); and peer identity (T7-S13, which
 needs a design decision). `docs/t7-security-audit.md` has the item-by-item table.
 
 ## B0004: Havok Visual Debugger server on TCP 25001 (fixed in the enhanced build: P0008)
