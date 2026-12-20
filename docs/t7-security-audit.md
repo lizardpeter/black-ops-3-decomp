@@ -124,8 +124,15 @@ do not expose the enhanced game to untrusted Internet peers.
     index a fixed per-controller table at `1548F79A8 + param_1*0xC0`; the body sets up a Demonware async request and
     refcounts the task object. No host-controlled length or index drives memory access. Several dispatch-table
     entries are like this — local operations a server command triggers, not parsers of its bytes.
-  - *Still open (recorded, not claimed clean).* `LiveStats_*` and the DDL *value* readers reached from a server
-    command still need a bounds review. The main remaining surface is the snapshot path.
+  - *`LiveStats` stats path checked (2026-12-20).* The server-command cases that feed player stats
+    (`LiveStats_SetStatChanged` 141F9A7A0 and the stats-hash handler 141FAAAB0) both reach one delta-decode worker,
+    141F9A3F0, which copies each element into a 64-byte stack buffer using a message-supplied length byte with no
+    intrinsic `<= 64` guard. Not reachable as an overflow today — `LiveStats_SetStatChanged` caps the input with
+    `Com_DecodeYEnc`'s `0x40`, and 141FAAAB0 bounds the element count to `< 0x32` into a 52-byte buffer first — but
+    the missing intrinsic bound is recorded as **B0110** (robustness, low, enhanced `planned`: a defensive clamp once
+    the worker is reconstructed).
+  - *Still open (recorded, not claimed clean).* The DDL *value* readers reached from a server command still need a
+    bounds review. The main remaining surface is the snapshot path.
 
 - **Snapshot / configstring / delta-entity receive path (T7-S16, open — needs reconstruction):** `CL_ParseSnapshot`
   (1414168F0) is the host-to-client delta parser and is **0x58a08 bytes** — its entity-bitfield, delta-entity and
