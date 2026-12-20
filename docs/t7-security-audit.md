@@ -81,4 +81,19 @@ do not expose the enhanced game to untrusted Internet peers.
   fetched with the same bounded 1024-byte copies as the other command handlers (e.g. 141A4B490), and no unbounded
   write was found in the checked paths, but the full vote-state machine is still unaudited; no remote
   command-execution finding is claimed yet.
+- **T7-S07 / callvote (2026-12-20):** `callvote` (141A28160) is the one client command that builds an engine
+  command string from client input, so it was audited fully. It copies its three arguments into 0x100-byte
+  buffers with the bounded copy (141A11C30 fetches each already-tokenized `Cmd_Argv`, 1423B46F0 copies it with the
+  0x100 cap), then **rejects any argument containing `;`** (`strchr(arg, 0x3b)`) and requires the first token to be
+  one of a fixed allowlist: `map`, `map_restart`, `map_rotate`, `typemap`, `g_gametype`, `clientkick`,
+  `tempBanUser`, `tempBanClient` (otherwise `GAME_INVALIDVOTESTRING`). The executed string and its display copy are
+  each built in a 0x400-byte global (147F1F2C0, 147F1F6C0) and every write uses the 0x400-bounded formatter
+  1423B4C10; when the vote passes, `CheckVote` (141ABEBA0) runs the command string through `Cbuf_AddText`
+  (142204960). Because arguments are whitespace-tokenized (no embedded newline) and `;` is rejected, a substituted
+  `%s` value can only extend the single allowlisted command's argument list, not chain a second command; the
+  `clientkick`/`tempBan*` client number is validated by 14220B020 (`-1` → `GAME_CLIENTNOTONSERVER`) and formatted
+  with `%d`. **No overflow or remote-command-execution finding in `callvote`/`vote`.** This is a read-only audit
+  conclusion, not an enhanced change; nothing is claimed fixed because nothing needed fixing. Still unreviewed under
+  T7-S07: the non-string client commands a host accepts (`follownext`, `setviewpos`, `printentities`,
+  `install_chunks`, the spawn-debug handler and the rest), which take numeric or no arguments and so are lower risk.
 - **T7-S11, T7-S12, T7-S16, T7-S13:** still open as listed above; not claimed fixed by this pass.
