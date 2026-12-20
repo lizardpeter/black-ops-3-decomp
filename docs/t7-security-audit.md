@@ -119,8 +119,20 @@ do not expose the enhanced game to untrusted Internet peers.
     buffer. `DDL_Lookup_MoveToName` (1414E34D0) uses the host-sent name only as a string-compare key and returns
     pointers into the pre-validated DDL schema (the table index comes from the schema, not the host); no copy or
     host-indexed array.
-  - *Still open (recorded, not claimed clean).* The remaining typed handlers that parse host data
-    (`dwConsumePlayerInventoryItems`, `LiveStats_*`) still need a bounds review, as does each DDL *value* reader
-    reached from a server command, and the snapshot/entity/configstring parser `CL_ParseSnapshot` (1414168F0) is a
-    separate large receive surface still to sweep.
+  - *`dwConsumePlayerInventoryItems` (141EFE4C0) checked (2026-12-20): not a wire parser.* Despite its place in the
+    dispatch table it reads no bytes from the server command. `param_1` is the local controller index (0-3), used to
+    index a fixed per-controller table at `1548F79A8 + param_1*0xC0`; the body sets up a Demonware async request and
+    refcounts the task object. No host-controlled length or index drives memory access. Several dispatch-table
+    entries are like this — local operations a server command triggers, not parsers of its bytes.
+  - *Still open (recorded, not claimed clean).* `LiveStats_*` and the DDL *value* readers reached from a server
+    command still need a bounds review. The main remaining surface is the snapshot path.
+
+- **Snapshot / configstring / delta-entity receive path (T7-S16, open — needs reconstruction):** `CL_ParseSnapshot`
+  (1414168F0) is the host-to-client delta parser and is **0x58a08 bytes** — its entity-bitfield, delta-entity and
+  configstring readers are all inlined into it under the build's control-flow obfuscation. It is too large to
+  spot-read and is the defined next reconstruction target, not a single-pass review. One positive signal recorded
+  now: the shipped binary still contains the stock bound-check string `configstring > MAX_CONFIGSTRINGS` (142F01111)
+  and `Client: Registering configstring index %d with data %s` (142EF0F78), so the configstring index guard is
+  present in the binary; reconstruction is needed to confirm it is reached on every path and that the entity-number
+  and delta-field counts are bounded the same way. Until then this path is **not** claimed clean.
 - **T7-S11 (script/Lua state), T7-S12, T7-S13:** still open as listed above; not claimed fixed by this pass.
