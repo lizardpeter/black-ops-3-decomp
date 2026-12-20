@@ -131,8 +131,15 @@ do not expose the enhanced game to untrusted Internet peers.
     `Com_DecodeYEnc`'s `0x40`, and 141FAAAB0 bounds the element count to `< 0x32` into a 52-byte buffer first — but
     the missing intrinsic bound is recorded as **B0110** (robustness, low, enhanced `planned`: a defensive clamp once
     the worker is reconstructed).
+  - *`CG_BoldGameMessageCenter` (140963750) checked (2026-12-20): clean.* The host-controlled message text is passed
+    as the `%s` *argument* to the logger (`"[msg]%s\n"`, not as the format string, so no format-string bug) and
+    stored into a heap-managed LUI model value (`LUI_SetTableString`-style), not copied into a fixed buffer.
+  - *Handler sweep complete.* Every typed handler reachable from `CG_DeployServerCommand` has now been checked:
+    `CG_ParseLUINotify`, `Com_DecodeYEnc`, `DDL_Lookup_MoveToName`, `dwConsumePlayerInventoryItems`, the `LiveStats`
+    pair and `CG_BoldGameMessageCenter` — all clean except the recorded robustness item **B0110**, which is not
+    reachable as an overflow today. The dispatch itself has no `Cbuf_AddText`, so no arbitrary command execution.
   - *Still open (recorded, not claimed clean).* The DDL *value* readers reached from a server command still need a
-    bounds review. The main remaining surface is the snapshot path.
+    bounds review. The main remaining host→client surface is the snapshot path (`CL_ParseSnapshot`, above).
 
 - **Snapshot / configstring / delta-entity receive path (T7-S16, open — needs reconstruction):** `CL_ParseSnapshot`
   (1414168F0) is the host-to-client delta parser and is **0x58a08 bytes** — its entity-bitfield, delta-entity and
