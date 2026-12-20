@@ -114,8 +114,13 @@ do not expose the enhanced game to untrusted Internet peers.
   - *Spot check.* `CG_ParseLUINotify` (141039D70), the host-to-client string handler most likely to copy into a
     fixed buffer, instead guards the argument count, matches the notify name against a fixed 0x408-stride table and
     passes the arguments to the Lua UI event as pointers (no fixed-buffer copy). No finding.
-  - *Still open (recorded, not claimed clean).* The individual typed handlers above each parse host-controlled data
-    and need a per-handler bounds review (`DDL_Lookup_MoveToName`, `dwConsumePlayerInventoryItems`, `LiveStats_*`,
-    `Com_DecodeYEnc`), and the snapshot/entity/configstring parser `CL_ParseSnapshot` (1414168F0) is a separate
-    large receive surface still to sweep.
+  - *Typed handlers spot-checked clean (2026-12-20).* `Com_DecodeYEnc` (1423844C0) returns early (`return 0`) once
+    its output index reaches the caller-supplied destination size, before each write, so it can't overrun its
+    buffer. `DDL_Lookup_MoveToName` (1414E34D0) uses the host-sent name only as a string-compare key and returns
+    pointers into the pre-validated DDL schema (the table index comes from the schema, not the host); no copy or
+    host-indexed array.
+  - *Still open (recorded, not claimed clean).* The remaining typed handlers that parse host data
+    (`dwConsumePlayerInventoryItems`, `LiveStats_*`) still need a bounds review, as does each DDL *value* reader
+    reached from a server command, and the snapshot/entity/configstring parser `CL_ParseSnapshot` (1414168F0) is a
+    separate large receive surface still to sweep.
 - **T7-S11 (script/Lua state), T7-S12, T7-S13:** still open as listed above; not claimed fixed by this pass.
