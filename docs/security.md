@@ -47,8 +47,8 @@ commands to a client is bounded on receive and, on dispatch, routes to a fixed s
 **Not yet audited:** the non-string client commands the host accepts (rest of T7-S07, numeric/no-argument, lower
 risk); the typed cgame server-command handlers' own bounds (`DDL_Lookup_MoveToName`, `dwConsumePlayerInventoryItems`,
 `LiveStats_*`, `Com_DecodeYEnc`) and the snapshot/configstring parser `CL_ParseSnapshot` (rest of T7-S16); host-sent
-script and Lua state (rest of T7-S11); defensive string/index handling (T7-S12); and peer identity (T7-S13, which
-needs a design decision). `docs/t7-security-audit.md` has the item-by-item table.
+script and Lua state (rest of T7-S11); defensive string/index handling (T7-S12); and peer identity (T7-S13: options written up in
+`docs/peer-identity.md`, decision deferred). `docs/t7-security-audit.md` has the item-by-item table.
 
 ## B0004: Havok Visual Debugger server on TCP 25001 (fixed in the enhanced build: P0008)
 

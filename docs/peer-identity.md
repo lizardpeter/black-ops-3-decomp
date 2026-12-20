@@ -1,5 +1,11 @@
 # Peer identity (T7-S13)
 
+**Status: deferred (2026-12-20).** Peter has read the options below and parked the decision to come back to later.
+Nothing here is wired into the engine yet, so until it is decided and built, a player in a match can claim another
+player's id, and anyone who can send the game a packet reaches its parsers. Don't play with untrusted peers until
+then. When this is picked up, start from the three questions at the end; the recommendation stands (A first, then
+C, with Monocypher).
+
 The question: when a packet or message arrives, how does the enhanced build know which player sent it? The original
 can't tell. Every lobby and instant message carries the sender's XUID as a claim, and the only checks are counters
 and checksums anyone can reproduce. Several fixes already made work around this one message at a time (B0091: an
