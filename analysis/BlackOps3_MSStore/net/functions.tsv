@@ -18,13 +18,13 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 141ED5630	229	Live_InitPlatform	1	WSAStartup						
 141ED6610	948	FUN_141ed6610	1					https://mtx.demonware.net		
 141EDC660	1328	Fileshare_Init	1					https://elite.callofduty.com/elitetv		
-141EE8070	1286	FUN_141ee8070	2			ChatManagerAddLocalUser,ChatManagerInitialize,GameChatFailFastWithInform				
-141EE8580	627	FUN_141ee8580	2			ChatManagerCleanup,GameChatFailFastWithInform				
+141EE8070	1286	Voice_Init	2			ChatManagerAddLocalUser,ChatManagerInitialize,GameChatFailFastWithInform				
+141EE8580	627	Voice_Shutdown	2			ChatManagerCleanup,GameChatFailFastWithInform				
 141EE8800	621	FUN_141ee8800	1			ChatManagerAddRemoteUser,GameChatFailFastWithInform				
 141EE8A70	937	FUN_141ee8a70	4			ChatManagerGetChatUsers,ChatManagerRemoveUser,ChatUserGetXboxUserId,GameChatFailFastWithInform				
 141EE8E20	952	FUN_141ee8e20	1			ChatManagerGetChatUsers,ChatUserGetIsLocal,ChatUserGetXboxUserId,GameChatFailFastWithInform				
 141EE9460	489	FUN_141ee9460	1			ChatManagerFinishProcessingStateChanges,ChatManagerStartProcessingStateChanges,GameChatFailFastWithInform				
-141EE98E0	1321	FUN_141ee98e0	1			ChatManagerFinishProcessingDataFrames,ChatManagerStartProcessingDataFrames,GameChatFailFastWithInform				
+141EE98E0	1321	sub_141EE98E0	1			ChatManagerFinishProcessingDataFrames,ChatManagerStartProcessingDataFrames,GameChatFailFastWithInform				
 141EE9E10	309	FUN_141ee9e10	0			ChatManagerProcessIncomingPacket,GameChatFailFastWithInform				
 141EE9F50	800	FUN_141ee9f50	1			ChatManagerGetChatUsers,ChatUserGetIsLocal,ChatUserSetAudioRenderVolume,GameChatFailFastWithInform				
 141EEA270	1025	FUN_141eea270	1			ChatManagerGetChatUsers,ChatUserGetEffectiveCommunicationRelationship,ChatUserGetIsLocal,ChatUserGetXboxUserId,GameChatFailFastWithInform				
@@ -599,7 +599,7 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 142D0C550	263	FUN_142d0c550	35						bdCore/bdCrypto/bdCryptoUtils.cpp	
 142D0C670	371	FUN_142d0c670	1						bdCore/bdCrypto/bdRSAKey.cpp	bdRSAKey
 142D0C800	426	FUN_142d0c800	1						bdCore/bdCrypto/bdRSAKey.cpp	bdRSAKey
-142D0C9B0	630	FUN_142d0c9b0	1						bdCore/bdCrypto/bdRSAKey.cpp	bdRSAKey
+142D0C9B0	630	bdRSAKey::verifySignatureSHA256	1						bdCore/bdCrypto/bdRSAKey.cpp	bdRSAKey
 142D0CCA0	320	bdBinASCII::unhexlify	1						bdCore/bdUtilities/bdBinASCII.cpp	bdBinASCII
 142D0D010	278	FUN_142d0d010	6						bdCore/bdCrypto/bdHMacSHA1.cpp	bdHMacSHA1
 142D0D290	478	bdHashSHA1::hash	1						bdCore/bdCrypto/bdHashSHA1.cpp	bdHashSHA1

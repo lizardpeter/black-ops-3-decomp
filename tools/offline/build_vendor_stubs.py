@@ -11,6 +11,10 @@ WINHTTP_KERNEL32 = {"SetLastError", "QueueUserWorkItem", "OutputDebugStringA", "
                     "CreateFileA", "ReadFile", "WriteFile", "GetFileSize", "CloseHandle", "GetModuleFileNameA",
                     "CreateDirectoryA", "MoveFileExA", "DeleteFileA", "GetLastError"}
 # ... and CNG for the lobby's SHA-1, HMAC-SHA1, AES-128-CBC and random numbers.
+# The WinHTTP DLL's sources: the HTTP shim and the local Demonware service it hosts (lobby, datagrams, fast file).
+# tools/offline/build_dll.py leaves these out of the legacy recon.dll.
+WINHTTP_SOURCES = ("enhanced/offline/winhttp_stub.cpp", "enhanced/offline/demonware_lobby.cpp",
+                   "enhanced/offline/demonware_datagram.cpp", "enhanced/offline/demonware_fastfile.cpp")
 WINHTTP_BCRYPT = {"BCryptGenRandom", "BCryptOpenAlgorithmProvider", "BCryptCloseAlgorithmProvider", "BCryptCreateHash",
                   "BCryptHashData", "BCryptFinishHash", "BCryptDestroyHash", "BCryptGenerateSymmetricKey",
                   "BCryptSetProperty", "BCryptEncrypt", "BCryptDecrypt", "BCryptDestroyKey"}
@@ -32,8 +36,7 @@ def build(out):
     # The local Demonware service: HTTP and auth (winhttp_stub.cpp), the in-process lobby (demonware_lobby.cpp) and
     # the in-process datagram network with its discovery servers (demonware_datagram.cpp) and the fast file of the
     # day (demonware_fastfile.cpp).
-    sources = [ROOT / "enhanced/offline/winhttp_stub.cpp", ROOT / "enhanced/offline/demonware_lobby.cpp",
-               ROOT / "enhanced/offline/demonware_datagram.cpp", ROOT / "enhanced/offline/demonware_fastfile.cpp"]
+    sources = [ROOT / path for path in WINHTTP_SOURCES]
     objs = [out / f"{s.stem}.obj" for s in sources]
     winhttp = out / "winhttp.dll"
     libdef = out / "kernel32.def"

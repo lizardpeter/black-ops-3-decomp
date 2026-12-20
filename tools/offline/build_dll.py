@@ -16,6 +16,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_gdk_stub import SOURCES as GDK_SOURCES  # noqa: E402
+from build_vendor_stubs import WINHTTP_SOURCES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 CFLAGS = ["--target=x86_64-pc-windows-msvc", "-O2", "-fno-exceptions", "-fno-rtti", "-ffreestanding",
           "-fno-builtin", "-fno-stack-protector", "-mno-stack-arg-probe", "-fms-extensions", "-Wall", "-Werror",
@@ -36,15 +40,21 @@ def run(*cmd):
     return r.stdout
 
 
+OTHER_DLLS = {"xcurl_stub.cpp", "gamechat2_stub.cpp", "libscepad_stub.cpp",
+              *(Path(path).name for path in (*GDK_SOURCES, *WINHTTP_SOURCES) if path.startswith("enhanced/offline/"))}
+
+
 def main():
     out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else \
         ROOT / "build" / "BlackOps3_MSStore" / "offline"
     (out / "obj").mkdir(parents=True, exist_ok=True)
     objs = []
     for src in sorted((ROOT / "enhanced" / "offline").glob("*.cpp")):
-        # xgameruntime_stub.cpp has a separate DLL entry and links the direct
-        # local-profile bootstrap; it must not be included in recon.dll.
-        if src.name in ("xgameruntime_stub.cpp", "xcurl_stub.cpp", "winhttp_stub.cpp", "gamechat2_stub.cpp", "libscepad_stub.cpp"):
+        # The other DLLs' own sources stay out of recon.dll, each built with its DLL's entry and imports: the GDK
+        # runtime (build_gdk_stub.SOURCES: xgameruntime_stub.cpp and the local user, queue, package and store), the
+        # WinHTTP shim with the local Demonware service (build_vendor_stubs.WINHTTP_SOURCES), and the single-file
+        # XCurl, GameChat2 and ScePad stubs.
+        if src.name in OTHER_DLLS:
             continue
         obj = out / "obj" / (src.stem + ".obj")
         run("clang++", "-std=c++17", f"-I{ROOT / 'enhanced' / 'include'}", *CFLAGS, "-c", src, "-o", obj)
