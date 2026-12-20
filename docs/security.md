@@ -161,14 +161,17 @@ patch without a verified Store ingress integration is **planned**, not fixed.
 
 ## T7 Patch parity audit
 
-The Steam BO3 T7 Patch protection classes are inventoried in
-[docs/t7-security-audit.md](t7-security-audit.md). The Store enhanced build
-**does not currently implement or verify these remote-packet RCE protections**.
-P0008 (Havok Visual Debugger) and existing network-provider/telemetry isolation
-are real, separate enhanced protections; neither establishes safe multiplayer
-parsing. Do not expose the game to untrusted peers until Store-native dispatch,
-negative tests and a packaged runtime gate have been verified.
+The Steam BO3 T7 Patch protection classes are inventoried item by item in
+[docs/t7-security-audit.md](t7-security-audit.md), with each one's state on the Store build. The remote-packet
+classes the T7 Patch covers are fixed in the enhanced build where they exist on the Store build (the table at the top
+of this doc): the lobby message parsers (T7-S02 to T7-S05), remote commands and menu responses (T7-S01, T7-S07's
+menu part), info probes (T7-S08), mod names (T7-S11's mod part) and the packet burst (T7-S16's receive path). T7-S09
+and T7-S10 don't apply to the Store build.
 
+Still open: the rest of T7-S07 (the other client commands a host accepts), host-sent script and Lua state (rest of
+T7-S11), defensive string and index handling (T7-S12), peer identity (T7-S13, a design decision) and the remaining
+parsers of received data (rest of T7-S16). Every fix is verified in the emulator only. Until the open items are done
+and the fixes have run in a live match, don't play with untrusted peers.
 
 **2026-11-12 direct-wire hardening:** v3 authenticates the sender role in
 addition to packet bytes, so a captured client datagram cannot be replayed as
