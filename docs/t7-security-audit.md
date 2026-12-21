@@ -165,4 +165,18 @@ do not expose the enhanced game to untrusted Internet peers.
   string `Baseline number out of range: %i` (142F04A19) and `Bad entity type: %i` (142EF5C81) are present in the
   binary, so the guards exist, but verifying the entity number and per-field counts are bounded needs a deobfuscation
   pass over that region — the genuine multi-session reconstruction, not a spot-read.
+- **DDL value readers (2026-12-20): inlined, not spot-auditable.** The DDL read/navigate primitives recorded from the
+  BOIII (Steam) legacy-client symbols — `DDL_GetUInt` (142521F30), `DDL_MoveToIndex` (142522450) and neighbours — do
+  not exist as separate functions on the Store build: both addresses fall inside one 0x30E3-byte function (1425200B0)
+  under the same control-flow flattening as the snapshot path. Verifying the host-sent array index and bit offsets
+  are bounded needs the same deobfuscation pass, so the DDL value path joins the delta-entity reader as reconstruction
+  work rather than a spot-read.
+
+- **Audit status (2026-12-20).** The surfaces that can be cleared by reading them have been: `callvote`/`vote`, the
+  reliable server-command receive path, every typed server-command handler (clean except the non-reachable B0110), and
+  the snapshot *configstring* path. What remains — the snapshot *delta-entity/baseline* reader and the DDL *value*
+  readers — is inlined into obfuscated functions (`CL_ParseSnapshot` and 1425200B0) and is a dedicated deobfuscation/
+  reconstruction effort, not further spot-reading. Host-sent script/Lua state (T7-S11) and T7-S12 remain open; peer
+  identity (T7-S13) is deferred by decision.
+
 - **T7-S11 (script/Lua state), T7-S12, T7-S13:** still open as listed above; not claimed fixed by this pass.
