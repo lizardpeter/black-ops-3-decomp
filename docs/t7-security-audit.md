@@ -159,6 +159,10 @@ do not expose the enhanced game to untrusted Internet peers.
   nothing. The normalized index and its max count are passed together to the setter, which also guards `index ==
   count`. The value copy into the per-entry 0x408-byte slot is capped at 0x400 bytes and null-terminated at 0x3FF.
   So **both the configstring index and value are bounded — no out-of-bounds, the classic BO3 snapshot configstring
-  vector is clean on the Store build.** Still open in the snapshot path: the delta-entity reader (entity number and
-  per-field counts) inlined in `CL_ParseSnapshot` itself.
+  vector is clean on the Store build.** Still open in the snapshot path: the delta-entity and baseline readers. These
+  *are* inlined in `CL_ParseSnapshot` and obfuscated — the `nobaseline` string (142F04BF8) resolves inside it at
+  ~14142CC9C, surrounded by control-flow flattening (`CMP EDX` against random 32-bit constants). The baseline bound
+  string `Baseline number out of range: %i` (142F04A19) and `Bad entity type: %i` (142EF5C81) are present in the
+  binary, so the guards exist, but verifying the entity number and per-field counts are bounded needs a deobfuscation
+  pass over that region — the genuine multi-session reconstruction, not a spot-read.
 - **T7-S11 (script/Lua state), T7-S12, T7-S13:** still open as listed above; not claimed fixed by this pass.
