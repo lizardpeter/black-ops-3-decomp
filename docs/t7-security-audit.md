@@ -148,5 +148,17 @@ do not expose the enhanced game to untrusted Internet peers.
   now: the shipped binary still contains the stock bound-check string `configstring > MAX_CONFIGSTRINGS` (142F01111)
   and `Client: Registering configstring index %d with data %s` (142EF0F78), so the configstring index guard is
   present in the binary; reconstruction is needed to confirm it is reached on every path and that the entity-number
-  and delta-field counts are bounded the same way. Until then this path is **not** claimed clean.
+  and delta-field counts are bounded the same way. Until then the delta-entity part of this path is **not** claimed
+  clean.
+
+  **Configstring sub-path cleared (2026-12-20).** The configstring handling is *not* inlined into `CL_ParseSnapshot`;
+  it is a separate pair reached from the client parse path (caller 1414153C0, next to the snapshot function):
+  `BG_Cache_RegisterSupportedConfigStringAtIndex` (140138E80) → `BG_Cache_RegisterNameInternal` (14013D1C0). The
+  host-sent configstring index is **unsigned range-checked** — `index - 0x2A9 < 0x800`, `index - 0xAA9 < 0x200`,
+  `index - 0x1AF < 0xFA`, or `== 0xCA9`; anything else falls through to "Invalid configstring %d handle" and writes
+  nothing. The normalized index and its max count are passed together to the setter, which also guards `index ==
+  count`. The value copy into the per-entry 0x408-byte slot is capped at 0x400 bytes and null-terminated at 0x3FF.
+  So **both the configstring index and value are bounded — no out-of-bounds, the classic BO3 snapshot configstring
+  vector is clean on the Store build.** Still open in the snapshot path: the delta-entity reader (entity number and
+  per-field counts) inlined in `CL_ParseSnapshot` itself.
 - **T7-S11 (script/Lua state), T7-S12, T7-S13:** still open as listed above; not claimed fixed by this pass.
