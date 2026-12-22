@@ -88,7 +88,8 @@ struct GfxViewObject : GfxObject
 	GfxVkBuffer counter;           // hidden counter of a read-write view, when it has one
 };
 GfxViewObject *GfxViewObject_CreateImage(GfxTextureObject *texture, VkFormat format, VkImageViewType type,
-	VkImageAspectFlags aspect, u32 firstMip, u32 mipCount, u32 firstLayer, u32 layerCount);
+	VkImageAspectFlags aspect, u32 firstMip, u32 mipCount, u32 firstLayer, u32 layerCount,
+	VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT, VkComponentMapping components = {});
 GfxViewObject *GfxViewObject_CreateBuffer(GfxBufferObject *buffer, VkFormat texels, VkDeviceSize offset, VkDeviceSize range,
 	bool counter);
 // The view as bound now; a dynamic buffer's moves with its buffer.

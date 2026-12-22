@@ -123,7 +123,7 @@ VkFormat GfxVkFormat_FromDxgi(u32 dxgi)
 		VK_FORMAT_R16_SFLOAT, VK_FORMAT_R16_SFLOAT, VK_FORMAT_D16_UNORM, VK_FORMAT_R16_UNORM, VK_FORMAT_R16_UINT,
 		VK_FORMAT_R16_SNORM, VK_FORMAT_R16_SINT,
 		VK_FORMAT_R8_UNORM, VK_FORMAT_R8_UNORM, VK_FORMAT_R8_UINT, VK_FORMAT_R8_SNORM, VK_FORMAT_R8_SINT,
-		VK_FORMAT_A8_UNORM_KHR,        // 65: only alpha; needs VK_KHR_maintenance5
+		VK_FORMAT_R8_UNORM,            // 65: only alpha: GfxVkFormat_Components puts it there
 		VK_FORMAT_UNDEFINED,           // 66: one bit a texel
 		VK_FORMAT_E5B9G9R9_UFLOAT_PACK32,
 		VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED,  // 68, 69: packed video
@@ -141,4 +141,51 @@ VkFormat GfxVkFormat_FromDxgi(u32 dxgi)
 	};
 	static_assert(sizeof(formats) / sizeof(formats[0]) == 100, "one per DXGI format");
 	return dxgi < 100 ? formats[dxgi] : VK_FORMAT_UNDEFINED;
+}
+
+// dxgiformat.h: the views whose channels Vulkan has in other places
+enum
+{
+	DXGI_X32_G8X24_UINT = 22,      // stencil
+	DXGI_X24_G8_UINT = 47,
+	DXGI_A8_UNORM = 65,
+	DXGI_B8G8R8X8_UNORM = 88,
+	DXGI_B8G8R8X8_UNORM_SRGB = 93,
+};
+
+VkComponentMapping GfxVkFormat_Components(u32 dxgi)
+{
+	switch (dxgi)
+	{
+	case DXGI_X32_G8X24_UINT:
+	case DXGI_X24_G8_UINT:
+		return {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ONE};
+	case DXGI_A8_UNORM:
+		return {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_R};
+	case DXGI_B8G8R8X8_UNORM:
+	case DXGI_B8G8R8X8_UNORM_SRGB:
+		return {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+			VK_COMPONENT_SWIZZLE_ONE};
+	default:
+		return {};
+	}
+}
+
+VkImageAspectFlags GfxVkFormat_ReadAspect(const GfxVkImage *image, u32 dxgi)
+{
+	if (!(image->aspect & VK_IMAGE_ASPECT_DEPTH_BIT))
+		return image->aspect;
+	return dxgi == DXGI_X32_G8X24_UINT || dxgi == DXGI_X24_G8_UINT ? VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_DEPTH_BIT;
+}
+
+bool GfxVkFormat_IsTypeless(u32 dxgi)
+{
+	switch (dxgi)
+	{
+	case 1: case 5: case 9: case 15: case 19: case 23: case 27: case 33: case 39: case 44: case 48: case 53: case 60:
+	case 70: case 73: case 76: case 79: case 82: case 90: case 92: case 94: case 97:
+		return true;
+	default:
+		return false;
+	}
 }

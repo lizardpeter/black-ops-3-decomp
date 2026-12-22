@@ -16,7 +16,7 @@
 #define GFXVK_INSTANCE_FUNCTIONS(X) \
 	X(DestroyInstance) X(EnumeratePhysicalDevices) X(GetPhysicalDeviceProperties) X(GetPhysicalDeviceFeatures2) \
 	X(GetPhysicalDeviceQueueFamilyProperties) X(GetPhysicalDeviceMemoryProperties) \
-	X(EnumerateDeviceExtensionProperties) X(CreateDevice) X(GetDeviceProcAddr)
+	X(GetPhysicalDeviceFormatProperties) X(EnumerateDeviceExtensionProperties) X(CreateDevice) X(GetDeviceProcAddr)
 
 // VK_KHR_surface: only an instance made for a window has these
 #define GFXVK_SURFACE_FUNCTIONS(X) \

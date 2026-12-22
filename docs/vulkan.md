@@ -264,10 +264,12 @@ samplers, textures, buffers, typed buffers, counters, draws direct and indirect,
   run: the semaphore a present waits on was kept per frame, and the presentation engine can hold it until that
   image is acquired again. It is per swap chain image now.
 
-**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 59 of the functions above have a version that
+**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 76 of the functions above have a version that
 calls the Vulkan device. They are the ones a draw goes through: textures, buffers, constants, samplers, render states,
 shaders and their arguments, vertex streams, render targets, clears, viewport and scissor, compute dispatch, meshes and
-four of the five draw functions (not the lens flares' queries), and the loaders of shaders, vertex layouts and buffers.
+four of the five draw functions (not the lens flares' queries), the loaders of shaders and vertex layouts, and everything in
+`src/` that makes a buffer, a texture or a render target: 2D, arrays, 3D, cubes, streamed images and their fallbacks, images
+from the fastfiles' pixels, read-write textures, targets with all their views, and the back buffer.
 - **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
   build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
   The loader is to install it at start-up when Vulkan is chosen. It doesn't yet.
@@ -282,7 +284,14 @@ four of the five draw functions (not the lens flares' queries), and the loaders 
   scissor, a target read by the next pass, partial clears, slices, depth, channel masks, an empty viewport, constants that
   stay or change between frames and draws, tess vertices, prepared and indirect draws, and compute whose result a draw
   reads. Four frames each.
-- **49 deliberate mistakes** were tried; one is left, which binds the same targets a second time and changes nothing.
+- **What is made is compared too.** `test_layer.py create` makes 400 random textures, buffers and targets per seed both ways,
+  the reconstruction on a Direct3D that remembers every description. Each image and view Vulkan was asked for must be the
+  one described: size, levels, slices, kind of view, format, what may be done with it. The memory statistics, the engine's
+  own fields and the mip levels copied must match as well. Then images of every map type are made from random pixels and
+  read back level by level, and streamed up and down, also while a frame is using them.
+- **43 deliberate mistakes in that part**; the one left changes nothing (it asks for one level where one was asked for).
+  The first round missed seven, and cases were added for them.
+- **49 deliberate mistakes in the drawing part** were tried; one is left, which binds the same targets a second time and changes nothing.
   The first round missed 17, and the comparison of what is bound and several scenes were added for them.
 
 **Not done or not checked:**
@@ -290,6 +299,14 @@ four of the five draw functions (not the lens flares' queries), and the loaders 
   frame is either all Direct3D or all Vulkan.
 - The Vulkan functions record on one thread. The engine's workers each record into a context of their own, which
   needs layouts, descriptor pools and command buffers per thread. A frame's descriptor pool also has a fixed size.
+- **The back buffer is an image of our own,** which presenting has to copy to the swap chain's (not written yet). The engine
+  keeps one view of it for good and draws whether or not the window has an image to give; it also means the swap chain's image
+  is only asked for once the frame is finished.
+- **Depth on AMD.** Their GPUs have no 24-bit depth, so D24S8 becomes a 32-bit float there. A
+  depth bias counts in steps of the format, so its strength could differ; not seen yet, because nothing has run on one.
+- **New resources are zeroed.** Direct3D's drivers do that; Vulkan leaves whatever was in the memory, and ours is used again.
+  Compressed textures aren't (Vulkan can't clear them); the engine fills those at once.
+- Textures the CPU rewrites (the videos) are made but can't be written yet.
 - Image layouts are kept per whole image, so reading one mip level while drawing into another reads as empty.
 - A change of constants writes a whole descriptor set. Dynamic offsets would avoid that; it matters for speed only.
 - Hull and domain shaders are not converted, so tessellated draws are refused.
@@ -312,8 +329,8 @@ four of the five draw functions (not the lens flares' queries), and the loaders 
    PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. Done for the fastfiles we have. Left: the cache.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
-   lacks for them. Done: 59, everything a draw goes through. Next: images and textures, buffer views and read-write
-   textures, making render targets, start-up and present, queries. Worker-thread recording here: one command buffer per deferred context, executed where
+   lacks for them. Done: 76, everything a draw goes through and everything that is made. Next: start-up,
+   present and the GPU fences, which need the rest of start-up rebuilt in `src/` first. Worker-thread recording here: one command buffer per deferred context, executed where
    `ExecuteCommandList` is.
 4. **Switch-over,** behind a setting until it matches: start-up makes the Vulkan device in place of the Direct3D
    one. First target is the main menu (2D, fonts, a handful of materials), then a map.

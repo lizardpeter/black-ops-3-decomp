@@ -95,6 +95,34 @@ void sub_1414A7190();
 void sub_1414A7260();
 void sub_1414A7330();
 void sub_1414A7400();
+void R_CreateGfxBuffer(GfxBuffer *buffer, unsigned int flags, const void *data, int stride, int count, bool readWrite,
+	bool shaderRead);
+void R_CreateRWTexture(GfxImage *image, GfxRWTexture *rwTexture, unsigned int width, unsigned int height, unsigned int depth,
+	int levelCount, unsigned int flags, int format, const char *name);
+void sub_141D7F210(void *unused, const void *const *data, const int *size);
+void sub_141D7EE20(void *unused, const void *data, int size, const void *indexData, int indexSize);
+
+// r_image.cpp
+void R_CreateTexture2DEx(const D3D11_TEXTURE2D_DESC *desc, const D3D11_SUBRESOURCE_DATA *init, void **texture, int amdTransfer);
+bool sub_141DA50E0(GfxImage *image);
+void *sub_141DA5840(int width, int height, unsigned int arraySize, unsigned int levelCount, unsigned int flags, int format,
+	const D3D11_SUBRESOURCE_DATA *init);
+void Image_Create2DTextureArray(GfxImage *image, unsigned int width, unsigned int height, unsigned int arraySize,
+	unsigned int levelCount, unsigned int flags, int format, const D3D11_SUBRESOURCE_DATA *init);
+void Image_Create3DTexture(GfxImage *image, unsigned int width, unsigned int height, unsigned int depth, unsigned int levelCount,
+	unsigned int flags, int format, const D3D11_SUBRESOURCE_DATA *init);
+void Image_CreateCubeTexture(GfxImage *image, unsigned int size, unsigned int levelCount, unsigned int flags, int format,
+	const D3D11_SUBRESOURCE_DATA *init);
+void Image_CreateCubeTextureArray(GfxImage *image, unsigned int size, unsigned int levelCount, unsigned int cubeCount,
+	unsigned int flags, int format, const D3D11_SUBRESOURCE_DATA *init);
+void sub_141DA6290(GfxImage *image);
+void sub_141DEBAB0(void **view, const void *pixels, int width, int height, int rowPitch, int format);
+
+// r_rendertarget_pc.cpp
+void sub_141DD2200(GfxRenderTarget *target, unsigned char part, unsigned int resolution);
+void sub_141DD24F0(GfxRenderTarget *target, int color, unsigned int resolution);
+void sub_141DD26A0(GfxRenderTarget *target, unsigned int resolution);
+void sub_141DD27B0(GfxRenderTarget *target);
 
 // ---- shared by these files ----------------------------------------------------------------------------------
 #define STATE_FIELD(state, offset) (*(void **)((state) + (offset)))

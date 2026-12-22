@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "vk_device.h"
+#include "gfx_format.h"
 
 bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible)
 {
@@ -93,8 +94,9 @@ VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 f
 bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 {
 	memset(image, 0, sizeof(*image));
+	const bool volume = parms->volume || parms->depth > 1;
 	VkImageCreateInfo info = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-	info.imageType = parms->depth > 1 ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
+	info.imageType = volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
 	info.format = parms->format;
 	info.extent.width = parms->width;
 	info.extent.height = parms->height;
@@ -108,6 +110,15 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 	if (parms->cube)
 		info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
+	VkImageFormatListCreateInfo formats = {VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
+	if (parms->mutableFormat)
+	{
+		info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+		formats.viewFormatCount = parms->viewFormatCount;
+		formats.pViewFormats = parms->viewFormats;
+		if (parms->viewFormatCount)
+			info.pNext = &formats;
+	}
 	VkResult result = vk.CreateImage(gfxVk.device, &info, nullptr, &image->image);
 	if (result != VK_SUCCESS)
 	{
@@ -137,7 +148,7 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	image->usage = parms->usage;
 	image->layout = VK_IMAGE_LAYOUT_UNDEFINED;
 	image->ownsImage = true;
-	const VkImageViewType type = parms->depth > 1 ? VK_IMAGE_VIEW_TYPE_3D
+	const VkImageViewType type = volume ? VK_IMAGE_VIEW_TYPE_3D
 		: parms->cube ? (parms->arrayLayers > 6 ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : VK_IMAGE_VIEW_TYPE_CUBE)
 		: parms->arrayLayers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
 	image->view = GfxVkImage_CreateView(image, type, 0, parms->mipLevels, 0, parms->arrayLayers);
@@ -216,6 +227,27 @@ void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout
 	dependency.pImageMemoryBarriers = &barrier;
 	vk.CmdPipelineBarrier2(cmd, &dependency);
 	image->layout = layout;
+}
+
+VkImageLayout GfxVkImage_ReadLayout(const GfxVkImage *image)
+{
+	return image->usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+		: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+}
+
+void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count)
+{
+	for (u32 i = 0; i < count; i++)
+	{
+		const VkExtent3D source = GfxVkImage_LevelExtent(from, fromLevel + i), dest = GfxVkImage_LevelExtent(to, toLevel + i);
+		VkImageCopy copy = {};
+		copy.srcSubresource = {from->aspect, fromLevel + i, 0, 1};
+		copy.dstSubresource = {to->aspect, toLevel + i, 0, 1};
+		copy.extent = {source.width < dest.width ? source.width : dest.width,
+			source.height < dest.height ? source.height : dest.height, source.depth < dest.depth ? source.depth : dest.depth};
+		vk.CmdCopyImage(cmd, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+			1, &copy);
+	}
 }
 
 VkSampler GfxVkSampler_Create(const VkSamplerCreateInfo *info)

@@ -2,7 +2,7 @@
 """Build and run tests/vulkan/test_layer.cpp: the Vulkan versions of the renderer's device-layer functions against the
 reconstruction of the originals, and scenes drawn through them. No game files needed.
 
-    python3 tests/vulkan/test_layer.py [state|draw] [--seeds 1,2,3]
+    python3 tests/vulkan/test_layer.py [state|create|draw] [--seeds 1,2,3]
 
 The engine files are compiled for this machine from src/ and enhanced/gfx_d3d; the Windows headers they include are the
 build's own (tools/recon/include) with Windows' 32-bit `long` written as int.
@@ -21,7 +21,8 @@ from test_convert import OUT, declare, graphics, imm, ins, r, reg  # noqa: E402
 # the enhanced versions first: as in the game's build, the first definition of a function is the one used
 ENGINE = ["enhanced/gfx_d3d/r_shade.cpp", "enhanced/gfx_d3d/rb_shade.cpp", "enhanced/gfx_d3d/r_state_utils.cpp",
           "src/gfx_d3d/r_state.cpp", "src/gfx_d3d/r_state_utils.cpp", "src/gfx_d3d/r_constantbuffers.cpp",
-          "src/gfx_d3d/r_meshdata.cpp"]
+          "src/gfx_d3d/r_meshdata.cpp", "src/gfx_d3d/r_image.cpp", "src/gfx_d3d/r_buffers.cpp",
+          "src/gfx_d3d/r_rendertarget_pc.cpp", "src/gfx_d3d/r_init.cpp"]
 
 
 def shaders():
@@ -73,7 +74,7 @@ def build():
     for name in ("windows.h", "winuser.h", "dxgi.h"):
         text = (ROOT / "tools" / "recon" / "include" / name).read_text()
         (headers / name).write_text(re.sub(r"(?<!long )\blong\b(?! long)", "int", text))
-    flags = ["clang++", "-std=c++17", "-g", "-Wall", "-Werror", "-Wno-unused", "-fno-exceptions", "-D__asm__(...)=",
+    flags = ["clang++", "-std=c++17", "-g", "-Wall", "-Werror", "-Wno-unused", "-fno-exceptions", "-ffunction-sections", "-D__asm__(...)=",
              f"-I{headers}", "-idirafter", ROOT / "tools" / "recon" / "include", f"-I{ROOT / 'include'}",
              f"-I{ROOT / 'enhanced' / 'gfx_vk'}"]
     # The engine's files stay as written, call for call: the test replaces functions in place, as the loader does.
@@ -85,7 +86,7 @@ def build():
         made.append(objects / ("_".join(source.relative_to(ROOT).with_suffix("").parts) + ".o"))
         subprocess.run([*flags, level, "-c", source, "-o", made[-1]], check=True)
     exe = OUT / "test_layer"
-    subprocess.run(["clang++", "-Wl,-z,muldefs", *made, "-ldl", "-o", exe], check=True)
+    subprocess.run(["clang++", "-Wl,-z,muldefs", "-Wl,--gc-sections", *made, "-ldl", "-o", exe], check=True)
     return exe
 
 
@@ -93,17 +94,17 @@ def main():
     exe = build()
     shaders()
     seeds = sys.argv[sys.argv.index("--seeds") + 1].split(",") if "--seeds" in sys.argv else ["1", "2", "3"]
-    runs = [("state", s) for s in seeds] + [("draw", str(OUT))]
+    runs = [("state", s) for s in seeds] + [("create", s) for s in seeds] + [("draw", str(OUT))]
     failed = False
     for mode, argument in runs:
-        if any(a in ("state", "draw") for a in sys.argv[1:]) and mode not in sys.argv[1:]:
+        if any(a in ("state", "create", "draw") for a in sys.argv[1:]) and mode not in sys.argv[1:]:
             continue
         result = subprocess.run([exe, mode, argument], capture_output=True, text=True, timeout=600, env=asm.SYNC)
         lines = (result.stdout + result.stderr).splitlines()
         messages = [line for line in lines if "VUID" in line or "SYNC-HAZARD" in line or "Validation Error" in line or "Validation Warning" in line]
         ok = result.returncode == 0 and not messages
         failed |= not ok
-        print(f"{'ok  ' if ok else 'FAIL'} {mode} {argument if mode == 'state' else ''}")
+        print(f"{'ok  ' if ok else 'FAIL'} {mode} {argument if mode != 'draw' else ''}")
         if not ok:
             print(f"exit {result.returncode}\n" + "\n".join(line[:400] for line in lines[:12] + lines[-4:]))
     sys.exit(1 if failed else 0)

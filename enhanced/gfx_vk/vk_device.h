@@ -70,6 +70,10 @@ struct GfxVkImageParms
 	VkSampleCountFlagBits samples;
 	VkImageUsageFlags usage;
 	bool cube;
+	bool volume;                   // a 3D image even when it is one texel deep
+	bool mutableFormat;            // its views can have other formats of the same size...
+	const VkFormat *viewFormats;   // ...these, when they are known: the driver can keep the image compressed
+	u32 viewFormatCount;
 };
 
 // What a shader slot holds: an image, or a range of a buffer (the engine's GfxTexture and GfxBuffer each carry one).
@@ -93,6 +97,8 @@ void GfxVkImage_Destroy(GfxVkImage *image);          // deferred likewise
 VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 firstMip, u32 mipCount,
 	u32 firstLayer, u32 layerCount);
 void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout layout);
+// Copies mip levels of the first slice between images already in the transfer layouts.
+void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);
 VkSampler GfxVkSampler_Create(const VkSamplerCreateInfo *info);
 void GfxVkViews_Destroy(VkImageView imageView, VkBufferView bufferView);  // deferred likewise; either may be null
 
@@ -104,8 +110,13 @@ struct GfxVkPixels
 	u32 rowPitch;                  // bytes from one row (of blocks, for compressed formats) to the next
 	u32 slicePitch;                // 3D images: from one depth slice to the next
 };
+// Without data the resource is zeroed, which Direct3D's drivers do: our memory is used again and has old contents.
 bool GfxVkBuffer_Load(GfxVkBuffer *buffer, const void *data, VkDeviceSize size);
 bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels);  // leaves the image as shaders read it
+// Copies mip levels of the first slice between images that only shaders read, in the same batches: both keep the layout they
+// are read in, so the frame being recorded doesn't notice.
+bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);
+VkImageLayout GfxVkImage_ReadLayout(const GfxVkImage *image);  // the layout shaders sample it in
 bool GfxVk_FlushLoads();             // sends what is waiting; GfxVk_EndFrame does it too
 
 // ---- the per-frame upload ring --------------------------------------------------------------------------------
@@ -181,6 +192,7 @@ struct GfxVkContext
 	VkPhysicalDeviceFeatures enabled;
 	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
+	VkFormat depth24Stencil8;     // the GPU's format for it: AMD's have no 24-bit depth, and use 32 bits
 	GfxVkFrame frames[GFXVK_FRAMES];
 	u32 frame;                    // the frame being recorded
 	u64 frameNumber;

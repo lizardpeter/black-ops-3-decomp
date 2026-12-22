@@ -36,6 +36,78 @@ void sub_141D7EC90(GfxBuffer *buffer, const void *data, unsigned int size)
 		memcpy(to, data, size);
 }
 
+// A buffer's view, or null when it reaches past the end, which Direct3D refuses too.
+static void *BufferView(void *buffer, VkFormat texels, unsigned long long bytes, bool counter)
+{
+	GfxBufferObject *object = GfxObject_As<GfxBufferObject>(buffer);
+	return object && bytes && bytes <= object->size ? GfxViewObject_CreateBuffer(object, texels, 0, bytes, counter) : nullptr;
+}
+
+// The shader's own declaration says whether it reads words or structures; only typed views need a format.
+void R_CreateGfxBuffer(GfxBuffer *buffer, unsigned int flags, const void *data, int stride, int count, bool readWrite,
+	bool shaderRead)
+{
+	const int size = stride * count;
+	D3D11_BUFFER_DESC desc = {};
+	desc.ByteWidth = (unsigned int)size;
+	desc.StructureByteStride = (unsigned int)stride;
+	desc.Usage = flags & GFX_BUFFER_IMMUTABLE ? D3D11_USAGE_IMMUTABLE
+		: flags & GFX_BUFFER_DYNAMIC ? (unsigned int)D3D11_USAGE_DYNAMIC : D3D11_USAGE_DEFAULT;
+	D3D11_SUBRESOURCE_DATA init = {data, 0, 0};
+	void *resource;
+	gfxvk::R_CreateBufferEx(&desc, flags & GFX_BUFFER_IMMUTABLE ? &init : nullptr, &resource, 0);
+	sub_141DD34C0(resource, &desc, MEMORY_BUFFERS);
+	// a raw view's elements are words, whatever the stride
+	const unsigned long long bytes = flags & (GFX_BUFFER_RAW | GFX_BUFFER_INDIRECT) ? 4ull * (unsigned int)count
+		: (unsigned int)size;
+	const VkFormat texels = flags & GFX_BUFFER_INDIRECT ? VK_FORMAT_R32_UINT : VK_FORMAT_UNDEFINED;
+	buffer->buffer = resource;
+	buffer->rwView = readWrite ? BufferView(resource, texels, bytes,
+		(flags & (GFX_BUFFER_COUNTER | GFX_BUFFER_INDIRECT)) == GFX_BUFFER_COUNTER) : nullptr;
+	buffer->view = shaderRead ? BufferView(resource, flags & GFX_BUFFER_RAW ? VK_FORMAT_UNDEFINED : texels, bytes, false) : nullptr;
+	buffer->data = data;
+	buffer->size = size;
+}
+
+// An immutable buffer with a shader view, kept in one of the engine's globals.
+static void KeepBuffer(GfxBuffer *keep, const void *data, int size, unsigned int miscFlags, VkFormat texels, unsigned long long bytes)
+{
+	D3D11_BUFFER_DESC desc = {};
+	desc.ByteWidth = (unsigned int)size;
+	desc.Usage = D3D11_USAGE_IMMUTABLE;
+	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+	desc.MiscFlags = miscFlags;
+	desc.StructureByteStride = miscFlags ? 4 : 0;
+	const D3D11_SUBRESOURCE_DATA init = {data, 0, 0};
+	void *buffer = nullptr;
+	gfxvk::R_CreateBufferEx(&desc, &init, &buffer, 0);
+	sub_141DD34C0(buffer, &desc, MEMORY_BUFFERS);
+	keep->buffer = buffer;
+	keep->rwView = nullptr;
+	keep->view = BufferView(buffer, texels, bytes, false);
+	keep->data = data;
+	keep->size = size;
+}
+
+void sub_141D7F210(void *, const void *const *data, const int *size)
+{
+	const int words = *size / 4;
+	KeepBuffer(&unk_14A32C240, *data, words * 4, D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, VK_FORMAT_UNDEFINED,
+		(unsigned int)(words * 4));
+}
+
+void sub_141D7EE20(void *, const void *data, int size, const void *indexData, int indexSize)
+{
+	D3D11_BUFFER_DESC desc = {};
+	desc.ByteWidth = (unsigned int)indexSize;
+	desc.Usage = D3D11_USAGE_IMMUTABLE;
+	desc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+	const D3D11_SUBRESOURCE_DATA init = {indexData, 0, 0};
+	gfxvk::R_CreateBufferEx(&desc, &init, &unk_14A32C238, 0);
+	sub_141DD34C0(unk_14A32C238, &desc, MEMORY_INDEX_BUFFERS);
+	KeepBuffer(&unk_14A32C210, data, size, 0, VK_FORMAT_R16G16B16A16_SNORM, (unsigned int)size & ~7u);
+}
+
 // ---- vertex layouts ------------------------------------------------------------------------------------------
 enum
 {

@@ -205,6 +205,7 @@ public:
 	bool DrawIndexedIndirect(VkBuffer arguments, VkDeviceSize offset);
 	bool Dispatch(u32 x, u32 y, u32 z);
 	void CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer);
+	void CopyLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);  // of the first slice
 	// For commands recorded beside the device's own: ends the pass in progress first (the next draw resumes it).
 	void EndPass() { EndRendering(); }
 	VkCommandBuffer Commands() const { return cmd; }

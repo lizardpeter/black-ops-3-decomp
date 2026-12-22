@@ -198,13 +198,10 @@ GfxBufferObject *GfxBufferObject_Create(u32 size, bool dynamic, const void *data
 	buffer->dynamic = dynamic;
 	buffer->constantSlot = -1;
 	bool ok = AddCopy(buffer);
-	if (ok && data)
-	{
-		if (dynamic)
-			memcpy(buffer->copies[0]->buffer.allocation.mapped, data, size);
-		else
-			ok = GfxVkBuffer_Load(&buffer->copies[0]->buffer, data, size);
-	}
+	if (ok && !dynamic)
+		ok = GfxVkBuffer_Load(&buffer->copies[0]->buffer, data, buffer->size);
+	else if (ok && data)
+		memcpy(buffer->copies[0]->buffer.allocation.mapped, data, size);
 	if (!ok)
 	{
 		GfxObject_Release(buffer);
@@ -251,7 +248,7 @@ GfxTextureObject *GfxTextureObject_Create(const GfxVkImageParms *parms, const Gf
 	GfxTextureObject *texture = NewObject<GfxTextureObject>();
 	if (!texture)
 		return nullptr;
-	if (!GfxVkImage_Create(&texture->image, parms) || (pixels && !GfxVkImage_Load(&texture->image, pixels)))
+	if (!GfxVkImage_Create(&texture->image, parms) || !GfxVkImage_Load(&texture->image, pixels))
 	{
 		GfxObject_Release(texture);
 		return nullptr;
@@ -261,9 +258,13 @@ GfxTextureObject *GfxTextureObject_Create(const GfxVkImageParms *parms, const Gf
 
 // ---- views -------------------------------------------------------------------------------------------------
 static VkImageView ImageView(const GfxVkImage *image, VkFormat format, VkImageViewType type, VkImageAspectFlags aspect,
-	u32 firstMip, u32 mipCount, u32 firstLayer, u32 layerCount)
+	u32 firstMip, u32 mipCount, u32 firstLayer, u32 layerCount, VkImageUsageFlags usage, VkComponentMapping components)
 {
+	VkImageViewUsageCreateInfo use = {VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO};
+	use.usage = usage;
 	VkImageViewCreateInfo info = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+	info.pNext = &use;
+	info.components = components;
 	info.image = image->image;
 	info.viewType = type;
 	info.format = format;
@@ -276,7 +277,8 @@ static VkImageView ImageView(const GfxVkImage *image, VkFormat format, VkImageVi
 }
 
 GfxViewObject *GfxViewObject_CreateImage(GfxTextureObject *texture, VkFormat format, VkImageViewType type,
-	VkImageAspectFlags aspect, u32 firstMip, u32 mipCount, u32 firstLayer, u32 layerCount)
+	VkImageAspectFlags aspect, u32 firstMip, u32 mipCount, u32 firstLayer, u32 layerCount, VkImageUsageFlags usage,
+	VkComponentMapping components)
 {
 	GfxViewObject *view = NewObject<GfxViewObject>();
 	if (!view)
@@ -284,7 +286,8 @@ GfxViewObject *GfxViewObject_CreateImage(GfxTextureObject *texture, VkFormat for
 	view->resource = texture;
 	GfxObject_AddRef(texture);
 	view->view.image = &texture->image;
-	view->view.imageView = ImageView(&texture->image, format, type, aspect, firstMip, mipCount, firstLayer, layerCount);
+	view->view.imageView = ImageView(&texture->image, format, type, aspect, firstMip, mipCount, firstLayer, layerCount,
+		usage, components);
 	if (!view->view.imageView)
 	{
 		GfxObject_Release(view);
@@ -355,7 +358,8 @@ GfxTargetObject *GfxTargetObject_Create(GfxTextureObject *texture, VkFormat form
 	const VkExtent3D extent = GfxVkImage_LevelExtent(&texture->image, mip);
 	target->target = {&texture->image, ImageView(&texture->image, format,
 		layerCount > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D, texture->image.aspect, mip, 1, firstLayer,
-		layerCount), format, extent.width, extent.height, layerCount};
+		layerCount, texture->image.aspect & VK_IMAGE_ASPECT_COLOR_BIT ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+		: VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, {}), format, extent.width, extent.height, layerCount};
 	if (!target->target.view)
 	{
 		GfxObject_Release(target);

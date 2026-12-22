@@ -459,6 +459,16 @@ static void FinishLoad(LoadBatch *batch)
 	batch->used = batch->total = 0;
 }
 
+// Something let go of between two frames may be in a batch that went out after the fence its memory waits for.
+static void WaitForLoads()
+{
+	Lock(&s_loadLock);
+	for (LoadBatch &batch : s_loads)
+		if (batch.submitted)
+			vk.WaitForFences(gfxVk.device, 1, &batch.fence, VK_TRUE, ~0ull);
+	Unlock(&s_loadLock);
+}
+
 static void DestroyLoads()
 {
 	for (LoadBatch &batch : s_loads)
@@ -516,6 +526,12 @@ static LoadBatch *LoadSpace(VkDeviceSize size, VkDeviceSize alignment, GfxVkUplo
 	return batch;
 }
 
+static bool OpenLoad()
+{
+	GfxVkUpload none;
+	return LoadSpace(0, 16, &none) != nullptr;
+}
+
 static bool SubmitLoads()
 {
 	if (!s_loadOpen)
@@ -523,7 +539,7 @@ static bool SubmitLoads()
 	LoadBatch *batch = &s_loads[s_load];
 	// buffers have no layout to change: one barrier hands all of them over
 	VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
-	barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+	barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;  // copies and fills
 	barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
 	barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 	barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
@@ -563,6 +579,14 @@ bool GfxVkBuffer_Load(GfxVkBuffer *buffer, const void *data, VkDeviceSize size)
 	if (!size)
 		return true;
 	Lock(&s_loadLock);
+	if (!data)
+	{
+		const bool opened = OpenLoad();
+		if (opened)
+			vk.CmdFillBuffer(s_loads[s_load].cmd, buffer->buffer, 0, VK_WHOLE_SIZE, 0);
+		Unlock(&s_loadLock);
+		return opened;
+	}
 	GfxVkUpload space;
 	LoadBatch *batch = LoadSpace(size, 16, &space);
 	bool ok = batch != nullptr;
@@ -578,8 +602,53 @@ bool GfxVkBuffer_Load(GfxVkBuffer *buffer, const void *data, VkDeviceSize size)
 	return ok;
 }
 
+// Under the load lock. Compressed formats have no clear; the engine gives those their pixels or copies them in.
+static void ClearNew(VkCommandBuffer cmd, GfxVkImage *image)
+{
+	const VkImageSubresourceRange whole = {image->aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
+	if (image->aspect & VK_IMAGE_ASPECT_DEPTH_BIT)
+	{
+		const VkClearDepthStencilValue zero = {};
+		GfxVkImage_Transition(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+		vk.CmdClearDepthStencilImage(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &zero, 1, &whole);
+	}
+	else if (GfxVkFormat_Block(image->format).width == 1)
+	{
+		const VkClearColorValue zero = {};
+		GfxVkImage_Transition(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+		vk.CmdClearColorImage(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &zero, 1, &whole);
+	}
+	GfxVkImage_Transition(cmd, image, GfxVkImage_ReadLayout(image));
+}
+
+bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count)
+{
+	Lock(&s_loadLock);
+	const bool ok = OpenLoad();
+	if (ok)
+	{
+		VkCommandBuffer cmd = s_loads[s_load].cmd;
+		GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+		GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+		GfxVkImage_RecordLevels(cmd, to, toLevel, from, fromLevel, count);
+		GfxVkImage_Transition(cmd, from, GfxVkImage_ReadLayout(from));
+		GfxVkImage_Transition(cmd, to, GfxVkImage_ReadLayout(to));
+	}
+	Unlock(&s_loadLock);
+	return ok;
+}
+
 bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels)
 {
+	if (!pixels)
+	{
+		Lock(&s_loadLock);
+		const bool opened = OpenLoad();
+		if (opened)
+			ClearNew(s_loads[s_load].cmd, image);
+		Unlock(&s_loadLock);
+		return opened;
+	}
 	const GfxVkFormatBlock block = GfxVkFormat_Block(image->format);
 	if (!block.bytes)
 		return Fail("pixels in a format whose size isn't known", image->format);
@@ -828,6 +897,10 @@ static bool CreateDevice(bool withSwapChain)
 	if (missing)
 		return Fail(missing);
 	vk.GetDeviceQueue(gfxVk.device, gfxVk.queueFamily, 0, &gfxVk.queue);
+	VkFormatProperties depth24;
+	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, VK_FORMAT_D24_UNORM_S8_UINT, &depth24);
+	gfxVk.depth24Stencil8 = depth24.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT
+		? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
 	vk.GetPhysicalDeviceMemoryProperties(gfxVk.gpu, &gfxVk.memory);
 	return true;
 }
@@ -1094,6 +1167,8 @@ VkCommandBuffer GfxVk_BeginFrame()
 		vk.ResetFences(gfxVk.device, 1, &frame->fence);
 		frame->submitted = false;
 	}
+	if (frame->retiredCount)
+		WaitForLoads();
 	DestroyRetired(frame);
 	vk.ResetCommandPool(gfxVk.device, frame->pool, 0);
 	vk.ResetDescriptorPool(gfxVk.device, frame->descriptors, 0);

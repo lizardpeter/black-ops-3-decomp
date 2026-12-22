@@ -3,6 +3,8 @@
 //
 //   test_layer state <seed>     random calls, each made of the original's reconstruction (against a Direct3D that does
 //                               nothing) and of the Vulkan version: after every call both render states must hold the same
+//   test_layer create <seed>    random textures, buffers and render targets made both ways, against a Direct3D that remembers what
+//                               it was asked for; then images made from pixels, read back
 //   test_layer draw <folder>    scenes drawn through the engine functions with materials put together here and shaders from
 //                               <folder>, and checked by their pixels
 //
@@ -22,6 +24,7 @@
 #include "gfx_d3d/r_resource_desc.h"
 #define private public  // the test compares what the device was told
 #include "layer.h"
+#include "gfx_format.h"
 #undef private
 #include "qcommon/qcommon.h"
 #include "universal/dvar.h"
@@ -101,7 +104,117 @@ int NvAPI_D3D11_BeginUAVOverlap(void *) { return 0; }
 int NvAPI_D3D11_EndUAVOverlap(void *) { return 0; }
 const char *sub_141DA7680(int) { return ""; }
 void sub_141D6E5F0(void *, unsigned char) {}
-int sub_141DD3730(void *, int) { return 0; }
+
+// The memory statistics: what each side reported, without the pointers.
+static u32 s_statistics, s_statisticsHash;
+static void Report(int kind, const void *object, std::initializer_list<u32> values)
+{
+	s_statistics++;
+	s_statisticsHash = (s_statisticsHash * 31 + (u32)kind) * 2 + (object != nullptr);
+	for (u32 value : values)
+		s_statisticsHash = s_statisticsHash * 31 + value;
+}
+int sub_141DD3730(void *object, int category)
+{
+	Report(0, object, {(u32)category});
+	return 0;
+}
+void sub_141DD34C0(void *object, const void *desc, int category)
+{
+	const D3D11_BUFFER_DESC *d = (const D3D11_BUFFER_DESC *)desc;
+	Report(1, object, {d->ByteWidth, d->Usage < 2, (u32)category});
+}
+void sub_141DD3220(void *object, const void *desc, int category)
+{
+	const D3D11_TEXTURE2D_DESC *d = (const D3D11_TEXTURE2D_DESC *)desc;
+	Report(2, object, {d->Width, d->Height, d->MipLevels, d->ArraySize, d->Format, d->Usage < 2, (u32)category});
+}
+void sub_141DD3340(void *object, const void *desc)
+{
+	const D3D11_TEXTURE3D_DESC *d = (const D3D11_TEXTURE3D_DESC *)desc;
+	Report(3, object, {d->Width, d->Height, d->Depth, d->MipLevels, d->Format, d->Usage < 2});
+}
+void sub_141DD35D0(void *object, int category) { Report(4, object, {(u32)category}); }
+
+// The exe's helpers for formats, from their pseudocode: a format's typeless form, and its size (as this file's formats need).
+int sub_141DA69E0(int format)
+{
+	switch (format)
+	{
+	case 2: case 3: return 1;
+	case 10: case 11: return 9;
+	case 0x10: return 0xF;
+	case 0x18: case 0x1A: case 0x28: case 0x29: case 0x2A: case 0x43: return 0x27;
+	case 0x1C: case 0x1D: case 0x1F: case 0x57: return 0x1B;
+	case 0x22: case 0x23: case 0x25: return 0x21;
+	case 0x31: case 0x33: return 0x30;
+	case 0x36: case 0x37: case 0x38: case 0x39: return 0x35;
+	case 0x3D: case 0x3E: return 0x3C;
+	case 0x47: case 0x48: return 0x46;
+	case 0x4A: return 0x49;
+	case 0x4B: case 0x4E: case 0x62: case 0x63: return 0x61;
+	case 0x4D: return 0x4C;
+	case 0x50: return 0x4F;
+	case 0x53: return 0x52;
+	case 0x5F: case 0x60: return 0x5E;
+	default: return 0;
+	}
+}
+int sub_141DA55F0(int format, unsigned int flags)
+{
+	switch (format)
+	{
+	case 0x14: return 0x13;
+	case 0x28: return 0x27;
+	case 0x2D: return 0x2C;
+	case 0x37: return 0x35;
+	case 0x47: case 0x48: return 0x46;
+	case 0x4A: case 0x4B: return 0x49;
+	case 0x4D: case 0x4E: return 0x4C;
+	case 0x50: return 0x4F;
+	case 0x53: return 0x52;
+	case 0x5F: case 0x60: return 0x5E;
+	case 0x62: case 0x63: return 0x61;
+	default: return flags & IMAGE_TYPELESS ? sub_141DA69E0(format) : format;
+	}
+}
+int sub_141DA6B30(int format, unsigned int width, unsigned int height, unsigned int depth)
+{
+	const bool small = format >= 0x46 && format <= 0x48;
+	if (small || (format >= 0x49 && format <= 0x63 && !(format >= 0x55 && format <= 0x5D)))
+		return (int)(((width + 3) / 4) * ((height + 3) / 4) * depth * (small ? 8 : 16));
+	const u32 size = format == 2 ? 16 : format == 10 || format == 11 ? 8 : format == 0x31 || format == 0x38 ? 2 : format == 0x3D ? 1 : 4;
+	return (int)(width * height * depth * size);
+}
+void Image_Setup(GfxImage *image, unsigned int width, unsigned int height, unsigned int depth, unsigned int levelCount,
+	unsigned int flags, int format)
+{
+	image->width = (unsigned short)width, image->height = (unsigned short)height, image->depth = (unsigned short)depth;
+	image->flags = 0;
+	image->alignment = 0x10;
+	u32 most = 1;
+	if (!(flags & IMAGE_NO_MIPMAPS))
+		for (u32 size = 1; size < width || size < height || ((flags & IMAGE_3D) && size < depth); size *= 2)
+			most++;
+	const u32 levels = levelCount && levelCount < most ? levelCount : most;
+	if ((flags & (IMAGE_CUBE | IMAGE_ARRAY)) == (IMAGE_CUBE | IMAGE_ARRAY))
+		Image_CreateCubeTextureArray(image, width, levels, depth, flags, format, nullptr);
+	else if (flags & IMAGE_CUBE)
+		Image_CreateCubeTexture(image, width, levels, flags, format, nullptr);
+	else if (flags & IMAGE_3D)
+		Image_Create3DTexture(image, width, height, depth, levels, flags, format, nullptr);
+	else
+		Image_Create2DTextureArray(image, width, height, flags & IMAGE_ARRAY ? depth : 1, levels, flags, format, nullptr);
+	image->format = format;
+}
+const dvar_t *unk_1486BF130 = (const dvar_t *)&s_dvar, *unk_1486BF0F8 = (const dvar_t *)&s_dvar;
+unsigned int unk_1486BEE9C;
+GfxBuffer unk_14A32C210, unk_14A32C240;
+void *unk_14A32C238;
+bool unk_143B1F343;
+int vidConfig_displayWidth, vidConfig_displayHeight;
+extern const GUID IID_ID3D11Texture2D;
+const GUID IID_ID3D11Texture2D = {};
 void sub_141DEFCE0(GfxStateMap *, GfxStateMap *, long long, GfxStateMapLess *) {}
 ScopedCriticalSection *ScopedCriticalSection_Construct(ScopedCriticalSection *lock, int, ScopedCriticalSectionType) { return lock; }
 void ScopedCriticalSection_Destruct(ScopedCriticalSection *) {}
@@ -143,7 +256,10 @@ struct Redirect
 	X(R_UpdateVertexDecl) X(R_SetShaderPipeline) X(R_SetupDrawMethodArgs) X(R_FlushConstantBuffers) X(sub_141DF1D00) \
 	X(sub_141DF0B10) X(sub_141DF0BB0) X(sub_141DF0C50) X(sub_141DF1F00) X(sub_141D4A500) X(R_SetConstantBuffer) \
 	X(sub_141DC63A0) X(sub_141DC64A0) X(sub_141DC6570) X(sub_141DC65F0) X(R_SetQuadMesh) X(R_InitBatchedQuadMesh) \
-	X(R_DrawQuadMesh) X(R_DrawBatchedQuadMesh) X(R_DrawTessTechnique)
+	X(R_DrawQuadMesh) X(R_DrawBatchedQuadMesh) X(R_DrawTessTechnique) X(R_CreateBufferEx) X(R_CreateGfxBuffer) X(R_CreateRWTexture) \
+	X(sub_141D7F210) X(sub_141D7EE20) X(R_CreateTexture2DEx) X(sub_141DA50E0) X(sub_141DA5840) X(Image_Create2DTextureArray) \
+	X(Image_Create3DTexture) X(Image_CreateCubeTexture) X(Image_CreateCubeTextureArray) X(sub_141DA6290) X(sub_141DEBAB0) \
+	X(sub_141DD2200) X(sub_141DD24F0) X(sub_141DD26A0) X(sub_141DD27B0)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -448,6 +564,7 @@ static Side s_sides[2];
 static char s_frontend[FRONTEND_SIZE];
 
 static GfxContext *s_context;
+GfxVkBuffer s_readback;
 
 template <typename Call>
 static void Both(const char *what, Call call)
@@ -929,6 +1046,676 @@ static int StateTest(u64 seed)
 	return s_failures;
 }
 
+// ---- what the engine makes -----------------------------------------------------------------------------------
+// The original's side: a Direct3D whose objects remember what they were made from.
+struct Fake
+{
+	const void *const *methods;
+	int references;
+	u32 slot;                      // of the device method that made it
+	Fake *resource;
+	u32 desc[16];
+	bool noDesc;
+};
+static const void *s_fakeMethods[128];
+static int s_fakesLive;
+static u32 FakeAddRef(Fake *f) { return (u32)++f->references; }
+static u32 FakeRelease(Fake *f)
+{
+	if (--f->references)
+		return (u32)f->references;
+	if (f->resource)
+		FakeRelease(f->resource);
+	s_fakesLive--;
+	free(f);
+	return 0;
+}
+static void FakeGetResource(Fake *f, void **out) { FakeAddRef(f->resource), *out = f->resource; }
+static void FakeGetDesc(Fake *f, void *out) { memcpy(out, f->desc, sizeof(D3D11_TEXTURE2D_DESC)); }
+static Fake *MakeFake(u32 slot, Fake *resource, const void *desc, u32 size)
+{
+	Fake *f = (Fake *)calloc(1, sizeof(Fake));
+	f->methods = s_fakeMethods;
+	f->references = 1;
+	f->slot = slot;
+	f->resource = resource;
+	if (resource)
+		FakeAddRef(resource);
+	f->noDesc = !desc;
+	if (desc)
+		memcpy(f->desc, desc, size);
+	s_fakesLive++;
+	return f;
+}
+template <u32 Slot, typename Desc>
+static int FakeResource(const void *, const Desc *desc, const void *, Fake **out)
+{
+	*out = MakeFake(Slot, nullptr, desc, sizeof(Desc));
+	return 0;
+}
+template <u32 Slot, typename Desc>
+static int FakeView(const void *, Fake *resource, const Desc *desc, Fake **out)
+{
+	*out = MakeFake(Slot, resource, desc, sizeof(Desc));
+	return 0;
+}
+static Fake *s_fakeSwapBuffer;
+static int FakeGetBuffer(const void *, u32, const void *, Fake **out)
+{
+	FakeAddRef(s_fakeSwapBuffer);
+	*out = s_fakeSwapBuffer;
+	return 0;
+}
+// Copies made by each side: a hash of the levels
+static u32 s_copies[2], s_copyHash[2];
+static void FakeCopy(const void *, Fake *, u32 to, u32, u32, u32, Fake *, u32 from, const void *)
+{
+	s_copies[0]++;
+	s_copyHash[0] = (s_copyHash[0] * 31 + to) * 31 + from;
+}
+static PFN_vkCmdCopyImage s_copyImage;
+static void VKAPI_PTR CopyImage(VkCommandBuffer cmd, VkImage from, VkImageLayout fromLayout, VkImage to, VkImageLayout toLayout,
+	u32 count, const VkImageCopy *copies)
+{
+	for (u32 i = 0; i < count; i++)
+	{
+		s_copies[1]++;
+		s_copyHash[1] = (s_copyHash[1] * 31 + copies[i].dstSubresource.mipLevel) * 31 + copies[i].srcSubresource.mipLevel;
+	}
+	s_copyImage(cmd, from, fromLayout, to, toLayout, count, copies);
+}
+
+// Ours: what Vulkan was told for each view and image.
+template <typename Handle, typename Info, u32 Most>
+struct Made
+{
+	Handle handles[Most];
+	Info infos[Most];
+	u32 next;
+	void Add(Handle handle, const Info *info) { handles[next % Most] = handle, infos[next++ % Most] = *info; }
+	const Info *Find(Handle handle)
+	{
+		for (u32 i = 0; i < Most; i++)  // the newest: a driver gives handles out again
+			if (handles[(next - 1 - i) % Most] == handle)
+				return &infos[(next - 1 - i) % Most];
+		return nullptr;
+	}
+};
+struct ImageInfo
+{
+	VkImageCreateInfo info;
+	u32 formatCount;
+	VkFormat formats[4];
+};
+static Made<VkImageView, VkImageViewCreateInfo, 4096> s_madeViews;
+static Made<VkImage, ImageInfo, 1024> s_madeImages;
+static PFN_vkCreateImageView s_createImageView;
+static PFN_vkCreateImage s_createImage;
+static VkResult VKAPI_PTR CreateImageView(VkDevice device, const VkImageViewCreateInfo *info, const VkAllocationCallbacks *a, VkImageView *view)
+{
+	const VkResult result = s_createImageView(device, info, a, view);
+	s_madeViews.Add(*view, info);
+	return result;
+}
+static VkResult VKAPI_PTR CreateImage(VkDevice device, const VkImageCreateInfo *info, const VkAllocationCallbacks *a, VkImage *image)
+{
+	const VkResult result = s_createImage(device, info, a, image);
+	ImageInfo made = {*info, 0, {}};
+	if (const VkImageFormatListCreateInfo *list = (const VkImageFormatListCreateInfo *)info->pNext)
+	{
+		made.formatCount = list->viewFormatCount;
+		memcpy(made.formats, list->pViewFormats, list->viewFormatCount * sizeof(VkFormat));
+	}
+	s_madeImages.Add(*image, &made);
+	return result;
+}
+
+static bool IsDepth(u32 dxgi) { return dxgi == 0x13 || dxgi == 0x14 || dxgi == 0x2C || dxgi == 0x2D || dxgi == 0x2E || dxgi == 0x28 || dxgi == 0x37; }
+
+static void CompareImage(const char *what, const Fake *want, const GfxTextureObject *got)
+{
+	const GfxVkImage *image = &got->image;
+	const ImageInfo *made = s_madeImages.Find(image->image);
+	CHECK(made, "%s: an image that wasn't made", what);
+	const bool volume = want->slot == DEV_CreateTexture3D;
+	D3D11_TEXTURE2D_DESC desc = *(const D3D11_TEXTURE2D_DESC *)want->desc;
+	u32 depth = 1;
+	if (volume)
+	{
+		const D3D11_TEXTURE3D_DESC *d = (const D3D11_TEXTURE3D_DESC *)want->desc;
+		desc = {d->Width, d->Height, d->MipLevels, 1, d->Format, 1, 0, d->Usage, d->BindFlags, d->CPUAccessFlags, d->MiscFlags};
+		depth = d->Depth;
+	}
+	const VkImageCreateInfo *i = &made->info;
+	CHECK(i->extent.width == desc.Width && i->extent.height == desc.Height && i->extent.depth == depth && i->mipLevels == desc.MipLevels &&
+		i->arrayLayers == desc.ArraySize && (i->imageType == VK_IMAGE_TYPE_3D) == volume, "%s: %ux%ux%u, %u levels, %u layers; wanted %ux%ux%u, %u, %u",
+		what, i->extent.width, i->extent.height, i->extent.depth, i->mipLevels, i->arrayLayers, desc.Width, desc.Height, depth, desc.MipLevels, desc.ArraySize);
+	CHECK(!(i->flags & VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT) == !(desc.MiscFlags & D3D11_RESOURCE_MISC_TEXTURECUBE), "%s: cube", what);
+	const struct { u32 bind; VkImageUsageFlags usage; } uses[] = {{D3D11_BIND_SHADER_RESOURCE, VK_IMAGE_USAGE_SAMPLED_BIT},
+		{D3D11_BIND_RENDER_TARGET, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT}, {D3D11_BIND_DEPTH_STENCIL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT}};
+	for (const auto &use : uses)
+		CHECK(!(desc.BindFlags & use.bind) == !(i->usage & use.usage), "%s: bind flags %X, usage %X", what, desc.BindFlags, i->usage);
+	const bool depthFormat = image->aspect & VK_IMAGE_ASPECT_DEPTH_BIT;
+	CHECK(depthFormat == (IsDepth(desc.Format) || (desc.BindFlags & D3D11_BIND_DEPTH_STENCIL)), "%s: format %u for %u", what, i->format, desc.Format);
+}
+
+static void CompareView(const char *what, const void *wantPointer, void *gotPointer)
+{
+	CHECK(!wantPointer == !gotPointer, "%s: view is %p, the original's %p", what, gotPointer, wantPointer);
+	if (!wantPointer || !gotPointer)
+		return;
+	const Fake *want = (const Fake *)wantPointer;
+	GfxObject *object = (GfxObject *)gotPointer;
+	if (want->slot == DEV_CreateBuffer)
+	{
+		CHECK(object->kind == GFXOBJ_BUFFER && ((GfxBufferObject *)object)->size == want->desc[0]
+			&& ((GfxBufferObject *)object)->dynamic == (want->desc[1] == D3D11_USAGE_DYNAMIC), "%s: buffer", what);
+		return;
+	}
+	const bool target = want->slot == DEV_CreateRenderTargetView || want->slot == DEV_CreateDepthStencilView;
+	CHECK(object->kind == (target ? GFXOBJ_TARGET : GFXOBJ_VIEW), "%s: kind %u", what, (u32)object->kind);
+	if (!target && ((GfxViewObject *)object)->resource->kind == GFXOBJ_BUFFER)
+	{
+		GfxViewObject *view = (GfxViewObject *)object;
+		const u32 format = want->desc[0], elements = want->desc[3], flags = want->desc[4];
+		const u32 stride = want->resource->desc[5], size = format == DXGI_FORMAT_UNKNOWN ? stride : format == DXGI_FORMAT_R16G16B16A16_SNORM ? 8 : 4;
+		CHECK(want->resource->slot == DEV_CreateBuffer && view->view.offset == want->desc[2] * size && view->view.range == (u64)elements * size,
+			"%s: range %llu of %u elements", what, (u64)view->view.range, elements);
+		CHECK(view->texels == (format == DXGI_FORMAT_R32_UINT ? VK_FORMAT_R32_UINT : format == DXGI_FORMAT_R16G16B16A16_SNORM
+			? VK_FORMAT_R16G16B16A16_SNORM : VK_FORMAT_UNDEFINED), "%s: texels %u for %u", what, view->texels, format);
+		CHECK((view->view.counter != nullptr) == (want->slot == DEV_CreateUnorderedAccessView && flags == D3D11_BUFFER_UAV_FLAG_COUNTER), "%s: counter", what);
+		return;
+	}
+	GfxTextureObject *texture = target ? ((GfxTargetObject *)object)->texture : (GfxTextureObject *)((GfxViewObject *)object)->resource;
+	const VkImageViewCreateInfo *got = s_madeViews.Find(target ? ((GfxTargetObject *)object)->target.view : ((GfxViewObject *)object)->view.imageView);
+	CHECK(got && want->resource->slot != DEV_CreateBuffer, "%s: view", what);
+	if (!got)
+		return;
+	CompareImage(what, want->resource, texture);
+	const u32 levels = texture->image.mipLevels;
+	u32 format = want->desc[0], first = 0, count = 1, mip = 0, mips = 1;
+	VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
+	if (want->noDesc || format == DXGI_FORMAT_UNKNOWN)
+	{
+		format = want->resource->desc[4];
+	}
+	if (!want->noDesc && want->slot == DEV_CreateShaderResourceView)
+	{
+		const D3D11_SHADER_RESOURCE_VIEW_DESC *d = (const D3D11_SHADER_RESOURCE_VIEW_DESC *)want->desc;
+		mip = d->Texture.MostDetailedMip;
+		mips = d->Texture.MipLevels == 0xFFFFFFFF ? levels : d->Texture.MipLevels;
+		switch (d->ViewDimension)
+		{
+		case D3D11_SRV_DIMENSION_TEXTURE2DARRAY:
+			type = VK_IMAGE_VIEW_TYPE_2D_ARRAY, first = d->Texture.FirstArraySlice, count = d->Texture.ArraySize;
+			break;
+		case D3D11_SRV_DIMENSION_TEXTURE3D:
+			type = VK_IMAGE_VIEW_TYPE_3D;
+			break;
+		case D3D11_SRV_DIMENSION_TEXTURECUBE:
+			type = VK_IMAGE_VIEW_TYPE_CUBE, count = 6;
+			break;
+		case D3D11_SRV_DIMENSION_TEXTURECUBEARRAY:
+			type = VK_IMAGE_VIEW_TYPE_CUBE_ARRAY, first = d->TextureCubeArray.First2DArrayFace, count = d->TextureCubeArray.NumCubes * 6;
+			break;
+		}
+	}
+	else if (want->slot == DEV_CreateUnorderedAccessView)
+	{
+		const D3D11_UNORDERED_ACCESS_VIEW_DESC *d = (const D3D11_UNORDERED_ACCESS_VIEW_DESC *)want->desc;
+		if (d->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE2DARRAY)
+			type = VK_IMAGE_VIEW_TYPE_2D_ARRAY, first = d->Texture.First, count = d->Texture.Size;
+		else if (d->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE3D)
+			type = VK_IMAGE_VIEW_TYPE_3D;
+	}
+	else if (want->slot == DEV_CreateRenderTargetView && want->desc[1] == D3D11_RTV_DIMENSION_TEXTURE2DARRAY)
+	{
+		first = want->desc[3], count = want->desc[4];
+	}
+	else if (want->slot == DEV_CreateDepthStencilView && want->desc[1] == D3D11_DSV_DIMENSION_TEXTURE2DARRAY)
+	{
+		first = want->desc[4], count = want->desc[5];
+	}
+	const VkImageSubresourceRange *range = &got->subresourceRange;
+	CHECK(got->viewType == type && range->baseMipLevel == mip && range->levelCount == mips && range->baseArrayLayer == first &&
+		range->layerCount == count, "%s: view type %u, levels %u+%u, layers %u+%u; wanted %u, %u+%u, %u+%u", what, got->viewType,
+		range->baseMipLevel, range->levelCount, range->baseArrayLayer, range->layerCount, type, mip, mips, first, count);
+	const bool stencil = format == DXGI_FORMAT_X24_TYPELESS_G8_UINT || format == DXGI_FORMAT_X32_TYPELESS_G8X24_UINT;
+	if (texture->image.aspect & VK_IMAGE_ASPECT_DEPTH_BIT)
+	{
+		CHECK(got->format == texture->image.format && range->aspectMask == (target ? texture->image.aspect : stencil ? VK_IMAGE_ASPECT_STENCIL_BIT
+			: VK_IMAGE_ASPECT_DEPTH_BIT), "%s: aspect %X", what, range->aspectMask);
+		CHECK((got->components.g == VK_COMPONENT_SWIZZLE_R) == stencil, "%s: stencil is read from green", what);
+	}
+	else
+	{
+		CHECK(got->format == GfxVkFormat_FromDxgi(format), "%s: format %u for %u", what, got->format, format);
+		const ImageInfo *made = s_madeImages.Find(texture->image.image);
+		if (got->format != texture->image.format)
+			CHECK(made->info.flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT, "%s: a view in another format than its image", what);
+		bool listed = !made->formatCount;
+		for (u32 i = 0; i < made->formatCount; i++)
+			listed |= made->formats[i] == got->format;
+		CHECK(listed, "%s: a view in a format the image didn't name", what);
+	}
+}
+
+// A call made both ways on copies of the same structure; its fields but the pointers must come out the same, and the
+// pointers must be to alike objects.
+template <typename T, typename Call>
+static void BothMake(const char *what, T sides[2], Call call, std::initializer_list<u32> pointers)
+{
+	u32 statistics[2], hash[2], errors[2];
+	s_copies[0] = s_copies[1] = s_copyHash[0] = s_copyHash[1] = 0;
+	for (int i = 0; i < 2; i++)
+	{
+		s_statistics = s_statisticsHash = s_errors = s_errorHash = 0;
+		UseVulkan(i == 1);
+		dx_device = i ? (void *)s_context : (void *)&s_deviceObject;
+		dx_context = i ? (void *)s_context : (void *)&s_nullObject;
+		call(&sides[i], i);
+		statistics[i] = s_statistics, hash[i] = s_statisticsHash, errors[i] = s_errors;
+	}
+	UseVulkan(false);
+	CHECK(statistics[0] == statistics[1] && hash[0] == hash[1], "%s: the memory statistics differ (%u reports, %u)", what, statistics[0], statistics[1]);
+	CHECK(errors[0] == errors[1], "%s: %u errors, the original %u: %s", what, errors[1], errors[0], gfxVk.error);
+	CHECK(s_copies[0] == s_copies[1] && s_copyHash[0] == s_copyHash[1], "%s: %u copies, the original %u", what, s_copies[1], s_copies[0]);
+	T plain[2];
+	memcpy(plain, sides, sizeof(plain));
+	for (u32 at : pointers)
+	{
+		char name[128];
+		snprintf(name, sizeof(name), "%s +%X", what, at);
+		CompareView(name, *(void **)((char *)&sides[0] + at), *(void **)((char *)&sides[1] + at));
+		for (int i = 0; i < 2; i++)
+			*(void **)((char *)&plain[i] + at) = nullptr;
+	}
+	CHECK(!memcmp(&plain[0], &plain[1], sizeof(T)), "%s: the engine's own fields differ", what);
+}
+
+static void ReleaseBoth(void *a, void *b)
+{
+	if (a)
+		FakeRelease((Fake *)a);
+	GfxObject_Release((GfxObject *)b);
+}
+
+// Reads one slice of one level back and compares it with the pixels it should have.
+static void CheckLevel(const char *what, GfxTextureObject *texture, u32 level, u32 slice, const u8 *want, u32 size)
+{
+	GfxContext *context = s_context;
+	context->device.EndPass();
+	GfxVkImage *image = &texture->image;
+	const VkImageLayout was = image->layout;
+	GfxVkImage_Transition(context->device.Commands(), image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	VkBufferImageCopy copy = {};
+	copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, slice, 1};
+	copy.imageExtent = GfxVkImage_LevelExtent(image, level);
+	vk.CmdCopyImageToBuffer(context->device.Commands(), image->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s_readback.buffer, 1, &copy);
+	GfxVkImage_Transition(context->device.Commands(), image, was);
+	context->EndFrame();
+	vk.DeviceWaitIdle(gfxVk.device);
+	const u8 *got = (const u8 *)s_readback.allocation.mapped;
+	u32 wrong = 0;
+	while (wrong < size && got[wrong] == want[wrong])
+		wrong++;
+	CHECK(wrong == size, "%s: level %u, slice %u differs at byte %u of %u", what, level, slice, wrong, size);
+	context->BeginFrame();
+}
+
+static int CreateTest(u64 seed)
+{
+	s_random = seed * 0x9E3779B97F4A7C15ull + 1;
+	MakeDirect3D();
+	s_fakeMethods[UNK_AddRef] = (const void *)FakeAddRef;
+	s_fakeMethods[UNK_Release] = (const void *)FakeRelease;
+	s_fakeMethods[VIEW_GetResource] = (const void *)FakeGetResource;
+	s_fakeMethods[TEXTURE2D_GetDesc] = (const void *)FakeGetDesc;
+	s_deviceMethods[DEV_CreateBuffer] = (const void *)FakeResource<DEV_CreateBuffer, D3D11_BUFFER_DESC>;
+	s_deviceMethods[DEV_CreateTexture2D] = (const void *)FakeResource<DEV_CreateTexture2D, D3D11_TEXTURE2D_DESC>;
+	s_deviceMethods[DEV_CreateTexture3D] = (const void *)FakeResource<DEV_CreateTexture3D, D3D11_TEXTURE3D_DESC>;
+	s_deviceMethods[DEV_CreateShaderResourceView] = (const void *)FakeView<DEV_CreateShaderResourceView, D3D11_SHADER_RESOURCE_VIEW_DESC>;
+	s_deviceMethods[DEV_CreateUnorderedAccessView] = (const void *)FakeView<DEV_CreateUnorderedAccessView, D3D11_UNORDERED_ACCESS_VIEW_DESC>;
+	s_deviceMethods[DEV_CreateRenderTargetView] = (const void *)FakeView<DEV_CreateRenderTargetView, D3D11_RENDER_TARGET_VIEW_DESC>;
+	s_deviceMethods[DEV_CreateDepthStencilView] = (const void *)FakeView<DEV_CreateDepthStencilView, D3D11_DEPTH_STENCIL_VIEW_DESC>;
+	s_nullMethods[CTX_CopySubresourceRegion] = (const void *)FakeCopy;
+	static const void *swapMethods[32], *swapChain = swapMethods;
+	swapMethods[SWAPCHAIN_GetBuffer] = (const void *)FakeGetBuffer;
+	dx_swapChain = &swapChain;
+	s_createImageView = vk.CreateImageView, vk.CreateImageView = CreateImageView;
+	s_createImage = vk.CreateImage, vk.CreateImage = CreateImage;
+	s_copyImage = vk.CmdCopyImage, vk.CmdCopyImage = CopyImage;
+	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
+	s_context = GfxContext_Create();
+	s_context->BeginFrame();
+	if (seed % 2 == 0)
+		gfxVk.depth24Stencil8 = VK_FORMAT_D32_SFLOAT_S8_UINT;  // as on a GPU without a 24-bit depth
+	const u32 texture = offsetof(GfxImage, texture), fallback = offsetof(GfxImage, fallbackTexture);
+	static u8 pixels[1 << 21];
+	for (u8 &p : pixels)
+		p = (u8)Random(256);
+	static const int plainFormats[] = {2, 10, 0x18, 0x17, 0x1C, 0x1D, 0x29, 0x2A, 0x31, 0x38, 0x3D, 0x57, 0x47, 0x4A, 0x4D, 0x4E, 0x50, 0x53, 0x5F, 0x62, 0x63};
+	enum { PLAIN = 12, ALL = sizeof(plainFormats) / sizeof(int) };
+	static const int depthFormats[] = {0x14, 0x28, 0x2D, 0x37};
+
+	for (int round = 0; round < 400 && s_failures < 10; round++)
+	{
+		if (round % 50 == 49)
+			s_context->EndFrame(), s_context->BeginFrame();
+		const u32 size = 1u << (2 + Random(5)), wide = size << Random(2);
+		const u32 levels = 1 + Random(3);
+		static GfxImage images[2];
+		memset(images, 0, sizeof(images));
+		char what[128];
+		// the image creations, each with the flags it looks at
+		int format = plainFormats[Random(PLAIN)];
+		unsigned int flags = (Random(3) ? 0 : IMAGE_TYPELESS) | (Random(4) ? 0 : IMAGE_KEEP_HEADER) | (Random(4) ? 0 : IMAGE_NO_GPU_TRANSFER);
+		const bool canWrite = format != 0x1D && format != 0x57 && format != 0x17;
+		if (canWrite && !Random(3))
+			flags |= IMAGE_READ_WRITE;
+		if (format == 0x17)  // typeless itself
+			flags &= ~IMAGE_TYPELESS;
+		const int kind = (int)Random(9);
+		snprintf(what, sizeof(what), "round %d, creation %d, format %X, flags %X, %ux%u, %u levels", round, kind, format, flags, wide, size, levels);
+		if (kind < 3)
+		{
+			const u32 slices = kind == 1 ? 1 + Random(7) : 1;
+			if (kind == 2)  // a target, colour or depth
+			{
+				flags = (flags & ~IMAGE_TYPELESS) | IMAGE_RENDER_TARGET;
+				if (format == 0x17)
+					format = 0x18;
+				if (Random(2))
+					format = depthFormats[Random(3)];
+				else if (format == 0x57)
+					format = 0x1C;
+			}
+			else if (Random(2) && !(flags & (IMAGE_READ_WRITE | IMAGE_TYPELESS)))
+				format = plainFormats[PLAIN + Random(ALL - PLAIN)];
+			const u32 most = kind == 2 ? 1 : levels;
+			BothMake(what, images, [&](GfxImage *image, int) { Image_Create2DTextureArray(image, wide, size, slices, most, flags, format, nullptr); }, {texture});
+			// and again, larger or smaller: the levels both have move over
+			if (kind == 0)
+			{
+				const bool grow = Random(2);
+				const u32 newLevels = grow ? most + 1 : most > 1 ? most - 1 : 1, w = grow ? wide * 2 : most > 1 ? wide / 2 : wide,
+					h = grow ? size * 2 : most > 1 ? size / 2 : size;
+				BothMake(what, images, [&](GfxImage *image, int) { Image_Create2DTextureArray(image, w, h, slices, newLevels, flags, format, nullptr); }, {texture});
+			}
+		}
+		else if (kind == 3)
+		{
+			const u32 depth = 1 + Random(8);
+			BothMake(what, images, [&](GfxImage *image, int) { Image_Create3DTexture(image, wide, size, depth, levels, flags, format, nullptr); }, {texture});
+		}
+		else if (kind == 4)
+		{
+			BothMake(what, images, [&](GfxImage *image, int) { Image_CreateCubeTexture(image, size, levels, flags, format, nullptr); }, {texture});
+		}
+		else if (kind == 5)
+		{
+			const u32 cubes = 1 + Random(3);
+			if (!Random(3))
+				format = 0x37, flags &= ~IMAGE_READ_WRITE;
+			BothMake(what, images, [&](GfxImage *image, int) { Image_CreateCubeTextureArray(image, size, levels, cubes, flags, format, nullptr); }, {texture});
+		}
+		else if (kind == 6)
+		{
+			static struct { GfxImage image; GfxRWTexture rw; } rw[2];
+			memset(rw, 0, sizeof(rw));
+			if (!canWrite)
+				format = 0x29;
+			flags = (Random(2) ? IMAGE_NO_MIPMAPS : 0) | (Random(3) == 0 ? IMAGE_3D : Random(2) ? IMAGE_ARRAY : 0);
+			const u32 depth = flags & (IMAGE_3D | IMAGE_ARRAY) ? 1 + Random(6) : 1;
+			for (int again = 0; again < 2; again++)
+				BothMake(what, rw, [&](auto *r, int) { R_CreateRWTexture(&r->image, &r->rw, wide, size, depth, (int)levels, flags, format, "name"); },
+					{texture, (u32)sizeof(GfxImage)});
+			ReleaseBoth(rw[0].rw.view, rw[1].rw.view);
+			ReleaseBoth(rw[0].image.texture, rw[1].image.texture);
+		}
+		else if (kind == 7)
+		{
+			format = plainFormats[Random(ALL)];
+			for (GfxImage &image : images)
+			{
+				image.width = (unsigned short)wide, image.height = (unsigned short)size;
+				image.fallbackLevel = 0, image.format = format;
+				image.fallbackPixels = pixels;
+			}
+			const u8 level = (u8)Random(8);
+			images[0].fallbackLevel = images[1].fallbackLevel = level;
+			if (format >= 0x46 && (wide >> level) >= 4 && (size >> level) >= 4)
+				BothMake(what, images, [&](GfxImage *image, int) { CHECK(sub_141DA50E0(image), "a fallback"); }, {fallback});
+			else if (format < 0x46)
+				BothMake(what, images, [&](GfxImage *image, int) { CHECK(sub_141DA50E0(image), "a fallback"); }, {fallback});
+			images[0].fallbackPixels = images[1].fallbackPixels = nullptr;
+			CHECK(!gfxvk::sub_141DA50E0(&images[1]), "a fallback from nothing");
+			ReleaseBoth(images[0].fallbackTexture, images[1].fallbackTexture);
+		}
+		else
+		{
+			void *views[2] = {};
+			const bool none = !Random(5);
+			BothMake(what, views, [&](void **view, int) { sub_141DEBAB0(view, none ? nullptr : pixels, (int)wide, (int)size, (int)wide * 4, 0x1C); }, {0});
+			ReleaseBoth(views[0], views[1]);
+		}
+		if (kind < 6)
+			ReleaseBoth(images[0].texture, images[1].texture);
+
+		// buffers
+		static GfxBuffer buffers[2];
+		memset(buffers, 0, sizeof(buffers));
+		static const unsigned int bufferFlags[] = {0, GFX_BUFFER_DYNAMIC, GFX_BUFFER_IMMUTABLE, GFX_BUFFER_CONSTANT | GFX_BUFFER_DYNAMIC, GFX_BUFFER_READ_WRITE,
+			GFX_BUFFER_READ_WRITE | GFX_BUFFER_COUNTER, GFX_BUFFER_READ_WRITE | GFX_BUFFER_RAW, GFX_BUFFER_READ_WRITE | GFX_BUFFER_INDIRECT,
+			GFX_BUFFER_RAW, GFX_BUFFER_INDIRECT, GFX_BUFFER_IMMUTABLE | GFX_BUFFER_RAW, GFX_BUFFER_READ_WRITE | GFX_BUFFER_INDIRECT | GFX_BUFFER_COUNTER};
+		const unsigned int kindOfBuffer = bufferFlags[Random(sizeof(bufferFlags) / sizeof(int))];
+		const int stride = 4 * (1 + (int)Random(20)), count = 1 + (int)Random(100);
+		const bool written = kindOfBuffer & GFX_BUFFER_READ_WRITE && Random(4), read = !(kindOfBuffer & GFX_BUFFER_CONSTANT) && Random(4);
+		snprintf(what, sizeof(what), "round %d, buffer %X, %d of %d", round, kindOfBuffer, count, stride);
+		BothMake(what, buffers, [&](GfxBuffer *buffer, int) { R_CreateGfxBuffer(buffer, kindOfBuffer, pixels, stride, count, written, read); },
+			{offsetof(GfxBuffer, buffer), offsetof(GfxBuffer, rwView), offsetof(GfxBuffer, view)});
+		ReleaseBoth(buffers[0].buffer, buffers[1].buffer), ReleaseBoth(buffers[0].rwView, buffers[1].rwView), ReleaseBoth(buffers[0].view, buffers[1].view);
+		struct Kept { GfxBuffer words, texels; void *indices; };
+		static Kept kept[2];
+		const int bytes = 8 + (int)Random(500);
+		snprintf(what, sizeof(what), "round %d, kept buffers of %d", round, bytes);
+		BothMake(what, kept, [&](Kept *k, int) {
+			const void *data = pixels;
+			sub_141D7F210(nullptr, &data, &bytes);
+			sub_141D7EE20(nullptr, pixels + 7, bytes, pixels, 2 * bytes);
+			*k = {unk_14A32C240, unk_14A32C210, unk_14A32C238};
+		}, {offsetof(Kept, words.buffer), offsetof(Kept, words.view), offsetof(Kept, texels.buffer), offsetof(Kept, texels.view), offsetof(Kept, indices)});
+		for (u32 at : {(u32)offsetof(Kept, words.buffer), (u32)offsetof(Kept, words.view), (u32)offsetof(Kept, texels.buffer), (u32)offsetof(Kept, texels.view), (u32)offsetof(Kept, indices)})
+			ReleaseBoth(*(void **)((char *)&kept[0] + at), *(void **)((char *)&kept[1] + at));
+
+		// render targets
+		static GfxRenderTarget targets[2];
+		static void *depthViews[2][16], *slicesOf[2][16];
+		memset(targets, 0, sizeof(targets));
+		memset(depthViews, 0, sizeof(depthViews)), memset(slicesOf, 0, sizeof(slicesOf));
+		const bool cube = !Random(4);
+		const u32 slices = cube ? 6 * (1 + Random(2)) : Random(2) ? 1 : 1 + Random(9), resolution = Random(8), colors = 1 + Random(3);
+		static const int colorFormats[] = {0x1C, 0x1D, 0x18, 0x0A, 0x1A, 0x29, 0x31, 0x22};
+		for (int i = 0; i < 2; i++)
+		{
+			GfxRenderTarget *t = &targets[i];
+			t->isCube = cube;
+			t->slices = (unsigned short)slices;
+			t->resolutions[resolution].width = (unsigned short)(cube ? size : wide), t->resolutions[resolution].height = (unsigned short)size;
+		}
+		targets[0].flags = targets[1].flags = Random(2) ? RENDER_TARGET_UINT_WRITES : 0;
+		targets[0].depthFormat = targets[1].depthFormat = depthFormats[Random(4)];
+		for (u32 c = 0; c < colors; c++)
+			targets[0].colorFormat[c] = targets[1].colorFormat[c] = colorFormats[Random(8)];
+		snprintf(what, sizeof(what), "round %d, target %X %X %X, flags %X, %u slices%s, depth %X", round, targets[0].colorFormat[0], targets[0].colorFormat[1],
+			targets[0].colorFormat[2], targets[0].flags, slices, cube ? " of cubes" : "", targets[0].depthFormat);
+		const u32 parts = resolution * (u32)sizeof(GfxResolutionParts);
+		struct Whole { GfxRenderTarget target; void *depth[16], *slices[16]; };
+		static Whole whole[2];
+		for (int i = 0; i < 2; i++)
+			whole[i].target = targets[i];
+#define V(field, i) (u32)(parts + offsetof(GfxResolutionParts, field) + (i) * 8)
+#define D(field, i) (u32)(offsetof(Whole, field) + (i) * 8)
+		BothMake(what, whole, [&](Whole *w, int side) {
+			GfxResolutionParts *p = &w->target.resolutions[resolution];
+			p->depthViews = depthViews[side], p->sliceTextures[RT_DEPTH] = slicesOf[side];
+			for (u32 c = 0; c < colors; c++)
+				sub_141DD24F0(&w->target, (int)c, resolution);
+			sub_141DD26A0(&w->target, resolution);
+			memcpy(w->depth, depthViews[side], sizeof(w->depth)), memcpy(w->slices, slicesOf[side], sizeof(w->slices));
+			p->depthViews = nullptr, p->sliceTextures[RT_DEPTH] = nullptr;
+		}, {V(colorViews, 0), V(colorViews, 1), V(colorViews, 2), V(colorViews, 3), V(colorViews, 4), V(colorViews, 5), V(colorViews, 6), V(colorViews, 7),
+			V(textures, 0), V(textures, 1), V(textures, 2), V(textures, 3), V(textures, 4), V(rwTextures, 2), V(rwTextures, 3), V(rwTextures, 4),
+			D(depth, 0), D(depth, 1), D(depth, 2), D(depth, 3), D(depth, 4), D(depth, 5), D(depth, 6), D(depth, 7), D(depth, 8), D(depth, 9), D(depth, 10), D(depth, 11), D(depth, 12),
+			D(slices, 0), D(slices, 1), D(slices, 2), D(slices, 3), D(slices, 4), D(slices, 5), D(slices, 6), D(slices, 7), D(slices, 8), D(slices, 9), D(slices, 10), D(slices, 11), D(slices, 12)});
+	}
+
+	// the back buffer, made again at another size
+	static GfxRenderTarget back[2];
+	void *buffers[2] = {};
+	for (int again = 0; again < 2; again++)
+	{
+		vidConfig_displayWidth = 64 >> again, vidConfig_displayHeight = 32;
+		const D3D11_TEXTURE2D_DESC desc = {64u >> again, 32, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, 1, 0, 0, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET, 0, 0};
+		s_fakeSwapBuffer = MakeFake(DEV_CreateTexture2D, nullptr, &desc, sizeof(desc));
+		for (int i = 0; i < 2; i++)
+			memset(&back[i].resolutions[0].textures, 0, sizeof(back[i].resolutions[0].textures));
+		void **depths[2] = {back[0].resolutions[0].depthViews, back[1].resolutions[0].depthViews};
+		BothMake("the back buffer", back, [&](GfxRenderTarget *target, int side) {
+			dx_backBuffer = buffers[side];
+			target->resolutions[0].depthViews = again ? depths[side] : nullptr;
+			sub_141DD27B0(target);
+			buffers[side] = dx_backBuffer;
+			for (GfxResolutionParts &p : target->resolutions)
+			{
+				CHECK((again && &p != &target->resolutions[0]) || (p.depthViews == &p.depthView && p.depthViewCount == 1), "the back buffer's depth views");
+				p.depthViews = nullptr;
+			}
+		}, {offsetof(GfxResolutionParts, textures) + RT_COLOR0 * 8, offsetof(GfxResolutionParts, colorViews), offsetof(GfxResolutionParts, depthView)});
+		for (int i = 0; i < 2; i++)
+			back[i].resolutions[0].depthViews = &back[i].resolutions[0].depthView;
+	}
+
+	// images from their pixels, read back; then streamed: a level more, a level less
+	UseVulkan(true);
+	dx_device = dx_context = s_context;
+	static const struct { MapType type; int format; u32 width, height, depth, levels; } shapes[] = {
+		{MAPTYPE_2D, 0x1C, 16, 8, 1, 5}, {MAPTYPE_2D, 0x47, 32, 16, 1, 6}, {MAPTYPE_2D, 0x62, 20, 12, 1, 3}, {MAPTYPE_2D_ARRAY, 0x31, 8, 8, 5, 3},
+		{MAPTYPE_3D, 0x1C, 8, 4, 6, 4}, {MAPTYPE_3D, 0x3D, 5, 3, 1, 1}, {MAPTYPE_CUBE, 0x0A, 8, 8, 1, 4}, {MAPTYPE_CUBE_ARRAY, 0x1C, 4, 4, 3, 3}, {MAPTYPE_CUBE_ARRAY, 0x4D, 16, 16, 2, 3}};
+	for (const auto &shape : shapes)
+	{
+		static GfxImage image;
+		memset(&image, 0, sizeof(image));
+		image.mapType = shape.type, image.format = shape.format, image.width = (unsigned short)shape.width, image.height = (unsigned short)shape.height;
+		image.depth = (unsigned short)shape.depth, image.levelCount = (unsigned char)shape.levels, image.pixels = pixels;
+		sub_141DA6290(&image);
+		CHECK(image.texture, "an image from pixels: %s", gfxVk.error);
+		GfxTextureObject *made = (GfxTextureObject *)((GfxViewObject *)image.texture)->resource;
+		const u32 faces = shape.type == MAPTYPE_CUBE || shape.type == MAPTYPE_CUBE_ARRAY ? 6 : 1;
+		const u32 slices = shape.type == MAPTYPE_2D_ARRAY || shape.type == MAPTYPE_CUBE_ARRAY ? shape.depth : 1;
+		const u8 *at = pixels, *levelAt[8] = {};
+		u32 levelSize[8] = {};
+		char what[64];
+		snprintf(what, sizeof(what), "map type %u, format %X", (u32)shape.type, shape.format);
+		for (u32 level = 0; level < shape.levels; level++)
+		{
+			const VkExtent3D e = GfxVkImage_LevelExtent(&made->image, level);
+			levelSize[level] = (u32)sub_141DA6B30(shape.format, e.width, e.height, e.depth), levelAt[level] = at;
+			for (u32 face = 0; face < faces; face++)
+				for (u32 slice = 0; slice < slices; slice++, at += levelSize[level])
+					CheckLevel(what, made, level, slice * faces + face, at, levelSize[level]);
+		}
+		if (shape.type != MAPTYPE_2D || shape.width % 4 || shape.levels < 4)
+			continue;
+		Image_Create2DTextureArray(&image, shape.width * 2, shape.height * 2, 1, shape.levels + 1, 0, shape.format, nullptr);
+		made = (GfxTextureObject *)((GfxViewObject *)image.texture)->resource;
+		for (u32 level = 0; level < shape.levels; level++)
+			CheckLevel("grown", made, level + 1, 0, levelAt[level], levelSize[level]);
+		// with the frame between, so that it is the frame's own work that reads it before
+		Image_Create2DTextureArray(&image, shape.width / 2, shape.height / 2, 1, shape.levels - 1, 0, shape.format, nullptr);
+		Image_Create2DTextureArray(&image, shape.width / 4, shape.height / 4, 1, shape.levels - 2, IMAGE_READ_WRITE * (shape.format == 0x1C), shape.format, nullptr);
+		Image_Create2DTextureArray(&image, shape.width / 2, shape.height / 2, 1, shape.levels - 1, IMAGE_READ_WRITE * (shape.format == 0x1C), shape.format, nullptr);
+		made = (GfxTextureObject *)((GfxViewObject *)image.texture)->resource;
+		for (u32 level = 2; level < shape.levels; level++)
+			CheckLevel("streamed", made, level - 1, 0, levelAt[level], levelSize[level]);
+		GfxObject_Release((GfxObject *)image.texture);
+	}
+	// what nothing was given for reads as zero, though its memory was used before
+	for (u32 i = 0; i < 8; i++)
+	{
+		static const u8 zeros[64 * 64 * 4] = {};
+		static GfxImage image;
+		image.texture = nullptr;
+		const D3D11_SUBRESOURCE_DATA init = {pixels, 256, 0};
+		Image_Create2DTextureArray(&image, 64, 64, 1, 1, 0, 0x1C, i & 1 ? nullptr : &init);
+		CheckLevel("new", (GfxTextureObject *)((GfxViewObject *)image.texture)->resource, 0, 0, i & 1 ? zeros : pixels, sizeof(zeros));
+		GfxObject_Release((GfxObject *)image.texture);
+		s_context->EndFrame(), s_context->BeginFrame();
+		s_context->EndFrame(), s_context->BeginFrame();
+	}
+	for (u32 i = 0; i < 4; i++)
+	{
+		static GfxBuffer buffer;
+		R_CreateGfxBuffer(&buffer, i & 1 ? GFX_BUFFER_READ_WRITE : GFX_BUFFER_IMMUTABLE, pixels, 16, 4096, i & 1, true);
+		VkCommandBuffer cmd = s_context->device.Commands();
+		const VkBufferCopy copy = {0, 0, 65536};
+		s_context->device.EndPass();
+		vk.CmdCopyBuffer(cmd, GfxBufferObject_Use((GfxBufferObject *)buffer.buffer)->buffer, s_readback.buffer, 1, &copy);
+		s_context->EndFrame();
+		vk.DeviceWaitIdle(gfxVk.device);
+		for (u32 at = 0; at < 65536; at++)
+			if (((u8 *)s_readback.allocation.mapped)[at] != (i & 1 ? 0 : pixels[at]))
+			{
+				CHECK(false, "a new buffer differs at byte %u", at);
+				break;
+			}
+		s_context->BeginFrame();
+		GfxObject_Release((GfxObject *)buffer.view), GfxObject_Release((GfxObject *)buffer.rwView), GfxObject_Release((GfxObject *)buffer.buffer);
+		s_context->EndFrame(), s_context->BeginFrame();
+		s_context->EndFrame(), s_context->BeginFrame();
+	}
+	// every level when none are asked for
+	const D3D11_TEXTURE2D_DESC full = {20, 70, 0, 1, 0x1C, 1, 0, 0, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+	void *made = nullptr;
+	R_CreateTexture2DEx(&full, nullptr, &made, 0);
+	CHECK(made && ((GfxTextureObject *)made)->image.mipLevels == 7, "a full set of levels");
+	GfxObject_Release((GfxObject *)made);
+
+	// a target drawn to in this frame, replaced in this frame: the copy comes after the drawing
+	static GfxImage image;
+	memset(&image, 0, sizeof(image));
+	Image_Create2DTextureArray(&image, 16, 16, 1, 1, IMAGE_RENDER_TARGET, 0x1C, nullptr);
+	const float red[4] = {1, 0, 0, 1};
+	s_context->device.ClearColor(&((GfxTextureObject *)((GfxViewObject *)image.texture)->resource)->image, red);
+	Image_Create2DTextureArray(&image, 32, 32, 1, 2, IMAGE_RENDER_TARGET, 0x1C, nullptr);
+	static u8 reds[16 * 16 * 4];
+	for (u32 i = 0; i < sizeof(reds); i++)
+		reds[i] = i % 4 == 0 || i % 4 == 3 ? 255 : 0;
+	CheckLevel("a target's successor", (GfxTextureObject *)((GfxViewObject *)image.texture)->resource, 1, 0, reds, sizeof(reds));
+	GfxObject_Release((GfxObject *)image.texture);
+
+	// a texture this frame already reads, streamed: its copy goes ahead of the frame and must leave it as the frame found it
+	memset(&image, 0, sizeof(image));
+	const D3D11_SUBRESOURCE_DATA first = {pixels, 64, 0};
+	Image_Create2DTextureArray(&image, 16, 16, 1, 1, 0, 0x1C, &first);
+	GfxTextureObject *old = (GfxTextureObject *)((GfxViewObject *)image.texture)->resource;
+	GfxVkImage_Transition(s_context->device.Commands(), &old->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	GfxVkImage_Transition(s_context->device.Commands(), &old->image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+	Image_Create2DTextureArray(&image, 32, 32, 1, 2, 0, 0x1C, nullptr);
+	CheckLevel("streamed while read", (GfxTextureObject *)((GfxViewObject *)image.texture)->resource, 1, 0, pixels, 1024);
+	// and streamed between two frames, the old one let go of at once
+	s_context->EndFrame();
+	Image_Create2DTextureArray(&image, 16, 16, 1, 1, 0, 0x1C, nullptr);
+	s_context->BeginFrame();
+	s_context->EndFrame();
+	s_context->BeginFrame();
+	CheckLevel("streamed between frames", (GfxTextureObject *)((GfxViewObject *)image.texture)->resource, 0, 0, pixels, 1024);
+	GfxObject_Release((GfxObject *)image.texture);
+	s_context->EndFrame();
+	vk.DeviceWaitIdle(gfxVk.device);
+	return s_failures;
+}
+
 // ---- scenes -------------------------------------------------------------------------------------------------
 static const char *s_folder;
 static char *ReadShader(const char *name, unsigned int *length)
@@ -1030,7 +1817,6 @@ static void SetTint(char *state, float r, float g, float b, float a)
 	++*(u16 *)(state + STATE_CODE_CONSTANT_VERSIONS + CODE_CONSTANT_CLEAR_COLOR * 2);
 }
 
-static GfxVkBuffer s_readback;
 static u8 s_pixels[256 * 256 * 4];
 static const char *s_scene;
 static void ReadTarget(GfxContext *context, u32 target, u32 slice)
@@ -1072,9 +1858,24 @@ static int DrawTest(const char *folder)
 	const u64 start = GfxVkMemory_BytesInUse();
 	(void)start;
 
-	MakeTarget(&s_targets[1], 1, 64, 1, 1, true);
-	MakeTarget(&s_targets[2], 1, 32, 1, 1, false);
-	MakeTarget(&s_targets[3], 1, 16, 1, 6, true);
+	// render targets as the engine makes them
+	static const struct { u32 size, slices; bool depth; } targets[] = {{64, 1, true}, {32, 1, false}, {16, 6, true}};
+	for (u32 i = 0; i < 3; i++)
+	{
+		GfxRenderTarget *target = &s_targets[i + 1];
+		GfxResolutionParts *parts = &target->resolutions[0];
+		target->numColorRenderTargets = 1;
+		target->slices = (unsigned short)targets[i].slices;
+		target->needsInitialClear = 1;
+		target->colorFormat[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+		target->depthFormat = DXGI_FORMAT_D32_FLOAT;
+		parts->width = parts->height = (unsigned short)targets[i].size;
+		parts->depthViews = (void **)calloc(8, sizeof(void *));
+		parts->sliceTextures[RT_DEPTH] = (void **)calloc(8, sizeof(void *));
+		sub_141DD24F0(target, 0, 0);
+		if (targets[i].depth)
+			sub_141DD26A0(target, 0);
+	}
 	s_targets[0].resolutions[0].depthViews = (void **)calloc(8, sizeof(void *));
 	for (u32 i : {1u, 3u, 8u})
 	{
@@ -1434,7 +2235,8 @@ int main(int argc, char **argv)
 	vk.CmdFillBuffer = FillBuffer;
 	s_pipelineBarrier = vk.CmdPipelineBarrier2;
 	vk.CmdPipelineBarrier2 = PipelineBarrier;
-	const int failures = !strcmp(argv[1], "state") ? StateTest(strtoull(argv[2], nullptr, 0)) : DrawTest(argv[2]);
+	const int failures = !strcmp(argv[1], "state") ? StateTest(strtoull(argv[2], nullptr, 0))
+		: !strcmp(argv[1], "create") ? CreateTest(strtoull(argv[2], nullptr, 0)) : DrawTest(argv[2]);
 	printf("%s %s: %s\n", argv[1], argv[2], failures ? "FAILED" : "ok");
 	fflush(stdout);
 	_exit(failures ? 1 : 0);  // what the engine keeps for good is not freed

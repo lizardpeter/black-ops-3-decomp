@@ -492,12 +492,6 @@ static bool IsTarget(const GfxVkImage *image, const GfxVkTarget *color, u32 colo
 	return false;
 }
 
-static VkImageLayout ReadLayout(const GfxVkImage *image)
-{
-	return image->usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
-		: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-}
-
 // Puts every image the stages' shaders can reach into the layout they read it in. Vulkan allows no layout change
 // inside a render pass, so when one is needed the pass is ended first (the draw resumes it). An image that is also
 // a current render target is left alone: its slot reads as empty, as Direct3D unbinds such a view.
@@ -519,7 +513,7 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 			{
 				image = bindings[stage].resources[binding - GFXVK_BINDING_RESOURCE].image;
 				if (image)
-					layout = ReadLayout(image);
+					layout = GfxVkImage_ReadLayout(image);
 			}
 			else if (type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
 			{
@@ -606,7 +600,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 				if (image)
 				{
 					images[i].imageView = view->imageView ? view->imageView : image->view;
-					images[i].imageLayout = sampled ? ReadLayout(image) : VK_IMAGE_LAYOUT_GENERAL;
+					images[i].imageLayout = sampled ? GfxVkImage_ReadLayout(image) : VK_IMAGE_LAYOUT_GENERAL;
 				}
 				else
 				{
@@ -830,5 +824,16 @@ void GfxDevice::CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer)
 	region.imageSubresource.layerCount = 1;
 	region.imageExtent = image->extent;
 	vk.CmdCopyImageToBuffer(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer->buffer, 1, &region);
+	imagesDirty = true;
+}
+
+// CopySubresourceRegion for whole mip levels, ordered with the work around it.
+void GfxDevice::CopyLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count)
+{
+	EndRendering();
+	WaitForWrites();
+	GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	GfxVkImage_RecordLevels(cmd, to, toLevel, from, fromLevel, count);
 	imagesDirty = true;
 }

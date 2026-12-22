@@ -15,3 +15,7 @@ VkDeviceSize GfxVkImage_LevelSize(const GfxVkImage *image, u32 level, const GfxV
 // its texture is made as (views name their own format), a depth format's readable twin the depth format: Vulkan reads
 // depth through the depth format itself.
 VkFormat GfxVkFormat_FromDxgi(u32 dxgi);
+bool GfxVkFormat_IsTypeless(u32 dxgi);
+// What a view in a DXGI format reads: which of a depth image's two parts, and where its channels come from.
+VkImageAspectFlags GfxVkFormat_ReadAspect(const GfxVkImage *image, u32 dxgi);
+VkComponentMapping GfxVkFormat_Components(u32 dxgi);
