@@ -96,3 +96,23 @@ int sub_141DA69E0(int format);                      // a format's typeless form
 int sub_141DA6B30(int format, unsigned int width, unsigned int height, unsigned int depth);  // bytes
 void Image_Setup(GfxImage *image, unsigned int width, unsigned int height, unsigned int depth, unsigned int levelCount,
                  unsigned int flags, int format);                                                          // 141DA7020
+
+enum { DELAYED_RELEASE_COUNT = 0x1FF6 };
+
+// A view waiting to be released
+struct DelayedRelease
+{
+	unsigned int frame;     // the frame it was queued in
+	unsigned char tracked;  // drop its record in the memory statistics too
+	void *resource;
+};
+
+// The queue: a ring. The head is the oldest entry, null when the queue is empty; the tail is where the next one goes.
+extern DelayedRelease *unk_1431422C0;  // head
+extern DelayedRelease *unk_1431422C8;  // tail
+extern DelayedRelease unk_1431422D0[DELAYED_RELEASE_COUNT];
+
+inline DelayedRelease *NextDelayedRelease(DelayedRelease *entry)
+{
+	return entry + 1 == &unk_1431422D0[DELAYED_RELEASE_COUNT] ? unk_1431422D0 : entry + 1;
+}

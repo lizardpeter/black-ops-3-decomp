@@ -40,12 +40,12 @@ static inline int Com_SessionMode_GetMode()
 }
 
 // 1423BD4C0  win32/win_input.cpp
-// Once a frame from IN_Frame, while the window is active. Nothing happens while the system is suspended or another
+// Once a frame from IN_Frame, while the window is active. Nothing happens while the window is moved or sized, or another
 // window is in front, and then the counters are left as they are: movement made in the background is taken on the
 // first frame the game is in front again (B0040). In exclusive fullscreen the cursor is kept inside the window first.
 void IN_MouseMove()
 {
-	if (win_suspended)
+	if (win_inSizeMove)
 		return;
 	if (GetForegroundWindow() != win_hWnd)
 		return;

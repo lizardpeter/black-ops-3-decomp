@@ -8,7 +8,8 @@
 //   test_layer present <seed>   frames shown in a window: what reaches its images, sizes and V-Sync changing, a window that
 //                               can't be drawn to, a lost GPU; the queries that say how far the GPU has got; a resize
 //   test_layer start <number>   the renderer's start, on a Windows with the monitors of that number: the monitors and their modes, the
-//                               device, the window, then everything made before the first frame, both ways (layer_start.h)
+//                               device, the window, everything made before the first frame, both ways; then fullscreen in all
+//                               its turns, and the end (layer_start.h)
 //   test_layer draw <folder>    scenes drawn through the engine functions with materials put together here and shaders from
 //                               <folder>, and checked by their pixels
 //
@@ -31,6 +32,8 @@
 #include "gfx_d3d/r_device.h"
 #include "gfx_d3d/r_resource_desc.h"
 #include "gfx_d3d/r_startup_bodies.h"
+#include "gfx_d3d/r_videomode_bodies.h"
+#include "win32/win_wndproc_bodies.h"
 #include "gfx_d3d/rb_backend.h"
 #define private public  // the test compares what the device was told
 #include "layer.h"
@@ -95,7 +98,8 @@ extern const unsigned int unk_142ED1540[], unk_142ECC618[], unk_142ED1520[], unk
 const unsigned int unk_142ED1540[12] = {}, unk_142ECC618[8] = {}, unk_142ED1520[8] = {}, unk_142ED1500[8] = {}, unk_142ED1570[4] = {};
 char tess[TESS_VERTEX_COUNT + 16];
 GfxVertexBufferState gfxBuf_dynamicVertexBuffer;
-static int s_dvar;
+static int s_dvarRoom[0x100 / 4];     // as large as a dvar_t
+#define s_dvar s_dvarRoom[0]
 const dvar_t *unk_1486BF690 = (const dvar_t *)&s_dvar, *r_texFilterQuality = (const dvar_t *)&s_dvar;
 extern const stream_source_info_t unk_142ECCAA0[12][10];
 extern const stream_dest_info_t unk_142ECE690[];
@@ -269,9 +273,12 @@ static void Log(const char *format, ...)
 	va_end(args);
 }
 void sub_141DCA670() { Log("buffers;"); }
+static void (*s_fillParms)(GfxWindowParms *parms);  // the start test's own
 void sub_141DABB90(GfxWindowParms *parms)
 {
 	*parms = {};
+	if (s_fillParms)
+		return s_fillParms(parms);
 	parms->displayWidth = s_windowWidth, parms->displayHeight = s_windowHeight;
 	Log("parms, back buffer %d;", dx_backBuffer != nullptr);
 }
@@ -344,7 +351,7 @@ struct Redirect
 	X(Image_Create3DTexture) X(Image_CreateCubeTexture) X(Image_CreateCubeTextureArray) X(sub_141DA6290) X(sub_141DEBAB0) \
 	X(sub_141DD2200) X(sub_141DD24F0) X(sub_141DD26A0) X(sub_141DD27B0) X(sub_141DF0CF0) X(sub_141D457F0) X(sub_141D452C0) \
 	X(sub_141D45380) X(sub_141393620) X(sub_141361CA0) X(sub_141DC9850) X(FontCache_Init) X(sub_141DA7EB0) X(sub_141DAB5A0) \
-	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0)
+	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0) X(sub_141DA9270) X(sub_141DAC020) X(sub_1423F3CE0) X(sub_141DAC790) X(sub_141DAD310)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X

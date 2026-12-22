@@ -15,8 +15,9 @@ struct Monitor
 	int x, y;
 	DEVMODEA modes[8];             // until one without a width
 	u32 width, height, rate;       // now; 0: Windows doesn't say
+	u32 desktop[3];                // the same, when no game changes it (filled in by the test)
 };
-static const Monitor *s_monitors;
+static Monitor *s_monitors;
 static u32 s_monitorTotal, s_windowOn;
 static u32 s_rawInput;
 static jmp_buf s_ended;
@@ -75,7 +76,77 @@ BOOL RegisterRawInputDevices(const RAWINPUTDEVICE *device, UINT count, UINT size
 	s_rawInput++;
 	return 1;
 }
-long long SendMessageA(HWND, UINT, unsigned long long, long long) { abort(); }
+long long SendMessageA(HWND window, UINT message, WPARAM wParam, LPARAM lParam)  // to the window's thread, which is this one here
+{
+	CHECK(window == win_hWnd, "a message to another window");
+	return gfxvk::sub_1423F3CE0(window, message, wParam, lParam);
+}
+// Windows' side of a display mode: the monitors' present one is the desktop's until something changes it.
+static bool s_refuseRate, s_refuseMode;
+static LONG ChangeDisplaySettingsEx(const char *device, DEVMODEA *mode, HWND window, DWORD flags, void *)
+{
+	CHECK(!window, "a window");
+	for (u32 m = 0; m < s_monitorTotal; m++)
+	{
+		Monitor *monitor = &s_monitors[m];
+		if (strcmp(monitor->name, device))
+			continue;
+		if (!mode)
+		{
+			Log("restore %u %X;", m, flags);
+			monitor->width = monitor->desktop[0], monitor->height = monitor->desktop[1], monitor->rate = monitor->desktop[2];
+			return DISP_CHANGE_SUCCESSFUL;
+		}
+		const bool withRate = mode->dmFields & DM_DISPLAYFREQUENCY;
+		Log("mode %u %ux%u@%u %X;", m, mode->dmPelsWidth, mode->dmPelsHeight, withRate ? mode->dmDisplayFrequency : 0, flags);
+		CHECK(mode->dmBitsPerPel == 32 && mode->dmSize == sizeof(*mode) && (mode->dmFields & 0x1C0000) == 0x1C0000, "the mode's fields");
+		for (const DEVMODEA &has : monitor->modes)
+		{
+			if (s_refuseMode || (s_refuseRate && withRate) || has.dmPelsWidth != mode->dmPelsWidth || has.dmPelsHeight != mode->dmPelsHeight ||
+				(withRate && has.dmDisplayFrequency != mode->dmDisplayFrequency))
+				continue;
+			monitor->width = has.dmPelsWidth, monitor->height = has.dmPelsHeight, monitor->rate = has.dmDisplayFrequency;
+			return DISP_CHANGE_SUCCESSFUL;
+		}
+		return -2;
+	}
+	return -5;
+}
+HMODULE GetModuleHandleA(const char *) { return (HMODULE)0x5E32; }
+FARPROC GetProcAddress(HMODULE module, const char *name)
+{
+	return module == (HMODULE)0x5E32 && !strcmp(name, "ChangeDisplaySettingsExA") ? (FARPROC)ChangeDisplaySettingsEx : nullptr;
+}
+BOOL SetWindowPos(HWND window, HWND after, int x, int y, int width, int height, UINT flags)
+{
+	CHECK(window == win_hWnd && !after && flags == SWP_FRAMECHANGED, "SetWindowPos");
+	Log("window %d %d %dx%d;", x, y, width, height);
+	return 1;
+}
+static bool s_inFront = true;
+HWND GetForegroundWindow() { return s_inFront ? win_hWnd : nullptr; }
+long long DefWindowProcA(HWND, UINT, WPARAM, LPARAM) { return 0xDEF; }
+UINT RegisterWindowMessageA(const char *) { return 0xC000; }
+BOOL WTSRegisterSessionNotification(HWND, DWORD) { return 1; }
+BOOL WTSUnRegisterSessionNotification(HWND) { return 1; }
+DWORD SetThreadExecutionState(DWORD) { return 0; }
+HANDLE GetCurrentProcess() { return nullptr; }
+BOOL SetPriorityClass(HANDLE, DWORD) { return 1; }
+BOOL AdjustWindowRect(RECT *, DWORD, BOOL) { return 1; }
+LONG GetWindowLongA(HWND, int) { return 0; }
+BOOL MoveWindow(HWND, int, int, int, int, BOOL) { return 1; }
+BOOL GetClientRect(HWND, RECT *) { return 0; }
+BOOL GetWindowRect(HWND, RECT *) { return 0; }
+HCURSOR LoadCursorA(HINSTANCE, const char *) { return nullptr; }
+HCURSOR SetCursor(HCURSOR) { return nullptr; }
+BOOL IsWindow(HWND window) { return window != nullptr; }
+BOOL DestroyWindow(HWND) { Log("window destroyed, surface %d;", gfxVk.swap.surface != VK_NULL_HANDLE); return 1; }
+DWORD timeGetTime() { return 1; }
+void Sleep(DWORD milliseconds)
+{
+	Log("sleep %u;", milliseconds);
+	(sys_windowThreadQuit ? sys_windowThreadQuit : sys_rawInputThreadQuit) = false;
+}
 HANDLE CreateEventA(void *, BOOL manual, BOOL set, const char *) { Log("event %d %d;", manual, set); return (HANDLE)0x808; }
 DWORD ResumeThread(HANDLE thread) { Log("resume %p;", thread); return 1; }
 BOOL QueryPerformanceCounter(LARGE_INTEGER *out) { out->QuadPart = 0x123456789; return 1; }
@@ -92,15 +163,36 @@ extern const GUID IID_IDXGIDevice1, IID_IDXGIAdapter1, IID_IDXGIFactory1;
 const GUID IID_IDXGIDevice1 = {}, IID_IDXGIAdapter1 = {}, IID_IDXGIFactory1 = {};
 char gfxCmdBufSourceState[STATE_ROOM], *backEndData;
 
-#define DVAR(name) static int s_##name; const dvar_t *name = (const dvar_t *)&s_##name;
-DVAR(r_monitor) DVAR(r_currentMonitor) DVAR(r_monitorCount) DVAR(r_fullscreen) DVAR(unk_1486BEFB8) DVAR(r_modelLodLimit)
+// The value is also where a dvar here has it (test_layer.cpp): in the first field.
+static struct TestDvar { dvar_t dvar; bool latched; } s_testDvars[16];
+static u32 s_testDvarCount;
+static dvar_t *NewDvar(bool latched)
+{
+	TestDvar *made = &s_testDvars[s_testDvarCount++];
+	made->dvar.type = DVAR_TYPE_INT;
+	made->latched = latched;
+	return &made->dvar;
+}
+#define DVAR(name, latched) static dvar_t *const s_##name = NewDvar(latched); const dvar_t *name = s_##name;
+DVAR(r_monitor, true) DVAR(r_currentMonitor, false) DVAR(r_monitorCount, false) DVAR(r_fullscreen, true) DVAR(unk_1486BEFB8, false) DVAR(r_modelLodLimit, false)
+DVAR(r_mode, true) DVAR(r_refreshRate, true) DVAR(r_sceneResolutionMultiplier, true) DVAR(unk_1486BF0E0, false) DVAR(unk_1486BF1D0, false) DVAR(unk_1486BF2E0, false)
+DVAR(unk_1486BEF80, false) DVAR(in_mouse, false) DVAR(cl_paused, false)
 #undef DVAR
+static int Value(const dvar_t *dvar) { return (int)dvar->name; }
+static void SetNow(dvar_t *dvar, int value) { dvar->name = (unsigned int)value, dvar->current.integer = dvar->latched.integer = value; }
+static void SetLatched(dvar_t *dvar, int value) { dvar->latched.integer = value; }
 void Dvar_SetInt(const dvar_t *dvar, int value, DvarSetSource source)
 {
-	CHECK(source == DVAR_SOURCE_INTERNAL || source == DVAR_SOURCE_EXTERNAL, "a dvar's source");
-	*(int *)const_cast<dvar_t *>(dvar) = value;
+	if (((const TestDvar *)dvar)->latched && source != DVAR_SOURCE_INTERNAL)
+		SetLatched(const_cast<dvar_t *>(dvar), value);
+	else
+		SetNow(const_cast<dvar_t *>(dvar), value);
 }
-void Dvar_SetBool(const dvar_t *dvar, bool value, DvarSetSource) { *(int *)const_cast<dvar_t *>(dvar) = value; }
+void Dvar_SetBool(const dvar_t *dvar, bool value, DvarSetSource) { SetNow(const_cast<dvar_t *>(dvar), value); }
+void Dvar_SetVariant(const dvar_t *dvar, DvarValue value, DvarSetSource) { SetNow(const_cast<dvar_t *>(dvar), value.integer); }
+bool Dvar_ValuesEqual(dvarType_t, DvarValue a, DvarValue b) { return a.integer == b.integer; }
+const dvar_t *Dvar_GetSessionModeSpecificDvarInternal(const dvar_t *dvar, int) { return dvar; }
+unsigned int com_sessionModeState;
 void Dvar_SetModifiedCallback(const dvar_t *dvar, void (*callback)()) { Log("callback %d %d;", dvar == r_modelLodLimit, callback == sub_141DFDD80); }
 void sub_141DFDD80() {}
 const char *va(const char *format, ...)
@@ -121,9 +213,9 @@ void sub_141DD2FF0() { Log("2FF0;"); }
 void sub_141DAA490() { Log("low;"); }
 void sub_141DA9940(bool a) { Log("chosen %d;", a); }
 void sub_142211480(const char *a) { Log("saved %d;", a != nullptr); }
-void sub_141DA93E0(int width, int height, int source) { Log("mode %dx%d %d;", width, height, source); }
+void sub_141DA93E0(int width, int height, int source) { Log("r_mode %dx%d %d;", width, height, source); }
 void sub_141DAB810(const GfxWindowParms *parms) { Log("place %d;", parms->displayWidth); }
-void sub_141DAC3E0() { abort(); }
+void sub_141DAC3E0() { dx_needVideoChange = true; }
 
 // s_memory: the same addresses on both sides
 static size_t s_memoryUsed;
@@ -330,6 +422,271 @@ static void StartBothWays(const GfxWindowParms *parms)
 	UseVulkan(true);
 }
 
+// ---- fullscreen ------------------------------------------------------------------------------------------------------
+static void FillParms(GfxWindowParms *parms)
+{
+	*parms = {};
+	parms->hwnd = win_hWnd;
+	parms->hz = (float)Value(s_r_refreshRate);
+	parms->fullscreen = Value(s_r_fullscreen) == 1;
+	parms->monitor = Value(s_r_monitor);
+	parms->sceneWidth = parms->displayWidth = Value(s_r_mode) >> 16;
+	parms->sceneHeight = parms->displayHeight = Value(s_r_mode) & 0xFFFF;
+}
+
+// The driver's side of having a monitor to oneself, which this machine's hasn't: who asked for what, and what it answers.
+static u32 s_taken, s_asked, s_given, s_swapChainsForMonitor, s_monitorQueries;
+static bool s_refuseMonitor, s_cantMonitor, s_loseAtPresent, s_loseAtAcquire;
+static VkSwapchainKHR s_holder;
+static const void *s_monitorAsked;
+static void CheckExclusiveChain(const void *next)
+{
+	const GfxVkFullScreenExclusiveInfo *info = (const GfxVkFullScreenExclusiveInfo *)next;
+	const GfxVkFullScreenExclusiveMonitor *monitor = info ? (const GfxVkFullScreenExclusiveMonitor *)info->pNext : nullptr;
+	CHECK(info && info->sType == 1000255000 && info->fullScreenExclusive == 3 && monitor && monitor->sType == 1000255001 && !monitor->pNext, "what fullscreen is asked with");
+	s_monitorAsked = monitor ? monitor->hmonitor : nullptr;
+}
+static VkResult VKAPI_PTR SurfaceCapabilities2(VkPhysicalDevice, const VkPhysicalDeviceSurfaceInfo2KHR *info, VkSurfaceCapabilities2KHR *caps)
+{
+	CheckExclusiveChain(info->pNext);
+	CHECK(info->surface == gfxVk.swap.surface && caps->pNext, "a surface query");
+	((GfxVkFullScreenExclusiveCaps *)caps->pNext)->fullScreenExclusiveSupported = !s_cantMonitor;
+	s_monitorQueries++;
+	return VK_SUCCESS;
+}
+static PFN_vkDestroySwapchainKHR s_destroySwapchain;
+static VkResult VKAPI_PTR CreateSwapchainForMonitor(VkDevice device, const VkSwapchainCreateInfoKHR *info, const VkAllocationCallbacks *a, VkSwapchainKHR *out)
+{
+	VkSwapchainCreateInfoKHR plain = *info;
+	plain.pNext = nullptr;
+	CHECK(!s_holder, "a swap chain that still has the monitor is replaced");
+	if (info->pNext)
+		CheckExclusiveChain(info->pNext), s_swapChainsForMonitor++;
+	s_swapChains++;
+	return s_createSwapchain(device, &plain, a, out);
+}
+static VkResult VKAPI_PTR TakeMonitor(VkDevice, VkSwapchainKHR swapchain)
+{
+	s_asked++;
+	CHECK(!s_holder && swapchain == gfxVk.swap.swapchain, "the monitor is taken twice");
+	if (s_refuseMonitor)
+		return VK_ERROR_INITIALIZATION_FAILED;
+	s_taken++;
+	s_holder = swapchain;
+	return VK_SUCCESS;
+}
+static VkResult VKAPI_PTR GiveMonitor(VkDevice, VkSwapchainKHR swapchain)
+{
+	CHECK(s_holder == swapchain, "a monitor given back that isn't held");
+	s_holder = VK_NULL_HANDLE;
+	s_given++;
+	return VK_SUCCESS;
+}
+static VkResult VKAPI_PTR AcquireOrLose(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore, VkFence fence, u32 *index)
+{
+	if (s_loseAtAcquire)
+	{
+		s_loseAtAcquire = false;
+		s_holder = VK_NULL_HANDLE;
+		return VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT;
+	}
+	return s_acquire(device, swapchain, timeout, semaphore, fence, index);
+}
+static VkResult VKAPI_PTR PresentOrLose(VkQueue queue, const VkPresentInfoKHR *info)
+{
+	const VkResult result = s_present(queue, info);
+	if (!s_loseAtPresent)
+		return result;
+	s_loseAtPresent = false;
+	s_holder = VK_NULL_HANDLE;
+	return VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT;
+}
+static void SimulateExclusive()
+{
+	CHECK(!gfxVk.canBeExclusive, "the driver can do it after all: test with it");
+	gfxVk.canBeExclusive = true;
+	vk.GetPhysicalDeviceSurfaceCapabilities2KHR = SurfaceCapabilities2;
+	vk.AcquireFullScreenExclusiveModeEXT = TakeMonitor;
+	vk.ReleaseFullScreenExclusiveModeEXT = GiveMonitor;
+	s_createSwapchain = vk.CreateSwapchainKHR, vk.CreateSwapchainKHR = CreateSwapchainForMonitor;
+	s_acquire = vk.AcquireNextImageKHR, vk.AcquireNextImageKHR = AcquireOrLose;
+	s_present = vk.QueuePresentKHR, vk.QueuePresentKHR = PresentOrLose;
+}
+
+static bool Frame()
+{
+	gfxvk::sub_141D46720();
+	return GfxVk_LastPresented();
+}
+static bool Exclusive() { return gfxVk.swap.exclusive && s_holder == gfxVk.swap.swapchain; }
+
+// The video settings as a player or the engine changes them, then the check that follows in the same frame. What Windows was asked for.
+static const char *Change(dvar_t *dvar = nullptr, int value = 0, dvar_t *dvar2 = nullptr, int value2 = 0)
+{
+	if (dvar)
+		SetLatched(dvar, value);
+	if (dvar2)
+		SetLatched(dvar2, value2);
+	dx_needVideoChange = true;
+	s_log[0] = 0;
+	::sub_141DAC790();
+	CHECK(!dx_needVideoChange && !dx_changingVideoMode && !dx_movingWindow && dx_needResize, "after the change: %d %d %d %d", dx_needVideoChange, dx_changingVideoMode,
+		dx_movingWindow, dx_needResize);
+	dx_needResize = false;
+	static char windows[1024];
+	windows[0] = 0;
+	for (char *at = strtok(s_log, ";"); at; at = strtok(nullptr, ";"))
+	{
+		// setting the same mode again only puts the window back
+		const size_t length = strlen(at), before = strlen(windows);
+		const bool again = before > length && !strncmp(windows + before - length - 1, at, length);
+		if (!again && (!strncmp(at, "mode ", 5) || !strncmp(at, "restore ", 8) || !strncmp(at, "window ", 7) || !strncmp(at, "sleep ", 6)))
+			strcat(windows, at), strcat(windows, ";");
+	}
+	return windows;
+}
+#define CHANGED(call, expected) do { const char *got = call; CHECK(!strcmp(got, expected), "%s: %s", #call, got); } while (0)
+
+static void Activate(WPARAM active, bool inFront)
+{
+	s_inFront = inFront;
+	s_log[0] = 0;
+	::sub_1423F3CE0(win_hWnd, WM_ACTIVATE, active, 0);
+}
+
+static void FullscreenTest()
+{
+	// started in fullscreen at 144 Hz, over a 60 Hz desktop
+	CHECK(Exclusive() && s_swapChainsForMonitor == 1 && s_taken == 1 && s_monitorAsked == (void *)1, "at the start: %u chains, taken %u times", s_swapChainsForMonitor, s_taken);
+	CHECK(s_monitors[0].rate == 144, "%u Hz", s_monitors[0].rate);
+	// something takes the monitor away for a moment
+	s_loseAtPresent = true;
+	CHECK(!Frame() && !Exclusive() && !gfxVk.lost, "a present that lost the monitor");
+	CHECK(Frame() && Exclusive() && s_taken == 2, "it is taken again");
+	s_loseAtAcquire = true;
+	CHECK(Frame() && Exclusive() && s_taken == 3, "lost before the picture was asked for: taken again in the same frame");
+	// and keeps it for longer: frames still show, and the driver isn't asked every time
+	s_refuseMonitor = true, s_loseAtPresent = true;
+	const u32 chains = s_swapChains, asked = s_asked;
+	CHECK(!Frame(), "lost");
+	for (u32 i = 0; i < 2 * GFXVK_EXCLUSIVE_RETRY; i++)
+		CHECK(Frame() && !Exclusive(), "a frame without the monitor");
+	CHECK(s_swapChains == chains + 1 && s_asked - asked == 2, "asked %u times, with %u swap chains", s_asked - asked, s_swapChains - chains);
+	s_refuseMonitor = false;
+	for (u32 i = 0; i < GFXVK_EXCLUSIVE_RETRY; i++)
+		CHECK(Frame(), "a frame until it is asked again");
+	CHECK(Exclusive(), "the monitor is free again");
+
+	// Alt+Tab: the desktop's mode at once, the window in the next check; and back
+	Activate(0, false);
+	CHECK(strstr(s_log, "restore 0 0;"), "leaving: %s", s_log);
+	CHECK(s_monitors[0].rate == 60 && dx_needVideoChange && dx_needFullscreen && Value(s_r_fullscreen) == 1 && s_r_fullscreen->latched.integer == 0, "left");
+	CHECK(Frame() && !Exclusive() && !s_holder && s_given >= 1 && !gfxVk.swap.controlsMonitor, "the monitor is given back");
+	CHANGED(Change(), "");
+	CHECK(Value(s_r_fullscreen) == 0 && dx_needFullscreen, "in a window");
+	CHECK(Frame() && s_swapChainsForMonitor == 4, "%u swap chains for the monitor", s_swapChainsForMonitor);
+	::sub_141DAC790();
+	CHECK(Value(s_r_fullscreen) == 0 && !dx_needVideoChange, "back without being in front");
+	Activate(1, true);
+	CHECK(dx_needVideoChange && !dx_needFullscreen && s_r_fullscreen->latched.integer == 1, "back in front");
+	CHANGED(Change(), "mode 0 1920x1080@144 4;window 0 0 1920x1080;");
+	CHECK(Frame() && Exclusive() && Value(s_r_fullscreen) == 1, "in fullscreen again");
+
+	// another rate, one Windows refuses, a size the monitor doesn't have
+	CHANGED(Change(s_r_refreshRate, 60), "mode 0 1920x1080@60 4;window 0 0 1920x1080;");
+	CHECK(Frame() && Exclusive() && s_monitors[0].rate == 60, "at 60 Hz");
+	s_refuseRate = true;
+	CHANGED(Change(s_r_refreshRate, 144), "mode 0 1920x1080@144 4;mode 0 1920x1080@0 4;window 0 0 1920x1080;");
+	s_refuseRate = false;
+	CHANGED(Change(s_r_refreshRate, 0), "window 0 0 1920x1080;");  // the fastest, which it is in now
+	CHANGED(Change(s_r_mode, 800 << 16 | 600), "mode 0 800x600@1 4;window 0 0 800x600;");
+	CHANGED(Change(s_r_mode, 1000 << 16 | 700), "mode 0 1000x700@0 4;window 0 0 800x600;");
+	CHECK(Frame() && Exclusive(), "over a mode that stayed");
+
+	// borderless and back: only the game's own mode ends
+	CHANGED(Change(s_r_fullscreen, 2), "restore 0 0;");
+	CHECK(Frame() && !Exclusive() && !gfxVk.swap.controlsMonitor && s_monitors[0].rate == 60, "borderless");
+	CHANGED(Change(s_r_fullscreen, 1, s_r_mode, 1920 << 16 | 1080), "mode 0 1920x1080@144 4;window 0 0 1920x1080;");
+	CHECK(Frame() && Exclusive(), "from borderless to fullscreen");
+	// a driver that has the extension but not for this window
+	s_cantMonitor = true;
+	Change(s_r_fullscreen, 0);
+	CHECK(Frame(), "in a window");
+	Change(s_r_fullscreen, 1);
+	const u32 before = s_asked;
+	for (u32 i = 0; i < GFXVK_EXCLUSIVE_RETRY + 5; i++)
+		CHECK(Frame() && !Exclusive(), "fullscreen without the driver's help");
+	CHECK(s_asked == before && s_monitors[0].rate == 144, "asked all the same");
+	s_cantMonitor = false;
+}
+
+static void MonitorsTest()
+{
+	CHECK(!Exclusive() && !s_swapChainsForMonitor && !s_monitorQueries, "a window asks for no monitor");
+	// "left" is the second monitor the game counts: another size than its desktop's, at the only rate there is
+	CHANGED(Change(s_r_fullscreen, 1), "mode 1 1280x960@75 4;window -1280 40 1280x960;");
+	CHECK(Frame() && Exclusive() && s_monitorAsked == (void *)2 && Value(s_r_currentMonitor) == 2, "on monitor %d", Value(s_r_currentMonitor));
+	// to the first, whose desktop has that mode already
+	s_windowOn = 3;
+	CHANGED(Change(s_r_monitor, 1, s_r_mode, 2560 << 16 | 1440), "restore 1 0;sleep 1000;window 0 0 2560x1440;");
+	CHECK(Frame() && Exclusive() && s_monitorAsked == (void *)4 && Value(s_r_currentMonitor) == 1, "on monitor %d", Value(s_r_currentMonitor));
+	// one there isn't: where the window is
+	CHANGED(Change(s_r_monitor, 9), "sleep 1000;window 0 0 2560x1440;");
+	CHECK(Value(s_r_currentMonitor) == 1, "on monitor %d", Value(s_r_currentMonitor));
+	s_windowOn = 1;
+	CHANGED(Change(s_r_monitor, 0, s_r_mode, 1280 << 16 | 960), "sleep 1000;mode 1 1280x960@75 4;window -1280 40 1280x960;");
+	CHECK(Value(s_r_currentMonitor) == 2, "on monitor %d", Value(s_r_currentMonitor));
+	// from one monitor straight to another, without leaving fullscreen between
+	SetNow(s_r_monitor, 1), SetNow(s_r_mode, 2560 << 16 | 1440);
+	s_log[0] = 0;
+	::sub_141DAC020();
+	CHECK(!strcmp(s_log, "restore 1 0;window 0 0 2560x1440;"), "straight to the first: %s", s_log);
+	SetNow(s_r_monitor, 2), SetNow(s_r_mode, 1280 << 16 | 960);
+	::sub_141DAC020();
+	Frame();
+}
+
+// ---- the end ---------------------------------------------------------------------------------------------------------
+void *unk_143B131F0[1], *unk_1486C3958, *unk_15467D0A8, *unk_15467D0A0, *unk_1546790C0, *unk_1546790B0, *unk_14FEB3A20, *unk_14FEB3B40, *unk_14FEB3A18;
+void *unk_14FEB3A28, *unk_14FEB3B38, *unk_14FEB3A10, *unk_1486F0E58, *unk_1486F0E60, *unk_1486F0E70;
+int unk_143B13244;
+bool unk_14FEB3B6F;
+GfxBuffer unk_14A5086B8, unk_14A860618, unk_14A8604D8, unk_14A860578, unk_14A29BA38, unk_14A322818, unk_14A322840, unk_14A3227A0, unk_14A322628, unk_14A3227F0, unk_14A3227C8;
+char unk_14FD313D0[16];
+unsigned int unk_1486C3938;
+void sub_141DAD010(bool *running) { *running = false; }
+void sub_141364230(void *) {}
+void sub_1414E0180() { Log("map;"); }
+void sub_14156BF50(bool) {}
+void sub_141DB3C80() {}
+void sub_141DB2310() {}
+void sub_141DCA6D0() {}
+extern "C" int MFShutdown() { return 0; }
+int sub_142923280(void *) { return 0; }
+extern "C" int NvAPI_Stereo_DestroyHandle(void *) { return 0; }
+
+static void EndTest()
+{
+	static GfxRenderTarget targets[RENDER_TARGET_COUNT];
+	memcpy(targets, s_targets, sizeof(s_targets));
+	gfx_renderTargetState = targets;
+	unk_143B1F343 = false;
+	const bool changed = s_monitors[0].rate != s_monitors[0].desktop[2] || (s_monitorTotal > 1 && s_monitors[1].width == 1280 && s_monitors[1].height == 960);
+	dx_windowHwnd = win_hWnd;
+	GfxVkBuffer_Destroy(&s_readback);
+	sub_141D4A500(SAMPLER_STATE_DEFAULT);
+	// things nobody releases, of the kinds the start doesn't leave
+	GfxVkBlendState blend = {};
+	CHECK(GfxBlendObject_Get(&blend) && GfxViewObject_CreateBuffer(GfxBufferObject_Create(64, false, nullptr), VK_FORMAT_UNDEFINED, 0, 64, true), "%s", gfxVk.error);
+	s_log[0] = 0;
+	::sub_141DAD310();
+	const char *restore = strstr(s_log, "restore "), *closed = strstr(s_log, "window destroyed, surface 0;");
+	CHECK((restore != nullptr) == changed && closed && (!restore || restore < closed), "the end: %s", s_log);
+	CHECK(!dx_device && !dx_context && !dx_swapChain && !dx_windowHwnd && !gfxVk.device && !gfxVk.instance && !s_holder, "something is left");
+	for (u32 m = 0; m < s_monitorTotal; m++)
+		CHECK(s_monitors[m].width == s_monitors[m].desktop[0] && s_monitors[m].rate == s_monitors[m].desktop[2], "monitor %u's mode is left changed", m);
+}
+
 enum : DWORD { SHOWS = DISPLAY_DEVICE_ATTACHED_TO_DESKTOP, FIRST = SHOWS | DISPLAY_DEVICE_PRIMARY_DEVICE };
 static DEVMODEA Mode(u32 width, u32 height, u32 rate, u32 bits = 32)
 {
@@ -349,10 +706,10 @@ static bool Ends(void (*call)())
 static int StartTest(u64 number)
 {
 	s_random = number + 77;
-	static const Monitor one[] = {{"\\\\.\\DISPLAY1", FIRST, 0, 0, {Mode(1920, 1080, 144), Mode(640, 480, 60), Mode(1920, 1080, 60), Mode(1024, 768, 60, 16),
+	static Monitor one[] = {{"\\\\.\\DISPLAY1", FIRST, 0, 0, {Mode(1920, 1080, 144), Mode(640, 480, 60), Mode(1920, 1080, 60), Mode(1024, 768, 60, 16),
 		Mode(1920, 1080, 60), Mode(800, 600, 1), Mode(1280, 599, 60), Mode(799, 600, 60)}, 1920, 1080, 60}};
-	static const Monitor several[] = {{"off", 0, 0, 0, {Mode(800, 600, 60)}, 800, 600, 60},
-		{"left", SHOWS, -1280, 40, {Mode(1280, 1024, 75), Mode(1280, 960, 75)}, 1280, 1024, 75},
+	static Monitor several[] = {{"off", 0, 0, 0, {Mode(800, 600, 60)}, 800, 600, 60},
+		{"left", SHOWS, -1280, 40, {Mode(1280, 1024, 75), Mode(1280, 960, 75), Mode(1280, 1024, 85)}, 1280, 1024, 75},
 		{"mirror", SHOWS | DISPLAY_DEVICE_MIRRORING_DRIVER, 0, 0, {Mode(800, 600, 60)}, 800, 600, 60},
 		{"main", FIRST, 0, 0, {Mode(2560, 1440, 165)}, 2560, 1440, 165},
 		{"small", SHOWS, 2560, 0, {Mode(640, 480, 60)}, 720, 480, 0}};
@@ -361,17 +718,18 @@ static int StartTest(u64 number)
 		m = {"unknown", SHOWS, 0, 0, {}, 0, 0, 0};
 	static const struct
 	{
-		const Monitor *monitors;
+		Monitor *monitors;
 		u32 count, windowOn;
-		int number, fullscreen, fullscreenThen, current;
+		int number, fullscreen, wanted[3], current;
 		bool lowest;
 		int place[4], size[2];
-		const char *modes, *settings;
+		const char *modes, *settings, *entered;
 	} cases[] = {
-		{one, 1, 0, 0, 1, 2, 1, false, {0, 0, 1920, 1080}, {1920, 1080}, "800x600@60 1920x1080@60 1920x1080@144;", "2FF0;chosen 0;saved 0;"},
-		{several, 5, 1, 2, 0, 0, 2, true, {-1280, 40, 1280, 1024}, {1280, 1024}, "2560x1440@165;1280x960@75 1280x1024@75;720x480@60;", "2FF0;low;"},
-		{many, 10, 99, 3, 2, 2, 0, false, {0, 0, 1111, 777}, {1111, 777}, "1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;",
-			"2FF0;chosen 0;saved 0;"},
+		{one, 1, 0, 0, 1, {1920, 1080, 144}, 1, false, {0, 0, 1920, 1080}, {1920, 1080}, "800x600@60 1920x1080@60 1920x1080@144;", "2FF0;chosen 0;saved 0;",
+			"mode 0 1920x1080@144 4;window 0 0 1920x1080;"},
+		{several, 5, 1, 2, 0, {1280, 960, 0}, 99, true, {-1280, 40, 1280, 1024}, {1280, 1024}, "2560x1440@165;1280x960@75 1280x1024@75 1280x1024@85;720x480@60;", "2FF0;low;", ""},
+		{many, 10, 99, 3, 2, {1111, 777, 60}, 99, false, {0, 0, 1111, 777}, {1111, 777}, "1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;1111x777@60;",
+			"2FF0;chosen 0;saved 0;", ""},
 	};
 	const auto &c = cases[number % 3];
 
@@ -379,18 +737,23 @@ static int StartTest(u64 number)
 	s_monitorTotal = 0;
 	CHECK(Ends(gfxvk::sub_141DAA790) && strstr(s_log, "ended: No monitor") && !gfxVk.device, "without a monitor: %s", s_log);
 	s_monitors = c.monitors, s_monitorTotal = c.count, s_windowOn = c.windowOn;
+	for (u32 i = 0; i < c.count; i++)
+		s_monitors[i].desktop[0] = s_monitors[i].width, s_monitors[i].desktop[1] = s_monitors[i].height, s_monitors[i].desktop[2] = s_monitors[i].rate;
+	s_fillParms = FillParms;
 	s_log[0] = 0;
 	g_noVulkan = true;
 	CHECK(Ends(gfxvk::sub_141DAA790) && strstr(s_log, "ended: Vulkan could not be started: ") && !dx_device, "without Vulkan: %s", s_log);
 	g_noVulkan = false;
 	s_log[0] = 0;
 
-	s_r_monitor = c.number, s_r_fullscreen = c.fullscreen, s_r_currentMonitor = 99;
+	SetNow(s_r_monitor, c.number), SetNow(s_r_fullscreen, c.fullscreen), SetNow(s_r_currentMonitor, 99);
+	SetNow(s_r_mode, c.wanted[0] << 16 | c.wanted[1]), SetNow(s_r_refreshRate, c.wanted[2]);
+	SetNow(s_unk_1486BF0E0, 1), SetNow(s_in_mouse, 1);
 	unk_158835227 = c.lowest;
 	dx_gpuCount = 7, dx_nvapiInitialized = dx_stereoActivated = true;
 	CHECK(!Ends(gfxvk::sub_141DAA790), "%s", s_log);
 	CHECK(!strcmp(s_log, c.settings), "the settings: %s", s_log);
-	CHECK(s_unk_1486BEFB8 == !c.lowest, "whether settings were chosen");
+	CHECK(Value(s_unk_1486BEFB8) == !c.lowest, "whether settings were chosen");
 	char listed[1024] = "";
 	for (int i = 0; i < dx_monitorCount; i++)
 		for (u32 m = 0; m < dx_modeCount[i]; m++)
@@ -399,9 +762,9 @@ static int StartTest(u64 number)
 			CHECK(mode->Format == DXGI_FORMAT_R8G8B8A8_UNORM && mode->RefreshRate.Denominator == 1, "a mode's format");
 			sprintf(listed + strlen(listed), "%ux%u@%u%c", mode->Width, mode->Height, mode->RefreshRate.Numerator, m + 1 == dx_modeCount[i] ? ';' : ' ');
 		}
-	CHECK(!strcmp(listed, c.modes) && s_r_monitorCount == dx_monitorCount, "%d monitors: %s", dx_monitorCount, listed);
+	CHECK(!strcmp(listed, c.modes) && Value(s_r_monitorCount) == dx_monitorCount, "%d monitors: %s", dx_monitorCount, listed);
 	CHECK(dx_gpuCount == 1 && dx_gpuCountDetected == 1 && !dx_nvapiInitialized && !dx_stereoActivated && unk_1486F0F5C == 2, "one GPU, no extensions");
-	CHECK(s_r_fullscreen == c.fullscreenThen, "r_fullscreen is %d", s_r_fullscreen);
+	CHECK(Value(s_r_fullscreen) == c.fullscreen, "r_fullscreen is %d", Value(s_r_fullscreen));
 	CHECK(!strcmp(unk_159B7FA4C, gfxVk.properties.deviceName) && unk_159B7FA48 > 0, "the card: %s, %d MB", unk_159B7FA4C, unk_159B7FA48);
 	CHECK(((GfxObject *)dx_device)->kind == GFXOBJ_DEVICE && ((GfxObject *)dx_context)->kind == GFXOBJ_CONTEXT && gfxVk.recording, "the device");
 	int place[4];
@@ -410,18 +773,21 @@ static int StartTest(u64 number)
 	s_log[0] = 0;
 	gfxvk::sub_141DA94D0();
 	char mode[64];
-	sprintf(mode, "mode %dx%d 0;", c.place[2], c.place[3]);
+	sprintf(mode, "r_mode %dx%d 0;", c.place[2], c.place[3]);
 	CHECK(!strcmp(s_log, mode), "the borderless mode: %s", s_log);
 	gfxvk::sub_141DAC020();
-	CHECK(s_r_currentMonitor == 99, "the window's monitor before there is a window");
+	CHECK(Value(s_r_currentMonitor) == 99, "the window's monitor before there is a window");
 
 	// the window, then everything else
-	GfxWindowParms parms = {};
-	parms.hwnd = win_hWnd;
-	parms.displayWidth = 64, parms.displayHeight = 48;
+	GfxWindowParms parms;
+	FillParms(&parms);
+	UseVulkan(true);
+	SimulateExclusive();
+	s_log[0] = 0;
 	CHECK(gfxvk::sub_141DAB250(&parms) == 0 && dx_swapChain && gfxVk.swap.surface, "the window: %s", gfxVk.error);
+	CHECK(!strcmp(s_log, c.entered), "the window: %s", s_log);
 	CHECK(dx_monitorWidth == c.size[0] && dx_monitorHeight == c.size[1] && dx_monitorSizeKnown, "the window's monitor: %dx%d", dx_monitorWidth, dx_monitorHeight);
-	CHECK(s_r_currentMonitor == c.current, "the window is on monitor %d", s_r_currentMonitor);
+	CHECK(Value(s_r_currentMonitor) == c.current, "the window is on monitor %d", Value(s_r_currentMonitor));
 	CHECK(s_rawInput == 1, "raw input");
 	s_context = (GfxContext *)dx_context;
 	for (u32 i = 0; i < 12; i++)
@@ -431,11 +797,13 @@ static int StartTest(u64 number)
 		if (buffer)
 			CHECK(buffer->size == s_constantBufferSize[i] && buffer->constantSlot == (int)i && s_context->constants[GFXVK_PS][i] == buffer, "constant buffer %u", i);
 	}
-	s_r_fullscreen = 0;  // the borderless size was asked for above; the original asks DXGI for it
+	const int fullscreen = Value(s_r_fullscreen);
+	SetNow(s_r_fullscreen, 0);  // the borderless size was asked for above; the original asks DXGI for it
 	RememberDirect3D();
 	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
 	MakeTarget(&s_targets[0], 1, 64, 1, 1, true);
 	MakeTarget(&s_targets[RENDER_TARGET_BACK_BUFFER], 1, 64, 1, 1, true);
+	parms.displayWidth = 64, parms.displayHeight = 48;
 	StartBothWays(&parms);
 	memset(&s_targets[RENDER_TARGET_BACK_BUFFER], 0, sizeof(GfxRenderTarget));
 	vidConfig_displayWidth = 64, vidConfig_displayHeight = 48;
@@ -445,7 +813,33 @@ static int StartTest(u64 number)
 		gfxvk::sub_141D46720();
 		CHECK(GfxVk_LastPresented(), "a frame isn't shown: %s", gfxVk.error);
 	}
-	s_context->EndFrame();
-	vk.DeviceWaitIdle(gfxVk.device);
+	SetNow(s_r_fullscreen, fullscreen);
+	if (number % 3 == 0)
+		FullscreenTest();
+	else if (number % 3 == 1)
+		MonitorsTest();
+	EndTest();
 	return s_failures;
 }
+
+// The window procedure's own.
+UINT unk_159B818F8;
+bool unk_15A3F81F0, unk_1548A646F, s_mouseInitialized, s_mouseActive;
+int unk_1440E38F8, unk_149BBCB98, unk_149BBCB9C, unk_15A3F7DE8, unk_149059E0C, unk_1490E7E44;
+HCURSOR unk_15A3F7DE0, unk_15A3F81F8[2];
+int win_active, win_minimized, win_appActive, win_showCursor, win_inSizeMove, sys_timeInitialized, sys_timeBase;
+DWORD win_lastMessageTime;
+volatile bool sys_windowThreadQuit, sys_rawInputThreadQuit;
+bool dx_changingVideoMode, dx_needResize, dx_movingWindow;
+int _Init_thread_epoch;
+extern "C" void _Init_thread_header(int *) {}
+extern "C" void _Init_thread_footer(int *) {}
+void Sys_QueEvent(int, int, int, int, int, int, void *) {}
+char sub_1423F3C00(LPARAM, WPARAM) { return 0; }
+void sub_1423BDAE0(int) {}
+void sub_1423BD2E0(unsigned int) {}
+void Cbuf_AddText(int, const char *) {}
+void Cbuf_InsertText(int, const char *) {}
+void sub_142219A10() { abort(); }
+void IN_RecenterMouse() {}
+DelayedRelease unk_1431422D0[DELAYED_RELEASE_COUNT], *unk_1431422C0, *unk_1431422C8 = unk_1431422D0;

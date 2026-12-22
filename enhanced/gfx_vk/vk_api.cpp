@@ -37,6 +37,9 @@ const char *GfxVk_LoadInstanceFunctions(VkInstance instance, bool withSurface)
 		GFXVK_SURFACE_FUNCTIONS(X)
 	}
 #undef X
+#define X(name) vk.name = (PFN_vk##name)vk.GetInstanceProcAddr(instance, "vk" #name);
+	GFXVK_OPTIONAL_INSTANCE_FUNCTIONS(X)
+#undef X
 	return nullptr;
 }
 
@@ -51,6 +54,9 @@ const char *GfxVk_LoadDeviceFunctions(VkDevice device, bool withSwapChain)
 	{
 		GFXVK_SWAPCHAIN_FUNCTIONS(X)
 	}
+#undef X
+#define X(name) vk.name = (PFN_vk##name)vk.GetDeviceProcAddr(device, "vk" #name);
+	GFXVK_OPTIONAL_DEVICE_FUNCTIONS(X)
 #undef X
 	return nullptr;
 }

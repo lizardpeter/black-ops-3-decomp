@@ -19,6 +19,7 @@ enum
 	GFXVK_LOADS = 4,                     // batches of resources' first contents on their way to the GPU
 	GFXVK_MAX_COLOR_TARGETS = 8,
 	GFXVK_MAX_SWAP_IMAGES = 8,
+	GFXVK_EXCLUSIVE_RETRY = 100,         // presents between two tries to get the monitor back
 };
 
 // ---- memory ------------------------------------------------------------------------------------------------
@@ -175,6 +176,10 @@ struct GfxVkSwapChain
 	bool sizedByUs;                // the window doesn't say how large its images must be
 	bool vsync;
 	bool stale;                    // the window changed: make it again before the next present
+	void *fullscreenMonitor;       // made to have this monitor to itself, null for a window like any other
+	bool controlsMonitor;          // the driver lets it
+	bool exclusive;                // and it has it
+	u32 presentsWithout;           // since that was last asked for
 	u32 imageCount;
 	GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
 	VkSemaphore acquired[GFXVK_FRAMES];
@@ -208,6 +213,8 @@ struct GfxVkContext
 	volatile bool recording;      // a frame is
 	u32 recordingThread;          // the thread that began it
 	GfxVkTimeline frameTimeline, loadTimeline;
+	bool canBeExclusive;          // VK_EXT_full_screen_exclusive
+	void *volatile monitorWanted;  // the monitor the window is to have to itself, or null (GfxVk_SetFullscreen)
 	bool lost;                    // the GPU is gone (removed, reset or hung): nothing works any more
 	GfxVkSwapChain swap;
 	VkSampler nullSampler;         // for an empty sampler slot: samplers have no null descriptor
@@ -221,6 +228,11 @@ bool GfxVk_Init(const GfxVkInitParms *parms);
 void GfxVk_Shutdown();
 // The window frames are shown in. The engine makes its device before the window.
 bool GfxVk_AttachWindow(void *window);
+void GfxVk_DetachWindow();           // before the window is destroyed
+// Exclusive fullscreen: the window, which has to cover the monitor (an HMONITOR), is to have it to itself; with null, no longer.
+// From any thread; the swap chain follows at the next present. Where the driver can't or won't, frames are shown as in any
+// other window, and it is asked again now and then.
+void GfxVk_SetFullscreen(void *monitor);
 
 // Starts recording a frame: waits for the GPU to finish the one recorded GFXVK_FRAMES ago, frees what that frame
 // retired, and returns the command buffer.

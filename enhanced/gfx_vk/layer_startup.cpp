@@ -1,8 +1,7 @@
 // The renderer's start on Vulkan: the device, the monitors and their modes, the window's swap chain, and everything made
 // before the first frame. Functions of r_device.cpp, r_startup.cpp and r_init.cpp (layer.h).
 //
-// The game's window never enters exclusive fullscreen: r_fullscreen 1 becomes 2, a window that covers the monitor, which the
-// display is handed to in the same way (docs/presentation.md). So the modes only say which resolutions to offer.
+// The window itself, and fullscreen, are in layer_window.cpp.
 
 #include "layer.h"
 
@@ -31,34 +30,6 @@ enum
 	MODE_HEIGHT_MIN = 600,
 	CONSTANTS_VARIANT_PLAIN = 2,   // the shaders without a maker's extensions
 };
-
-// The monitors r_monitor counts, as DXGI numbers them: the primary one first, then in Windows' order. Whichever card they are
-// on: a window can be shown on any.
-static unsigned int ListMonitors(DISPLAY_DEVICEA *monitors)
-{
-	unsigned int count = 0;
-	for (int primary = 1; primary >= 0; primary--)
-	{
-		DISPLAY_DEVICEA display;
-		memset(&display, 0, sizeof(display));
-		display.cb = sizeof(display);
-		for (unsigned int i = 0; count < DX_MAX_MONITORS && EnumDisplayDevicesA(nullptr, i, &display, 0); i++)
-		{
-			const bool shows = (display.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) &&
-				!(display.StateFlags & DISPLAY_DEVICE_MIRRORING_DRIVER);
-			if (shows && ((display.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) != 0) == (primary != 0))
-				monitors[count++] = display;
-		}
-	}
-	return count;
-}
-
-static bool CurrentMode(const char *device, DEVMODEA *mode)
-{
-	memset(mode, 0, sizeof(*mode));
-	mode->dmSize = sizeof(*mode);
-	return EnumDisplaySettingsA(device, ENUM_CURRENT_SETTINGS, mode) && mode->dmPelsWidth && mode->dmPelsHeight;
-}
 
 static DXGI_MODE_DESC ModeOf(const DEVMODEA *from)
 {
@@ -111,59 +82,6 @@ static DXGI_MODE_DESC *ListModes(const char *device, unsigned int *count)
 	return modes;
 }
 
-// The monitor r_monitor names: 0 and 1 are both the first.
-static bool ChosenMonitor(DEVMODEA *mode)
-{
-	const int number = Dvar_GetInt(r_monitor);
-	DISPLAY_DEVICEA monitors[DX_MAX_MONITORS];
-	const unsigned int count = ListMonitors(monitors), chosen = number > 1 ? (unsigned int)number - 1 : 0;
-	return chosen < count && CurrentMode(monitors[chosen].DeviceName, mode);
-}
-
-void sub_141DA9270(int *x, int *y, int *width, int *height)
-{
-	DEVMODEA mode;
-	const bool found = ChosenMonitor(&mode);
-	*x = found ? mode.dmPositionX : 0;
-	*y = found ? mode.dmPositionY : 0;
-	*width = found ? (int)mode.dmPelsWidth : GetSystemMetrics(SM_CXSCREEN);
-	*height = found ? (int)mode.dmPelsHeight : GetSystemMetrics(SM_CYSCREEN);
-}
-
-void sub_141DA94D0()
-{
-	int x, y, width, height;
-	gfxvk::sub_141DA9270(&x, &y, &width, &height);
-	sub_141DA93E0(width, height, 0);
-}
-
-static bool WindowMonitor(HWND window, MONITORINFOEXA *info)
-{
-	memset(info, 0, sizeof(*info));
-	info->info.cbSize = sizeof(*info);
-	return GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &info->info) != 0;
-}
-
-// Nothing to enter: only which monitor the window is on is noted, 0 when it isn't known.
-void sub_141DAC020()
-{
-	if (!dx_device || !dx_swapChain)
-		return;
-	MONITORINFOEXA info;
-	int number = 0;
-	if (WindowMonitor(win_hWnd, &info))
-	{
-		DISPLAY_DEVICEA monitors[DX_MAX_MONITORS];
-		const unsigned int count = ListMonitors(monitors);
-		for (unsigned int i = 0; i < count && !number; i++)
-		{
-			if (!strcmp(monitors[i].DeviceName, info.szDevice))
-				number = (int)i + 1;
-		}
-	}
-	Dvar_SetInt(r_currentMonitor, number, DVAR_SOURCE_INTERNAL);
-}
-
 // ---- r_device.cpp: the device ----------------------------------------------------------------------------------
 static int CardMegabytes()
 {
@@ -205,8 +123,6 @@ void sub_141DAA790()
 		dx_modes[i] = ListModes(monitors[i].DeviceName, &dx_modeCount[i]);
 	Dvar_SetInt(r_monitorCount, dx_monitorCount, DVAR_SOURCE_INTERNAL);
 	startup::ChooseSettings(gfxVk.properties.deviceName, CardMegabytes());
-	if (Dvar_GetInt(r_fullscreen) == 1)
-		Dvar_SetInt(r_fullscreen, 2, DVAR_SOURCE_INTERNAL);
 }
 
 // ---- r_init.cpp: the window's swap chain -----------------------------------------------------------------------
@@ -229,7 +145,8 @@ HRESULT sub_141DAB250(const GfxWindowParms *wndParms)
 		dx_monitorHeight = dx_desktopHeight;
 	}
 	dx_monitorSizeKnown = dx_monitorWidth > 0 && dx_monitorHeight > 0;
-	gfxvk::sub_141DAC020();
+	if (wndParms->fullscreen)
+		gfxvk::sub_141DAC020();
 	for (unsigned int i = 0; i < 12; i++)
 		dx_constantBuffers[i] = s_constantBufferUsed[i] ? GfxBufferObject_Create(s_constantBufferSize[i], true, nullptr) : nullptr;
 	gfxvk::sub_141DAB1C0(dx_context);

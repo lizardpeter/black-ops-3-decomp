@@ -14,22 +14,9 @@
 
 enum
 {
-	DELAYED_RELEASE_COUNT = 0x1FF6,
 	IMAGE_MAX_SUBRESOURCES = 0x4000,
 };
 
-// A view waiting to be released
-struct DelayedRelease
-{
-	unsigned int frame;     // the frame it was queued in
-	unsigned char tracked;  // drop its record in the memory statistics too
-	void *resource;
-};
-
-// The queue: a ring. The head is the oldest entry, null when the queue is empty; the tail is where the next one goes.
-extern DelayedRelease *unk_1431422C0;  // head
-extern DelayedRelease *unk_1431422C8;  // tail
-extern DelayedRelease unk_1431422D0[DELAYED_RELEASE_COUNT];
 extern unsigned int unk_1486BEE9C;     // counts frames
 extern const dvar_t *unk_1486BF130;    // how many frames a view waits
 extern const dvar_t *unk_1486BF0F8;    // the most views released in one frame, -1 for no limit
@@ -138,11 +125,6 @@ bool sub_141DA50E0(GfxImage *image)
 	sub_141DD3220(image->fallbackTexture, &desc, MEMORY_TEXTURES);
 	ComCall<unsigned long>(texture, UNK_Release);
 	return true;
-}
-
-static DelayedRelease *NextDelayedRelease(DelayedRelease *entry)
-{
-	return entry + 1 == &unk_1431422D0[DELAYED_RELEASE_COUNT] ? unk_1431422D0 : entry + 1;
 }
 
 // 141DA5310  gfx_d3d/r_image.cpp

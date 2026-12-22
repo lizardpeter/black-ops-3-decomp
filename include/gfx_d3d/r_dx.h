@@ -29,7 +29,10 @@ extern int dx_monitorWidth;      // the size of the monitor the swap chain is on
 extern int dx_monitorHeight;
 extern bool dx_monitorSizeKnown;
 extern bool dx_needVideoChange;  // the next video check (141DAC790) applies the mode: set when fullscreen failed
-extern bool dx_needFullscreen;
+extern bool dx_needFullscreen;     // back into exclusive fullscreen when the window is in front again
+extern bool dx_changingVideoMode;  // 141DAC790 is at work: the window procedure leaves the size alone
+extern bool dx_needResize;         // the swap chain's buffers no longer fit: 141DAD0C0 is due
+extern bool dx_movingWindow;       // the window is being moved out of fullscreen: its size isn't the player's doing
 
 // The AMD driver's extension device (made when dx_vendor is 2): its own CreateBuffer (vtable +0x28) takes a fifth
 // argument, how the buffer is shared between GPUs.

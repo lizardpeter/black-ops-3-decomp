@@ -5,7 +5,7 @@ What must hold:
   reports, other devices' reports and everything made while another window is in front are not counted;
 - taking the counts returns them clamped to int and clears them;
 - IN_MouseMove always takes the counts; it hands them to CL_MouseEvent exactly as the original does when the game is
-  in front, and throws them away (no call) when it isn't or the system is suspended. In front it is call for call and
+  in front, and throws them away (no call) when it isn't or the window is being moved or sized. In front it is call for call and
   write for write the original, on the faithful test's inputs;
 - the raw input thread waits with MsgWaitForMultipleObjectsEx(0, NULL, 10, QS_RAWINPUT, MWMO_INPUTAVAILABLE) instead
   of Sleep(1), and falls back to Sleep(1) without it; it exits and clears its slots and the quit flag as the original;
@@ -142,7 +142,7 @@ def test_mouse_move_matches_original_in_front_and_drops_otherwise(env):
             assert enhanced[3] == original[3], (state, original[3], enhanced[3])
             assert without(enhanced[2], *counts) == without(original[2], *counts)
         else:
-            # suspended or not in front: the original leaves the counts for later, the enhanced build drops them
+            # being moved or not in front: the original leaves the counts for later, the enhanced build drops them
             assert not any(c[0] == "CL_MouseEvent" for c in enhanced[3])
             assert without(enhanced[2], *counts) == without(original[2], *counts)
         # the counts are always taken, and added to the running totals the late latch reads (P0021)

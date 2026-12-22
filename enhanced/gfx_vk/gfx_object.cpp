@@ -62,6 +62,41 @@ struct MakeMethods<0, Slots...>
 };
 #define s_methods ((const void *const *)MakeMethods<METHOD_COUNT>::List::methods)
 
+// Every object there is, for the end: the engine leaves some to the process's, which Direct3D doesn't mind.
+static GfxObject *s_objects;
+static volatile bool s_objectsLock;
+
+struct ObjectsLock
+{
+	ObjectsLock()
+	{
+		while (__atomic_test_and_set(&s_objectsLock, __ATOMIC_ACQUIRE))
+			;
+	}
+	~ObjectsLock()
+	{
+		__atomic_clear(&s_objectsLock, __ATOMIC_RELEASE);
+	}
+};
+
+static void AddObject(GfxObject *object)
+{
+	ObjectsLock lock;
+	object->next = s_objects;
+	object->previous = nullptr;
+	if (s_objects)
+		s_objects->previous = object;
+	s_objects = object;
+}
+
+static void RemoveObject(GfxObject *object)
+{
+	ObjectsLock lock;
+	if (object->next)
+		object->next->previous = object->previous;
+	(object->previous ? object->previous->next : s_objects) = object->next;
+}
+
 template <typename T>
 static T *NewObject()
 {
@@ -74,6 +109,7 @@ static T *NewObject()
 	object->methods = s_methods;
 	object->references = 1;
 	object->kind = (GfxObjectKind)T::Kind;
+	AddObject(object);
 	return object;
 }
 
@@ -116,21 +152,23 @@ void GfxObject_AddRef(GfxObject *object)
 		AddRef(object);
 }
 
+static void DestroyBuffers(GfxBufferObject *buffer)
+{
+	for (u32 i = 0; i < buffer->copyCount; i++)
+	{
+		GfxVkBuffer_Destroy(&buffer->copies[i]->buffer);
+		GfxVkPlatform_Free(buffer->copies[i]);
+	}
+	GfxVkPlatform_Free(buffer->copies);
+}
+
 static void Destroy(GfxObject *object)
 {
 	switch (object->kind)
 	{
 	case GFXOBJ_BUFFER:
-	{
-		GfxBufferObject *buffer = (GfxBufferObject *)object;
-		for (u32 i = 0; i < buffer->copyCount; i++)
-		{
-			GfxVkBuffer_Destroy(&buffer->copies[i]->buffer);
-			GfxVkPlatform_Free(buffer->copies[i]);
-		}
-		GfxVkPlatform_Free(buffer->copies);
+		DestroyBuffers((GfxBufferObject *)object);
 		break;
-	}
 	case GFXOBJ_TEXTURE:
 		GfxVkImage_Destroy(&((GfxTextureObject *)object)->image);
 		break;
@@ -156,7 +194,9 @@ static void Destroy(GfxObject *object)
 	case GFXOBJ_SWAP_CHAIN:
 	case GFXOBJ_DEVICE:
 		break;
-	case GFXOBJ_SAMPLER:           // these live as long as the device: the engine keeps one per sampler state for good, and
+	case GFXOBJ_SAMPLER:           // the engine keeps one per sampler state until its end, when the GPU is idle
+		vk.DestroySampler(gfxVk.device, ((GfxSamplerObject *)object)->sampler, nullptr);
+		break;
 	case GFXOBJ_SHADER:            // the lists below hold a reference to each of the others
 	case GFXOBJ_VERTEX_LAYOUT:
 	case GFXOBJ_BLEND:
@@ -164,6 +204,7 @@ static void Destroy(GfxObject *object)
 	case GFXOBJ_RASTERIZER:
 		return;
 	}
+	RemoveObject(object);
 	object->methods = nullptr;
 	GfxVkPlatform_Free(object);
 }
@@ -512,6 +553,7 @@ struct StateList
 		for (u32 i = 0; i < count; i++)
 		{
 			GfxVkPlatform_Free((void *)objects[i]->state);
+			RemoveObject(objects[i]);
 			GfxVkPlatform_Free(objects[i]);
 		}
 		GfxVkPlatform_Free(objects);
@@ -544,11 +586,35 @@ GfxRasterizerObject *GfxRasterizerObject_Get(const GfxVkRasterizerState *descrip
 	return s_rasterizers.Get(description, GfxVkRasterizerState_Create);
 }
 
+// What is left when the shared ones are gone, without regard to who still points at whom.
+static void DestroyTheRest()
+{
+	while (GfxObject *object = s_objects)
+	{
+		if (object->kind == GFXOBJ_BUFFER)
+			DestroyBuffers((GfxBufferObject *)object);
+		else if (object->kind == GFXOBJ_TEXTURE)
+			GfxVkImage_Destroy(&((GfxTextureObject *)object)->image);
+		else if (object->kind == GFXOBJ_VIEW)
+		{
+			GfxVkViews_Destroy(((GfxViewObject *)object)->view.imageView, ((GfxViewObject *)object)->view.bufferView);
+			GfxVkBuffer_Destroy(&((GfxViewObject *)object)->counter);
+		}
+		else if (object->kind == GFXOBJ_TARGET)
+			GfxVkViews_Destroy(((GfxTargetObject *)object)->target.view, VK_NULL_HANDLE);
+		else if (object->kind == GFXOBJ_SAMPLER)
+			vk.DestroySampler(gfxVk.device, ((GfxSamplerObject *)object)->sampler, nullptr);
+		s_objects = object->next;
+		GfxVkPlatform_Free(object);
+	}
+}
+
 void GfxObjects_Shutdown()
 {
 	for (u32 i = 0; i < s_shaderCount; i++)
 	{
 		GfxVkShader_Destroy(s_shaders[i].object->shader);
+		RemoveObject(s_shaders[i].object);
 		GfxVkPlatform_Free(s_shaders[i].object);
 	}
 	GfxVkPlatform_Free(s_shaders);
@@ -558,4 +624,5 @@ void GfxObjects_Shutdown()
 	s_blends.Free();
 	s_depthStencils.Free();
 	s_rasterizers.Free();
+	DestroyTheRest();
 }

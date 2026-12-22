@@ -42,7 +42,7 @@ extern uint64_t unk_14827DF00;           // the menuresponse script callback
 extern int unk_14BF6C0F8;                // lobby-host state (machine-wide host check)
 extern int unk_14BF6C148;
 extern unsigned char *unk_148F8CD98;     // svs.clients
-extern int com_sessionModeState;         // low 4 bits, sign-extended: eModes
+extern unsigned int com_sessionModeState;         // low 4 bits, sign-extended: eModes
 
 extern "C" int atoi(const char *s);
 int I_stricmp(const char *s0, const char *s1);

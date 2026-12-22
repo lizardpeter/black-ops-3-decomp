@@ -30,7 +30,7 @@ BO3 already aims with raw device counts: no Windows pointer speed or acceleratio
 Ghosts problem P0001 fixed there does not exist here). Once a frame, IN_Frame (1423BDB70) calls IN_MouseMove
 (1423BD4C0), which:
 
-1. returns at once if the system is suspended (`win_suspended`, WM_POWERBROADCAST) or another window is in front;
+1. returns at once if the system is suspended (`win_inSizeMove`, WM_POWERBROADCAST) or another window is in front;
 2. in exclusive fullscreen (`r_fullscreen 1`) moves the cursor back inside the window if it left it;
 3. takes both counters with `xchg`;
 4. if there was movement, switches the client's input device to keyboard and mouse (with a 200 ms hysteresis and a
@@ -66,7 +66,7 @@ What's wrong:
   (`MsgWaitForMultipleObjectsEx(QS_RAWINPUT, MWMO_INPUTAVAILABLE)`, 10 ms timeout only for the shutdown handshake)
   and reads each report as soon as Windows has it; it counts relative mouse reports only, in 64-bit counters, and only
   while the game window is in front. IN_MouseMove takes the counts every frame (clamped to int) and throws them away
-  when the game isn't in front or the system is suspended; otherwise it is the original, call for call.
+  when the game isn't in front or its window is being moved or sized; otherwise it is the original, call for call.
 - **P0014** (`enhanced/win32/win_input.cpp`, B0043): the window thread waits for messages
   (`MsgWaitForMultipleObjectsEx(QS_ALLINPUT)`, 1 ms timeout, so the cursor and quit checks keep the original's
   cadence): input and the renderer's sent messages are handled as soon as they arrive. Otherwise it is the original,

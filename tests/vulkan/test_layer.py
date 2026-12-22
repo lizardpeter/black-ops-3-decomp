@@ -23,7 +23,7 @@ ENGINE = ["enhanced/gfx_d3d/r_shade.cpp", "enhanced/gfx_d3d/rb_shade.cpp", "enha
           "src/gfx_d3d/r_state.cpp", "src/gfx_d3d/r_state_utils.cpp", "src/gfx_d3d/r_constantbuffers.cpp",
           "src/gfx_d3d/r_meshdata.cpp", "src/gfx_d3d/r_image.cpp", "src/gfx_d3d/r_buffers.cpp",
           "src/gfx_d3d/r_rendertarget_pc.cpp", "src/gfx_d3d/r_init.cpp", "src/gfx_d3d/r_cmdbuf.cpp", "src/gfx_d3d/r_fence.cpp",
-          "src/gfx_d3d/r_startup.cpp"]
+          "src/gfx_d3d/r_startup.cpp", "src/gfx_d3d/r_videomode.cpp", "src/win32/win_wndproc.cpp"]
 
 
 def shaders():
@@ -76,7 +76,7 @@ def build():
         text = (ROOT / "tools" / "recon" / "include" / name).read_text()
         text = re.sub(r"(?<!long )\blong\b(?! long)", "int", text).replace("wchar_t", "char16_t")
         (headers / name).write_text(text)
-    flags = ["clang++", "-std=c++17", "-g", "-Wall", "-Werror", "-Wno-unused", "-fno-exceptions", "-ffunction-sections", "-D__asm__(...)=",
+    flags = ["clang++", "-std=c++17", "-g", "-Wall", "-Werror", "-Wno-unused", "-fno-exceptions", "-ffunction-sections", "-D__asm__(...)=", "-D__declspec(x)=",
              f"-I{headers}", "-idirafter", ROOT / "tools" / "recon" / "include", f"-I{ROOT / 'include'}",
              f"-I{ROOT / 'enhanced' / 'gfx_vk'}"]
     # The engine's files stay as written, call for call: the test replaces functions in place, as the loader does.

@@ -1346,6 +1346,7 @@
 {"path": "gfx_d3d/r_texturemem.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_ui3d.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_utils.cpp", "subsystem": "gfx_d3d"}
+{"path": "gfx_d3d/r_videomode.h", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_warn.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_wavewater.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_wavewater_load_obj.cpp", "subsystem": "gfx_d3d"}

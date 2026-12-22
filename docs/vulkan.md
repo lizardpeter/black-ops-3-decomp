@@ -35,7 +35,7 @@ back down. It can keep running from the exe unchanged.
 | Functions that call Direct3D or DXGI | 189 |
 | Their code | 145,211 bytes |
 | Calls | 932: 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
-| Rebuilt and verified so far (`--progress`) | 119 functions (63.0%), 58,030 bytes (40.0%), 401 calls (43.0%) |
+| Rebuilt and verified so far (`--progress`) | 123 functions (65.1%), 65,715 bytes (45.3%), 440 calls (47.2%) |
 
 The exe has 42,221 functions, 1,497 of them in the renderer's address range. So what has to be rebuilt before
 Vulkan can take over is a small share of the renderer, and it is listed function by function. By what each one
@@ -113,6 +113,21 @@ the exe. As decided:
    way functions are swapped in.
 
 The converter for step 1 exists and is checked (below). Nothing calls it in the game yet, and the cache isn't written.
+
+### Exclusive fullscreen
+
+`r_fullscreen` 1 is exclusive with Vulkan too, 2 stays the borderless window. Direct3D's swap chain does two separate things for
+it, which Vulkan leaves to the game:
+- **The monitor's mode.** The window's thread asks Windows for the resolution chosen and the listed rate nearest to `r_refreshRate`
+  (`ChangeDisplaySettingsExA` with `CDS_FULLSCREEN`), on the monitor `r_monitor` names; with a rate of 0 the fastest there is. If
+  Windows refuses, the same size at any rate, and failing that the mode stays and the picture is scaled. The mode is the game's only:
+  it goes back when fullscreen ends, and by itself when the process does, even in a crash.
+- **The monitor to itself.** `VK_EXT_full_screen_exclusive`, controlled by the game: the swap chain is made for the monitor and takes
+  it. When it is lost (Alt+Tab, something in front), the swap chain is made again and it is asked for again, then every
+  100 frames. Without the extension, or where the driver says no, the frames are shown in the window over the monitor.
+
+The rest is the engine's own: Alt+Tab turns to a window and gives the monitor back, coming back enters again, Alt+Enter switches.
+In borderless and windowed mode nothing is asked of the driver.
 
 ## What exists, and how it was checked
 
@@ -272,7 +287,7 @@ samplers, textures, buffers, typed buffers, counters, draws direct and indirect,
   run: the semaphore a present waits on was kept per frame, and the presentation engine can hold it until that
   image is acquired again. It is per swap chain image now.
 
-**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 97 of the engine's functions have a version that
+**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 100 of the engine's functions have a version that
 calls the Vulkan device. They are the ones a draw goes through: textures, buffers, constants, samplers, render states,
 shaders and their arguments, vertex streams, render targets, clears, viewport and scissor, compute dispatch, meshes and
 four of the five draw functions (not the lens flares' queries), the loaders of shaders and vertex layouts, and everything in
@@ -280,7 +295,8 @@ four of the five draw functions (not the lens flares' queries), the loaders of s
 from the fastfiles' pixels, read-write textures, targets with all their views, and the back buffer. And the frame around them:
 getting a render state ready, the queries, copying targets, presenting, and following the window's size (`layer_frame.cpp`).
 And the start (`layer_startup.cpp`): the device, the monitors and their display modes, the window's swap chain, and everything
-made before the first frame.
+made before the first frame. And the window from then on (`layer_window.cpp`): fullscreen, changes of the video mode, the
+window's messages, and the renderer's end.
 - **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
   build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
   The loader is to install it at start-up when Vulkan is chosen. It doesn't yet.
@@ -310,6 +326,12 @@ made before the first frame.
   the game's own error. Then the original's start and ours fill the same 9 MB of the engine's data: every word must be equal, or be
   alike objects (1,203 of them), and the 173 MB of memory asked for must hold the same. Last, three frames are presented. The
   bodies that only differ in the calls to the device are shared by both (`include/gfx_d3d/r_startup_bodies.h`).
+- **Fullscreen in all its turns,** in the same run, against a Windows and a driver the test plays: started in fullscreen; the monitor lost at
+  a present, lost before one, refused for longer, never available; Alt+Tab and back; another rate, a rate Windows refuses, a size
+  the monitor lacks; borderless and back; another monitor, one that isn't there. Then the renderer's end, where the validation
+  layer checks that nothing is left (the original leaves some buffers to the process's end; ours are found and destroyed).
+- **43 deliberate mistakes in fullscreen and the end**; two are left: one changes nothing, one leaves pipelines behind, and this test
+  makes none. The first round missed four more, and cases were added for them.
 - **49 deliberate mistakes in the start**; one is left, which sets a setting to the value it has. The first round missed two more,
   and the test now begins with other values in their place.
 - **46 deliberate mistakes in the frame part**; four are left, and none changes anything: two marks that later code sets
@@ -331,9 +353,8 @@ made before the first frame.
   queries exist. The start makes event queries in their place.
 - **Writing glyphs.** The original writes them to a texture for the CPU and copies them from there; the function that does it has
   no Vulkan version yet, so no text can be drawn.
-- **Exclusive fullscreen** has no Vulkan version: at the start `r_fullscreen` 1 becomes 2, a window covering the monitor. The window
-  procedure and the mode change (`1423F3CE0`, `141DAC790`) don't have a version yet, so choosing it in the menu is not handled. With it goes the monitor's gamma
-  curve, which the original only ever made straight.
+- **Exclusive fullscreen has not run on a real driver.** The software driver doesn't have the extension, so the tests answer in its
+  place (see "Exclusive fullscreen"). The monitor's gamma curve is not carried over; the original only ever made it straight.
 - **Depth on AMD.** Their GPUs have no 24-bit depth, so D24S8 becomes a 32-bit float there. A
   depth bias counts in steps of the format, so its strength could differ; not seen yet, because nothing has run on one.
 - **New resources are zeroed.** Direct3D's drivers do that; Vulkan leaves whatever was in the memory, and ours is used again.
@@ -356,13 +377,13 @@ made before the first frame.
    goes through. Done: shaders and their arguments, input layout and vertex streams, render targets, viewport and
    scissor, four of the five draw functions, the three state-object creators, all five draw functions, the code-constant and code-texture
    setters, the sampler and input-layout creators, the post effects' per-view set-up, the shader loaders, buffers and textures with
-   their views. render targets and their clears. Done too: the render states' set-up, the workers' command lists, the queries, the start. Next: the window procedure, mode changes and
-   shutdown, what is left of creation, then the compute passes. 70 functions to go. Names from the
+   their views. render targets and their clears. Done too: the render states' set-up, the workers' command lists, the queries, the start. The window procedure, mode changes and
+   shutdown too. Next: what is left of creation and what the main menu reaches, then the compute passes. 66 functions to go. Names from the
    PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. Done for the fastfiles we have. Left: the cache.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
-   lacks for them. Done: 97, everything a draw goes through, everything that is made, the frame, and the start.
-   Next: mode changes and shutdown, writing glyphs, then what else the main menu reaches. Worker-thread recording here: one command buffer per deferred context, executed where
+   lacks for them. Done: 100, everything a draw goes through, everything that is made, the frame, the start, fullscreen and the end.
+   Next: writing glyphs, then what else the main menu reaches. Worker-thread recording here: one command buffer per deferred context, executed where
    `ExecuteCommandList` is.
 4. **Switch-over,** behind a setting until it matches: start-up makes the Vulkan device in place of the Direct3D
    one. First target is the main menu (2D, fonts, a handful of materials), then a map.

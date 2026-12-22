@@ -9,7 +9,7 @@ struct dvar_t;
 extern HWND win_hWnd;            // the game window
 extern HWND win_hRawInputWnd;    // the raw input thread's message-only window
 extern HINSTANCE win_hInstance;
-extern int win_suspended;        // set by the window procedure on PBT_APMSUSPEND, cleared on resume
+extern int win_inSizeMove;        // the player is moving or sizing the window (WM_ENTERSIZEMOVE to WM_EXITSIZEMOVE)
 extern int win_mouseEventResult; // CL_MouseEvent's last result
 
 // Mouse movement in device counts, added by the raw input thread and taken by IN_MouseMove.
@@ -40,6 +40,9 @@ extern int win_height;
 // that is a four-argument function).
 extern int sys_timeInitialized;
 extern int sys_timeBase;
+
+extern int win_active;     // 149333858: the window has the focus and isn't minimised
+extern int win_minimized;  // 14933385C
 
 static inline int Sys_Milliseconds()
 {

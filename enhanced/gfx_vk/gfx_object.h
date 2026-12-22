@@ -35,6 +35,7 @@ struct GfxObject
 	const void *const *methods;
 	volatile int references;
 	GfxObjectKind kind;
+	GfxObject *next, *previous;    // every object there is
 };
 
 void GfxObject_AddRef(GfxObject *object);   // null is allowed
@@ -171,4 +172,5 @@ GfxDeviceObject *GfxDeviceObject_Create();
 GfxBlendObject *GfxBlendObject_Get(const GfxVkBlendState *description);
 GfxDepthStencilObject *GfxDepthStencilObject_Get(const GfxVkDepthStencilState *description);
 GfxRasterizerObject *GfxRasterizerObject_Get(const GfxVkRasterizerState *description);
-void GfxObjects_Shutdown();        // the shared ones: shaders, layouts, states; after the GPU is idle
+// After the GPU is idle: the shared ones (shaders, layouts, states), and whatever the engine never releases.
+void GfxObjects_Shutdown();

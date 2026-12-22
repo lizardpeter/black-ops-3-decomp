@@ -5,7 +5,7 @@ copies, and recorded with their arguments: GetForegroundWindow (the game window 
 left/right/above/below the window, corners), Dvar_GetInt (r_fullscreen 0/1/2), GetWindowRect, SetCursorPos,
 ScreenToClient, timeGetTime (Sys_Milliseconds' base set or not, times either side of the 200 ms hysteresis),
 CL_MouseEvent (result 0 or 1), the device-switch functions and CG_GetPredictedPlayerState (null, or a playerState with
-the tested flag bit set or clear). The globals it reads are set per case: suspended, the raw counters (zero, either,
+the tested flag bit set or clear). The globals it reads are set per case: being moved, the raw counters (zero, either,
 both, extreme values), the controller index, the device record (last device 0/1/2, times), the session mode bits and
 table entry, and the int compared with 2. Every global written is compared.
 
@@ -120,7 +120,7 @@ def mouse_setup(r, ps_choice):
     flag = r.choice([0x20000000000000, 0x20000000000000 | 0x5, 0x10, 0])
 
     def apply(w):
-        w.u32(syms.va("win_suspended"), suspended)
+        w.u32(syms.va("win_inSizeMove"), suspended)
         w.u64(syms.va("win_hWnd"), HWND_GAME)
         w.u32(syms.va("win_rawMouseDx"), dx & 0xFFFFFFFF)
         w.u32(syms.va("win_rawMouseDy"), dy & 0xFFFFFFFF)

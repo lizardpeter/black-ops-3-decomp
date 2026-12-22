@@ -6,7 +6,7 @@
 //   desktop and some virtual machines send screen positions, not movement), in 64-bit counters, and only while the
 //   game window is in front: movement made in the background is never counted, so nothing lands on the view when the
 //   game comes back to the front. IN_MouseMove takes the counts every frame and throws them away when the game isn't
-//   in front or the system is suspended, instead of leaving them for later.
+//   in front or the window is being moved or sized, instead of leaving them for later.
 // - The window thread (P0014) waits for messages instead of sleeping a millisecond between looks: key and button
 //   presses reach the window procedure, and the render thread's Present and swap chain messages are handled, as
 //   soon as they arrive. Its other work (the cursor's show count, the quit checks) still runs at least every
@@ -176,12 +176,12 @@ void sub_1423F4B70(unsigned int threadContext)
 }
 
 // As the original, but the counts come from the 64-bit counters and are always taken: when the game isn't in front
-// or the system is suspended they are thrown away.
+// or the window is being moved or sized they are thrown away.
 void IN_MouseMove()
 {
 	int dx, dy;
 	IN_TakeRawMouse(&dx, &dy);
-	if (win_suspended)
+	if (win_inSizeMove)
 		return;
 	if (GetForegroundWindow() != win_hWnd)
 		return;

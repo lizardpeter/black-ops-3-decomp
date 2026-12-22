@@ -60,6 +60,7 @@ enum DvarSetSource
 {
 	DVAR_SOURCE_INTERNAL = 0,
 	DVAR_SOURCE_EXTERNAL = 1,
+	DVAR_SOURCE_KEYBOARD = 2,  // Alt+Enter
 };
 
 void Dvar_SetInt(const dvar_t *dvar, int value, DvarSetSource source);
@@ -155,6 +156,15 @@ static_assert(__builtin_offsetof(dvar_t, type) == 0x1C && __builtin_offsetof(dva
               "dvar_t (PC)");
 
 const dvar_t *Dvar_GetSessionModeSpecificDvarInternal(const dvar_t *dvar, int sessionMode);
+extern unsigned int com_sessionModeState;  // 158AE65C4, low 4 bits sign-extended: the session mode
+
+// The dvar for the current session mode (inlined before reads of a dvar's own fields)
+inline const dvar_t *OfSessionMode(const dvar_t *dvar)
+{
+	if (dvar && dvar->type == DVAR_TYPE_SESSIONMODE_BASE_DVAR)
+		return Dvar_GetSessionModeSpecificDvarInternal(dvar, (int)(com_sessionModeState << 28) >> 28);
+	return dvar;
+}
 
 dvar_t *Dvar_FindVar(unsigned int hash);
 void Dvar_SetVariant(const dvar_t *dvar, DvarValue value, DvarSetSource source);

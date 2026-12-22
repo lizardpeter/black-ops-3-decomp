@@ -150,6 +150,11 @@ void sub_141DA9270(int *x, int *y, int *width, int *height);
 void sub_141DA94D0();
 void sub_141DAC020();
 
+// r_videomode.cpp, win_wndproc.cpp: the window from then on, and the end
+void sub_141DAC790();
+void sub_141DAD310();
+long long sub_1423F3CE0(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
 // ---- shared by these files ----------------------------------------------------------------------------------
 #define STATE_FIELD(state, offset) (*(void **)((state) + (offset)))
 
@@ -180,6 +185,9 @@ inline bool StageOf(unsigned int shaderType, GfxVkStage *stage)
 	}
 }
 
+unsigned int ListMonitors(DISPLAY_DEVICEA *monitors);  // DX_MAX_MONITORS at most
+bool CurrentMode(const char *device, DEVMODEA *mode);
+bool WindowMonitor(HWND window, MONITORINFOEXA *info);
 void SetIndexBuffer(char *state, void *buffer);
 void SetStreams(char *state, void *buffer0, int offset0, int stride0, void *buffer1, int stride1, void *buffer2, int stride2);
 void SetupTechniqueDraw(char *state);  // R_SetupTechniqueDraw, which the exe has inline in each function that draws

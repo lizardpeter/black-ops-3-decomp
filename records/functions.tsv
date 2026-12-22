@@ -226,3 +226,7 @@ BlackOps3_MSStore	141E07710	matches	src/gfx_d3d/r_startup.cpp
 BlackOps3_MSStore	141DA8D60	matches	src/gfx_d3d/r_device.cpp	
 BlackOps3_MSStore	141DA8FC0	matches	src/gfx_d3d/r_device.cpp	
 BlackOps3_MSStore	141DAA790	matches	src/gfx_d3d/r_device.cpp	
+BlackOps3_MSStore	141DAC790	matches	src/gfx_d3d/r_videomode.cpp	
+BlackOps3_MSStore	141DAD310	matches	src/gfx_d3d/r_videomode.cpp	
+BlackOps3_MSStore	141DA8620	matches	src/gfx_d3d/r_videomode.cpp	
+BlackOps3_MSStore	1423F3CE0	matches	src/win32/win_wndproc.cpp	

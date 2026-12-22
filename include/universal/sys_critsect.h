@@ -8,6 +8,7 @@
 
 enum CriticalSection
 {
+	CRITSECT_VIDEO_MODE = 0x33,   // while r_mode takes its new value
 	CRITSECT_D3D_CONTEXT = 0x34,  // taken around every use of the immediate context and the swap chain
 	CRITSECT_LUI = 0x3D,  // the PS4's CRITSECT_LUI (51), taken by UI_CoD_SetInitialMenu as there
 	CRITSECT_DELAYED_RELEASE = 0x48,  // the queue of views to release later (141DA5310, 141DA5490)

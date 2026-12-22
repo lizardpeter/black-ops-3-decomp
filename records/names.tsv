@@ -7196,7 +7196,7 @@ BlackOps3_MSStore	149333840	data		win_hWnd	win32/win_input.cpp	behaviour	0.6	the
 BlackOps3_MSStore	149333848	data		win_hRawInputWnd	win32/win_input.cpp	behaviour	0.6	the raw input thread's message-only window (CreateWindowExA in 1423F4B70); hwndTarget of the mouse RegisterRawInputDevices in 141DAB250
 BlackOps3_MSStore	149333850	data		win_hInstance	win32/win_input.cpp	behaviour	0.5	hInstance passed to CreateWindowExA by the raw input thread
 BlackOps3_MSStore	149333860	data		win_mouseEventResult	win32/win_input.cpp	behaviour	0.5	IN_MouseMove stores CL_MouseEvent's result here
-BlackOps3_MSStore	149333864	data		win_suspended	win32/win_input.cpp	behaviour	0.5	set and cleared by the window procedure's WM_POWERBROADCAST case (1423F45F2, 1423F4610); IN_MouseMove and the window procedure skip work while it is set
+BlackOps3_MSStore	149333864	data		win_inSizeMove	win32/win_input.cpp	behaviour	0.5	name descriptive: the window procedure (1423F3CE0) sets it on WM_ENTERSIZEMOVE and clears it on WM_EXITSIZEMOVE
 BlackOps3_MSStore	149333870	data		win_lastMessageTime	win32/win_input.cpp	behaviour	0.5	DWORD: MSG.time of each message the window thread dispatches
 BlackOps3_MSStore	149333874	data		win_style	win32/win_input.cpp	behaviour	0.5	window style for CreateWindowExA (0xCC0000 set by 141DAB970)
 BlackOps3_MSStore	149333878	data		win_x	win32/win_input.cpp	behaviour	0.5	CreateWindowExA x, set by 141DAB970
@@ -10729,3 +10729,66 @@ BlackOps3_MSStore	140009BE0	function		NvAPI_SYS_GetDriverAndBranchVersion	gfx_d3
 BlackOps3_MSStore	14000AD40	function		NvAPI_EnumPhysicalGPUs	gfx_d3d/r_device.h	behaviour	0.8	(64 handles out, count out)
 BlackOps3_MSStore	14002EA50	function		NvAPI_D3D11_IsNvShaderExtnOpCodeSupported	gfx_d3d/r_device.h	behaviour	0.8	(device, code, bool out), called for codes 1 and 3-8
 BlackOps3_MSStore	14002EBF0	function		NvAPI_D3D11_SetNvShaderExtnSlot	gfx_d3d/r_device.h	behaviour	0.8	(device, slot), once every code is supported
+BlackOps3_MSStore	141364230	function		sub_141364230	gfx_d3d/r_videomode.h	behaviour	0	name unknown: closes one
+BlackOps3_MSStore	1414E0180	function		sub_1414E0180	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14156BF50	function		sub_14156BF50	gfx_d3d/r_videomode.h	behaviour	0	name unknown: releases the particles' buffers
+BlackOps3_MSStore	141DA8620	function		sub_141DA8620	gfx_d3d/r_videomode.cpp	behaviour	0	name unknown: leaves fullscreen and releases the swap chain, targets and start-up buffers
+BlackOps3_MSStore	141DAC790	function		sub_141DAC790	gfx_d3d/r_videomode.cpp	behaviour	0	name unknown: the video mode check: once a frame, applies latched video settings
+BlackOps3_MSStore	141DAD010	function		sub_141DAD010	gfx_d3d/r_videomode.h	behaviour	0	name unknown: waits for the render thread, the first time
+BlackOps3_MSStore	141DAD310	function		sub_141DAD310	gfx_d3d/r_videomode.cpp	behaviour	0	name unknown: the renderer's end
+BlackOps3_MSStore	141DB2310	function		sub_141DB2310	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	141DB3C80	function		sub_141DB3C80	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	141DCA6D0	function		sub_141DCA6D0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	142219A10	function		sub_142219A10	win32/win_wndproc.h	behaviour	0	name unknown: quits at once
+BlackOps3_MSStore	1423BD2E0	function		sub_1423BD2E0	win32/win_wndproc.h	behaviour	0	name unknown: which mouse buttons are down
+BlackOps3_MSStore	1423BDAE0	function		sub_1423BDAE0	win32/win_wndproc.h	behaviour	0	name unknown: the mouse is let go of, or taken again
+BlackOps3_MSStore	1423F3C00	function		sub_1423F3C00	win32/win_wndproc.h	behaviour	0	name unknown: the game's key for a Windows key message, 0 for none
+BlackOps3_MSStore	1423F3CE0	function		sub_1423F3CE0	win32/win_wndproc.cpp	behaviour	0	name unknown: the game window's procedure (registered by its class)
+BlackOps3_MSStore	142923280	function		sub_142923280	gfx_d3d/r_videomode.h	behaviour	0	name unknown: FT_Done_FreeType
+BlackOps3_MSStore	143B131F0	data		unk_143B131F0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: the videos that are open
+BlackOps3_MSStore	143B13244	data		unk_143B13244	gfx_d3d/r_videomode.h	behaviour	0	name unknown: how many
+BlackOps3_MSStore	1440E38F8	data		unk_1440E38F8	win32/win_wndproc.h	behaviour	0	name unknown: 9: Alt+F4 and Alt+Enter do nothing
+BlackOps3_MSStore	1486BEF80	data		unk_1486BEF80	win32/win_wndproc.h	behaviour	0	name unknown: used by win32/win_wndproc.h
+BlackOps3_MSStore	1486BF0E0	data		unk_1486BF0E0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: bool: go back into fullscreen by itself after Alt+Tab
+BlackOps3_MSStore	1486BF1D0	data		unk_1486BF1D0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: int: the last r_fullscreen that wasn't 0
+BlackOps3_MSStore	1486BF2E0	data		unk_1486BF2E0	win32/win_wndproc.h	behaviour	0	name unknown: int: where the window is
+BlackOps3_MSStore	1486C3938	data		unk_1486C3938	gfx_d3d/r_videomode.h	behaviour	0	name unknown: how many groups
+BlackOps3_MSStore	1486C3958	data		unk_1486C3958	gfx_d3d/r_videomode.h	behaviour	0	name unknown: an index buffer
+BlackOps3_MSStore	149059E0C	data		unk_149059E0C	win32/win_wndproc.h	behaviour	0	name unknown: which one
+BlackOps3_MSStore	149BBCB98	data		unk_149BBCB98	win32/win_wndproc.h	behaviour	0	name unknown: a size the window can have without r_mode following
+BlackOps3_MSStore	149BBCB9C	data		unk_149BBCB9C	win32/win_wndproc.h	behaviour	0	name unknown: used by win32/win_wndproc.h
+BlackOps3_MSStore	14A29BA38	data		unk_14A29BA38	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A322628	data		unk_14A322628	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A3227A0	data		unk_14A3227A0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A3227C8	data		unk_14A3227C8	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A3227F0	data		unk_14A3227F0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A322818	data		unk_14A322818	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A322840	data		unk_14A322840	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A5086B8	data		unk_14A5086B8	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A8604D8	data		unk_14A8604D8	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A860578	data		unk_14A860578	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A860618	data		unk_14A860618	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FD313D0	data		unk_14FD313D0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FEB3A10	data		unk_14FEB3A10	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FEB3A18	data		unk_14FEB3A18	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FEB3A20	data		unk_14FEB3A20	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FEB3A28	data		unk_14FEB3A28	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FEB3B38	data		unk_14FEB3B38	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FEB3B40	data		unk_14FEB3B40	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14FEB3B6F	data		unk_14FEB3B6F	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	1546790B0	data		unk_1546790B0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	1546790C0	data		unk_1546790C0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	15467D0A0	data		unk_15467D0A0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	15467D0A8	data		unk_15467D0A8	gfx_d3d/r_videomode.h	behaviour	0	name unknown: memory whose buffer is released next to it
+BlackOps3_MSStore	1548A646F	data		unk_1548A646F	win32/win_wndproc.h	behaviour	0	name unknown: set: losing the focus doesn't end fullscreen
+BlackOps3_MSStore	159B818F8	data		unk_159B818F8	win32/win_wndproc.h	behaviour	0	name unknown: the message old mouse drivers send for the wheel
+BlackOps3_MSStore	15A3F7DE0	data		unk_15A3F7DE0	win32/win_wndproc.h	behaviour	0	name unknown: the arrow, loaded on first use, and the guard of that
+BlackOps3_MSStore	15A3F7DE8	data		unk_15A3F7DE8	win32/win_wndproc.h	behaviour	0	name unknown: used by win32/win_wndproc.h
+BlackOps3_MSStore	15A3F81F0	data		unk_15A3F81F0	win32/win_wndproc.h	behaviour	0	name unknown: used by win32/win_wndproc.h
+BlackOps3_MSStore	15A3F81F8	data		unk_15A3F81F8	win32/win_wndproc.h	behaviour	0	name unknown: the game's own cursors, loaded on first use
+BlackOps3_MSStore	1486F0E81	data		dx_changingVideoMode	gfx_d3d/r_dx.h	behaviour	0.6	name descriptive: set by 141DAC790 while it works; the window procedure then ignores WM_SIZE and WM_ACTIVATE
+BlackOps3_MSStore	1486F0E82	data		dx_needResize	gfx_d3d/r_dx.h	behaviour	0.6	name descriptive: set with every change of the window size or buffers; 14148CF00 then calls 141DAD0C0
+BlackOps3_MSStore	1486F0E83	data		dx_movingWindow	gfx_d3d/r_dx.h	behaviour	0.6	name descriptive: set around moving the window out of fullscreen; sizes seen then are not taken over
+BlackOps3_MSStore	149333858	data		win_active	win32/win_input.h	behaviour	0.6	name descriptive: 1423F3CE0: 1 when activated and not minimised
+BlackOps3_MSStore	14933385C	data		win_minimized	win32/win_input.h	behaviour	0.6	name descriptive: 1423F3CE0: the high word of WM_ACTIVATE's wParam
+BlackOps3_MSStore	140034580	function		NvAPI_Stereo_DestroyHandle	gfx_d3d/r_videomode.h	behaviour	0.6	name descriptive: interface id 3A153134; called with the stereo handle at the end

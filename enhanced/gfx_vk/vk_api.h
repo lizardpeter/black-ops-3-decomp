@@ -53,6 +53,32 @@
 #define GFXVK_SWAPCHAIN_FUNCTIONS(X) \
 	X(CreateSwapchainKHR) X(DestroySwapchainKHR) X(GetSwapchainImagesKHR) X(AcquireNextImageKHR) X(QueuePresentKHR)
 
+// VK_EXT_full_screen_exclusive, whose structures are in vulkan_win32.h (which wants the Windows SDK's types). Its functions are
+// there or null.
+#define GFXVK_OPTIONAL_INSTANCE_FUNCTIONS(X) X(GetPhysicalDeviceSurfaceCapabilities2KHR)
+#define GFXVK_OPTIONAL_DEVICE_FUNCTIONS(X) X(AcquireFullScreenExclusiveModeEXT) X(ReleaseFullScreenExclusiveModeEXT)
+typedef VkResult (VKAPI_PTR *PFN_vkAcquireFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
+typedef VkResult (VKAPI_PTR *PFN_vkReleaseFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
+enum { GFXVK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED = 3 };
+struct GfxVkFullScreenExclusiveInfo      // VkSurfaceFullScreenExclusiveInfoEXT
+{
+	VkStructureType sType;
+	const void *pNext;
+	int fullScreenExclusive;
+};
+struct GfxVkFullScreenExclusiveMonitor   // VkSurfaceFullScreenExclusiveWin32InfoEXT
+{
+	VkStructureType sType;
+	const void *pNext;
+	void *hmonitor;
+};
+struct GfxVkFullScreenExclusiveCaps      // VkSurfaceCapabilitiesFullScreenExclusiveEXT
+{
+	VkStructureType sType;
+	void *pNext;
+	VkBool32 fullScreenExclusiveSupported;
+};
+
 struct VkApi
 {
 	PFN_vkGetInstanceProcAddr GetInstanceProcAddr;
@@ -62,6 +88,8 @@ struct VkApi
 	GFXVK_SURFACE_FUNCTIONS(X)
 	GFXVK_DEVICE_FUNCTIONS(X)
 	GFXVK_SWAPCHAIN_FUNCTIONS(X)
+	GFXVK_OPTIONAL_INSTANCE_FUNCTIONS(X)
+	GFXVK_OPTIONAL_DEVICE_FUNCTIONS(X)
 #undef X
 };
 

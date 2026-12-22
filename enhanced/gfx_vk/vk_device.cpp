@@ -751,12 +751,20 @@ static bool CreateInstance(const GfxVkInitParms *parms, const char *surfaceExten
 	const char *missing = GfxVk_LoadGlobalFunctions();
 	if (missing)
 		return Fail(missing);
-	const char *extensions[2];
+	const char *extensions[3];
 	u32 extensionCount = 0;
+	bool surfaceQueries = false;
 	if (surfaceExtension)
 	{
 		extensions[extensionCount++] = "VK_KHR_surface";
 		extensions[extensionCount++] = surfaceExtension;
+		// what a window can do in exclusive fullscreen is asked through this
+		VkExtensionProperties available[128];
+		u32 count = 128;
+		vk.EnumerateInstanceExtensionProperties(nullptr, &count, available);
+		surfaceQueries = HasName("VK_KHR_get_surface_capabilities2", available, count);
+		if (surfaceQueries)
+			extensions[extensionCount++] = "VK_KHR_get_surface_capabilities2";
 	}
 	const char *layers[1];
 	u32 layerCount = 0;
@@ -782,6 +790,7 @@ static bool CreateInstance(const GfxVkInitParms *parms, const char *surfaceExten
 	VkResult result = vk.CreateInstance(&info, nullptr, &gfxVk.instance);
 	if (result != VK_SUCCESS)
 		return Fail("vkCreateInstance", result);
+	gfxVk.canBeExclusive = surfaceQueries;
 	missing = GfxVk_LoadInstanceFunctions(gfxVk.instance, surfaceExtension != nullptr);
 	return missing ? Fail(missing) : true;
 }
@@ -835,7 +844,7 @@ static bool CreateDevice(bool withSwapChain)
 	VkExtensionProperties available[512];
 	u32 availableCount = 512;
 	vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available);
-	const char *extensions[5];
+	const char *extensions[6];
 	u32 extensionCount = 0;
 	if (withSwapChain)
 	{
@@ -847,6 +856,9 @@ static bool CreateDevice(bool withSwapChain)
 	gfxVk.lowLatency2 = withSwapChain && HasName("VK_NV_low_latency2", available, availableCount);
 	if (gfxVk.lowLatency2)
 		extensions[extensionCount++] = "VK_NV_low_latency2";
+	gfxVk.canBeExclusive = withSwapChain && gfxVk.canBeExclusive && HasName("VK_EXT_full_screen_exclusive", available, availableCount);
+	if (gfxVk.canBeExclusive)
+		extensions[extensionCount++] = "VK_EXT_full_screen_exclusive";
 	gfxVk.memoryBudget = HasName("VK_EXT_memory_budget", available, availableCount);
 	if (gfxVk.memoryBudget)
 		extensions[extensionCount++] = "VK_EXT_memory_budget";
@@ -937,6 +949,8 @@ static bool CreateDevice(bool withSwapChain)
 	const char *missing = GfxVk_LoadDeviceFunctions(gfxVk.device, withSwapChain);
 	if (missing)
 		return Fail(missing);
+	gfxVk.canBeExclusive &= vk.GetPhysicalDeviceSurfaceCapabilities2KHR && vk.AcquireFullScreenExclusiveModeEXT &&
+		vk.ReleaseFullScreenExclusiveModeEXT;
 	vk.GetDeviceQueue(gfxVk.device, gfxVk.queueFamily, 0, &gfxVk.queue);
 	VkFormatProperties depth24;
 	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, VK_FORMAT_D24_UNORM_S8_UINT, &depth24);
@@ -1027,10 +1041,52 @@ static bool PickSurfaceFormat(VkSurfaceFormatKHR *format)
 	return Fail("the window takes no 8-bit format the frame can be copied to");
 }
 
+// Exclusive fullscreen is ours to take and give back, so that it happens when the game's setting says and not when the driver
+// finds a window that covers a monitor.
+struct ExclusiveInfo
+{
+	GfxVkFullScreenExclusiveMonitor monitor;
+	GfxVkFullScreenExclusiveInfo info;
+
+	explicit ExclusiveInfo(void *hmonitor)
+		: monitor{VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_WIN32_INFO_EXT, nullptr, hmonitor},
+		  info{VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT, &monitor, GFXVK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED}
+	{
+	}
+};
+
+static bool MonitorCanBeOurs(const ExclusiveInfo *exclusive)
+{
+	VkPhysicalDeviceSurfaceInfo2KHR surface = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SURFACE_INFO_2_KHR, &exclusive->info, gfxVk.swap.surface};
+	GfxVkFullScreenExclusiveCaps can = {VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_FULL_SCREEN_EXCLUSIVE_EXT, nullptr, VK_FALSE};
+	VkSurfaceCapabilities2KHR caps = {VK_STRUCTURE_TYPE_SURFACE_CAPABILITIES_2_KHR, &can, {}};
+	return vk.GetPhysicalDeviceSurfaceCapabilities2KHR(gfxVk.gpu, &surface, &caps) == VK_SUCCESS && can.fullScreenExclusiveSupported;
+}
+
+// Refused while the window isn't in front, for one.
+static void TakeMonitor()
+{
+	gfxVk.swap.presentsWithout = 0;
+	gfxVk.swap.exclusive = vk.AcquireFullScreenExclusiveModeEXT(gfxVk.device, gfxVk.swap.swapchain) == VK_SUCCESS;
+}
+
+static void GiveMonitorBack()
+{
+	if (gfxVk.swap.exclusive)
+		vk.ReleaseFullScreenExclusiveModeEXT(gfxVk.device, gfxVk.swap.swapchain);
+	gfxVk.swap.exclusive = false;
+}
+
+void GfxVk_SetFullscreen(void *monitor)
+{
+	__atomic_store_n(&gfxVk.monitorWanted, monitor, __ATOMIC_RELEASE);
+}
+
 // Makes the swap chain for the window as it is now, in place of the one there. A window without an area gets none.
 static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 {
 	GfxVkSwapChain *swap = &gfxVk.swap;
+	void *const monitor = __atomic_load_n(&gfxVk.monitorWanted, __ATOMIC_ACQUIRE);
 	VkSurfaceCapabilitiesKHR caps;
 	VkResult result = vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(gfxVk.gpu, swap->surface, &caps);
 	if (result != VK_SUCCESS)
@@ -1043,6 +1099,7 @@ static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 	Lock(&s_queueLock);
 	vk.DeviceWaitIdle(gfxVk.device);
 	Unlock(&s_queueLock);
+	GiveMonitorBack();
 	swap->sizedByUs = caps.currentExtent.width == 0xFFFFFFFF;
 	swap->extent = swap->sizedByUs ? VkExtent2D{width, height} : caps.currentExtent;
 	swap->vsync = vsync;
@@ -1079,6 +1136,11 @@ static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 	info.presentMode = swap->presentMode;
 	info.clipped = VK_TRUE;
 	info.oldSwapchain = old;
+	const ExclusiveInfo exclusive(monitor);
+	const bool canBeOurs = monitor && gfxVk.canBeExclusive && MonitorCanBeOurs(&exclusive);
+	if (canBeOurs)
+		info.pNext = &exclusive.info;
+	swap->fullscreenMonitor = monitor;
 	VkSwapchainKHR created = VK_NULL_HANDLE;
 	result = vk.CreateSwapchainKHR(gfxVk.device, &info, nullptr, &created);
 	DestroySwapChain(old);
@@ -1111,6 +1173,9 @@ static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateSemaphore", result);
 	}
+	swap->controlsMonitor = canBeOurs;
+	if (canBeOurs)
+		TakeMonitor();
 	swap->stale = false;
 	return true;
 }
@@ -1134,6 +1199,23 @@ bool GfxVk_AttachWindow(void *window)
 	}
 	swap->stale = true;  // made at the first present
 	return true;
+}
+
+void GfxVk_DetachWindow()
+{
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	if (!swap->surface)
+		return;
+	Lock(&s_queueLock);
+	vk.DeviceWaitIdle(gfxVk.device);
+	Unlock(&s_queueLock);
+	GiveMonitorBack();
+	DestroySwapChain(swap->swapchain);
+	for (u32 i = 0; i < GFXVK_FRAMES; i++)
+		vk.DestroySemaphore(gfxVk.device, swap->acquired[i], nullptr);
+	vk.DestroySurfaceKHR(gfxVk.instance, swap->surface, nullptr);
+	memset(swap, 0, sizeof(*swap));
+	gfxVk.monitorWanted = nullptr;
 }
 
 // ---- the null resources ------------------------------------------------------------------------------------
@@ -1173,6 +1255,7 @@ void GfxVk_Shutdown()
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 		for (GfxVkBuffer &chunk : gfxVk.frames[i].upload)
 			GfxVkBuffer_Destroy(&chunk);
+	GfxVk_DetachWindow();
 	DestroyLoads();
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 	{
@@ -1182,14 +1265,10 @@ void GfxVk_Shutdown()
 		GfxVkPlatform_Free(frame->parts);
 		vk.DestroyDescriptorPool(gfxVk.device, frame->descriptors, nullptr);
 		vk.DestroyCommandPool(gfxVk.device, frame->pool, nullptr);
-		vk.DestroySemaphore(gfxVk.device, gfxVk.swap.acquired[i], nullptr);
 	}
-	DestroySwapChain(gfxVk.swap.swapchain);
 	vk.DestroySemaphore(gfxVk.device, gfxVk.frameTimeline.semaphore, nullptr);
 	vk.DestroySemaphore(gfxVk.device, gfxVk.loadTimeline.semaphore, nullptr);
 	vk.DestroyDevice(gfxVk.device, nullptr);
-	if (gfxVk.swap.surface)
-		vk.DestroySurfaceKHR(gfxVk.instance, gfxVk.swap.surface, nullptr);
 	vk.DestroyInstance(gfxVk.instance, nullptr);
 	memset(&gfxVk, 0, sizeof(gfxVk));
 }
@@ -1276,7 +1355,7 @@ static bool AcquireImage(const GfxVkImage *shown, bool vsync, u32 *index)
 {
 	GfxVkSwapChain *swap = &gfxVk.swap;
 	*index = ~0u;
-	if (swap->vsync != vsync || (swap->sizedByUs
+	if (swap->vsync != vsync || swap->fullscreenMonitor != __atomic_load_n(&gfxVk.monitorWanted, __ATOMIC_ACQUIRE) || (swap->sizedByUs
 		&& (swap->extent.width != shown->extent.width || swap->extent.height != shown->extent.height)))
 		swap->stale = true;
 	for (u32 attempt = 0; attempt < 2; attempt++)
@@ -1285,6 +1364,8 @@ static bool AcquireImage(const GfxVkImage *shown, bool vsync, u32 *index)
 			return false;
 		if (!swap->swapchain)
 			return true;
+		if (swap->controlsMonitor && !swap->exclusive && ++swap->presentsWithout > GFXVK_EXCLUSIVE_RETRY)
+			TakeMonitor();
 		// a second is far more than any display takes; a window that shows nothing must not stop the game
 		const VkResult result = vk.AcquireNextImageKHR(gfxVk.device, swap->swapchain, 1000000000ull,
 			swap->acquired[gfxVk.frame], VK_NULL_HANDLE, index);
@@ -1298,7 +1379,9 @@ static bool AcquireImage(const GfxVkImage *shown, bool vsync, u32 *index)
 		*index = ~0u;
 		if (result == VK_TIMEOUT || result == VK_NOT_READY)
 			return true;
-		if (result != VK_ERROR_OUT_OF_DATE_KHR)
+		if (result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT)
+			swap->exclusive = false;  // Alt+Tab, or something in front of the game
+		else if (result != VK_ERROR_OUT_OF_DATE_KHR)
 		{
 			gfxVk.lost |= result == VK_ERROR_DEVICE_LOST;
 			return Fail("vkAcquireNextImageKHR", result);
@@ -1341,14 +1424,17 @@ static bool Present(GfxVkFrame *frame, GfxVkImage *shown, bool vsync)
 	Lock(&s_queueLock);
 	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
 	Unlock(&s_queueLock);
-	if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
+	const bool monitorLost = result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT;
+	if (monitorLost)
+		swap->exclusive = false;
+	if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR || monitorLost)
 		swap->stale = true;
 	else if (result != VK_SUCCESS)
 	{
 		gfxVk.lost |= result == VK_ERROR_DEVICE_LOST;
 		return Fail("vkQueuePresentKHR", result);
 	}
-	s_presented = result != VK_ERROR_OUT_OF_DATE_KHR;
+	s_presented = result != VK_ERROR_OUT_OF_DATE_KHR && !monitorLost;
 	return true;
 }
 
