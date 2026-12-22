@@ -23,7 +23,8 @@ ENGINE = ["enhanced/gfx_d3d/r_shade.cpp", "enhanced/gfx_d3d/rb_shade.cpp", "enha
           "src/gfx_d3d/r_state.cpp", "src/gfx_d3d/r_state_utils.cpp", "src/gfx_d3d/r_constantbuffers.cpp",
           "src/gfx_d3d/r_meshdata.cpp", "src/gfx_d3d/r_image.cpp", "src/gfx_d3d/r_buffers.cpp",
           "src/gfx_d3d/r_rendertarget_pc.cpp", "src/gfx_d3d/r_init.cpp", "src/gfx_d3d/r_cmdbuf.cpp", "src/gfx_d3d/r_fence.cpp",
-          "src/gfx_d3d/r_startup.cpp", "src/gfx_d3d/r_videomode.cpp", "src/win32/win_wndproc.cpp"]
+          "src/gfx_d3d/r_startup.cpp", "src/gfx_d3d/rb_shade.cpp", "src/gfx_d3d/rb_backend.cpp", "src/gfx_d3d/r_fontcache.cpp",
+          "src/gfx_d3d/r_videomode.cpp", "src/win32/win_wndproc.cpp"]
 
 
 def shaders():

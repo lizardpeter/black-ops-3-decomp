@@ -9,6 +9,10 @@
 //                                                                                                taking the context's lock
 //   static void Unlock(Lock *lock);                                                              kept until everything is made
 //   static void CreateGlyphStaging(unsigned int size);                                           where the CPU writes glyphs
+//   static void CreateReadWriteView(GfxRWTexture *from, int format, unsigned int level, void **view);
+//                                                                                                the texture `from` is a view of, in
+//                                                                                                another format or a level of it
+//   static void Release(void *object);
 //   static void SetTriangles();                                                                  what draws are made of
 #pragma once
 
@@ -25,6 +29,7 @@
 #include "gfx_d3d/r_startup.h"
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/rb_backend.h"
+#include "gfx_d3d/rb_shade.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
 #include "win32/win_input.h"
@@ -133,17 +138,63 @@ extern bool unk_150446E7B;
 extern const dvar_t *r_modelLodLimit;
 void Dvar_SetModifiedCallback(const dvar_t *dvar, void (*callback)());  // 1423AE900
 void sub_141DFDD80();
-extern GfxVertexBufferState gfxBuf_dynamicVertexBuffer;  // gfx_d3d/rb_shade.h
-struct GfxIndexBufferState
-{
-	int used;
-	int total;     // indices
-	void *buffer;  // +0x08
-};
-extern GfxIndexBufferState unk_14A32C1E0;
 void sub_14156A7D0(void *function);    // makes noise and hands it to a std::function<void(void *, int, void *, int)>, which it destroys
 extern const void *const unk_142F27760[];  // the table of the one that calls 141D7EE20
 extern const unsigned char unk_142EC7630[0xD2C];
+
+// A texture compute writes, and its read-write view
+struct GfxImageAndView
+{
+	GfxImage image;
+	GfxRWTexture rwTexture;
+};
+static_assert(sizeof(GfxImageAndView) == 0x110, "GfxImageAndView");
+
+// What light culling and the resolves work in, per size (R_InitLightingTextures). Named by the images' own names.
+struct GfxLightingTextures
+{
+	unsigned int width, height;
+	GfxImageAndView lightCull;            // +0x008
+	GfxImageAndView probeCull;            // +0x118
+	GfxBuffer tileClassBuffer;            // +0x228
+	GfxImageAndView tileClass;            // +0x250
+	GfxImage volumetricProbeCull;         // +0x360
+	GfxImage volumetricSpotLightCull;
+	GfxImage volumetricOmniLightCull;
+	GfxRWTexture volumetricProbeCullRW;   // +0x678
+	GfxRWTexture volumetricSpotLightCullRW;
+	GfxRWTexture volumetricOmniLightCullRW;
+	GfxImageAndView decalCull;            // +0x690
+	GfxImage uberResolve[3];              // +0x7A0
+	GfxRWTexture uberResolveRW[6][3];     // +0xAB8 per level
+};
+static_assert(offsetof(GfxLightingTextures, volumetricProbeCullRW) == 0x678 && offsetof(GfxLightingTextures, uberResolveRW) == 0xAB8 &&
+              sizeof(GfxLightingTextures) == 0xB48, "GfxLightingTextures");
+extern GfxLightingTextures unk_14A4FE020[8];
+extern const void *unk_15465F828;      // always null
+
+struct GfxFogConstants
+{
+	void *data;        // 0x3400 bytes
+	GfxBuffer buffer;  // +0x08
+	void *unknown30;
+};
+extern GfxFogConstants unk_14A322650[6];
+extern bool unk_14FB7FF0F;             // they are made
+extern int unk_14FD0447C;
+extern GfxImageAndView unk_14FEB3190[];  // "volumetricLightVolume"
+extern const dvar_t *unk_1486BF690;
+extern const dvar_t *unk_1486BF7A8;
+
+struct GfxSpriteCullTextures           // FxComputeRender_Init_Size
+{
+	GfxImageAndView rough;
+	GfxImageAndView roughRough;
+	GfxImageAndView depthRough;        // +0x220
+	void *depthRoughAsUint;            // +0x330
+};
+static_assert(sizeof(GfxSpriteCullTextures) == 0x338, "GfxSpriteCullTextures");
+extern GfxSpriteCullTextures unk_14FB97CE0[];
 
 namespace startup
 {
@@ -591,5 +642,87 @@ bool StartRenderer(const GfxWindowParms *wndParms)  // 141DAB5A0
 	sub_141DE28B0();
 	Material_Init();
 	return true;
+}
+
+inline void CreateReadWrite(GfxImageAndView *out, unsigned int width, unsigned int height, unsigned int depth, unsigned int flags,
+	int format, const char *name)
+{
+	R_CreateRWTexture(&out->image, &out->rwTexture, width, height, depth, 1, flags, format, name);
+}
+
+template <typename Device>
+void CreateLightingTextures(unsigned int index, unsigned int width, unsigned int height)  // 141DB2630
+{
+	const unsigned int tilesWide = (width + 7) >> 3, tilesHigh = (height + 7) >> 3;
+	const unsigned int cellsWide = (width + 63) >> 6, cellsHigh = (height + 63) >> 6;
+	if (index == 0)
+	{
+		for (int i = 0; i < 3; i++)
+			CreateReadWrite((GfxImageAndView *)unk_15465F930[i], 9, 1, 1, IMAGE_NO_GPU_TRANSFER, DXGI_FORMAT_R32_FLOAT, "exposureAdaptionBuffer");
+		unk_15465F828 = nullptr;
+	}
+	GfxLightingTextures *out = &unk_14A4FE020[index];
+	out->width = width;
+	out->height = height;
+	const int format = DXGI_FORMAT_R32_UINT;
+	CreateReadWrite(&out->lightCull, cellsWide, cellsHigh, 0x100, IMAGE_ARRAY, format, "lightCullTexture");
+	CreateReadWrite(&out->probeCull, cellsWide, cellsHigh, 0x100, IMAGE_ARRAY, format, "probeCullTexture");
+	CreateReadWrite(&out->decalCull, cellsWide, cellsHigh, 0x100, IMAGE_ARRAY, format, "decalCullTexture");
+	R_CreateRWTexture(&out->volumetricProbeCull, &out->volumetricProbeCullRW, cellsWide, cellsHigh, 0x100, 1, IMAGE_ARRAY, format,
+		"volumetricProbeCullTexture");
+	R_CreateRWTexture(&out->volumetricSpotLightCull, &out->volumetricSpotLightCullRW, cellsWide, cellsHigh, 0x10, 1, IMAGE_ARRAY, format,
+		"volumetricSpotLightCullTexture");
+	R_CreateRWTexture(&out->volumetricOmniLightCull, &out->volumetricOmniLightCullRW, cellsWide, cellsHigh, 0x10, 1, IMAGE_ARRAY, format,
+		"volumetricOmniLightCullTexture");
+	CreateReadWrite(&out->tileClass, tilesWide, tilesHigh, 1, IMAGE_ARRAY, format, "tileClassTexture");
+	for (int i = 0; i < 3; i++)
+	{
+		GfxRWTexture (*levels)[3] = out->uberResolveRW;
+		R_CreateRWTexture(&out->uberResolve[i], &levels[0][i], (width + 1) >> 1, (height + 1) >> 1, 1, 6, 0,
+			DXGI_FORMAT_R16_FLOAT, "uberResolveDepthDownSampleTexture");
+		for (int level = 1; level < 6; level++)
+		{
+			if (levels[level][i].view)
+				Device::Release(levels[level][i].view);
+			levels[level][i].view = nullptr;
+		}
+		for (unsigned int level = 1; level < 6; level++)
+			Device::CreateReadWriteView(&levels[0][i], DXGI_FORMAT_R16_FLOAT, level, &levels[level][i].view);
+	}
+	R_ReleaseGfxBuffer(&out->tileClassBuffer);
+	R_CreateGfxBuffer(&out->tileClassBuffer, GFX_BUFFER_READ_WRITE, unk_15465F828, 4, (int)(tilesHigh * tilesWide * 32), true, true);
+}
+
+template <typename Device>
+void CreateFog(unsigned int index, unsigned int width, unsigned int height)  // 141D5A390
+{
+	const GfxRenderTarget *target = (const GfxRenderTarget *)gfx_renderTargetState + 0x28;
+	const unsigned int volumeWidth = (unsigned int)(target->baseWidth >> 2) * width / (unsigned int)vidConfig_sceneWidth;
+	const unsigned int volumeHeight = (unsigned int)(target->baseHeight >> 2) * height / (unsigned int)vidConfig_sceneHeight;
+	if (index == 0 && !unk_14FB7FF0F)
+	{
+		unk_14FD0447C = 0;
+		memset(unk_14A322650, 0, sizeof(unk_14A322650));
+		for (GfxFogConstants &fog : unk_14A322650)
+			CreateStructuredWithMemory<Device>(&fog.data, &fog.buffer, 0x40 * 0xD0, 0xD0, 0x40);
+		unk_14FB7FF0F = true;
+	}
+	if (Dvar_GetBool(unk_1486BF690) && Dvar_GetBool(unk_1486BF7A8))
+		CreateReadWrite(&unk_14FEB3190[index], volumeWidth, volumeHeight, 0x40, IMAGE_3D, DXGI_FORMAT_R11G11B10_FLOAT,
+			"volumetricLightVolume");
+}
+
+template <typename Device>
+void CreateSpriteCull(unsigned int index, unsigned int width, unsigned int height)  // 14156BDA0
+{
+	const unsigned int wide = (width + 31) >> 5, high = (height + 31) >> 5;
+	GfxSpriteCullTextures *out = &unk_14FB97CE0[index];
+	CreateReadWrite(&out->rough, wide, high, 0x40, IMAGE_ARRAY, DXGI_FORMAT_R32_UINT, "spriteCullRough");
+	CreateReadWrite(&out->roughRough, wide, high, 2, IMAGE_ARRAY, DXGI_FORMAT_R32_UINT, "spriteCullRoughRough");
+	CreateReadWrite(&out->depthRough, wide, high, 1, IMAGE_TYPELESS, DXGI_FORMAT_R32_FLOAT, "spriteCullzRough");
+	if (out->depthRoughAsUint)
+		Device::Release(out->depthRoughAsUint);
+	out->depthRoughAsUint = nullptr;
+	Device::CreateReadWriteView(&out->depthRough.rwTexture, DXGI_FORMAT_R32_UINT, 0, &out->depthRoughAsUint);
 }
 }

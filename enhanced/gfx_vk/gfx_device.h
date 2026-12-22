@@ -170,6 +170,8 @@ public:
 	void SetScissor(const int *rect);
 	void SetRenderStates(const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
 		const GfxVkRasterizerState *rasterizer, u8 stencilRef);
+	void SetBlend(const GfxVkBlendState *blend) { SetRenderStates(blend, depthStencil, rasterizer, stencilRef); }
+	void SetDepthStencil(const GfxVkDepthStencilState *state, u8 ref) { SetRenderStates(blend, state, rasterizer, ref); }
 	void SetShader(GfxVkStage stage, const GfxVkShader *shader);
 	void SetVertexLayout(const GfxVkVertexLayout *layout);
 	void SetTopology(VkPrimitiveTopology topology);
@@ -208,6 +210,7 @@ public:
 	void CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer);
 	void CopyImage(GfxVkImage *to, GfxVkImage *from);  // all of it, to one of the same shape
 	void CopyLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);  // of the first slice
+	void WriteImage(GfxVkImage *to, VkBuffer from, u32 count, const VkBufferImageCopy *parts);  // parts that don't overlap
 	// For commands recorded beside the device's own: ends the pass in progress first (the next draw resumes it).
 	void EndPass() { EndRendering(); }
 	VkCommandBuffer Commands() const { return cmd; }

@@ -149,4 +149,25 @@ void R_DrawTessTechnique(char *state, const GfxDrawPrimArgs *args)
 		context->DrawIndexed((u32)indexCount, instanced ? (u32)args->instanceCount : 1, (u32)args->baseIndex, 0,
 			instanced ? (u32)args->baseInstance : 0);
 }
+
+void RB_EndTessSurface(char *state)
+{
+	gfxvk::R_FlushViewportAndScissorUnconditional(state);
+	GfxIndexBufferState *ib = &unk_14A32C1E0;
+	const int count = *(const int *)(tess + TESS_INDEX_COUNT);
+	if (count < 0 || (long long)ib->used + count > ib->total)
+		ib->used = 0;
+	char *to = count >= 0 && count <= ib->total ? MapBuffer(ib->buffer, ib->used == 0) : nullptr;
+	if (to)
+	{
+		memcpy(to + ib->used * 2ll, tess + TESS_INDICES, count * 2ull);
+		SetIndexBuffer(state, ib->buffer);
+		const GfxDrawPrimArgs args = {*(const int *)(tess + TESS_VERTEX_COUNT), count / 3, ib->used, 0, 0,
+			*(const int *)(tess + TESS_PRIM_TYPE)};
+		ib->used += count;
+		gfxvk::R_DrawTessTechnique(state, &args);
+	}
+	*(int *)(tess + TESS_INDEX_COUNT) = 0;
+	*(int *)(tess + TESS_VERTEX_COUNT) = 0;
+}
 }

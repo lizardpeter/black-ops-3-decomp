@@ -2,10 +2,14 @@
 #pragma once
 
 #include "gfx_d3d/r_image.h"
+#include "gfx_d3d/r_resource_desc.h"
 
 struct GfxWindowParms;
 
 bool FontCache_Init();
+void R_InitLightingTextures(unsigned int index, unsigned int width, unsigned int height);     // 141DB2630
+void R_InitLitFog(unsigned int index, unsigned int width, unsigned int height);               // 141D5A390
+void FxComputeRender_Init_Size(unsigned int index, unsigned int width, unsigned int height);  // 14156BDA0
 bool sub_141DA7EB0();
 bool sub_141DAB5A0(const GfxWindowParms *wndParms);
 
@@ -20,6 +24,9 @@ struct GfxGlyphMemory
 enum
 {
 	CRITSECT_GLYPH_CACHE = 0x65,
+	CRITSECT_GLYPHS_CHANGED = 0x66,
+	GLYPH_TEXTURE_SIZE = 0x800,
+	GLYPHS_CHANGED_MAX = 64,           // with one more, the whole texture becomes the only one (141D9C930)
 	SYS_THREAD_VIDEO = 0xF,
 	CORONA_COUNT = 40,
 	INPUT_CODE_IMAGES = 0xD50,         // in the render thread's input: STATE_CODE_IMAGES and the rest, less STATE_INPUT
@@ -31,6 +38,10 @@ extern GfxImage unk_150446D60;
 extern void *unk_150446E68;            // FT_Library
 extern void *unk_150446E70;            // its heap, over the 0x200000 bytes at 150447490
 extern void *unk_150446E80;            // ID3D11Texture2D: glyphs are written here first
+extern unsigned char unk_150042D60[GLYPH_TEXTURE_SIZE * GLYPH_TEXTURE_SIZE];  // the glyphs as the CPU draws them
+extern int unk_150446E7C;              // how many parts of it changed since the last upload, and which
+extern D3D11_BOX unk_150446E90[GLYPHS_CHANGED_MAX];
+void sub_141D9C510();
 extern char unk_150447490[0x200000];
 extern GfxGlyphMemory unk_15065F490;
 extern void *(*unk_14310FEC0)(void *memory, unsigned int size, int, int, void *, const char *name, int);  // makes a heap

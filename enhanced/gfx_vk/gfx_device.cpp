@@ -851,3 +851,12 @@ void GfxDevice::CopyLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fr
 	GfxVkImage_RecordLevels(cmd, to, toLevel, from, fromLevel, count);
 	imagesDirty = true;
 }
+
+void GfxDevice::WriteImage(GfxVkImage *to, VkBuffer from, u32 count, const VkBufferImageCopy *parts)
+{
+	EndRendering();
+	WaitForWrites();
+	GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	vk.CmdCopyBufferToImage(cmd, from, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, parts);
+	imagesDirty = true;
+}

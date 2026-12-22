@@ -683,6 +683,24 @@ bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fr
 	return ok;
 }
 
+bool GfxVkImage_LoadParts(GfxVkImage *to, GfxVkImage *from, u32 count, const VkImageCopy *parts)
+{
+	Lock(&s_loadLock);
+	const bool ok = OpenLoad();
+	if (ok)
+	{
+		VkCommandBuffer cmd = s_loads[s_load].cmd;
+		GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+		GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+		vk.CmdCopyImage(cmd, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+			count, parts);
+		GfxVkImage_Transition(cmd, from, GfxVkImage_ReadLayout(from));
+		GfxVkImage_Transition(cmd, to, GfxVkImage_ReadLayout(to));
+	}
+	Unlock(&s_loadLock);
+	return ok;
+}
+
 bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels)
 {
 	if (!pixels)

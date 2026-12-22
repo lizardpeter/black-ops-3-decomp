@@ -66,3 +66,46 @@ void R_DrawTessTechnique(char *state, const GfxDrawPrimArgs *args)
 	}
 	ComCall<void>(device, CTX_DrawIndexedInstanced, indexCount, instanceCount, baseIndex, 0, baseInstance);
 }
+
+// 141D6BAA0  gfx_d3d/rb_shade.cpp
+// Draws the triangles gathered in tess, and empties it: the indices go to the end of the dynamic index buffer, or to its start
+// when they don't fit after what is there, and the vertices with the draw. Every 2D command, and much of the 3D passes, ends
+// here. Name from the PS4 builds.
+void RB_EndTessSurface(char *state)
+{
+	GfxDrawPrimArgs args;
+	args.instanceCount = 0;
+	args.baseInstance = 0;
+	R_FlushViewportAndScissorUnconditional(state);
+	args.vertexCount = *(const int *)(tess + TESS_VERTEX_COUNT);
+	args.primType = *(const int *)(tess + TESS_PRIM_TYPE);
+	const int indexCount = *(const int *)(tess + TESS_INDEX_COUNT);
+	args.triCount = indexCount / 3;
+	GfxIndexBufferState *ib = &unk_14A32C1E0;
+	{
+		ScopedCriticalSection lock;
+		ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
+		if (ib->used + indexCount > ib->total)
+			ib->used = 0;
+		args.baseIndex = ib->used;
+		void *buffer = ib->buffer;
+		D3D11_MAPPED_SUBRESOURCE mapped;
+		ComCall<int>(dx_context, CTX_Map, buffer, 0u,
+		             (unsigned int)(ib->used != 0 ? D3D11_MAP_WRITE_NO_OVERWRITE : D3D11_MAP_WRITE_DISCARD), 0u, &mapped);
+		char *dest = (char *)mapped.pData + (long long)(args.baseIndex * 2);
+		if (dest)
+			memcpy(dest, tess + TESS_INDICES, (size_t)(long long)(indexCount * 2));
+		ComCall<void>(dx_context, CTX_Unmap, buffer, 0u);
+		if (*(void **)(state + STATE_INDEX_BUFFER) != buffer)
+		{
+			*(void **)(state + STATE_INDEX_BUFFER) = buffer;
+			ComCall<void>(*(void **)(state + STATE_DEVICE), CTX_IASetIndexBuffer, buffer, (unsigned int)DXGI_FORMAT_R16_UINT, 0u);
+		}
+		if (dest)
+			ib->used += indexCount;
+		ScopedCriticalSection_Destruct(&lock);
+	}
+	R_DrawTessTechnique(state, &args);
+	*(int *)(tess + TESS_INDEX_COUNT) = 0;
+	*(int *)(tess + TESS_VERTEX_COUNT) = 0;
+}

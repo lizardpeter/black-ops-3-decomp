@@ -118,6 +118,8 @@ bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels);  // leaves t
 // Copies mip levels of the first slice between images that only shaders read, in the same batches: both keep the layout they
 // are read in, so the frame being recorded doesn't notice.
 bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count, u32 toSlice = 0);
+// The same for parts of any slices and levels.
+bool GfxVkImage_LoadParts(GfxVkImage *to, GfxVkImage *from, u32 count, const VkImageCopy *parts);
 VkImageLayout GfxVkImage_ReadLayout(const GfxVkImage *image);  // the layout shaders sample it in
 bool GfxVk_FlushLoads();             // sends what is waiting; GfxVk_EndFrame does it too
 

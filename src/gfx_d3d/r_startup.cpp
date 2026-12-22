@@ -73,6 +73,25 @@ struct Direct3DDevice
 		desc.MiscFlags = 0;
 		ComCall<int>(dx_device, DEV_CreateTexture2D, &desc, (void *)nullptr, &unk_150446E80);
 	}
+	static void CreateReadWriteView(GfxRWTexture *from, int format, unsigned int level, void **view)
+	{
+		void *texture = nullptr;
+		ComCall<void>(from->view, VIEW_GetResource, &texture);
+		if (!texture)
+			return;
+		D3D11_UNORDERED_ACCESS_VIEW_DESC desc;
+		ComCall<void>(from->view, VIEW_GetDesc, &desc);
+		desc.Format = (unsigned int)format;
+		if (level)
+			desc.Texture.MipSlice = level;
+		*view = nullptr;
+		ComCall<int>(dx_device, DEV_CreateUnorderedAccessView, texture, &desc, view);
+		ComCall<unsigned long>(texture, UNK_Release);
+	}
+	static void Release(void *object)
+	{
+		ComCall<unsigned long>(object, UNK_Release);
+	}
 	static void SetTriangles()
 	{
 		ComCall<void>(dx_context, CTX_IASetPrimitiveTopology, 4u);
@@ -110,6 +129,30 @@ void sub_141E07710()
 bool FontCache_Init()
 {
 	return startup::StartFontCache<Direct3DDevice>();
+}
+
+// 141DB2630  gfx_d3d/r_lighting.cpp
+// What light culling writes for a scene of this size, `index` saying which of the sizes in use it is: arrays of light, probe
+// and decal lists per cell of 64 pixels, the classes of tiles of 8, and three half-size depth textures with a view of each of
+// their six levels. With the first go three small ones for the exposure.
+void R_InitLightingTextures(unsigned int index, unsigned int width, unsigned int height)
+{
+	startup::CreateLightingTextures<Direct3DDevice>(index, width, height);
+}
+
+// 141D5A390  gfx_d3d/rb_fog.cpp
+// The fog's: the constants of its volumes for six frames, once, and the volume light is gathered in, for a scene of this size.
+void R_InitLitFog(unsigned int index, unsigned int width, unsigned int height)
+{
+	startup::CreateFog<Direct3DDevice>(index, width, height);
+}
+
+// 14156BDA0  effectscore/fx_compute_render.cpp
+// What compute particles are sorted into, per cell of 32 pixels: two levels of lists, and the depth of each cell with a second
+// view of it as integers, for atomic writes.
+void FxComputeRender_Init_Size(unsigned int index, unsigned int width, unsigned int height)
+{
+	startup::CreateSpriteCull<Direct3DDevice>(index, width, height);
 }
 
 // 141DA7EB0  gfx_d3d (file unknown)

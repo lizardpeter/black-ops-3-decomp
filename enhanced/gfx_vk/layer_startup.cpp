@@ -193,6 +193,14 @@ struct VulkanDevice
 	static void CreateGlyphStaging(unsigned int)
 	{
 	}
+	static void CreateReadWriteView(GfxRWTexture *from, int format, unsigned int level, void **view)
+	{
+		*view = LevelWriteView(from->view, format, level);
+	}
+	static void Release(void *object)
+	{
+		GfxObject_Release((GfxObject *)object);
+	}
 	static void SetTriangles()     // a pipeline says it for itself
 	{
 	}
@@ -217,6 +225,21 @@ void sub_141E07710()
 bool FontCache_Init()
 {
 	return startup::StartFontCache<VulkanDevice>();
+}
+
+void R_InitLightingTextures(unsigned int index, unsigned int width, unsigned int height)
+{
+	startup::CreateLightingTextures<VulkanDevice>(index, width, height);
+}
+
+void R_InitLitFog(unsigned int index, unsigned int width, unsigned int height)
+{
+	startup::CreateFog<VulkanDevice>(index, width, height);
+}
+
+void FxComputeRender_Init_Size(unsigned int index, unsigned int width, unsigned int height)
+{
+	startup::CreateSpriteCull<VulkanDevice>(index, width, height);
 }
 
 bool sub_141DA7EB0()

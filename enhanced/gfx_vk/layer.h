@@ -83,6 +83,7 @@ void R_InitBatchedQuadMesh(GfxMeshData *mesh);
 void R_DrawQuadMesh(char *state, const char *material, const GfxMeshData *quadMesh);
 void R_DrawBatchedQuadMesh(char *state, const char *material, const GfxMeshData *quadMesh, int quadCount, int firstQuad);
 void R_DrawTessTechnique(char *state, const GfxDrawPrimArgs *args);
+void RB_EndTessSurface(char *state);
 
 // r_buffers.cpp, r_material.cpp, db_load.cpp
 void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, int amdTransfer);
@@ -117,6 +118,10 @@ void Image_CreateCubeTexture(GfxImage *image, unsigned int size, unsigned int le
 void Image_CreateCubeTextureArray(GfxImage *image, unsigned int size, unsigned int levelCount, unsigned int cubeCount,
 	unsigned int flags, int format, const D3D11_SUBRESOURCE_DATA *init);
 void sub_141DA6290(GfxImage *image);
+void sub_141D6F000(GfxImage *image, int step, void *view, void *newLevel);
+void sub_141DA7180(void *unused, GfxImage *image, int x, int y, int firstSlice, GfxImage *from, int firstLevel, int unused1, int unused2,
+	int unused3, int width, int height, int sliceCount, int levelCount);
+void sub_141D9C510();
 void sub_141DEBAB0(void **view, const void *pixels, int width, int height, int rowPitch, int format);
 
 // r_rendertarget_pc.cpp
@@ -137,12 +142,21 @@ void sub_141D46720();
 void sub_141D46220();
 void sub_141DAD0C0();
 
+// rb_backend.cpp: the 2D, and the end of a frame
+void sub_141E0A690(char *state, const char *commands, const char *parts, int which, unsigned short renderTarget);
+void sub_141D46E40();
+void sub_141D469A0(void *unused, unsigned int flags, void *unused2);
+bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef);
+
 // r_device.cpp, r_startup.cpp, r_init.cpp: the start
 void sub_141DAA790();
 HRESULT sub_141DAB250(const GfxWindowParms *wndParms);
 bool sub_141DAB5A0(const GfxWindowParms *wndParms);
 bool sub_141DA7EB0();
 bool FontCache_Init();
+void R_InitLightingTextures(unsigned int index, unsigned int width, unsigned int height);
+void R_InitLitFog(unsigned int index, unsigned int width, unsigned int height);
+void FxComputeRender_Init_Size(unsigned int index, unsigned int width, unsigned int height);
 void sub_141DC9950();
 void R_InitLightingData();
 void sub_141E07710();
@@ -190,5 +204,6 @@ bool CurrentMode(const char *device, DEVMODEA *mode);
 bool WindowMonitor(HWND window, MONITORINFOEXA *info);
 void SetIndexBuffer(char *state, void *buffer);
 void SetStreams(char *state, void *buffer0, int offset0, int stride0, void *buffer1, int stride1, void *buffer2, int stride2);
+void *LevelWriteView(void *view, int format, u32 level);  // of the 2D texture a view is of, as another format or a level of it
 void SetupTechniqueDraw(char *state);  // R_SetupTechniqueDraw, which the exe has inline in each function that draws
 }

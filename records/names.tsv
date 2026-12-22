@@ -10792,3 +10792,47 @@ BlackOps3_MSStore	1486F0E83	data		dx_movingWindow	gfx_d3d/r_dx.h	behaviour	0.6	n
 BlackOps3_MSStore	149333858	data		win_active	win32/win_input.h	behaviour	0.6	name descriptive: 1423F3CE0: 1 when activated and not minimised
 BlackOps3_MSStore	14933385C	data		win_minimized	win32/win_input.h	behaviour	0.6	name descriptive: 1423F3CE0: the high word of WM_ACTIVATE's wParam
 BlackOps3_MSStore	140034580	function		NvAPI_Stereo_DestroyHandle	gfx_d3d/r_videomode.h	behaviour	0.6	name descriptive: interface id 3A153134; called with the stereo handle at the end
+BlackOps3_MSStore	141D6BAA0	function		RB_EndTessSurface	gfx_d3d/rb_shade.cpp	behaviour	0.8	PS4 RB_EndTessSurface: uploads the tess indices, draws, empties tess; called at the end of every 2D command
+BlackOps3_MSStore	141D9C510	function		sub_141D9C510	gfx_d3d/r_fontcache.cpp	behaviour	0	name unknown: uploads the glyphs that changed
+BlackOps3_MSStore	141E0A690	function		sub_141E0A690	gfx_d3d/rb_backend.cpp	behaviour	0	name unknown: draws the 2D parts that go to a texture
+BlackOps3_MSStore	141D46E40	function		sub_141D46E40	gfx_d3d/rb_backend.cpp	behaviour	0	name unknown: the frame's 2D
+BlackOps3_MSStore	141D469A0	function		sub_141D469A0	gfx_d3d/rb_backend.cpp	behaviour	0	name unknown: finishes and presents a frame
+BlackOps3_MSStore	141D52690	function		RB_SetUIStencilState	gfx_d3d/rb_draw_cmds.cpp	behaviour	0.8	PS4 RB_SetUIStencilState(GfxCmdBufState*, unsigned char, unsigned char): same callers and state edits
+BlackOps3_MSStore	141D6F000	function		sub_141D6F000	gfx_d3d/r_image.cpp	behaviour	0	name unknown: a streamed image takes another texture
+BlackOps3_MSStore	141DA7180	function		sub_141DA7180	gfx_d3d/r_image.cpp	behaviour	0	name unknown: copies an image into a part of a larger one
+BlackOps3_MSStore	141E0A340	function		sub_141E0A340	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141E0A0D0	function		sub_141E0A0D0	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141E0A030	function		sub_141E0A030	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141D50380	function		sub_141D50380	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141D50790	function		sub_141D50790	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141D50D80	function		sub_141D50D80	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141D59AE0	function		sub_141D59AE0	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141D4FC30	function		sub_141D4FC30	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	141E08180	function		sub_141E08180	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_backend_bodies.h
+BlackOps3_MSStore	143141908	data		unk_143141908	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: parts of the 2D are drawn to textures
+BlackOps3_MSStore	143141909	data		unk_143141909	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: set while they are
+BlackOps3_MSStore	1486EFB40	data		unk_1486EFB40	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: a material
+BlackOps3_MSStore	1486EFDA8	data		unk_1486EFDA8	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: a material
+BlackOps3_MSStore	1486F01C0	data		unk_1486F01C0	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: a material
+BlackOps3_MSStore	1486F01C8	data		unk_1486F01C8	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: a material
+BlackOps3_MSStore	1486EFAD0	data		unk_1486EFAD0	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: an image
+BlackOps3_MSStore	1486EFA88	data		unk_1486EFA88	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: an image
+BlackOps3_MSStore	1486BF6F8	data		unk_1486BF6F8	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: a dvar
+BlackOps3_MSStore	142F2DE60	data		unk_142F2DE60	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: four formats
+BlackOps3_MSStore	154896E7B	data		unk_154896E7B	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: small textures are to be packed
+BlackOps3_MSStore	14A333F50	data		unk_14A333F50	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: the video capture is on
+BlackOps3_MSStore	14A333F79	data		unk_14A333F79	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: the gamma table is due
+BlackOps3_MSStore	1484B2AE0	data		gfx_resolutionInUse	gfx_d3d/rb_backend_bodies.h	behaviour	0	name descriptive: the resolution in use of targets that have several
+BlackOps3_MSStore	14D818670	data		unk_14D818670	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: the capture's staging texture
+BlackOps3_MSStore	14D818680	data		unk_14D818680	gfx_d3d/rb_backend_bodies.h	behaviour	0	name unknown: the capture's event
+BlackOps3_MSStore	150042D60	data		unk_150042D60	gfx_d3d/r_startup.h	behaviour	0	name unknown: the glyphs as the CPU draws them
+BlackOps3_MSStore	150446E7C	data		unk_150446E7C	gfx_d3d/r_startup.h	behaviour	0	name unknown: how many parts changed
+BlackOps3_MSStore	150446E90	data		unk_150446E90	gfx_d3d/r_startup.h	behaviour	0	name unknown: the parts
+BlackOps3_MSStore	14A4FE020	data		unk_14A4FE020	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15465F828	data		unk_15465F828	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A322650	data		unk_14A322650	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14FB7FF0F	data		unk_14FB7FF0F	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14FD0447C	data		unk_14FD0447C	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14FEB3190	data		unk_14FEB3190	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	1486BF7A8	data		unk_1486BF7A8	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14FB97CE0	data		unk_14FB97CE0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h

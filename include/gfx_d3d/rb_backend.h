@@ -23,3 +23,7 @@ void sub_141D4E220(char *source, char *frontEnd, char *viewInfo);
 void sub_141DF1770(char *source, char *frontEnd, void *input);
 void RB_SetRenderTarget(char *state, unsigned short renderTarget);  // gfx_d3d/r_state.cpp: the render target to draw to
 void sub_141D46D30();
+void sub_141E0A690(char *state, const char *commands, const char *parts, int which, unsigned short renderTarget);
+void sub_141D46E40();
+void sub_141D469A0(void *unused, unsigned int flags, void *unused2);
+bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef);  // 141D52690

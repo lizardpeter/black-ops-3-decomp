@@ -53,7 +53,7 @@ def place(mu, at):  # an address, or that it is on the caller's stack
 
 
 def noted(name, *which):
-    """A recorder: letters q (64 bits), i (32), b (8), s (text), "memory" (four pointers pointed at, noted one by one so that
+    """A recorder: letters q (64 bits), i (32), h (16), b (8), s (text), "memory" (four pointers pointed at, noted one by one so that
     code is compared by what it is), a number (that many bytes pointed at)."""
     def fake(mu):
         got = []
@@ -62,7 +62,7 @@ def noted(name, *which):
             if w == "memory":
                 got += struct.unpack("<4Q", mem(mu, raw, 32))
                 continue
-            got.append(raw if w == "q" else raw & 0xFFFFFFFF if w == "i" else raw & 0xFF if w == "b" else None if w is None
+            got.append(raw if w == "q" else raw & 0xFFFFFFFF if w == "i" else raw & 0xFFFF if w == "h" else raw & 0xFF if w == "b" else None if w is None
                        else text(mu, raw) if w == "s" else mem(mu, raw, w) if raw else None)
         note(mu, name, *got)
     return fake

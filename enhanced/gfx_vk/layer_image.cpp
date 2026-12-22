@@ -10,8 +10,10 @@
 #include <string.h>
 
 #include "gfx_d3d/r_resource_desc.h"
+#include "gfx_d3d/r_startup.h"
 #include "gfx_format.h"
 #include "qcommon/qcommon.h"
+#include "universal/sys_critsect.h"
 
 namespace gfxvk
 {
@@ -429,6 +431,146 @@ void R_CreateRWTexture(GfxImage *image, GfxRWTexture *rwTexture, unsigned int wi
 		rwTexture->view = ReadWriteView(texture, format, VK_IMAGE_VIEW_TYPE_2D_ARRAY, depth);
 	else
 		rwTexture->view = ReadWriteView(texture, format, VK_IMAGE_VIEW_TYPE_2D, 1);
+}
+
+void *LevelWriteView(void *view, int format, u32 level)
+{
+	GfxTextureObject *texture = TextureOf(view);
+	if (!texture)
+		return nullptr;
+	return GfxViewObject_CreateImage(texture, ViewFormat(texture, format), VK_IMAGE_VIEW_TYPE_2D, texture->image.aspect, level, 1, 0, 1,
+		VK_IMAGE_USAGE_STORAGE_BIT);
+}
+
+// ---- textures that change while the game runs ---------------------------------------------------------------
+// A level that is missing from the old texture and isn't the size of the new one is left alone, as Direct3D leaves it (B0121).
+void sub_141D6F000(GfxImage *image, int step, void *view, void *newLevel)
+{
+	if (!image->streaming)
+		return;
+	void *old = image->texture;
+	image->texture = nullptr;
+	if (step == -1)
+	{
+		image->useFallback = image->fallbackTexture != nullptr;
+	}
+	else
+	{
+		GfxTextureObject *from = old ? TextureOf(old) : nullptr, *to = TextureOf(view);
+		image->texture = view;
+		const u32 oldCount = from ? from->image.mipLevels : 0, count = to ? to->image.mipLevels : 0;
+		const u32 kept = oldCount < count ? oldCount : count;
+		if (kept)
+			CopyLevels(to, count - kept, from, oldCount - kept, kept);
+		GfxTextureObject *level = newLevel ? GfxObject_As<GfxTextureObject>(newLevel) : nullptr;
+		for (u32 i = 0; level && step && i < count - kept; i++)
+		{
+			const VkExtent3D size = GfxVkImage_LevelExtent(&to->image, i);
+			if (size.width == level->image.extent.width && size.height == level->image.extent.height)
+				CopyLevels(to, i, level, 0, 1);
+		}
+		image->useFallback = 0;
+	}
+	if (old)
+		sub_141DA5310(old, 1);
+	GfxObject_Release((GfxObject *)newLevel);
+}
+
+// Both are textures only shaders read, so this goes to the GPU ahead of the frame, like a load.
+void sub_141DA7180(void *, GfxImage *image, int x, int y, int firstSlice, GfxImage *from, int firstLevel, int, int, int, int width,
+	int height, int sliceCount, int levelCount)
+{
+	GfxTextureObject *to = image ? TextureOf(image->texture) : nullptr, *source = from ? TextureOf(from->texture) : nullptr;
+	if (!to || !source || sliceCount <= 0)
+		return;
+	width >>= firstLevel;
+	height >>= firstLevel;
+	VkImageCopy parts[16];
+	u32 count = 0;
+	for (int level = 0; level < levelCount && width >= 4 && height >= 4 && count < 16; level++)
+	{
+		VkImageCopy *part = &parts[count++];
+		*part = {};
+		part->srcSubresource = {source->image.aspect, (u32)(level + firstLevel), 0, (u32)sliceCount};
+		part->dstSubresource = {to->image.aspect, (u32)level, (u32)firstSlice, (u32)sliceCount};
+		part->dstOffset = {x, y, 0};
+		part->extent = {(u32)width, (u32)height, 1};
+		x >>= 1;
+		y >>= 1;
+		width >>= 1;
+		height >>= 1;
+	}
+	if (count)
+		GfxVkImage_LoadParts(&to->image, &source->image, count, parts);
+}
+
+// Grows a part to hold another it overlaps: a copy's parts may not write the same texels.
+static bool Join(D3D11_BOX *part, const D3D11_BOX *other)
+{
+	if (other->left >= part->right || part->left >= other->right || other->top >= part->bottom || part->top >= other->bottom)
+		return false;
+	part->left = other->left < part->left ? other->left : part->left;
+	part->top = other->top < part->top ? other->top : part->top;
+	part->right = other->right > part->right ? other->right : part->right;
+	part->bottom = other->bottom > part->bottom ? other->bottom : part->bottom;
+	return true;
+}
+
+// Only what changed goes to the GPU, through the frame's upload memory (the original copies the whole cache first, B0120).
+void sub_141D9C510()
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_GLYPHS_CHANGED, SCOPED_CRITSECT_NORMAL);
+	GfxContext *context = GfxObject_As<GfxContext>(dx_context);
+	GfxTextureObject *texture = unk_150446E7C > 0 ? TextureOf(unk_1486EFAE8->texture) : nullptr;
+	if (context && texture)
+	{
+		D3D11_BOX parts[GLYPHS_CHANGED_MAX];
+		u32 count = 0;
+		for (int i = 0; i < unk_150446E7C && i < GLYPHS_CHANGED_MAX; i++)
+		{
+			D3D11_BOX part = unk_150446E90[i];
+			part.right = part.right < GLYPH_TEXTURE_SIZE ? part.right : GLYPH_TEXTURE_SIZE;
+			part.bottom = part.bottom < GLYPH_TEXTURE_SIZE ? part.bottom : GLYPH_TEXTURE_SIZE;
+			if (part.left >= part.right || part.top >= part.bottom)
+				continue;
+			for (u32 j = 0; j < count; j++)
+			{
+				if (Join(&part, &parts[j]))
+				{
+					parts[j] = parts[--count];
+					j = ~0u;  // it has grown: the ones before may overlap it now
+				}
+			}
+			parts[count++] = part;
+		}
+		VkBufferImageCopy copies[GLYPHS_CHANGED_MAX];
+		VkDeviceSize size = 0;
+		for (u32 i = 0; i < count; i++)
+		{
+			copies[i] = {};
+			copies[i].bufferOffset = size;
+			copies[i].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+			copies[i].imageOffset = {(int)parts[i].left, (int)parts[i].top, 0};
+			copies[i].imageExtent = {parts[i].right - parts[i].left, parts[i].bottom - parts[i].top, 1};
+			size += (VkDeviceSize)copies[i].imageExtent.width * copies[i].imageExtent.height;
+		}
+		GfxVkUpload upload;
+		if (count && GfxVkUpload_Alloc(size, 4, &upload))
+		{
+			char *to = (char *)upload.data;
+			for (u32 i = 0; i < count; i++)
+			{
+				copies[i].bufferOffset += upload.offset;
+				const u32 width = copies[i].imageExtent.width;
+				for (u32 y = parts[i].top; y < parts[i].bottom; y++, to += width)
+					memcpy(to, unk_150042D60 + y * GLYPH_TEXTURE_SIZE + parts[i].left, width);
+			}
+			context->device.WriteImage(&texture->image, upload.buffer, count, copies);
+		}
+		unk_150446E7C = 0;
+	}
+	ScopedCriticalSection_Destruct(&lock);
 }
 
 // ---- r_rendertarget_pc.cpp -----------------------------------------------------------------------------------

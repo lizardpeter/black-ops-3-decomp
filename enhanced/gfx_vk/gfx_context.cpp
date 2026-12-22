@@ -172,6 +172,16 @@ void GfxContext::SetStates(GfxBlendObject *blend, GfxDepthStencilObject *depthSt
 		rasterizer ? rasterizer->state : nullptr, stencilRef);
 }
 
+void GfxContext::SetBlend(GfxBlendObject *blend)
+{
+	device.SetBlend(blend ? blend->state : nullptr);
+}
+
+void GfxContext::SetDepthStencil(GfxDepthStencilObject *depthStencil, u8 stencilRef)
+{
+	device.SetDepthStencil(depthStencil ? depthStencil->state : nullptr, stencilRef);
+}
+
 void GfxContext::SetVertexBuffer(u32 stream, GfxBufferObject *buffer, u32 offset, u32 stride)
 {
 	Hold(&streams[stream], buffer);

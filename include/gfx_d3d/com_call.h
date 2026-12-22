@@ -102,6 +102,7 @@ enum D3D11DeviceSlot : unsigned int
 enum D3D11ResourceSlot : unsigned int
 {
 	VIEW_GetResource = 7,        // 141DA5A80 `call [rax+0x38]`
+	VIEW_GetDesc = 8,            // 14156BEF1 `call [rax+0x40]`
 	TEXTURE2D_GetDesc = 10,      // 141DA5A8E `call [rax+0x50]`
 };
 
@@ -183,6 +184,7 @@ enum D3D11ContextSlot : unsigned int
 // What ID3D11DeviceContext::Map is asked for and what it gives back (d3d11.h).
 enum D3D11_MAP
 {
+	D3D11_MAP_WRITE = 2,
 	D3D11_MAP_WRITE_DISCARD = 4,       // the buffer's old contents are dropped
 	D3D11_MAP_WRITE_NO_OVERWRITE = 5,  // the old contents stay; the caller writes only what is not in use
 };

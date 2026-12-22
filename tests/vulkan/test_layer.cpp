@@ -34,7 +34,7 @@
 #include "gfx_d3d/r_startup_bodies.h"
 #include "gfx_d3d/r_videomode_bodies.h"
 #include "win32/win_wndproc_bodies.h"
-#include "gfx_d3d/rb_backend.h"
+#include "gfx_d3d/rb_backend_bodies.h"
 #define private public  // the test compares what the device was told
 #include "layer.h"
 #include "gfx_format.h"
@@ -64,7 +64,8 @@ enum
 	STATE_ROOM = 0x9000,
 	FRONTEND_SIZE = 0xF9640,
 };
-static GfxRenderTarget s_targets[TARGETS];
+enum { ALL_TARGETS = 0x6E };           // the first TARGETS are the state test's
+static GfxRenderTarget s_targets[ALL_TARGETS];
 void *gfx_renderTargetState = s_targets;
 void *dx_device, *dx_context, *dx_backBuffer, *dx_swapChain;
 void *dx_constantBuffers[12];
@@ -84,7 +85,7 @@ const char *unk_1486F0B78, *unk_1486F0B80, *unk_1486EFA98;
 GfxImageWithRWTexture unk_15465FC80[2];
 char unk_154896E7A, unk_1486F0DA7 = 1;
 extern const unsigned char unk_142ED1490[];
-const unsigned char unk_142ED1490[TARGETS] = {0, 1, 1, 1, 0, 1, 0, 1};
+const unsigned char unk_142ED1490[ALL_TARGETS] = {0, 1, 1, 1, 0, 1, 0, 1};
 unsigned int unk_1430FACB0[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 unsigned int unk_1487D9AC0[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 extern const char *const unk_142ECCA30[];
@@ -351,7 +352,9 @@ struct Redirect
 	X(Image_Create3DTexture) X(Image_CreateCubeTexture) X(Image_CreateCubeTextureArray) X(sub_141DA6290) X(sub_141DEBAB0) \
 	X(sub_141DD2200) X(sub_141DD24F0) X(sub_141DD26A0) X(sub_141DD27B0) X(sub_141DF0CF0) X(sub_141D457F0) X(sub_141D452C0) \
 	X(sub_141D45380) X(sub_141393620) X(sub_141361CA0) X(sub_141DC9850) X(FontCache_Init) X(sub_141DA7EB0) X(sub_141DAB5A0) \
-	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0) X(sub_141DA9270) X(sub_141DAC020) X(sub_1423F3CE0) X(sub_141DAC790) X(sub_141DAD310)
+	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0) X(sub_141DA9270) X(sub_141DAC020) X(sub_1423F3CE0) X(sub_141DAC790) X(sub_141DAD310) \
+	X(RB_EndTessSurface) X(sub_141D9C510) X(sub_141E0A690) X(sub_141D46E40) X(sub_141D469A0) X(RB_SetUIStencilState) X(sub_141D6F000) \
+	X(sub_141DA7180) X(R_InitLightingTextures) X(R_InitLitFog) X(FxComputeRender_Init_Size) X(sub_141D46720)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -671,6 +674,7 @@ struct Side
 	GfxRenderTarget targets[TARGETS];
 	GfxMeshData mesh;
 	GfxVertexBufferState vb;
+	GfxIndexBufferState ib;
 	int result;
 	u32 errors, errorHash;
 };
@@ -687,12 +691,14 @@ static void Both(const char *what, Call call)
 	static GfxVertexBufferState vb;
 	memcpy(before, s_targets, sizeof(before));
 	vb = gfxBuf_dynamicVertexBuffer;
+	const GfxIndexBufferState ib = unk_14A32C1E0;
 	s_countsSet = s_countsFilled = {};
 	for (int i = 0; i < 2; i++)
 	{
 		Side *side = &s_sides[i];
 		memcpy(s_targets, before, sizeof(before));
 		gfxBuf_dynamicVertexBuffer = vb;
+		unk_14A32C1E0 = ib;
 		s_errors = s_errorHash = 0;
 		UseVulkan(i == 1);
 		side->result = call(side->state);
@@ -700,6 +706,7 @@ static void Both(const char *what, Call call)
 		side->errorHash = s_errorHash;
 		memcpy(side->targets, s_targets, sizeof(before));
 		side->vb = gfxBuf_dynamicVertexBuffer;
+		side->ib = unk_14A32C1E0;
 	}
 	UseVulkan(false);
 	for (u32 at = 0; at < STATE_ROOM; at += 4)
@@ -716,6 +723,7 @@ static void Both(const char *what, Call call)
 	CHECK(!memcmp(s_sides[0].constants, s_sides[1].constants, sizeof(s_sides[0].constants)), "%s: constants differ", what);
 	CHECK(!memcmp(s_sides[0].targets, s_sides[1].targets, sizeof(before)), "%s: render targets differ", what);
 	CHECK(!memcmp(&s_sides[0].vb, &s_sides[1].vb, sizeof(vb)), "%s: the dynamic vertex buffer's use differs", what);
+	CHECK(!memcmp(&s_sides[0].ib, &s_sides[1].ib, sizeof(ib)), "%s: the dynamic index buffer's use differs", what);
 	CHECK(s_sides[0].result == s_sides[1].result, "%s: returned %d, the original %d", what, s_sides[1].result, s_sides[0].result);
 	CHECK(s_sides[0].errors == s_sides[1].errors && s_sides[0].errorHash == s_sides[1].errorHash, "%s: errors differ", what);
 }
@@ -954,7 +962,7 @@ static int StateTest(u64 seed)
 	u32 counts[64] = {};
 	for (u32 step = 0; step < 6000; step++)
 	{
-		const u32 op = Random(28);
+		const u32 op = Random(30);
 		counts[op]++;
 		if (Random(400) == 0)
 		{
@@ -1169,6 +1177,39 @@ static int StateTest(u64 seed)
 				return 0;
 			});
 			break;
+		case 28:
+		{
+			static GfxIndexBufferState ib;
+			if (!ib.buffer)
+				ib = {0, 1000, GfxBufferObject_Create(2000, true, nullptr)};
+			const u32 kept = (u32)unk_14A32C1E0.used;
+			unk_14A32C1E0 = ib;
+			unk_14A32C1E0.used = a % 7 ? (int)kept : 0;
+			Both("RB_EndTessSurface", [&](char *s) {
+				*(int *)(tess + TESS_VERTEX_COUNT) = (int)(c % 60);
+				*(int *)(tess + TESS_INDEX_COUNT) = (int)(b % 400);
+				*(int *)(tess + TESS_PRIM_TYPE) = 4;
+				*(const char **)(s + STATE_MATERIAL) = materials[a % 4].bytes;
+				*(const char **)(s + STATE_TECHNIQUE) = techniques[a % 4].bytes;
+				s[STATE_DRAW_METHOD_TYPE] = (char)(b % 3);
+				*(int *)(s + STATE_VERTEX_TYPE) = 0;
+				RB_EndTessSurface(s);
+				return *(int *)(tess + TESS_INDEX_COUNT) + *(int *)(tess + TESS_VERTEX_COUNT);
+			});
+			break;
+		}
+		case 29:
+			Both("parts of the 2D", [&](char *s) {
+				static int parts[0x1700 / 4];
+				for (u32 i = 0; i < 126 * 4; i++)
+					parts[i] = (int)((a * i + b) % 60);
+				parts[UI_PARTS_WIDTH / 4] = parts[UI_PARTS_HEIGHT / 4] = (int)(c % 5);
+				*(u32 *)(s + STATE_TARGET_SURFACE) = 0;
+				*(int *)(tess + TESS_INDEX_COUNT) = 0;
+				sub_141E0A690(s, a % 6 ? "commands" : nullptr, (const char *)parts, (int)(a % 3), (unsigned short)(1 + b % 3));
+				return 0;
+			});
+			break;
 		case 27:
 		{
 			if (step % 3)
@@ -1206,7 +1247,7 @@ static int StateTest(u64 seed)
 	}
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
-	for (u32 op = 0; op < 28; op++)
+	for (u32 op = 0; op < 30; op++)
 		CHECK(counts[op], "operation %u never ran", op);
 	return s_failures;
 }
@@ -1239,6 +1280,7 @@ static u32 FakeRelease(Fake *f)
 }
 static void FakeGetResource(Fake *f, void **out) { FakeAddRef(f->resource), *out = f->resource; }
 static void FakeGetDesc(Fake *f, void *out) { memcpy(out, f->desc, sizeof(D3D11_TEXTURE2D_DESC)); }
+static void FakeGetViewDesc(Fake *f, void *out) { memcpy(out, f->desc, sizeof(D3D11_UNORDERED_ACCESS_VIEW_DESC)); }
 static Fake *MakeFake(u32 slot, Fake *resource, const void *desc, u32 size)
 {
 	Fake *f = (Fake *)calloc(1, sizeof(Fake));
@@ -1446,6 +1488,7 @@ static void CompareView(const char *what, const void *wantPointer, void *gotPoin
 			type = VK_IMAGE_VIEW_TYPE_2D_ARRAY, first = d->Texture.First, count = d->Texture.Size;
 		else if (d->ViewDimension == D3D11_UAV_DIMENSION_TEXTURE3D)
 			type = VK_IMAGE_VIEW_TYPE_3D;
+		mip = d->Texture.MipSlice;
 	}
 	else if (want->slot == DEV_CreateRenderTargetView && want->desc[1] == D3D11_RTV_DIMENSION_TEXTURE2DARRAY)
 	{
@@ -1549,6 +1592,7 @@ static void RememberDirect3D()
 	s_fakeMethods[UNK_Release] = (const void *)FakeRelease;
 	s_fakeMethods[VIEW_GetResource] = (const void *)FakeGetResource;
 	s_fakeMethods[TEXTURE2D_GetDesc] = (const void *)FakeGetDesc;
+	s_fakeMethods[VIEW_GetDesc] = (const void *)FakeGetViewDesc;
 	s_deviceMethods[DEV_CreateBuffer] = (const void *)FakeResource<DEV_CreateBuffer, D3D11_BUFFER_DESC>;
 	s_deviceMethods[DEV_CreateTexture2D] = (const void *)FakeResource<DEV_CreateTexture2D, D3D11_TEXTURE2D_DESC>;
 	s_deviceMethods[DEV_CreateTexture3D] = (const void *)FakeResource<DEV_CreateTexture3D, D3D11_TEXTURE3D_DESC>;
@@ -1562,6 +1606,9 @@ static void RememberDirect3D()
 	s_createImage = vk.CreateImage, vk.CreateImage = CreateImage;
 	s_copyImage = vk.CmdCopyImage, vk.CmdCopyImage = CopyImage;
 }
+
+static void Create2DTest();   // layer_2d.h
+static void Frame2DTest(GfxContext *context);
 
 static int CreateTest(u64 seed)
 {
@@ -1865,6 +1912,8 @@ static int CreateTest(u64 seed)
 	R_CreateTexture2DEx(&full, nullptr, &made, 0);
 	CHECK(made && ((GfxTextureObject *)made)->image.mipLevels == 7, "a full set of levels");
 	GfxObject_Release((GfxObject *)made);
+
+	Create2DTest();
 
 	// a target drawn to in this frame, replaced in this frame: the copy comes after the drawing
 	static GfxImage image;
@@ -2859,6 +2908,7 @@ static int DrawTest(const char *folder)
 		context->SetReadWriteView(GFXVK_CS, 0, nullptr, ~0u);
 		*(const char **)(state + STATE_MATERIAL) = nullptr;
 	}
+	Frame2DTest(context);
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	return s_failures;
@@ -2866,6 +2916,7 @@ static int DrawTest(const char *folder)
 
 extern bool g_noVulkan;
 #include "layer_start.h"
+#include "layer_2d.h"
 
 int main(int argc, char **argv)
 {

@@ -37,6 +37,8 @@ struct GfxContext : GfxObject
 	void SetShader(GfxVkStage stage, GfxShaderObject *shader);
 	void SetVertexLayout(GfxVertexLayoutObject *layout);
 	void SetStates(GfxBlendObject *blend, GfxDepthStencilObject *depthStencil, GfxRasterizerObject *rasterizer, u8 stencilRef);
+	void SetBlend(GfxBlendObject *blend);                                   // these two leave the other states
+	void SetDepthStencil(GfxDepthStencilObject *depthStencil, u8 stencilRef);
 	void SetVertexBuffer(u32 stream, GfxBufferObject *buffer, u32 offset, u32 stride);
 	void SetIndexBuffer(GfxBufferObject *buffer);  // 16-bit indices
 

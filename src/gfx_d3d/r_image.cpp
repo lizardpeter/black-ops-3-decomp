@@ -8,6 +8,8 @@
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_rendertarget.h"
 #include "gfx_d3d/r_resource_desc.h"
+#include "gfx_d3d/r_state.h"
+#include "gfx_d3d/rb_backend.h"
 #include "qcommon/qcommon.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
@@ -557,4 +559,93 @@ bool sub_141DA60E0(GfxImage *image, const GfxImage *from)
 	if (from->fallbackTexture)
 		ShareTexture(&image->fallbackTexture, from->fallbackTexture);
 	return true;
+}
+
+// 141DA7180  gfx_d3d (file unknown)
+// Copies an image's levels into a part of a larger one, at x, y of its first level: how small textures are packed into arrays.
+// From `firstLevel` on, until a side is under four texels. The larger image's part is halved with each level.
+void sub_141DA7180(void *, GfxImage *image, int x, int y, int firstSlice, GfxImage *from, int firstLevel, int, int, int, int width,
+                   int height, int sliceCount, int levelCount)
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
+	void *context = *(void **)(gfxCmdBufSourceState + STATE_DEVICE);
+	if (from && image)
+	{
+		width >>= firstLevel;
+		height >>= firstLevel;
+		void *dest;
+		void *source;
+		ComCall<void>(image->texture, VIEW_GetResource, &dest);
+		ComCall<void>(from->texture, VIEW_GetResource, &source);
+		unsigned int side = (unsigned int)(height < width ? height : width);
+		for (int level = 0; level < levelCount && side >= 4; level++)
+		{
+			const D3D11_BOX box = {0, 0, 0, (unsigned int)width, (unsigned int)height, 1};
+			for (int slice = 0; slice < sliceCount; slice++)
+				ComCall<void>(context, CTX_CopySubresourceRegion, dest, (firstSlice + slice) * image->levelCount + level, x, y, 0u,
+				              source, from->levelCount * slice + level + firstLevel, &box);
+			side >>= 1;
+			x >>= 1;
+			y >>= 1;
+			width >>= 1;
+			height >>= 1;
+		}
+		ComCall<unsigned long>(dest, UNK_Release);
+		ComCall<unsigned long>(source, UNK_Release);
+	}
+	ScopedCriticalSection_Destruct(&lock);
+}
+
+static unsigned int LevelCountOf(void *view, void **texture)
+{
+	D3D11_TEXTURE2D_DESC desc = {};
+	ComCall<void>(view, VIEW_GetResource, texture);
+	ComCall<void>(*texture, TEXTURE2D_GetDesc, &desc);
+	return desc.MipLevels;
+}
+
+// 141D6F000  gfx_d3d (file unknown)
+// A streamed image takes a texture with more levels or fewer: the levels both have are copied from the old one, those it is
+// missing from `newLevel`, a texture of one level (the same one for each of them, B0121). `step` -1 lets go of the texture
+// instead, back to the small copy; 0 leaves the missing levels alone. The old texture is released when the GPU is done with it.
+void sub_141D6F000(GfxImage *image, int step, void *view, void *newLevel)
+{
+	if (!image->streaming)
+		return;
+	void *old = image->texture;
+	image->texture = nullptr;
+	if (step == -1)
+	{
+		image->useFallback = image->fallbackTexture != nullptr;
+	}
+	else
+	{
+		void *oldTexture = nullptr;
+		const unsigned int oldCount = old ? LevelCountOf(old, &oldTexture) : 0;
+		image->texture = view;
+		void *texture = nullptr;
+		const unsigned int count = LevelCountOf(view, &texture);
+		ScopedCriticalSection lock;
+		ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
+		const unsigned int kept = oldCount < count ? oldCount : count;
+		unsigned int from = oldCount - kept;
+		for (unsigned int level = count - kept; level < count; level++, from++)
+			ComCall<void>(dx_context, CTX_CopySubresourceRegion, texture, level, 0u, 0u, 0u, oldTexture, from, (void *)nullptr);
+		if (oldTexture)
+			ComCall<unsigned long>(oldTexture, UNK_Release);
+		if (newLevel && step && count > oldCount)
+		{
+			for (unsigned int level = 0; level < count - oldCount; level++)
+				ComCall<void>(dx_context, CTX_CopySubresourceRegion, texture, level, 0u, 0u, 0u, newLevel, 0u, (void *)nullptr);
+		}
+		if (texture)
+			ComCall<unsigned long>(texture, UNK_Release);
+		image->useFallback = 0;
+		ScopedCriticalSection_Destruct(&lock);
+	}
+	if (old)
+		sub_141DA5310(old, 1);
+	if (newLevel)
+		ComCall<unsigned long>(newLevel, UNK_Release);
 }
