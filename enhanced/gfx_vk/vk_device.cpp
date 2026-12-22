@@ -442,7 +442,7 @@ static bool CreateDevice(bool withSwapChain)
 	VkExtensionProperties available[512];
 	u32 availableCount = 512;
 	vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available);
-	const char *extensions[4];
+	const char *extensions[5];
 	u32 extensionCount = 0;
 	if (withSwapChain)
 	{
@@ -458,12 +458,28 @@ static bool CreateDevice(bool withSwapChain)
 	if (gfxVk.memoryBudget)
 		extensions[extensionCount++] = "VK_EXT_memory_budget";
 
+	// Direct3D's rule that a read past the end of a buffer or texture gives 0, which the game's shaders are free to use
+	// (and an unbound texture reads 0)
+	if (!HasName("VK_EXT_robustness2", available, availableCount))
+		return Fail("the GPU has no VK_EXT_robustness2");
+	extensions[extensionCount++] = "VK_EXT_robustness2";
+
+	VkPhysicalDeviceRobustness2FeaturesEXT hasRobust = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
+	VkPhysicalDeviceVulkan11Features has11 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
+	has11.pNext = &hasRobust;
 	VkPhysicalDeviceVulkan13Features has13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+	has13.pNext = &has11;
 	VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
 	if (!has13.dynamicRendering || !has13.synchronization2)
 		return Fail("the GPU lacks dynamic rendering or synchronization2");
+	// what the converted shaders are written with (dxbc_convert.cpp)
+	if (!has13.shaderDemoteToHelperInvocation || !has11.shaderDrawParameters ||
+		!has.features.shaderStorageImageWriteWithoutFormat || !has.features.shaderStorageImageReadWithoutFormat ||
+		!has.features.fragmentStoresAndAtomics || !has.features.imageCubeArray || !has.features.robustBufferAccess ||
+		!hasRobust.robustBufferAccess2 || !hasRobust.robustImageAccess2 || !hasRobust.nullDescriptor)
+		return Fail("the GPU lacks something the game's shaders need");
 
 	// What the game's shaders and passes use (analysis/<build>/renderer): each is enabled where the GPU has it.
 	// Tessellation and geometry shaders, compute with storage images and buffers, independent and dual-source blend.
@@ -484,6 +500,9 @@ static bool CreateDevice(bool withSwapChain)
 	e->fragmentStoresAndAtomics = h->fragmentStoresAndAtomics;
 	e->vertexPipelineStoresAndAtomics = h->vertexPipelineStoresAndAtomics;
 	e->shaderStorageImageExtendedFormats = h->shaderStorageImageExtendedFormats;
+	e->shaderStorageImageReadWithoutFormat = h->shaderStorageImageReadWithoutFormat;
+	e->shaderStorageImageWriteWithoutFormat = h->shaderStorageImageWriteWithoutFormat;
+	e->robustBufferAccess = h->robustBufferAccess;
 	e->shaderImageGatherExtended = h->shaderImageGatherExtended;
 	e->shaderClipDistance = h->shaderClipDistance;
 	e->shaderCullDistance = h->shaderCullDistance;
@@ -493,6 +512,14 @@ static bool CreateDevice(bool withSwapChain)
 	VkPhysicalDeviceVulkan13Features want13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
 	want13.dynamicRendering = VK_TRUE;
 	want13.synchronization2 = VK_TRUE;
+	want13.shaderDemoteToHelperInvocation = VK_TRUE;
+	want13.robustImageAccess = has13.robustImageAccess;
+	VkPhysicalDeviceVulkan11Features want11 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
+	want11.shaderDrawParameters = VK_TRUE;
+	want13.pNext = &want11;
+	VkPhysicalDeviceRobustness2FeaturesEXT wantRobust = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
+	wantRobust.robustBufferAccess2 = wantRobust.robustImageAccess2 = wantRobust.nullDescriptor = VK_TRUE;
+	want11.pNext = &wantRobust;
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
 	want.features = gfxVk.enabled;
@@ -543,7 +570,8 @@ static bool CreateFrames()
 		const VkDescriptorPoolSize sizes[] = {
 			{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_SAMPLER, 16384},
 			{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 65536}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8192},
-			{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 16384},
+			{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1024},
+			{VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1024},
 		};
 		VkDescriptorPoolCreateInfo descriptors = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
 		descriptors.maxSets = 16384;
@@ -701,23 +729,10 @@ GfxVkImage *GfxVk_BackBuffer()
 }
 
 // ---- the null resources ------------------------------------------------------------------------------------
-// Direct3D lets a shader read a slot nothing is bound to (it reads zero), and the game relies on it. Vulkan needs
-// every descriptor a shader can reach to hold something, so unbound slots get these.
+// Direct3D lets a shader read a slot nothing is bound to (it reads zero), and the game relies on it. Empty slots get
+// null descriptors (VK_EXT_robustness2), which do the same; samplers have none, so an empty one gets this.
 static bool CreateNullResources()
 {
-	GfxVkImageParms parms = {};
-	parms.format = VK_FORMAT_R8G8B8A8_UNORM;
-	parms.width = parms.height = parms.depth = 1;
-	parms.mipLevels = parms.arrayLayers = 1;
-	parms.samples = VK_SAMPLE_COUNT_1_BIT;
-	parms.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-	if (!GfxVkImage_Create(&gfxVk.nullImage, &parms))
-		return false;
-	const VkBufferUsageFlags usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
-		| VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-	if (!GfxVkBuffer_Create(&gfxVk.nullBuffer, 65536, usage, true))
-		return false;
-	memset(gfxVk.nullBuffer.allocation.mapped, 0, 65536);
 	VkSamplerCreateInfo sampler = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
 	sampler.maxLod = VK_LOD_CLAMP_NONE;
 	gfxVk.nullSampler = GfxVkSampler_Create(&sampler);
@@ -725,14 +740,7 @@ static bool CreateNullResources()
 	VkResult result = vk.CreateDescriptorSetLayout(gfxVk.device, &layout, nullptr, &gfxVk.emptySetLayout);
 	if (result != VK_SUCCESS)
 		return Fail("vkCreateDescriptorSetLayout", result);
-	// clear the texel in the first frame's commands
-	VkCommandBuffer cmd = GfxVk_BeginFrame();
-	GfxVkImage_Transition(cmd, &gfxVk.nullImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-	VkClearColorValue zero = {};
-	VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-	vk.CmdClearColorImage(cmd, gfxVk.nullImage.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &zero, 1, &range);
-	GfxVkImage_Transition(cmd, &gfxVk.nullImage, VK_IMAGE_LAYOUT_GENERAL);
-	return GfxVk_EndFrame();
+	return true;
 }
 
 bool GfxVk_Init(const GfxVkInitParms *parms)
@@ -752,7 +760,6 @@ bool GfxVk_Init(const GfxVkInitParms *parms)
 	if (!PickGpu(gfxVk.swap.surface) || !CreateDevice(surfaceExtension != nullptr) || !CreateFrames())
 		return false;
 	gfxVk.frame = GFXVK_FRAMES - 1;  // the first BeginFrame moves to frame 0
-	// before the swap chain exists, so the frame that sets them up presents nothing
 	if (!CreateNullResources())
 		return false;
 	return surfaceExtension ? CreateSwapChain(parms) : true;
@@ -763,8 +770,6 @@ void GfxVk_Shutdown()
 	if (!gfxVk.device)
 		return;
 	vk.DeviceWaitIdle(gfxVk.device);
-	GfxVkImage_Destroy(&gfxVk.nullImage);
-	GfxVkBuffer_Destroy(&gfxVk.nullBuffer);
 	if (gfxVk.nullSampler)
 		vk.DestroySampler(gfxVk.device, gfxVk.nullSampler, nullptr);
 	if (gfxVk.emptySetLayout)

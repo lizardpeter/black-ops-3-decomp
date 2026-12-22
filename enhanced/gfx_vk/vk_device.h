@@ -77,10 +77,15 @@ struct GfxVkView
 	VkImageView imageView;
 	GfxVkBuffer *buffer;
 	VkDeviceSize offset, range;
+	VkBufferView bufferView;       // a buffer the shader reads as texels of a format
+	GfxVkBuffer *counter;          // a read-write structured buffer's hidden counter (Direct3D's append and consume)
 };
 
 bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible);
 void GfxVkBuffer_Destroy(GfxVkBuffer *buffer);       // deferred until the GPU is done with it
+// A view of a buffer as texels: the buffer needs a texel-buffer usage, and the caller destroys the view after the GPU is
+// done with it.
+VkBufferView GfxVkBuffer_CreateView(GfxVkBuffer *buffer, VkFormat format, VkDeviceSize offset, VkDeviceSize range);
 bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms);
 void GfxVkImage_Destroy(GfxVkImage *image);          // deferred likewise
 VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 firstMip, u32 mipCount,
@@ -164,9 +169,7 @@ struct GfxVkContext
 	u64 frameNumber;
 	GfxVkSwapChain swap;
 	bool hasSwapChain;
-	GfxVkImage nullImage;         // what an unbound texture slot reads: one transparent black texel
-	GfxVkBuffer nullBuffer;
-	VkSampler nullSampler;
+	VkSampler nullSampler;         // for an empty sampler slot: samplers have no null descriptor
 	VkDescriptorSetLayout emptySetLayout;
 	char error[256];              // why the last call that failed did
 };

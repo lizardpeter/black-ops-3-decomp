@@ -225,7 +225,7 @@ void GfxDevice::SetTopology(VkPrimitiveTopology newTopology)
 void GfxDevice::SetVertexBuffer(u32 stream, VkBuffer buffer, VkDeviceSize offset, u32 stride)
 {
 	vertexBuffer[stream] = buffer;
-	vertexOffset[stream] = offset;
+	vertexOffset[stream] = buffer ? offset : 0;
 	vertexStride[stream] = stride;
 	vertexDirty = true;
 }
@@ -275,6 +275,8 @@ static void SetView(GfxVkView *view, GfxVkImage *image, VkImageView imageView, G
 	view->buffer = buffer;
 	view->offset = offset;
 	view->range = range;
+	view->bufferView = VK_NULL_HANDLE;
+	view->counter = nullptr;
 }
 
 void GfxDevice::SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view)
@@ -287,6 +289,26 @@ void GfxDevice::SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImag
 void GfxDevice::SetBuffer(GfxVkStage stage, u32 slot, GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize range)
 {
 	SetView(&bindings[stage].resources[slot], nullptr, VK_NULL_HANDLE, buffer, offset, range);
+	bindings[stage].dirty = true;
+}
+
+void GfxDevice::SetTypedBuffer(GfxVkStage stage, u32 slot, VkBufferView view)
+{
+	SetView(&bindings[stage].resources[slot], nullptr, VK_NULL_HANDLE, nullptr, 0, 0);
+	bindings[stage].resources[slot].bufferView = view;
+	bindings[stage].dirty = true;
+}
+
+void GfxDevice::SetUnorderedTypedBuffer(GfxVkStage stage, u32 slot, VkBufferView view)
+{
+	SetView(&bindings[stage].unordered[slot], nullptr, VK_NULL_HANDLE, nullptr, 0, 0);
+	bindings[stage].unordered[slot].bufferView = view;
+	bindings[stage].dirty = true;
+}
+
+void GfxDevice::SetUnorderedCounter(GfxVkStage stage, u32 slot, GfxVkBuffer *counter)
+{
+	bindings[stage].unordered[slot].counter = counter;
 	bindings[stage].dirty = true;
 }
 
@@ -316,13 +338,13 @@ static bool IsTarget(const GfxVkImage *image, GfxVkImage *const *color, u32 colo
 
 static VkImageLayout ReadLayout(const GfxVkImage *image)
 {
-	return image->aspect & VK_IMAGE_ASPECT_DEPTH_BIT ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+	return image->usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
 		: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 }
 
 // Puts every image the stages' shaders can reach into the layout they read it in. Vulkan allows no layout change
 // inside a render pass, so when one is needed the pass is ended first (the draw resumes it). An image that is also
-// a current render target is left alone: its slot reads the null image, as Direct3D unbinds such a view.
+// a current render target is left alone: its slot reads as empty, as Direct3D unbinds such a view.
 bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 {
 	const bool graphics = firstStage != GFXVK_CS;
@@ -385,6 +407,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 		VkWriteDescriptorSet writes[GFXVK_BINDINGS];
 		VkDescriptorImageInfo images[GFXVK_BINDINGS];
 		VkDescriptorBufferInfo buffers[GFXVK_BINDINGS];
+		// an empty slot is a null descriptor: it reads 0 whatever the shader wants there, and drops what is written
 		for (u32 i = 0; i < shader->bindingCount; i++)
 		{
 			const u32 binding = shader->bindings[i].binding;
@@ -406,9 +429,8 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 				buffers[i].range = b->constantRange[binding];
 				if (!buffers[i].buffer)
 				{
-					buffers[i].buffer = gfxVk.nullBuffer.buffer;
 					buffers[i].offset = 0;
-					buffers[i].range = gfxVk.nullBuffer.size;
+					buffers[i].range = VK_WHOLE_SIZE;
 				}
 			}
 			else if (type == VK_DESCRIPTOR_TYPE_SAMPLER)
@@ -432,9 +454,24 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 				}
 				else
 				{
-					images[i].imageView = gfxVk.nullImage.view;
+					images[i].imageView = VK_NULL_HANDLE;
 					images[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 				}
+			}
+			else if (type == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER)
+			{
+				write->pTexelBufferView = &b->resources[binding - GFXVK_BINDING_RESOURCE].bufferView;
+			}
+			else if (type == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER)
+			{
+				write->pTexelBufferView = &b->unordered[binding - GFXVK_BINDING_UNORDERED].bufferView;
+			}
+			else if (binding >= GFXVK_BINDING_COUNTER)
+			{
+				const GfxVkBuffer *counter = b->unordered[binding - GFXVK_BINDING_COUNTER].counter;
+				buffers[i].buffer = counter ? counter->buffer : VK_NULL_HANDLE;
+				buffers[i].offset = 0;
+				buffers[i].range = VK_WHOLE_SIZE;
 			}
 			else  // storage buffers: t slots read-only, u slots read-write
 			{
@@ -449,7 +486,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 				}
 				else
 				{
-					buffers[i].buffer = gfxVk.nullBuffer.buffer;
+					buffers[i].buffer = VK_NULL_HANDLE;
 					buffers[i].offset = 0;
 					buffers[i].range = VK_WHOLE_SIZE;
 				}
@@ -537,7 +574,7 @@ bool GfxDevice::FlushDraw()
 	{
 		VkBuffer streams[GFXVK_VERTEX_STREAMS];
 		for (u32 i = 0; i < vertexLayout->streamCount; i++)
-			streams[i] = vertexBuffer[i] ? vertexBuffer[i] : gfxVk.nullBuffer.buffer;
+			streams[i] = vertexBuffer[i];  // none: a null buffer, which reads 0
 		vk.CmdBindVertexBuffers2(cmd, 0, vertexLayout->streamCount, streams, vertexOffset, nullptr, vertexStride);
 		vertexDirty = false;
 	}

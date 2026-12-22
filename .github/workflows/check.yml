@@ -80,8 +80,9 @@ jobs:
       - name: Vulkan device on a software driver, under the validation layer
         run: |
           sudo apt-get update -q >/dev/null
-          sudo apt-get install -y -q clang mesa-vulkan-drivers libvulkan1 vulkan-tools vulkan-validationlayers glslang-tools >/dev/null
+          sudo apt-get install -y -q clang mesa-vulkan-drivers libvulkan1 vulkan-tools vulkan-validationlayers glslang-tools spirv-tools >/dev/null
           python3 tests/vulkan/run.py
+          python3 tests/vulkan/test_convert.py
       - name: Portable local identity and direct UDP tests
         run: python3 tests/direct/run.py
       - name: Offline network and loader security regression

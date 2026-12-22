@@ -1,0 +1,25 @@
+// gfx_vk/dxbc_convert.h: turns the game's compiled Direct3D shaders into SPIR-V, once, ahead of use.
+//
+// In: a DXBC container as the fastfiles hold it (Shader Model 5; pixel, vertex, geometry and compute programs: the
+// game's fastfiles so far have no others). Out: SPIR-V 1.6 for Vulkan 1.3, with its registers at the bindings of
+// gfx_device.h, and the list of those bindings. docs/vulkan.md, "Shaders", says how each part is carried over.
+#pragma once
+
+#include "gfx_device.h"
+
+struct DxbcShader
+{
+	GfxVkStage stage;
+	u32 *spirv;                    // GfxVkPlatform_Free
+	u32 wordCount;
+	u32 bindingCount;
+	GfxVkShaderBinding bindings[GFXVK_BINDINGS];
+	// Registers between stages (a register is a location): which are there, and which are carried as integers. A
+	// pixel shader's must agree with the vertex shader's it is drawn with.
+	u32 inputs, integerInputs;
+	u32 outputs, integerOutputs;
+	const char *error;             // why it failed, or null
+	u32 errorDetail;               // the opcode or value it failed on
+};
+
+bool Dxbc_Convert(const void *container, u32 size, DxbcShader *out);

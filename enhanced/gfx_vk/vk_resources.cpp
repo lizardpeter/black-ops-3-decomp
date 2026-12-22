@@ -39,6 +39,20 @@ bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFla
 	return true;
 }
 
+VkBufferView GfxVkBuffer_CreateView(GfxVkBuffer *buffer, VkFormat format, VkDeviceSize offset, VkDeviceSize range)
+{
+	VkBufferViewCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_VIEW_CREATE_INFO};
+	info.buffer = buffer->buffer;
+	info.format = format;
+	info.offset = offset;
+	info.range = range ? range : VK_WHOLE_SIZE;
+	VkBufferView view = VK_NULL_HANDLE;
+	const VkResult result = vk.CreateBufferView(gfxVk.device, &info, nullptr, &view);
+	if (result != VK_SUCCESS)
+		GfxVk_SetError("vkCreateBufferView", result);
+	return view;
+}
+
 static VkImageAspectFlags AspectOf(VkFormat format)
 {
 	switch (format)

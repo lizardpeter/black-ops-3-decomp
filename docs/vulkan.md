@@ -82,11 +82,11 @@ added to the system.
 | Direct3D 11 did it implicitly | What the Vulkan device does |
 | --- | --- |
 | State set piece by piece, combined by the driver at each draw | State changes only mark what changed. A draw looks up a **pipeline** by the identities of what is in force (shaders, vertex layout, blend, depth-stencil and rasterizer state objects, target formats) and builds it the first time. Viewport, scissor, stencil reference, exact topology and vertex strides stay out of the pipeline (dynamic). |
-| Slots per stage: `b#`, `s#`, `t#`, `u#` | One **descriptor set per shader stage**, laid out from what that shader uses: constants at bindings 0-15, samplers at 16-31, textures and read-only buffers at 32-95, read-write at 96-103. A set is written only for a stage whose bindings changed. The engine's own tables (`GfxCmdBufState` +0x23F0 and +0x31F0, by shader type and slot) are the source. |
+| Slots per stage: `b#`, `s#`, `t#`, `u#` | One **descriptor set per shader stage**, laid out from what that shader uses: constants at bindings 0-15, samplers at 16-31, textures and read-only buffers at 32-95, read-write at 96-103, the hidden counters of read-write buffers at 104-111. A set is written only for a stage whose bindings changed. The engine's own tables (`GfxCmdBufState` +0x23F0 and +0x31F0, by shader type and slot) are the source. |
 | `Map(WRITE_DISCARD)`: the driver renames the buffer | A **per-frame upload ring**, mapped once. Constants and dynamic vertex data are copied in and bound by offset. |
 | Render targets bound and left bound | **Dynamic rendering**: a pass begins at the first draw after the targets change and ends when they change, or when a clear, copy or dispatch has to happen outside it. |
 | The driver tracks what each texture is being used as | **Image layouts** are tracked per image and changed where a use needs it. A texture that is also a current target reads as unbound, as in Direct3D. |
-| An unbound slot reads zero | A **null** image, buffer and sampler stand in. |
+| An unbound slot reads zero | An empty slot is a **null descriptor** (`VK_EXT_robustness2`, required): it reads zero whatever the shader declares there, and drops what is written. Samplers have none, so an empty one gets a default sampler. |
 | The driver keeps a freed resource alive until the GPU is done | **Retire lists**: a freed buffer or image is destroyed when its frame slot comes round again, after that frame's fence. |
 | The driver allocates | Device memory is taken in 64 MiB blocks and cut up (first fit, merged on free); a block goes back to the driver when its last allocation does. Bytes in use and reserved are counted. |
 | Present by window message | **Presented from the thread that finished the frame.** V-Sync off (the game's default) asks for the immediate mode, then mailbox, then FIFO. |
@@ -110,8 +110,7 @@ the exe. As decided:
 2. **Then,** shaders are decompiled to readable source one at a time, each replacing its converted version, the
    way functions are swapped in.
 
-Not started. It needs the shaders out of the fastfiles first (the Store build's fastfile reader is not rebuilt
-yet), and it is the largest single piece after the device layer.
+The converter for step 1 exists and is checked (below). Nothing calls it in the game yet, and the cache isn't written.
 
 ## What exists, and how it was checked
 
@@ -212,10 +211,38 @@ This is what the Vulkan pipeline state is made from: the same bits, no Direct3D 
 - The depth tests on offer are always, greater, equal, greater-equal and less, with no less-equal: what a
   reversed depth buffer needs. Which the game's materials use is not confirmed yet.
 
+**The game's shaders** (`tools/shaders/extract.py`): every shader in the fastfiles we have, read out of them into
+`.work/shaders` (never committed) and listed in `analysis/BlackOps3_MSStore/renderer/shaders.tsv`, with what they
+use in `shader_features.tsv`. 11,955 shaders, 1,832 of them different: 1,106 pixel, 225 vertex, 500 compute, 1
+geometry. No hull or domain shader is among them. The fastfiles we don't have (`mp_patch.ff`, `en_mp_patch.ff`, the
+maps) can hold more; the tool is run again when they are here.
+
+**The shader converter** (`enhanced/gfx_vk/dxbc_convert.cpp`): Direct3D bytecode in, SPIR-V 1.6 out, with the list of
+bindings `GfxVkShader_Create` takes. It has no dependencies and handles vertex, pixel, geometry and compute shaders (not hull or domain);
+anything it doesn't know it refuses with a reason, it never guesses. All 1,832 take about 1.4 seconds.
+- **Every one converts, and passes `spirv-val`** for Vulkan 1.3.
+- **Compared with a second translator.** `tests/vulkan/compare.py` runs a shader through ours and through
+  vkd3d-shader (a test-only reference, nothing of it ships) with the same random textures, buffers, constants and
+  inputs, and compares everything written. All 1,106 pixel, 225 vertex and 500 compute
+  shaders give the same results, within a small tolerance for rounding. Vertex shaders are rewritten as pixel shaders for
+  this, so that part checks their instructions; what only a vertex shader has is in the tests below.
+- **Tests with known answers** (`tests/vulkan/test_convert.py`, in CI): small shaders put together in the test, run on
+  the renderer's own device under the validation layer. They cover what Direct3D defines and Vulkan leaves open (NaN and
+  infinity, division by zero, shifts past 31, conversions out of range), flow, indexing past the end, atomics and
+  counters, mip levels, gradients, offsets, gathers, sizes, derivatives, and a draw with a converted vertex and pixel
+  shader (position, vertex ids with a base vertex, integer attributes, front faces, `noperspective`).
+- **48 deliberate mistakes** were put into the converter; 43 are caught. The first round caught fewer: the game's shaders
+  often use trivial values (level 0, no bias), which hid mistakes in mip levels, gradients and texture sizes, so tests
+  with known answers were added for those. The five left can't be seen on this driver: fine against coarse derivatives, centroid without multisampling,
+  the invariant mark on positions, fused against separate multiply-add (Direct3D allows either), and how far a memory
+  barrier reaches.
+- **Not covered:** the geometry shader is only validated, never run. Loops are cut to 256 iterations in the comparison,
+  because random data gives them random lengths. Nothing here has run on a real GPU's driver.
+
 **The Vulkan device** (`enhanced/gfx_vk`): loader and function table, instance and device, memory, frames with
 fences, the upload ring, retire lists, the swap chain, shaders with their set layouts, state objects, the pipeline
 cache, and `GfxDevice` (targets, clears, viewport, scissor, state, shaders, vertex and index buffers, constants,
-samplers, textures, buffers, draws, dispatch).
+samplers, textures, buffers, typed buffers, counters, draws, dispatch).
 - It is built into the enhanced DLL by the normal build, so it compiles in the game's build environment and
   resolves everything it needs through the exe's imports.
 - It runs in `tests/vulkan` on a real Vulkan implementation (Mesa's software driver in CI), under the Khronos
@@ -238,9 +265,10 @@ samplers, textures, buffers, draws, dispatch).
 - The Vulkan device has only run on the software driver, never on a GPU and never on Windows (the Win32 surface
   code in `vk_platform_win32.cpp` is compiled but has not run).
 - Not in `GfxDevice` yet: indirect draws and dispatches, queries, copies and resolves between images, multisampled
-  targets, typed (texel) buffers, depth read while bound as the depth target, and recording on worker threads
+  targets, depth read while bound as the depth target, and recording on worker threads
   (image layouts are tracked in one place, which only suits one recording thread).
-- The shader conversion, as above.
+- Shaders: converting them ahead of time and caching the result in the game's folder. The converter needs a GPU with the
+  features listed in `CreateDevice` (`vk_device.cpp`); the device refuses to start without them.
 
 ## The work, in order
 
@@ -251,8 +279,7 @@ samplers, textures, buffers, draws, dispatch).
    their views. render targets and their clears. Next: start-up and what is
    left of creation, then the compute passes. 88 functions to go. Names from the
    PS4 builds as they are matched.
-2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter, checked shader by shader with
-   `spirv-val` and by running converted shaders against reference results on the software driver.
+2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. Done for the fastfiles we have. Left: the cache.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
    lacks for them. Worker-thread recording here: one command buffer per deferred context, executed where
    `ExecuteCommandList` is.

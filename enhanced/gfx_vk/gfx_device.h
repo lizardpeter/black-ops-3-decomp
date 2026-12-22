@@ -36,7 +36,9 @@ enum
 	GFXVK_BINDING_SAMPLER = 16,
 	GFXVK_BINDING_RESOURCE = 32,
 	GFXVK_BINDING_UNORDERED = 96,
-	GFXVK_BINDINGS = 104,
+	GFXVK_BINDING_COUNTER = 104,   // the hidden counter of u0-u7 -> bindings 104-111
+	GFXVK_BINDINGS = 112,
+	// a buffer the shader declares with a texel format is a texel buffer in its t or u binding
 	GFXVK_VERTEX_STREAMS = 8,
 	GFXVK_VERTEX_ATTRIBUTES = 16,
 };
@@ -162,6 +164,11 @@ public:
 	void SetSampler(GfxVkStage stage, u32 slot, VkSampler sampler);
 	void SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view);
 	void SetBuffer(GfxVkStage stage, u32 slot, GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize range);
+	// The same slots for a buffer the shader declares with a texel format.
+	void SetTypedBuffer(GfxVkStage stage, u32 slot, VkBufferView view);
+	void SetUnorderedTypedBuffer(GfxVkStage stage, u32 slot, VkBufferView view);
+	// The counter of the read-write buffer in a slot; setting the slot's buffer unbinds it.
+	void SetUnorderedCounter(GfxVkStage stage, u32 slot, GfxVkBuffer *counter);
 	void SetUnorderedTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view);
 	void SetUnorderedBuffer(GfxVkStage stage, u32 slot, GfxVkBuffer *buffer, VkDeviceSize offset,
 		VkDeviceSize range);
