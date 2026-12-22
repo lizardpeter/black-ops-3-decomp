@@ -34,6 +34,9 @@ extern bool dx_needFullscreen;
 // The AMD driver's extension device (made when dx_vendor is 2): its own CreateBuffer (vtable +0x28) takes a fifth
 // argument, how the buffer is shared between GPUs.
 extern void *unk_1486F0E78;
+extern void *unk_1486F0E68;  // another of its interfaces, for overlapping writes
+int NvAPI_D3D11_BeginUAVOverlap(void *device);  // 14002ED80
+int NvAPI_D3D11_EndUAVOverlap(void *device);    // 14002EF00
 const char *sub_141DA7680(int hr);                      // the name of an HRESULT, "UNKNOWN" when not known
 void sub_141D6E5F0(void *resource, unsigned char sync);  // NVIDIA with more GPUs than one: NvAPI resource hint
 void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, int amdTransfer);  // 141DA8C50
@@ -43,7 +46,7 @@ void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, 
 enum GfxMemoryCategory
 {
 	MEMORY_TEXTURES = 0,  // recorded under the texture's view
-	MEMORY_BACK_BUFFER = 1,
+	MEMORY_RENDER_TARGETS = 1,
 	MEMORY_INDEX_BUFFERS = 2,
 	MEMORY_BUFFERS = 3,
 };

@@ -64,6 +64,8 @@ enum D3D11DeviceSlot : unsigned int
 	DEV_CreateTexture3D = 6,             // 141DA5DAF `call [rax+0x30]`
 	DEV_CreateShaderResourceView = 7,    // 141D7EFCE `call [rax+0x38]`
 	DEV_CreateUnorderedAccessView = 8,   // 141D7F198 `call [rax+0x40]`
+	DEV_CreateRenderTargetView = 9,      // 141DD25B8 `call [r10+0x48]`
+	DEV_CreateDepthStencilView = 10,     // 141DD2729 `call [rax+0x50]`
 	DEV_CreateInputLayout = 11,          // 141DC52CA `call [r10+0x58]`
 	DEV_CreateVertexShader = 12,         // 1414A6FD8 `call [r10+0x60]`
 	DEV_CreateGeometryShader = 13,       // 1414A7398 `call [r10+0x68]`
@@ -75,6 +77,7 @@ enum D3D11DeviceSlot : unsigned int
 	DEV_CreateDepthStencilState = 21,    // 141DEDD6A `call [rax+0xa8]`
 	DEV_CreateRasterizerState = 22,      // 141DEDFDB `call [rax+0xb0]`
 	DEV_CreateSamplerState = 23,         // 141D4A75E `call [rax+0xb8]`
+	DEV_CreateQuery = 24,                // 141DC98BD `call [rax+0xc0]`
 	DEV_GetDeviceRemovedReason = 39,     // 141D4689C `call [rdx+0x138]`
 };
 
@@ -92,6 +95,20 @@ enum AmdExtDeviceSlot : unsigned int
 	AMD_CreateBuffer = 5,        // 141DA8CBF `call [rax+0x28]`
 	AMD_CreateTexture2D = 7,     // 141DA8B8C `call [rax+0x38]`
 	AMD_CreateTexture3D = 8,     // 141DA5D5C `call [rax+0x40]`
+};
+
+// Another of the AMD driver's extension interfaces (unk_1486F0E68). Names by use: between the two, compute passes that
+// write the same views do not wait for each other.
+enum AmdExtUavSlot : unsigned int
+{
+	AMD_BeginUAVOverlap = 3,     // 141DC801B `jmp [rax+0x18]`
+	AMD_EndUAVOverlap = 4,       // 141DC8081 `jmp [rax+0x20]`
+};
+
+// ID3D11Asynchronous
+enum D3D11AsynchronousSlot : unsigned int
+{
+	ASYNC_GetDataSize = 7,       // 141D4541D `call [rax+0x38]`
 };
 
 // ID3D11DeviceContext
@@ -112,6 +129,8 @@ enum D3D11ContextSlot : unsigned int
 	CTX_GSSetConstantBuffers = 22,   // 141D80045 `call [rax+0xb0]`
 	CTX_GSSetShader = 23,            // 141DE949F `call [rax+0xb8]`
 	CTX_IASetPrimitiveTopology = 24, // 141DE9A50 `call [rax+0xc0]`
+	CTX_End = 28,                    // 141D45336 `call [rax+0xe0]`
+	CTX_GetData = 29,                // 141D4543B `call [rax+0xe8]`
 	CTX_VSSetShaderResources = 25,   // 141DEE232 `jmp [rax+0xc8]`
 	CTX_VSSetSamplers = 26,          // 141DF0C28 `call [rax+0xd0]`
 	CTX_OMSetRenderTargets = 33,     // 141DEF4FA `call [rax+0x108]`
@@ -125,6 +144,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_RSSetScissorRects = 45,      // 141DEE4BD `call [rax+0x168]`
 	CTX_CopySubresourceRegion = 46,  // 141DA5BAC `call r10` ([rax+0x170])
 	CTX_ClearRenderTargetView = 50,  // 141DEF5F3 `call [rax+0x190]`
+	CTX_ClearDepthStencilView = 53,  // 141DEF922 `call [rax+0x1a8]`
 	CTX_HSSetShader = 60,            // 141DE9AE0 `call [rax+0x1e0]`
 	CTX_HSSetConstantBuffers = 62,   // 141D80073 `call [rax+0x1f0]`
 	CTX_DSSetShaderResources = 63,   // 141DEE248 `jmp [rax+0x1f8]`

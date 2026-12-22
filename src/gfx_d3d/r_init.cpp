@@ -17,6 +17,7 @@
 #include "gfx_d3d/r_dvars.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_init.h"
+#include "gfx_d3d/r_rendertarget.h"
 #include "gfx_d3d/r_resource_desc.h"
 
 #define T7_SOURCE "gfx_d3d/r_init.cpp"
@@ -208,15 +209,16 @@ void sub_141DAD0C0()
 {
 	if (!dx_windowHwnd || !dx_swapChain)
 		return;
-	sub_141DD3730(**(void ***)((char *)gfx_renderTargetState + 0x20E8), MEMORY_BACK_BUFFER);
-	for (unsigned int i = 0; i < 0x6E; i++)
+	GfxRenderTarget *targets = (GfxRenderTarget *)gfx_renderTargetState;
+	sub_141DD3730(targets[RENDER_TARGET_BACK_BUFFER].resolutions[0].depthViews[0], MEMORY_RENDER_TARGETS);
+	for (unsigned int i = 0; i < RENDER_TARGET_COUNT; i++)
 	{
-		char *view = (char *)gfx_renderTargetState + (unsigned short)i * 0xAE0;
-		if (view[0xA89] || (view[0xAD8] & 0x40))
+		GfxRenderTarget *target = &targets[i];
+		if (target->fromImage || (target->flags & RENDER_TARGET_KEEP))
 			continue;
-		for (unsigned int slot = 0; slot < 8; slot++)
-			sub_141DD2C80(view, slot);
-		memset(view + 0xA80, 0, 0x60);
+		for (unsigned int resolution = 0; resolution < RESOLUTION_COUNT; resolution++)
+			R_ShutDownSingleRenderTargetPart(target, resolution);
+		memset(&target->numColorRenderTargets, 0, 0x60);
 	}
 	sub_141DCA670();
 	if (dx_backBuffer)

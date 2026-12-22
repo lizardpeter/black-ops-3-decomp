@@ -35,7 +35,7 @@ back down. It can keep running from the exe unchanged.
 | Functions that call Direct3D or DXGI | 189 |
 | Their code | 145,211 bytes |
 | Calls | 932: 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
-| Rebuilt and verified so far (`--progress`) | 80 functions (42.3%), 31,140 bytes (21.4%), 215 calls (23.1%) |
+| Rebuilt and verified so far (`--progress`) | 101 functions (53.4%), 37,782 bytes (26.0%), 282 calls (30.3%) |
 
 The exe has 42,221 functions, 1,497 of them in the renderer's address range. So what has to be rebuilt before
 Vulkan can take over is a small share of the renderer, and it is listed function by function. By what each one
@@ -67,6 +67,8 @@ Other findings from it:
   interfaces (`1486F0E68`, `1486F0E70`, `1486F0E78`); `R_CreateBufferEx` creates buffers through one of them when
   CrossFire is active. With NVIDIA's SLI calls in present (docs/presentation.md) that is all the multi-GPU code.
   None of it has a Vulkan side: alternate-frame rendering is not carried over.
+- **Two that are probably not Direct3D.** `141D86830` and `141D86850` only call one object's second method with several
+  arguments, which is not `AddRef`; nothing calls them directly. They are counted until that is settled.
 - **Twelve constant buffer slots, three in use.** `s_constantBufferUsed` leaves only buffers 1, 3 and 8 real
   (3,024, 256 and 2,016 bytes). Every state keeps a CPU copy and a dirty byte per buffer.
 - **Samplers are an indexed table,** made on first use from a fixed description per index (`141D4A500`).
@@ -115,13 +117,13 @@ yet), and it is the largest single piece after the device layer.
 
 **The boundary map** (`tools/renderer/d3d11_calls.py`, `analysis/BlackOps3_MSStore/renderer/`).
 
-**Seventy-seven device-layer functions rebuilt faithfully** in `src/gfx_d3d`, `src/effectscore` and
-`src/database` (with the three rebuilt earlier, present, swap chain creation and resize, that is the 80 above; helpers they call that make no Direct3D call
+**Ninety-eight device-layer functions rebuilt faithfully** in `src/gfx_d3d`, `src/effectscore` and
+`src/database` (with the three rebuilt earlier, present, swap chain creation and resize, that is the 101 above; helpers they call that make no Direct3D call
 themselves are rebuilt too and not counted):
 
 | File | What is rebuilt |
 | --- | --- |
-| `r_state.cpp` | texture and buffer binding, `R_SetStateInternal`, viewport and scissor and their flush, vertex streams, the render-target setters, unordered-access views, the unbinds and resets, compute dispatch, the multi-GPU clear, `141D45910`, which runs prepared draws, and the three state-object creators `R_HW_CreateBlendState`, `R_HW_CreateDepthStencilState`, `R_HW_CreateRasterizerState` |
+| `r_state.cpp` | texture and buffer binding, `R_SetStateInternal`, viewport and scissor and their flush, vertex streams, the render-target setters, unordered-access views, the unbinds and resets, compute dispatch, the multi-GPU clear, `R_ClearScreenInternal`, the driver calls around overlapping compute writes, `141D45910`, which runs prepared draws, and the three state-object creators `R_HW_CreateBlendState`, `R_HW_CreateDepthStencilState`, `R_HW_CreateRasterizerState` |
 | `r_shade.cpp` | `R_SetShaderPipeline`, `R_UpdateVertexDecl`, `R_SetupDrawMethodArgs` and the two setters it calls for code constants and code textures |
 | `effectscore/fx_lens_flares_manager.cpp` | `DrawMesh` and `FxLensFlaresManager::KickOffVisibilityQueries`: the lens flares' occlusion queries (a compute clear, then one draw per flare counting visible pixels into two buffers) |
 | `r_meshdata.cpp` | the whole file: mapping and uploading meshes, the quad meshes of the 2D passes and their two draws |
@@ -129,15 +131,17 @@ themselves are rebuilt too and not counted):
 | `r_state_utils.cpp`, `r_constantbuffers.cpp`, `r_init.cpp` | constant buffers and their flush, the sampler defaults, `141D4A500`, which makes a sampler state from the game's sampler bits, `R_CreateBufferEx` (through AMD's driver extension or the device, with NVIDIA's multi-GPU hint for unordered-access buffers), and `141D7EE20`, an index buffer and a shader-read buffer with its view |
 | `r_buffers.cpp` | the shaders' buffers with their read-write and shader views (`R_CreateGfxBuffer`), releasing them now or some frames later, updating and mapping them, and read-write textures (`R_CreateRWTexture`) |
 | `r_image.cpp` | textures and their views: 2D and arrays (with the mip levels of the texture replaced copied over), 3D, cube and cube arrays, the fallback texture of a streamed image, an image from its fastfile pixels, and the queue that releases views once the GPU is done with them |
-| `r_material.cpp` | `Load_BuildVertexDecl`: a vertex declaration's input layout for each of the twelve vertex types |
+| `r_rendertarget_pc.cpp` | render targets: a colour's or depth's texture with all its views, the back buffer, sharing a texture between targets, releasing one |
+| `r_code_image.cpp`, `r_fence.cpp` | releasing the images code makes once they go unused; the queries that tell how far the GPU has got |
+| `r_material.cpp` | `Load_BuildVertexDecl`: a vertex declaration's input layout for each of the twelve vertex types; releasing the device objects of materials, technique sets and compute shaders |
 | `database/db_load.cpp` | the seven shader program loaders: each reads a program from the fastfile and makes its device shader (vertex, pixel, tessellated vertex, hull, domain, geometry, compute) when it is for the device's constants variant |
 | `rb_postfx.cpp` | `141D5E360`: what the post-effect shaders read for a view (its light buffers, code textures and code buffers, two fixed samplers on every stage) |
 
-- Each passes its differential test against the Store exe (`tests/differential/test_r_device_layer.py`, `test_r_resources.py`): the
+- Each passes its differential test against the Store exe (`tests/differential/test_r_device_layer.py`, `test_r_resources.py`, `test_r_rendertarget.py`): the
   same Direct3D calls on the same objects with the same arguments in the same order, and the same bytes left in the
   state, in the exe's globals and in what was uploaded. For the functions that draw, every function they call is
   replaced by a recorder, so the order of the steps is compared too.
-- About 495 deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, a
+- About 545 deliberate mistakes were tried against those tests (a missing table clear, a wrong view offset, a
   swapped stage order, a device read after the flush instead of before it, a 16-bit name compare, ...). Where one
   survived, the test was given the case that catches it. Thirteen are left: ten that no input can tell apart
   (equivalent loop conditions, a test that a binary search has already settled, two tables with the same
@@ -244,7 +248,8 @@ samplers, textures, buffers, draws, dispatch).
    goes through. Done: shaders and their arguments, input layout and vertex streams, render targets, viewport and
    scissor, four of the five draw functions, the three state-object creators, all five draw functions, the code-constant and code-texture
    setters, the sampler and input-layout creators, the post effects' per-view set-up, the shader loaders, buffers and textures with
-   their views. Next: the render targets' own creation, then the compute passes. 109 functions to go. Names from the
+   their views. render targets and their clears. Next: start-up and what is
+   left of creation, then the compute passes. 88 functions to go. Names from the
    PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter, checked shader by shader with
    `spirv-val` and by running converted shaders against reference results on the software driver.

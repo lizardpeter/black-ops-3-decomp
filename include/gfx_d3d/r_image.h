@@ -86,6 +86,7 @@ void Image_CreateCubeTexture(GfxImage *image, unsigned int size, unsigned int le
 void Image_CreateCubeTextureArray(GfxImage *image, unsigned int size, unsigned int levelCount, unsigned int cubeCount,
                                   unsigned int flags, int format, const D3D11_SUBRESOURCE_DATA *init);     // 141DA5F90
 void sub_141DA6290(GfxImage *image);
+void sub_141DEBAB0(void **view, const void *pixels, int width, int height, int rowPitch, int format);
 
 // Not rebuilt yet
 int sub_141DA55F0(int format, unsigned int flags);  // the format the texture is made with: typeless for depth, sRGB, ...

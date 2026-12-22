@@ -507,3 +507,40 @@ void sub_141DA6290(GfxImage *image)
 		break;
 	}
 }
+
+// 141DEBAB0  gfx_d3d/r_image.cpp (file unknown)
+// Makes an immutable 2D texture of one mip level from pixels and returns its shader view through `view`; nothing
+// without pixels. What the creations return is not looked at.
+void sub_141DEBAB0(void **view, const void *pixels, int width, int height, int rowPitch, int format)
+{
+	if (!pixels)
+		return;
+	D3D11_TEXTURE2D_DESC desc;
+	desc.Width = (unsigned int)width;
+	desc.Height = (unsigned int)height;
+	desc.MipLevels = 1;
+	desc.ArraySize = 1;
+	desc.Format = (unsigned int)format;
+	desc.SampleCount = 1;
+	desc.SampleQuality = 0;
+	desc.Usage = D3D11_USAGE_IMMUTABLE;
+	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+	desc.CPUAccessFlags = 0;
+	desc.MiscFlags = 0;
+	D3D11_SUBRESOURCE_DATA init;
+	init.pSysMem = pixels;
+	init.SysMemPitch = (unsigned int)rowPitch;
+	init.SysMemSlicePitch = 0;
+	void *texture = nullptr;
+	ComCall<int>(dx_device, DEV_CreateTexture2D, &desc, &init, &texture);
+	D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc;
+	viewDesc.Format = (unsigned int)format;
+	viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+	viewDesc.Texture.MostDetailedMip = 0;
+	viewDesc.Texture.MipLevels = 0xFFFFFFFF;
+	viewDesc.Texture.FirstArraySlice = 0;
+	viewDesc.Texture.ArraySize = 0;
+	ComCall<int>(dx_device, DEV_CreateShaderResourceView, texture, &viewDesc, view);
+	sub_141DD3220(*view, &desc, MEMORY_TEXTURES);
+	ComCall<unsigned long>(texture, UNK_Release);
+}

@@ -1532,7 +1532,7 @@ BlackOps3_MSStore	141DCD4D0	function		R_BeginRemoteScreenUpdate	gfx_d3d/r_render
 BlackOps3_MSStore	141DCD590	function		R_EndRemoteScreenUpdate	gfx_d3d/r_rendercmds.cpp	PS4 symbols	0.9	the matching call after TaskManager2_ProcessTasks in Com_Frame (PS4 R_EndRemoteScreenUpdate); decrements dx_remoteScreenUpdateNesting and syncs the render thread
 BlackOps3_MSStore	141DCDA90	function		sub_141DCDA90		unnamed	0	name unknown: (sceneWidth, sceneHeight, displayWidth, displayHeight, bool, bool): makes the render targets for the mode, including the back buffer's views (141DD27B0)
 BlackOps3_MSStore	141DD1890	function		R_InitDynamicResolutionRenderTargets	gfx_d3d/r_rendertarget.cpp	PS4_Beta_Ship symbols+match:caller	0.75	matched to PS4_Beta_Ship 000AFD0D0 (R_InitDynamicResolutionRenderTargets, named by PS4_Beta_Ship symbols) by caller: only unmatched caller of R_InitLitFog
-BlackOps3_MSStore	141DD2C80	function		sub_141DD2C80		unnamed	0	name unknown: (view, slot): unbinds one of a view's 8 slots
+BlackOps3_MSStore	141DD2C80	function		R_ShutDownSingleRenderTargetPart	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0.7	the PS4 builds' R_ShutDownSingleRenderTargetPart(GfxRenderTarget *, uint resolution): releases every texture and view of one GfxResolutionParts; the resize and shutdown paths call it for 0-7 of each target
 BlackOps3_MSStore	141DD3730	function		sub_141DD3730		unnamed	0	name unknown: (view, flag): binds or unbinds a render-target view
 BlackOps3_MSStore	141DD7730	function		R_SetConstantsInViewInfo	gfx_d3d/r_scene.cpp	PS4_Beta_Ship symbols+match:string	0.99	matched to PS4_Beta_Ship 000B0B700 (R_SetConstantsInViewInfo, named by PS4_Beta_Ship symbols) by string: 10 unique string(s): 'DOF.viewModelStart = %.2f'
 BlackOps3_MSStore	141DDC6C0	function		sub_141DDC6C0	enhanced/gfx_d3d/r_late_latch.cpp	behaviour	0	name unknown: (reprojection, reprojectionView, viewInfo, refdef, input+0x1D30, viewParms, previousViewParms): the TAA/motion-vector reprojection blocks (0xF0 bytes each, frontend +0xF9590/+0xF95A0) from the current and previous view parms, jittered by 141DDC5A0 in AA modes 4/5; returns whether they are used; called from 141DDDC20
@@ -10552,3 +10552,40 @@ BlackOps3_MSStore	1431422D0	data		unk_1431422D0	gfx_d3d/r_image.cpp	behaviour	0	
 BlackOps3_MSStore	1486BEE9C	data		unk_1486BEE9C	gfx_d3d/r_image.cpp	behaviour	0	name unknown: counts frames for the delayed-release ring
 BlackOps3_MSStore	1486BF130	data		unk_1486BF130	gfx_d3d/r_image.cpp	behaviour	0	name unknown: int dvar (name hash 0x275FC2F8): the frames a queued view waits before its release
 BlackOps3_MSStore	1486BF0F8	data		unk_1486BF0F8	gfx_d3d/r_image.cpp	behaviour	0	name unknown: int dvar: the most views 141DA5490 releases in one frame, -1 for no limit
+BlackOps3_MSStore	141DD2020	function		sub_141DD2020	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0	name unknown: (from, colour, to, colour, resolution): shares one colour texture and its view between two render targets, with references
+BlackOps3_MSStore	141DD20E0	function		sub_141DD20E0	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0	name unknown: (from, to, resolution): shares a render target's depth texture and views with another
+BlackOps3_MSStore	141DD2200	function		sub_141DD2200	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0	name unknown: (target, part, resolution): makes the texture of one part (PS4 GfxRenderTargetPart) and its shader views; called by the colour and depth functions after it
+BlackOps3_MSStore	141DD24F0	function		sub_141DD24F0	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0	name unknown: (target, colour, resolution): 141DD2200 for the part, then the render-target view (or one per slice) and the unordered-access view
+BlackOps3_MSStore	141DD26A0	function		sub_141DD26A0	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0	name unknown: (target, resolution): 141DD2200 for depth, then a depth-stencil view per slice
+BlackOps3_MSStore	141DD27B0	function		sub_141DD27B0	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0	name unknown: (target): render target 3 from the swap chain's buffer 0, with its own D24S8 depth buffer
+BlackOps3_MSStore	141DD35D0	function		sub_141DD35D0	gfx_d3d/r_dx.h	behaviour	0	name unknown: (view, category): one reference more in the graphics memory statistics; the counterpart of 141DD3730
+BlackOps3_MSStore	143B1F343	data		unk_143B1F343	gfx_d3d/r_rendertarget.h	behaviour	0	name unknown: set, 141DD27B0 gives the back buffer no depth buffer
+BlackOps3_MSStore	142F2D5E8	data		IID_ID3D11Texture2D	gfx_d3d/r_rendertarget_pc.cpp	behaviour	0.95	GUID {6f15aaf2-d208-4e89-9ab4-489535d34f9c}, the public interface id
+BlackOps3_MSStore	141DEBAB0	function		sub_141DEBAB0	gfx_d3d/r_image.cpp	behaviour	0	name unknown, file assumed: (out view, pixels, width, height, row pitch, format): an immutable 2D texture and its shader view
+BlackOps3_MSStore	141D7FCD0	function		R_CodeImage_Update	gfx_d3d/r_code_image.cpp	behaviour	0.8	the PS4 builds' R_CodeImage_Update(): once a frame over the pool of code images: gives up unused ones and releases textures given up before
+BlackOps3_MSStore	14A332A70	data		unk_14A332A70	gfx_d3d/r_code_image.h	behaviour	0	name unknown: the renderer's frame count (u64): the code images' and scene sizes' last-used stamps come from it
+BlackOps3_MSStore	141D452C0	function		sub_141D452C0	gfx_d3d/r_fence.cpp	behaviour	0	name unknown: (query): ID3D11DeviceContext::End on the immediate context under critical section 0x34
+BlackOps3_MSStore	141D45380	function		sub_141D45380	gfx_d3d/r_fence.cpp	behaviour	0	name unknown: (query, data, size): GetDataSize, then GetData on the immediate context; returns its HRESULT
+BlackOps3_MSStore	141393620	function		sub_141393620	gfx_d3d/r_fence.cpp	behaviour	0	name unknown: (context, out fence): ends the next of eight event queries (1486F0F18) and returns it
+BlackOps3_MSStore	141361CA0	function		sub_141361CA0	gfx_d3d/r_fence.cpp	behaviour	0	name unknown: (context, fence): 1 while the GPU has not reached the event query, 0 when it has or there is none
+BlackOps3_MSStore	1486F0F18	data		unk_1486F0F18	gfx_d3d/r_fence.h	behaviour	0	name unknown: eight ID3D11Query events used in turn by 141393620
+BlackOps3_MSStore	1486F0F58	data		unk_1486F0F58	gfx_d3d/r_fence.h	behaviour	0	name unknown: which of them is next
+BlackOps3_MSStore	141DC5340	function		sub_141DC5340	gfx_d3d/r_material.cpp	behaviour	0	name unknown, file assumed: releases the compute shaders of a set (count +8, entries +0x10, eight variants each)
+BlackOps3_MSStore	141DC53D0	function		sub_141DC53D0	gfx_d3d/r_material.cpp	behaviour	0	name unknown, file assumed: releases the shaders and input layouts of a technique set's 12 techniques of 8 pipelines
+BlackOps3_MSStore	141DC5640	function		sub_141DC5640	gfx_d3d/r_material.cpp	behaviour	0	name unknown, file assumed: releases a material's constant buffers (+0x30, 12 techniques of 0x30 bytes)
+BlackOps3_MSStore	141DC9850	function		sub_141DC9850	gfx_d3d/r_buffers.cpp	behaviour	0	name unknown, file assumed: (meshes, indices, vertices, vertex size, unused): six GfxMeshData with dynamic buffers, their vertex memory and an event query each
+BlackOps3_MSStore	141DC9760	function		sub_141DC9760	gfx_d3d/r_buffers.h	behaviour	0	name unknown: (mesh, indices, vertices, vertex size): one GfxMeshData's dynamic index and vertex buffers
+BlackOps3_MSStore	1423BEAF0	function		sub_1423BEAF0	gfx_d3d/r_buffers.h	behaviour	0	name unknown: called when an allocation fails; does not return
+BlackOps3_MSStore	148705520	data		unk_148705520	gfx_d3d/r_buffers.h	behaviour	0	name unknown: six ID3D11Query events, made by 141DC9850
+BlackOps3_MSStore	141DEF640	function		R_ClearScreenInternal	gfx_d3d/r_state.cpp	behaviour	0.85	the PS4 builds' R_ClearScreenInternal(GfxCmdBufState *, uchar whichToClear, vec4 const &color, float depth, uchar stencil, GfxViewport const *): the same six parameters; clears the views of the target in use, or draws a quad over the viewport
+BlackOps3_MSStore	141DC7F90	function		sub_141DC7F90	gfx_d3d/r_state.cpp	behaviour	0	name unknown, file assumed: sets state +0x80E8 and calls NvAPI_D3D11_BeginUAVOverlap or the AMD extension's method 3
+BlackOps3_MSStore	141DC8040	function		sub_141DC8040	gfx_d3d/r_state.cpp	behaviour	0	name unknown, file assumed: clears state +0x80E8, unbinds the pixel shader's read-write views, NvAPI_D3D11_EndUAVOverlap or the AMD extension's method 4
+BlackOps3_MSStore	141DC86D0	function		sub_141DC86D0	gfx_d3d/r_state.cpp	behaviour	0	name unknown, file assumed: releases the two read-write textures at 15465FC80
+BlackOps3_MSStore	14002ED80	function		NvAPI_D3D11_BeginUAVOverlap		behaviour	0.9	NvAPI static wrapper: nvapi_QueryInterface(0x65B93CA8)
+BlackOps3_MSStore	14002EF00	function		NvAPI_D3D11_EndUAVOverlap		behaviour	0.9	NvAPI static wrapper: nvapi_QueryInterface(0x2216A357)
+BlackOps3_MSStore	1486F0B78	data		unk_1486F0B78	gfx_d3d/r_state.h	behaviour	0	name unknown: the material R_ClearScreenInternal clears depth in a viewport with
+BlackOps3_MSStore	1486F0B80	data		unk_1486F0B80	gfx_d3d/r_state.h	behaviour	0	name unknown: the material R_ClearScreenInternal clears colour in a viewport with
+BlackOps3_MSStore	148704980	data		unk_148704980	gfx_d3d/r_state.h	behaviour	0	name unknown: the GfxMeshData quad R_ClearScreenInternal draws
+BlackOps3_MSStore	15465FC80	data		unk_15465FC80	gfx_d3d/r_state.h	behaviour	0	name unknown: two GfxImage each followed by its unordered-access view (0x110 bytes)
+BlackOps3_MSStore	154896E7A	data		unk_154896E7A	gfx_d3d/r_state.h	behaviour	0	name unknown: cleared when the two textures at 15465FC80 are released
+BlackOps3_MSStore	1486F0E68	data		unk_1486F0E68	gfx_d3d/r_dx.h	behaviour	0	name unknown: an AMD driver extension interface; methods 3 and 4 sit where NVIDIA's overlap calls do

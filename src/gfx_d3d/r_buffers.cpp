@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "gfx_d3d/com_call.h"
+#include "gfx_d3d/r_fence.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_resource_desc.h"
 #include "universal/sys_critsect.h"
@@ -282,4 +283,28 @@ void sub_141D7F210(void *, const void *const *data, const int *size)
 	unk_14A32C240.data = pixels;
 	unk_14A32C240.size = words * 4;
 	unk_14A32C240.rwView = nullptr;
+}
+
+// 141DC9850  gfx_d3d/r_buffers.cpp (file unknown)
+// Makes six meshes' dynamic buffers (one per frame in flight), with zeroed memory for the vertices, and each frame's
+// GPU fence when it is not there yet, already signalled. Running out of address space is fatal. The last parameter is
+// not used.
+void sub_141DC9850(GfxMeshData *meshes, int indexCount, int vertCount, int vertSize, void *)
+{
+	for (int i = 0; i < 6; i++)
+	{
+		if (!unk_148705520[i])
+		{
+			D3D11_QUERY_DESC desc = {};
+			ComCall<int>(dx_device, DEV_CreateQuery, &desc, &unk_148705520[i]);
+			sub_141D452C0(unk_148705520[i]);
+		}
+		sub_141DC9760(&meshes[i], indexCount, vertCount, vertSize);
+		const unsigned int size = (unsigned int)(vertCount * vertSize);
+		void *verts = Z_VirtualReserve(size);
+		if (!verts)
+			sub_1423BEAF0();
+		memset(verts, 0, (size + 0xFFF) & 0xFFFFF000);
+		meshes[i].vb.verts = (char *)verts;
+	}
 }

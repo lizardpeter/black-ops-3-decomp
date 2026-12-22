@@ -42,6 +42,7 @@ RELEASE = 0x10
 FAILED = 0x887A0005 - (1 << 32)
 
 SIGS = {(DEV, 0x18): "ppp", (DEV, 0x28): "ppp", (DEV, 0x30): "ppp", (DEV, 0x38): "ppp", (DEV, 0x40): "ppp",
+        (DEV, 0x48): "ppp", (DEV, 0x50): "ppp",
         (AMD, 0x28): "pppi", (AMD, 0x38): "pppi", (AMD, 0x40): "pppi",
         (VIEW, 0x38): "p", (RES, 0x50): "p", (VIEW, RELEASE): "", (RES, RELEASE): "",
         (CTX, 0x70): "piiip", (CTX, 0x78): "pi", (CTX, 0x170): "piiiipip"}
@@ -51,7 +52,8 @@ def observe(mu, *what):
     _MACHINES[id(mu)].observed.append(what)
 
 
-def world(w, vendor=1, has_amd=False, fails=False, no_resource=False, old_mips=0, refs=0):
+def world(w, vendor=1, has_amd=False, fails=False, no_resource=False, old_mips=0, refs=0, sigs=None,
+          results=None, dumps=None):
     def subresources(call, desc_size, mips, slices):
         desc = bytes(call.mu.mem_read(call.arg(0), desc_size))
         at = struct.unpack("<%dI" % (desc_size // 4), desc)
@@ -69,7 +71,9 @@ def world(w, vendor=1, has_amd=False, fails=False, no_resource=False, old_mips=0
 
     def make_view(size):
         def create(call):
-            observe(call.mu, "view", bytes(call.mu.mem_read(call.arg(1), size)))
+            out = call.arg(2)  # where the view goes, when that is not on a stack
+            observe(call.mu, "view", bytes(call.mu.mem_read(call.arg(1), size)) if call.arg(1) else None,
+                    out if out >= 0x140000000 else 0)
             call.out_object(2, VIEW)
             return 0
         return create
@@ -102,11 +106,12 @@ def world(w, vendor=1, has_amd=False, fails=False, no_resource=False, old_mips=0
     def texture3d(c):
         return subresources(c, 36, 3, None)
 
-    mdl = ComModel(SIGS, {
+    mdl = ComModel({**SIGS, **(sigs or {})}, {
         (DEV, 0x18): make(buffer), (AMD, 0x28): make(buffer), (DEV, 0x28): make(texture2d),
         (AMD, 0x38): make(texture2d), (DEV, 0x30): make(texture3d), (AMD, 0x40): make(texture3d),
-        (DEV, 0x38): make_view(24), (DEV, 0x40): make_view(20), (VIEW, 0x38): get_resource, (RES, 0x50): get_desc,
-        (CTX, 0x70): on_map, (CTX, 0x78): on_unmap})
+        (DEV, 0x38): make_view(24), (DEV, 0x40): make_view(20),
+        (DEV, 0x48): make_view(20), (DEV, 0x50): make_view(24), (VIEW, 0x38): get_resource, (RES, 0x50): get_desc,
+        (CTX, 0x70): on_map, (CTX, 0x78): on_unmap, **(results or {})}, dumps)
     mdl.install(w.m)
     for kind in (DEV, CTX, AMD, CTX, *[VIEW] * 6):
         mdl.new(kind)
@@ -117,6 +122,7 @@ def world(w, vendor=1, has_amd=False, fails=False, no_resource=False, old_mips=0
     w.write(HRESULT_NAME, b"DXGI_ERROR_DEVICE_REMOVED\0")
     w.u32(ANSWER, refs)
     w.write(PIXELS, bytes(i * 7 & 0xFF for i in range(0x1000)))
+    return mdl
 
 
 def driver(r):

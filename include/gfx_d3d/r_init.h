@@ -60,7 +60,7 @@ extern int vidConfig_displayHeight;
 
 extern HWND dx_windowHwnd;  // the game window, copied from win_hWnd by 141DAB970 once it is shown
 extern void (*dx_videoChangeCallback)(bool sizeChanged);
-extern void *gfx_renderTargetState;  // 0x6E views of 0xAE0 bytes; +0x20E8 the frame's first view
+extern void *gfx_renderTargetState;  // GfxRenderTarget[RENDER_TARGET_COUNT] (gfx_d3d/r_rendertarget.h)
 
 HRESULT sub_141DAB250(const GfxWindowParms *wndParms);
 void sub_141DAD0C0();
@@ -70,7 +70,6 @@ void sub_141DAB810(const GfxWindowParms *wndParms);
 void sub_141DAC3E0();
 void sub_141DAB1C0(void *context);
 void R_StoreWindowSettings(const GfxWindowParms *wndParms);
-void sub_141DD2C80(void *view, unsigned int slot);
 void sub_141DCA670();
 void sub_141DCDA90(int sceneWidth, int sceneHeight, int displayWidth, int displayHeight, bool unknown, bool unknown2);
 void sub_141DB5010();

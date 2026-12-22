@@ -1,5 +1,5 @@
 // Materials as loaded from the fastfiles. Source path and names from the PS4 builds (gfx_d3d/r_material.cpp).
-// Only the function on the Direct3D boundary is rebuilt so far.
+// Only the functions on the Direct3D boundary are rebuilt so far.
 
 #include "gfx_d3d/r_material.h"
 
@@ -7,6 +7,7 @@
 
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
+#include "gfx_d3d/r_state.h"
 
 enum
 {
@@ -15,6 +16,8 @@ enum
 	DXGI_FORMAT_R32_UINT = 0x2A,
 	INSTANCE_ID_STREAM = 15,
 	INSTANCE_ID_SEMANTIC_INDEX = 15,
+	TECHNIQUE_COUNT = 12,
+	TECHNIQUE_DRAW_METHOD_COUNT = 8,
 };
 
 struct D3D11_INPUT_ELEMENT_DESC
@@ -99,4 +102,94 @@ void Load_BuildVertexDecl(MaterialVertexDeclaration **mtlVertDecl)
 		(*mtlVertDecl)->layouts[type] = layout;
 	}
 	(*mtlVertDecl)->layoutsBuilt = 1;
+}
+
+// 141DC5340  gfx_d3d/r_material.cpp (file unknown)
+// Releases the device shaders of a compute shader set.
+void sub_141DC5340(ComputeShaderSet *set)
+{
+	for (unsigned int i = 0; i < set->shaderCount; i++)
+	{
+		ComputeShaderSetEntry *entry = set->shaders[i];
+		for (unsigned int variant = 0; variant < 8; variant++)
+		{
+			void **shader = &entry->variants[variant].shader;
+			if (*shader)
+			{
+				ComCall<unsigned long>(*shader, UNK_Release);
+				*shader = nullptr;
+			}
+		}
+	}
+}
+
+// Drops a reference to an object other materials may use too: the pointer is cleared only when it was the last.
+static void ReleaseShared(void **object)
+{
+	if (*object && ComCall<unsigned int>(*object, UNK_Release) == 0)
+		*object = nullptr;
+}
+
+// 141DC53D0  gfx_d3d/r_material.cpp (file unknown)
+// Releases the device shaders and input layouts of a technique set's pipelines.
+void sub_141DC53D0(char *techniqueSet)
+{
+	static const int shaders[] = {
+		PIPELINE_VERTEX_SHADER, PIPELINE_PIXEL_SHADER, PIPELINE_GEOMETRY_SHADER,
+		PIPELINE_TESSELLATED_VERTEX_SHADER, PIPELINE_HULL_SHADER, PIPELINE_DOMAIN_SHADER,
+	};
+	char **techniques = (char **)(techniqueSet + TECHNIQUE_SET_TECHNIQUES);
+	for (unsigned int i = 0; i < TECHNIQUE_COUNT; i++)
+	{
+		if (!techniques[i])
+			continue;
+		for (unsigned int variant = 0; variant < TECHNIQUE_DRAW_METHOD_COUNT; variant++)
+		{
+			char *pipeline = techniques[i] + TECHNIQUE_DRAW_METHODS + variant * TECHNIQUE_DRAW_METHOD_SIZE;
+			for (unsigned int shader = 0; shader < sizeof(shaders) / sizeof(shaders[0]); shader++)
+			{
+				char *program = *(char **)(pipeline + shaders[shader]);
+				if (program)
+					ReleaseShared((void **)(program + SHADER_OBJECT));
+			}
+			MaterialVertexDeclaration *vertexDecl = *(MaterialVertexDeclaration **)(pipeline + PIPELINE_VERTEX_DECL);
+			if (vertexDecl)
+			{
+				for (unsigned int type = 0; type < VERTEX_TYPE_COUNT; type++)
+					ReleaseShared(&vertexDecl->layouts[type]);
+			}
+		}
+	}
+}
+
+// 141DC5640  gfx_d3d/r_material.cpp (file unknown)
+// Releases a material's constant buffers: per technique, the vertex shader's two variants, the pixel shader's, then the
+// domain shader's.
+void sub_141DC5640(char *material)
+{
+	static const int order[] = {0x10, 0x20, 0x00};
+	for (unsigned int technique = 0; technique < TECHNIQUE_COUNT; technique++)
+	{
+		for (unsigned int stage = 0; stage < 3; stage++)
+		{
+			GfxBuffer **buffers = (GfxBuffer **)(material + MATERIAL_CONSTANTS + technique * 0x30 + order[stage]);
+			for (unsigned int variant = 0; variant < 2; variant++)
+			{
+				GfxBuffer *buffer = buffers[variant];
+				if (!buffer || !buffer->buffer)
+					continue;
+				if (buffer->rwView)
+					ComCall<unsigned long>(buffer->rwView, UNK_Release);
+				if (buffer->view)
+					ComCall<unsigned long>(buffer->view, UNK_Release);
+				if (buffer->buffer)
+					ComCall<unsigned long>(buffer->buffer, UNK_Release);
+				buffer->buffer = nullptr;
+				buffer->rwView = nullptr;
+				buffer->view = nullptr;
+				buffer->data = nullptr;
+				buffer->size = 0;
+			}
+		}
+	}
 }

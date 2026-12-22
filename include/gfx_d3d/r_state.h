@@ -2,6 +2,8 @@
 #pragma once
 
 #include "gfx_d3d/com_call.h"
+#include "gfx_d3d/r_image.h"
+#include "gfx_d3d/r_meshdata.h"
 
 // The render thread's source state (IW's GfxCmdBufSourceState, here one struct with the command-buffer state): the
 // layout is known by offset only, so it is passed as bytes.
@@ -162,6 +164,8 @@ enum
 	STATE_CONSTANT_DATA = 0x5600,
 	STATE_CONSTANT_DIRTY = 0x5660,
 	STATE_STENCIL_REF = 0x80FC,
+	STATE_UAV_OVERLAP = 0x80E8,           // set between 141DC7F90 and 141DC8040
+	CODE_CONSTANT_CLEAR_COLOR = 0x16,
 	STATE_SLOTS_PER_SHADER_TYPE = 0x40,
 	COMPUTE_SHADER_GROUP_SIZE = 0x18,
 	GFX_BUFFER_SRV = 0x10,           // GfxBuffer: buffer +0x00, unordered-access view +0x08, shader view +0x10
@@ -231,6 +235,31 @@ void sub_141DEE0A0(char *state, unsigned short renderTarget, unsigned char textu
 void sub_141D4A9C0(char *state);
 void sub_141DEE500(char *state, const int *rect);
 void R_FlushViewportAndScissorUnconditional(char *state);
+
+// What R_ClearScreenInternal clears
+enum
+{
+	CLEAR_DEPTH = 1,
+	CLEAR_STENCIL = 2,
+	CLEAR_COLOR = 4,
+	CLEAR_COLOR1 = 8,  // the target's second colour alone; CLEAR_COLOR is then ignored
+};
+extern GfxMeshData unk_148704980;  // the quad they are drawn with
+extern const char *unk_1486F0B78;  // the material that clears depth
+extern const char *unk_1486F0B80;  // the material that clears colour
+void R_ClearScreenInternal(char *state, unsigned char whichToClear, const float *color, float depth,
+	unsigned char stencil, const int *viewport);  // 141DEF640
+
+struct GfxImageWithRWTexture
+{
+	GfxImage image;
+	void *view;  // ID3D11UnorderedAccessView
+};
+extern GfxImageWithRWTexture unk_15465FC80[2];
+extern char unk_154896E7A;
+void sub_141DC7F90(char *state);
+void sub_141DC8040(char *state);
+void sub_141DC86D0();
 
 extern char unk_1486F0DA7;  // nonzero while the device's bindings may be reset (141D4A9C0)
 void sub_141DEEA80(char *state, const void *texture);

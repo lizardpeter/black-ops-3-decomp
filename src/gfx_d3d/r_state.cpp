@@ -12,7 +12,11 @@
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_init.h"
+#include "gfx_d3d/r_rendertarget.h"
 #include "gfx_d3d/r_state.h"
+#include "universal/dvar.h"
+
+extern const dvar_t *unk_1486BF690;
 
 #define T7_SOURCE "gfx_d3d/r_state.cpp"
 #include <t7_static.h>
@@ -1300,3 +1304,167 @@ void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char dept
 	return made;
 }
 
+
+// 141DEF640  gfx_d3d/r_state.cpp
+// Clears the target in use: its second colour (8) or its colours (4), then its depth (1) and stencil (2). With a
+// viewport only that rectangle is cleared, by drawing a quad with a material that writes nothing else. A target that
+// is due its first clear gets it along with the first clear of its colours, which clears them twice.
+// After a depth clear with a viewport and no scissor set before, the scissor stays on that rectangle (B0114).
+// PS4: R_ClearScreenInternal, the same parameters.
+void R_ClearScreenInternal(char *state, unsigned char whichToClear, const float *color, float depth,
+	unsigned char stencil, const int *viewport)
+{
+	void *device = STATE_PTR(state, STATE_DEVICE);
+	const unsigned int renderTarget = *(unsigned short *)(state + STATE_RENDER_TARGET);
+	GfxRenderTarget *target = (GfxRenderTarget *)gfx_renderTargetState + renderTarget;
+	GfxResolutionParts *parts = (GfxResolutionParts *)TargetSurface((char *)gfx_renderTargetState, state, renderTarget);
+	int *scissorWanted = (int *)(state + STATE_SCISSOR_WANTED);
+	char *scissor = state + STATE_SCISSOR_RECT;
+	int oldScissor[4];
+	if (whichToClear & CLEAR_COLOR1)
+	{
+		ComCall<void>(device, CTX_ClearRenderTargetView, parts->colorViews[1], color);
+	}
+	else if ((whichToClear & CLEAR_COLOR) && viewport)
+	{
+		int oldViewport[4];
+		const int hadScissor = *scissorWanted;
+		if (hadScissor)
+			memcpy(oldScissor, scissor, sizeof(oldScissor));
+		memcpy(oldViewport, state + STATE_VIEWPORT_RECT, sizeof(oldViewport));
+		memcpy(state + STATE_CODE_CONSTANTS + CODE_CONSTANT_CLEAR_COLOR * 16, color, 16);
+		(*(unsigned short *)(state + STATE_CODE_CONSTANT_VERSIONS + CODE_CONSTANT_CLEAR_COLOR * 2))++;
+		*scissorWanted = 1;
+		state[STATE_VIEWPORT_CHANGED] = 1;
+		memcpy(scissor, viewport, sizeof(oldScissor));
+		*(int *)(state + STATE_VIEWPORT_X) = 0;
+		memcpy(state + STATE_VIEWPORT_RECT, viewport, sizeof(oldViewport));
+		R_DrawQuadMesh(state, unk_1486F0B80, &unk_148704980);
+		if (hadScissor)
+		{
+			memcpy(scissor, oldScissor, sizeof(oldScissor));
+			*scissorWanted = 1;
+		}
+		else
+		{
+			sub_141DEE430(state);
+		}
+		memcpy(state + STATE_VIEWPORT_RECT, oldViewport, sizeof(oldViewport));
+		*(int *)(state + STATE_VIEWPORT_X) = 0;
+		state[STATE_VIEWPORT_CHANGED] = 1;
+	}
+	else if (whichToClear & CLEAR_COLOR)
+	{
+		if (target->slices > 1)
+		{
+			ComCall<void>(device, CTX_ClearRenderTargetView,
+				parts->colorViews[*(unsigned int *)(state + STATE_TARGET_SLICE)], color);
+		}
+		else
+		{
+			const unsigned int count = target->numColorRenderTargets;
+			for (unsigned int i = 0; i < count; i++)
+				ComCall<void>(device, CTX_ClearRenderTargetView, parts->colorViews[i], color);
+			if (target->needsInitialClear)
+			{
+				target->needsInitialClear = 0;
+				R_ClearScreenInternal(state, CLEAR_COLOR, color, depth, stencil, nullptr);
+			}
+		}
+	}
+	if (!(whichToClear & (CLEAR_DEPTH | CLEAR_STENCIL)))
+		return;
+	void *depthView = parts->depthViews[*(unsigned int *)(state + STATE_TARGET_SLICE)];
+	if (!depthView)
+		return;
+	if (!viewport)
+	{
+		ComCall<void>(device, CTX_ClearDepthStencilView, depthView,
+			(unsigned int)(whichToClear & (CLEAR_DEPTH | CLEAR_STENCIL)), depth, stencil);
+		return;
+	}
+	const int hadScissor = *scissorWanted;
+	if (hadScissor)
+		memcpy(oldScissor, scissor, sizeof(oldScissor));
+	*scissorWanted = 1;
+	state[STATE_VIEWPORT_CHANGED] = 1;
+	memcpy(scissor, viewport, sizeof(oldScissor));
+	R_DrawQuadMesh(state, unk_1486F0B78, &unk_148704980);
+	if (hadScissor)
+	{
+		memcpy(scissor, oldScissor, sizeof(oldScissor));
+		*scissorWanted = 1;
+		state[STATE_VIEWPORT_CHANGED] = 1;
+	}
+}
+
+// 141DC7F90  gfx_d3d/r_state.cpp (file unknown)
+// Before compute passes that write the same views without depending on each other: tells the driver, through its own
+// interface, not to put a wait between them. With 1486BF690 set, two read-write textures are bound for the pixel
+// shader too.
+void sub_141DC7F90(char *state)
+{
+	*(int *)(state + STATE_UAV_OVERLAP) = 1;
+	if (Dvar_GetBool(unk_1486BF690))
+	{
+		struct
+		{
+			const void *resource;
+			bool isTexture;
+		} bindings[2] = {};
+		for (unsigned int i = 0; i < 2; i++)
+		{
+			bindings[i].resource = &unk_15465FC80[i].view;
+			bindings[i].isTexture = true;
+		}
+		R_SetPixelShaderUAVs(state, 6, 2, (const char *)bindings, unk_1430FACB0);
+	}
+	if (dx_vendor == 1)
+	{
+		if (dx_nvapiInitialized)
+			NvAPI_D3D11_BeginUAVOverlap(dx_device);
+	}
+	else if (dx_vendor == 2 && unk_1486F0E68)
+	{
+		ComCall<void>(unk_1486F0E68, AMD_BeginUAVOverlap);
+	}
+}
+
+// 141DC8040  gfx_d3d/r_state.cpp (file unknown)
+// The end of what 141DC7F90 began. It unbinds the pixel shader's read-write views whether or not any were bound.
+void sub_141DC8040(char *state)
+{
+	*(int *)(state + STATE_UAV_OVERLAP) = 0;
+	R_SetPixelShaderUAVs(state, 0, 0, nullptr, nullptr);
+	if (dx_vendor == 1)
+	{
+		if (dx_nvapiInitialized)
+			NvAPI_D3D11_EndUAVOverlap(dx_device);
+	}
+	else if (dx_vendor == 2 && unk_1486F0E68)
+	{
+		ComCall<void>(unk_1486F0E68, AMD_EndUAVOverlap);
+	}
+}
+
+// 141DC86D0  gfx_d3d/r_state.cpp (file unknown)
+// Releases the two read-write textures 141DC7F90 binds, second first.
+void sub_141DC86D0()
+{
+	for (int i = 1; i >= 0; i--)
+	{
+		GfxImageWithRWTexture *entry = &unk_15465FC80[i];
+		if (entry->image.texture)
+		{
+			sub_141DD3730(entry->image.texture, MEMORY_TEXTURES);
+			ComCall<unsigned long>(entry->image.texture, UNK_Release);
+			entry->image.texture = nullptr;
+		}
+		if (entry->view)
+		{
+			ComCall<unsigned long>(entry->view, UNK_Release);
+			entry->view = nullptr;
+		}
+	}
+	unk_154896E7A = 0;
+}

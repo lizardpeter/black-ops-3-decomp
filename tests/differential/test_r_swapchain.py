@@ -226,7 +226,7 @@ def resize_fakes(c, model_box):
     fakes = common_fakes(c)
     fakes.update({
         "sub_141DD3730": lambda mu: record(mu, "sub_141DD3730", regs(mu)[0], regs(mu)[1] & 0xFFFFFFFF),
-        "sub_141DD2C80": lambda mu: record(mu, "sub_141DD2C80", regs(mu)[0] - TABLE, regs(mu)[1] & 0xFFFFFFFF),
+        "?R_ShutDownSingleRenderTargetPart@@YAXPEAUGfxRenderTarget@@I@Z": lambda mu: record(mu, "sub_141DD2C80", regs(mu)[0] - TABLE, regs(mu)[1] & 0xFFFFFFFF),
         "sub_141DCA670": lambda mu: record(mu, "sub_141DCA670"),
         "USER32.dll!PeekMessageA": peek,
         "USER32.dll!GetMessageA": get,

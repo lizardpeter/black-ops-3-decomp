@@ -8,17 +8,22 @@
 enum
 {
 	DXGI_FORMAT_R16G16B16A16_SNORM = 0xD,
+	DXGI_FORMAT_R32G8X24_TYPELESS = 0x13,
 	DXGI_FORMAT_D32_FLOAT_S8X24_UINT = 0x14,
 	DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS = 0x15,
+	DXGI_FORMAT_X32_TYPELESS_G8X24_UINT = 0x16,
 	DXGI_FORMAT_R10G10B10A2_TYPELESS = 0x17,
 	DXGI_FORMAT_R10G10B10A2_UNORM = 0x18,
 	DXGI_FORMAT_R8G8B8A8_TYPELESS = 0x1B,
+	DXGI_FORMAT_R8G8B8A8_UNORM_SRGB = 0x1D,
 	DXGI_FORMAT_R32_TYPELESS = 0x27,
 	DXGI_FORMAT_D32_FLOAT = 0x28,
 	DXGI_FORMAT_R32_FLOAT = 0x29,
 	DXGI_FORMAT_R32_UINT = 0x2A,
+	DXGI_FORMAT_R24G8_TYPELESS = 0x2C,
 	DXGI_FORMAT_D24_UNORM_S8_UINT = 0x2D,
 	DXGI_FORMAT_R24_UNORM_X8_TYPELESS = 0x2E,
+	DXGI_FORMAT_X24_TYPELESS_G8_UINT = 0x2F,
 	DXGI_FORMAT_R16_TYPELESS = 0x35,
 	DXGI_FORMAT_D16_UNORM = 0x37,
 	DXGI_FORMAT_R16_UNORM = 0x38,
@@ -46,6 +51,11 @@ enum
 	D3D11_SRV_DIMENSION_TEXTURECUBEARRAY = 10,
 	D3D11_SRV_DIMENSION_BUFFEREX = 11,
 	D3D11_BUFFEREX_SRV_FLAG_RAW = 1,
+
+	D3D11_RTV_DIMENSION_TEXTURE2D = 4,
+	D3D11_RTV_DIMENSION_TEXTURE2DARRAY = 5,
+	D3D11_DSV_DIMENSION_TEXTURE2D = 3,
+	D3D11_DSV_DIMENSION_TEXTURE2DARRAY = 4,
 
 	D3D11_UAV_DIMENSION_BUFFER = 1,
 	D3D11_UAV_DIMENSION_TEXTURE2D = 4,
@@ -111,4 +121,29 @@ struct D3D11_UNORDERED_ACCESS_VIEW_DESC
 		struct { unsigned int FirstElement, NumElements, Flags; } Buffer;
 		struct { unsigned int MipSlice, First, Size; } Texture;  // First, Size: array slices, or a 3D texture's depth
 	};
+};
+
+struct D3D11_RENDER_TARGET_VIEW_DESC
+{
+	unsigned int Format;
+	unsigned int ViewDimension;
+	unsigned int MipSlice;
+	unsigned int FirstArraySlice;  // 2D arrays only
+	unsigned int ArraySize;
+};
+
+struct D3D11_DEPTH_STENCIL_VIEW_DESC
+{
+	unsigned int Format;
+	unsigned int ViewDimension;
+	unsigned int Flags;
+	unsigned int MipSlice;
+	unsigned int FirstArraySlice;  // 2D arrays only
+	unsigned int ArraySize;
+};
+
+struct D3D11_QUERY_DESC
+{
+	unsigned int Query;  // 0: an event
+	unsigned int MiscFlags;
 };
