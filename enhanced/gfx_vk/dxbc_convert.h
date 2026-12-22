@@ -23,3 +23,8 @@ struct DxbcShader
 };
 
 bool Dxbc_Convert(const void *container, u32 size, DxbcShader *out);
+
+// A vertex shader's inputs, from its container: the register (so the location) of the one with a name and index, or -1; and
+// how many the vertex buffers must give, not counting the ones the hardware makes (vertex id, ...).
+int Dxbc_InputRegister(const void *container, u32 size, const char *name, u32 index);
+u32 Dxbc_InputCount(const void *container, u32 size);

@@ -487,7 +487,7 @@ def main():
                 # back to code: the exe-first thunks below are code, and in .tls$ (data, not executable, no unwind
                 # info) the first call into one faults in the game
                 "\t.text"]
-    redirects = []
+    redirects, vulkan_redirects = [], []
     if enhanced:
         # exe first: a function src/ defines that the build identifies runs the exe's own copy (a thunk ahead of
         # src/'s definition); the enhanced/ replacements are what the loader points the exe at (t7_redirects).
@@ -503,6 +503,16 @@ def main():
         pe = pefile.PE(str(exe_path), fast_load=True)
         runtime_link.check_targets(build, exe_path, pe, redirects)
         asm += runtime_link.redirect_asm(pe, redirects)
+        # the Vulkan versions of device-layer functions (enhanced/gfx_vk/layer.h): a second table, for when they are all there
+        vulkan_redirects = []
+        for u in sorted(enhanced_defs):
+            original = symbols.vulkan_original(u)
+            hit = symbols.resolve(build, original) if original else None
+            if hit and hit[1] == "function":
+                vulkan_redirects.append((hit[0], u))
+        vulkan_redirects.sort()
+        runtime_link.check_targets(build, exe_path, pe, vulkan_redirects)
+        asm += runtime_link.redirect_asm(pe, vulkan_redirects, "t7_vulkan_redirects")
         asm += ["\t.text"]
     exe_base, exe_size = exe_preferred_base(build)
     asm += hybrid_entry(exe_base)
@@ -536,7 +546,8 @@ def main():
                else objs + [BUILD / "hybrid.obj"])
     link_args = ["lld-link", "/dll", "/entry:t7_hybrid_entry", "/nodefaultlib", *image_link, f"/out:{dll}",
         *[f"/export:{e}" for e in exports],  # x64: no leading underscore on C names
-        *(["/export:t7_redirects,DATA", "/export:t7_redirects_identity,DATA"] if enhanced else []),
+        *(["/export:t7_redirects,DATA", "/export:t7_redirects_identity,DATA",
+           "/export:t7_vulkan_redirects,DATA"] if enhanced else []),
         *(["/force:multiple", f"/map:{BUILD / 'recon.map'}"] if enhanced else []),
         *ordered, *env_objs]
     flat = " ".join(f'"{a}"' if " " in str(a) else str(a) for a in link_args)
@@ -551,6 +562,8 @@ def main():
         check_thunks_in_code(dll, BUILD / "recon.map", hybrid[1:])
         n = runtime_link.check_reachable(dll, BUILD / "recon.map", hybrid[1:], [u for _, u in redirects])
         print(f"runtime: {len(redirects)} exe functions replaced; {n} functions reachable from them, no trap")
+        n = runtime_link.check_reachable(dll, BUILD / "recon.map", hybrid[1:], [u for _, u in vulkan_redirects])
+        print(f"vulkan: {len(vulkan_redirects)} exe functions have a Vulkan version; {n} functions reachable from them, no trap")
     (BUILD / "recon.symbols.tsv").write_text("symbol\tsource\tva\n" + "\n".join(rows) + "\n")
     unresolved = sum(1 for h in hybrid if "\tunresolved" in h)
     if unresolved and reference:

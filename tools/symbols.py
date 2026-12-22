@@ -44,11 +44,24 @@ def base_name(sym: str) -> str:
     return sym[1:].split("@", 1)[0] if sym.startswith("?") else sym
 
 
+# The Vulkan versions of engine functions have the originals' names in a namespace of their own (enhanced/gfx_vk/layer.h).
+VULKAN_NAMESPACE = "gfxvk"
+
+
+def vulkan_original(sym: str):
+    """The decorated name of the engine function that `sym`, of namespace gfxvk, is the Vulkan version of; None for any
+    other symbol."""
+    head, mark, rest = sym.partition(f"@{VULKAN_NAMESPACE}@@")
+    return f"{head}@@{rest}" if mark and sym.startswith("?") and "@@" not in head else None
+
+
 def resolve(build: str, sym: str):
     """(va, kind) of a symbol in a build, or None. Exact first; in a build without a MAP, whose identifications
     carry plain names only (BO3), a decorated name the reconstruction emits resolves through its plain name when
     exactly one address has that name. The prototype is then the reconstruction's, unchecked against the
     original: there is no original decorated name to check it with."""
+    if vulkan_original(sym):
+        return None  # not the original, whatever its plain name
     t = table(build)
     if sym in t:
         return t[sym]

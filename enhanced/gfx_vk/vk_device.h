@@ -14,7 +14,9 @@ enum
 	GFXVK_FRAMES = 2,                    // frames the CPU may be ahead of the GPU: one being recorded, one in flight
 	GFXVK_MEMORY_BLOCK = 64 << 20,       // device memory is taken from the driver in blocks of this size
 	GFXVK_MAX_BLOCKS = 512,
-	GFXVK_UPLOAD_RING = 32 << 20,        // per frame: constants and dynamic vertex data
+	GFXVK_UPLOAD_CHUNK = 32 << 20,       // per frame: constants and dynamic vertex data, in as many of these as it takes
+	GFXVK_MAX_UPLOAD_CHUNKS = 32,
+	GFXVK_LOADS = 4,                     // batches of resources' first contents on their way to the GPU
 	GFXVK_MAX_COLOR_TARGETS = 8,
 	GFXVK_MAX_SWAP_IMAGES = 8,
 };
@@ -92,6 +94,19 @@ VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 f
 	u32 firstLayer, u32 layerCount);
 void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout layout);
 VkSampler GfxVkSampler_Create(const VkSamplerCreateInfo *info);
+void GfxVkViews_Destroy(VkImageView imageView, VkBufferView bufferView);  // deferred likewise; either may be null
+
+// A new resource's first contents. From any thread, at any time, in a frame or not: the copies go to the GPU in batches of
+// their own, ahead of the next frame's work. Pixels are given per mip level of each slice, slice by slice.
+struct GfxVkPixels
+{
+	const void *data;
+	u32 rowPitch;                  // bytes from one row (of blocks, for compressed formats) to the next
+	u32 slicePitch;                // 3D images: from one depth slice to the next
+};
+bool GfxVkBuffer_Load(GfxVkBuffer *buffer, const void *data, VkDeviceSize size);
+bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels);  // leaves the image as shaders read it
+bool GfxVk_FlushLoads();             // sends what is waiting; GfxVk_EndFrame does it too
 
 // ---- the per-frame upload ring --------------------------------------------------------------------------------
 struct GfxVkUpload
@@ -101,8 +116,8 @@ struct GfxVkUpload
 	void *data;
 };
 
-// Space in the frame being recorded, valid until that frame is recorded again. Fails (false) when the ring is
-// full: the caller reports it; nothing wraps into data the GPU may still read.
+// Space in the frame being recorded, valid until that frame is recorded again, from any thread. The frame gets another
+// chunk when it runs out; false only when memory does.
 bool GfxVkUpload_Alloc(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *out);
 
 // ---- frames and the device -------------------------------------------------------------------------------------
@@ -111,6 +126,7 @@ struct GfxVkRetired
 	VkBuffer buffer;
 	VkImage image;
 	VkImageView view;
+	VkBufferView bufferView;
 	GfxVkAllocation allocation;
 };
 
@@ -120,8 +136,9 @@ struct GfxVkFrame
 	VkCommandBuffer cmd;
 	VkFence fence;
 	VkDescriptorPool descriptors;
-	GfxVkBuffer upload;
-	VkDeviceSize uploadUsed;
+	GfxVkBuffer upload[GFXVK_MAX_UPLOAD_CHUNKS];
+	u32 uploadChunk;               // the one being filled
+	VkDeviceSize uploadUsed;       // of it
 	GfxVkRetired *retired;
 	u32 retiredCount, retiredCapacity;
 	bool submitted;

@@ -1,0 +1,69 @@
+// gfx_vk/gfx_context.h: what a render state draws through (its +0x40B8), in place of an ID3D11DeviceContext.
+//
+// It binds the engine's objects (gfx_object.h) to a GfxDevice. The engine binds an object once and may then change what is
+// in it: a dynamic buffer moves to a new copy when its contents are dropped, the shared constant buffers get new contents
+// for almost every draw. So the context remembers the objects, holds them while they are bound, and settles what each
+// one is at the draw.
+#pragma once
+
+#include "gfx_object.h"
+
+enum
+{
+	GFXCTX_STREAMS = GFXVK_VERTEX_STREAMS,
+	GFXCTX_INSTANCE_STREAM = 3,    // the engine's stream 15
+	GFXCTX_SHARED_CONSTANTS = 12,  // the engine's constant buffers, whose contents each render state has for itself
+};
+
+struct GfxContext : GfxObject
+{
+	enum { Kind = GFXOBJ_CONTEXT };
+
+	// A frame, for the context that has the frame's command buffer: everything bound stays bound.
+	void BeginFrame();
+	void EndFrame();
+	void ReleaseAll();             // unbinds everything
+
+	void SetTargets(u32 count, GfxTargetObject *const *colors, GfxTargetObject *depth);
+	void SetView(GfxVkStage stage, u32 slot, GfxViewObject *view);
+	void SetReadWriteView(GfxVkStage stage, u32 slot, GfxViewObject *view, u32 initialCount);  // ~0: the counter stays
+	void SetSampler(GfxVkStage stage, u32 slot, GfxSamplerObject *sampler);
+	void SetConstantBuffer(GfxVkStage stage, u32 slot, GfxBufferObject *buffer);
+	// New contents for a shared constant buffer, for what is drawn through this context from now on.
+	bool WriteSharedConstants(u32 index, const void *data, u32 size);
+	void SetShader(GfxVkStage stage, GfxShaderObject *shader);
+	void SetVertexLayout(GfxVertexLayoutObject *layout);
+	void SetStates(GfxBlendObject *blend, GfxDepthStencilObject *depthStencil, GfxRasterizerObject *rasterizer, u8 stencilRef);
+	void SetVertexBuffer(u32 stream, GfxBufferObject *buffer, u32 offset, u32 stride);
+	void SetIndexBuffer(GfxBufferObject *buffer);  // 16-bit indices
+
+	bool DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, int baseVertex, u32 firstInstance);
+	bool DrawIndexedIndirect(GfxBufferObject *arguments, u32 offset);
+	bool Dispatch(u32 x, u32 y, u32 z);
+
+	GfxDevice device;
+	GfxTargetObject *targets[GFXVK_MAX_COLOR_TARGETS], *depthTarget;
+	GfxViewObject *views[GFXVK_STAGES][GFXVK_RESOURCE_SLOTS];
+	GfxViewObject *readWriteViews[GFXVK_STAGES][GFXVK_UNORDERED_SLOTS];
+	GfxBufferObject *constants[GFXVK_STAGES][GFXVK_CONSTANT_SLOTS];
+	GfxBufferObject *streams[GFXCTX_STREAMS];
+	u32 streamOffsets[GFXCTX_STREAMS], streamStrides[GFXCTX_STREAMS];
+	GfxBufferObject *indexBuffer;
+	u64 bufferViews[GFXVK_STAGES];     // a bit per slot of `views` that is a buffer's
+	u8 readWriteBufferViews[GFXVK_STAGES];
+	struct
+	{
+		GfxVkUpload at;                // this frame's copy
+		u32 size;
+		u64 frame;                     // the frame it was written in
+		u16 slots[GFXVK_STAGES];       // where it is bound
+	} shared[GFXCTX_SHARED_CONSTANTS];
+
+private:
+	void PrepareBuffers(u32 firstStage, u32 stageCount);
+	void PrepareDraw();
+	void BindConstants(GfxVkStage stage, u32 slot);
+	bool begun;
+};
+
+GfxContext *GfxContext_Create();

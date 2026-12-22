@@ -164,7 +164,9 @@ static LayoutUse UseOf(VkImageLayout layout)
 	switch (layout)
 	{
 	case VK_IMAGE_LAYOUT_UNDEFINED:
-		return {VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE};
+		// Contents not kept, but the image may still be in use: a swapchain image is the display's until the
+		// frame's semaphore, which this has to follow.
+		return {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_NONE};
 	case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
 		return {VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
 			VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT};
@@ -181,7 +183,8 @@ static LayoutUse UseOf(VkImageLayout layout)
 		return {VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_BLIT_BIT | VK_PIPELINE_STAGE_2_RESOLVE_BIT
 			| VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT};
 	case VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:
-		return {VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE};
+		// the semaphore that the display waits for has to follow the change of layout
+		return {VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_NONE};
 	default:  // GENERAL: read and written by shaders (storage images), cleared and copied
 		return {shaders | VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_CLEAR_BIT,
 			VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_TRANSFER_READ_BIT

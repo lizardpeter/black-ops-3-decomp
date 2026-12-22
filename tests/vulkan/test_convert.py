@@ -9,6 +9,7 @@ tests/vulkan/compare.py checks the converter on the game's own shaders. Inputs c
 compiler works the answer out in advance.
 """
 import math
+import os
 import struct
 import subprocess
 import sys
@@ -22,6 +23,8 @@ import dxbc  # noqa: E402
 
 FILE = {name: n for n, name in enumerate(dxbc.OPERANDS)}
 OP = {name: n for n, name in enumerate(dxbc.OPS)}
+# also check that work which reads what other work wrote waits for it
+SYNC = {**os.environ, "VK_LAYER_ENABLES": "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT"}
 NAN, INF = float("nan"), float("inf")
 ONES = 0xFFFFFFFF
 
@@ -128,9 +131,9 @@ def run(name, body, constants=(), **k):
     valid = subprocess.run(["spirv-val", "--target-env", "vulkan1.3", OUT / f"{name}.spv"], capture_output=True, text=True)
     if valid.returncode:
         raise AssertionError(f"spirv-val: {valid.stderr.strip()}")
-    ran = subprocess.run([OUT / "run_converted", path, data, result], capture_output=True, text=True, timeout=120)
+    ran = subprocess.run([OUT / "run_converted", path, data, result], capture_output=True, text=True, timeout=120, env=SYNC)
     text = ran.stdout + ran.stderr
-    if ran.returncode or "VUID" in text or "Validation" in text:
+    if ran.returncode or "VUID" in text or "SYNC-HAZARD" in text or "Validation" in text:
         raise AssertionError(text.strip())
     return struct.unpack("<321I", result.read_bytes())
 
@@ -389,8 +392,8 @@ def draw(name, vertex, pixel):
     for stage, data in ("vs", vertex), ("ps", pixel):
         (OUT / f"{name}_{stage}.dxbc").write_bytes(data)
     ran = subprocess.run([OUT / "run_converted", OUT / f"{name}_vs.dxbc", OUT / f"{name}_ps.dxbc", OUT / f"{name}.result", "draw"],
-                         capture_output=True, text=True, timeout=120)
-    if ran.returncode or "VUID" in ran.stdout + ran.stderr or "Validation" in ran.stdout + ran.stderr:
+                         capture_output=True, text=True, timeout=120, env=SYNC)
+    if ran.returncode or "VUID" in ran.stdout + ran.stderr or "SYNC-HAZARD" in ran.stdout + ran.stderr or "Validation" in ran.stdout + ran.stderr:
         raise AssertionError((ran.stdout + ran.stderr).strip())
     return struct.unpack("<3072f", (OUT / f"{name}.result").read_bytes())
 
@@ -499,7 +502,7 @@ def build():
     gfx = ROOT / "enhanced" / "gfx_vk"
     common = ["clang++", "-std=c++17", "-O1", "-g", "-Wall", "-Werror", "-fno-exceptions", f"-I{ROOT / 'include'}", f"-I{gfx}",
               gfx / "dxbc_convert.cpp", gfx / "vk_api.cpp", HERE / "platform_host.cpp"]
-    device = [gfx / n for n in ("vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp")]
+    device = [gfx / n for n in ("vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp")]
     subprocess.run([*common, HERE / "convert_shaders.cpp", "-ldl", "-o", OUT / "convert_shaders"], check=True)
     subprocess.run([*common, *device, HERE / "run_converted.cpp", "-ldl", "-o", OUT / "run_converted"], check=True)
 

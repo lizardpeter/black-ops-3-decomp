@@ -24,13 +24,16 @@ PATCH_SIZE = 14  # jmp qword ptr [rip+0]; dq target
 PROLOGUE = 16    # bytes the loader checks
 
 
-def redirect_asm(pe, redirects):
-    """The exported table: count, then per replacement RVA, address and the exe function's first bytes."""
+def redirect_asm(pe, redirects, table="t7_redirects"):
+    """An exported table: count, then per replacement RVA, address and the exe function's first bytes. t7_redirects is
+    always used; t7_vulkan_redirects, whose entries come before it, when the game draws with Vulkan."""
     base = pe.OPTIONAL_HEADER.ImageBase
-    asm = ["\t.data", "\t.p2align 3", "\t.globl t7_redirects", "t7_redirects:", f"\t.quad {len(redirects)}"]
+    asm = ["\t.data", "\t.p2align 3", f"\t.globl {table}", f"{table}:", f"\t.quad {len(redirects)}"]
     for va, sym in redirects:
         head = pe.get_data(va - base, PROLOGUE)
         asm += [f"\t.quad {va - base:#x}", f'\t.quad "{sym}"', "\t.byte " + ", ".join(f"{b:#x}" for b in head)]
+    if table != "t7_redirects":
+        return asm
     asm += ["\t.globl t7_redirects_identity", "t7_redirects_identity:",
             f"\t.long {pe.FILE_HEADER.TimeDateStamp:#x}, {pe.OPTIONAL_HEADER.SizeOfImage:#x}"]
     return asm

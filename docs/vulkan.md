@@ -4,7 +4,7 @@ The enhanced build gets a native Vulkan renderer: the renderer's own functions c
 calls Direct3D 11. There is no translation layer (no DXVK or anything like it), no Direct3D interface implemented on
 top of Vulkan, and nothing converted while the game runs. The faithful build stays Direct3D 11, as the original.
 
-Nothing is switched over yet. This page says where Vulkan goes in, what exists, what has been tested and how, and
+Nothing is switched over yet: the game still draws with Direct3D. This page says where Vulkan goes in, what exists, what has been tested and how, and
 what is left, in order.
 
 ## The seam
@@ -83,9 +83,9 @@ added to the system.
 | --- | --- |
 | State set piece by piece, combined by the driver at each draw | State changes only mark what changed. A draw looks up a **pipeline** by the identities of what is in force (shaders, vertex layout, blend, depth-stencil and rasterizer state objects, target formats) and builds it the first time. Viewport, scissor, stencil reference, exact topology and vertex strides stay out of the pipeline (dynamic). |
 | Slots per stage: `b#`, `s#`, `t#`, `u#` | One **descriptor set per shader stage**, laid out from what that shader uses: constants at bindings 0-15, samplers at 16-31, textures and read-only buffers at 32-95, read-write at 96-103, the hidden counters of read-write buffers at 104-111. A set is written only for a stage whose bindings changed. The engine's own tables (`GfxCmdBufState` +0x23F0 and +0x31F0, by shader type and slot) are the source. |
-| `Map(WRITE_DISCARD)`: the driver renames the buffer | A **per-frame upload ring**, mapped once. Constants and dynamic vertex data are copied in and bound by offset. |
+| `Map(WRITE_DISCARD)`: the driver renames the buffer | The engine's shared constant buffers go into **per-frame upload memory**, mapped once, and are bound by offset. It grows in 32 MB pieces. A dynamic buffer keeps **several copies**: a discard moves on to one the GPU is done with. |
 | Render targets bound and left bound | **Dynamic rendering**: a pass begins at the first draw after the targets change and ends when they change, or when a clear, copy or dispatch has to happen outside it. |
-| The driver tracks what each texture is being used as | **Image layouts** are tracked per image and changed where a use needs it. A texture that is also a current target reads as unbound, as in Direct3D. |
+| The driver tracks what each texture is being used as | **Image layouts** are tracked per image and changed where a use needs it. What shaders write is ordered by one barrier before the next work, left out between passes the engine marks as overlapping. A texture that is also a current target reads as unbound, as in Direct3D. |
 | An unbound slot reads zero | An empty slot is a **null descriptor** (`VK_EXT_robustness2`, required): it reads zero whatever the shader declares there, and drops what is written. Samplers have none, so an empty one gets a default sampler. |
 | The driver keeps a freed resource alive until the GPU is done | **Retire lists**: a freed buffer or image is destroyed when its frame slot comes round again, after that frame's fence. |
 | The driver allocates | Device memory is taken in 64 MiB blocks and cut up (first fit, merged on free); a block goes back to the driver when its last allocation does. Bytes in use and reserved are counted. |
@@ -240,31 +240,60 @@ anything it doesn't know it refuses with a reason, it never guesses. All 1,832 t
   because random data gives them random lengths. Nothing here has run on a real GPU's driver.
 
 **The Vulkan device** (`enhanced/gfx_vk`): loader and function table, instance and device, memory, frames with
-fences, the upload ring, retire lists, the swap chain, shaders with their set layouts, state objects, the pipeline
+fences, upload memory, loading of resources' first contents, retire lists, the swap chain, shaders with their set layouts, state objects, the pipeline
 cache, and `GfxDevice` (targets, clears, viewport, scissor, state, shaders, vertex and index buffers, constants,
-samplers, textures, buffers, typed buffers, counters, draws, dispatch).
+samplers, textures, buffers, typed buffers, counters, draws direct and indirect, dispatch).
 - It is built into the enhanced DLL by the normal build, so it compiles in the game's build environment and
   resolves everything it needs through the exe's imports.
 - It runs in `tests/vulkan` on a real Vulkan implementation (Mesa's software driver in CI), under the Khronos
   validation layer. A compute dispatch fills a texture and a buffer; three draws with different constants, depth and
   blend states sample that texture; the frame is read back and compared pixel for pixel. That covers the Direct3D
   conventions (y up, clockwise front), state taken from what is bound at the draw, no new pipeline on later frames,
-  the ring refusing what doesn't fit, and freed memory coming back only after the frames that could use it. A second
+  upload memory growing, and freed memory coming back only after the frames that could use it. A second
   test acquires, presents and resizes a swap chain on a headless surface.
 - Eight deliberate mistakes were tried (no viewport flip, swapped front face, a skipped layout change, an ignored
   state change, resources never retired, ...); all eight fail the run, two of them through validation messages
   alone.
+- All the Vulkan tests run with the validation layer's synchronization checks, because a software driver hides a missing
+  wait. They found two: a swap chain image changed layout before the display was done with it (and was presented without
+  waiting for the change back), and filling a counter waited for the wrong kind of transfer. Both are fixed. The checks don't
+  see what shaders do to buffers here, so the tests count those barriers instead.
 - CI's validation layer is newer than the one the tests were written under, and it found a real fault on the first
   run: the semaphore a present waits on was kept per frame, and the presentation engine can hold it until that
   image is acquired again. It is per swap chain image now.
 
+**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 59 of the functions above have a version that
+calls the Vulkan device. They are the ones a draw goes through: textures, buffers, constants, samplers, render states,
+shaders and their arguments, vertex streams, render targets, clears, viewport and scissor, compute dispatch, meshes and
+four of the five draw functions (not the lens flares' queries), and the loaders of shaders, vertex layouts and buffers.
+- **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
+  build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
+  The loader is to install it at start-up when Vulkan is chosen. It doesn't yet.
+- **The engine's bookkeeping stays.** They leave the same bytes in the state, the targets and the engine's globals as the
+  originals. The pointers the engine stores are our own reference-counted objects (`gfx_object.h`) whose first three
+  methods work, so the 40 functions that only add or release references run as they are. Any other
+  Direct3D method called on one stops the game and names the method.
+- **Compared with the reconstruction.** `tests/vulkan/test_layer.py` makes 6,000 random calls (three times, with
+  different seeds) through both, the reconstruction on a Direct3D that only remembers what is bound. After each call the
+  engine's state, targets, globals, errors and return value must be equal, and so must everything bound.
+- **Compared with known pixels.** The same test draws through the engine's functions: quads, batched quads with a
+  scissor, a target read by the next pass, partial clears, slices, depth, channel masks, an empty viewport, constants that
+  stay or change between frames and draws, tess vertices, prepared and indirect draws, and compute whose result a draw
+  reads. Four frames each.
+- **49 deliberate mistakes** were tried; one is left, which binds the same targets a second time and changes nothing.
+  The first round missed 17, and the comparison of what is bound and several scenes were added for them.
+
 **Not done or not checked:**
-- **No game function calls the Vulkan device yet,** and none can until the whole boundary has one: a frame is
-  either all Direct3D or all Vulkan. The rebuilt functions run the exe's own copies in the game, as every
-  faithful function does.
+- **The game doesn't use Vulkan yet,** and can't until every function on the boundary that it reaches has a version: a
+  frame is either all Direct3D or all Vulkan.
+- The Vulkan functions record on one thread. The engine's workers each record into a context of their own, which
+  needs layouts, descriptor pools and command buffers per thread. A frame's descriptor pool also has a fixed size.
+- Image layouts are kept per whole image, so reading one mip level while drawing into another reads as empty.
+- A change of constants writes a whole descriptor set. Dynamic offsets would avoid that; it matters for speed only.
+- Hull and domain shaders are not converted, so tessellated draws are refused.
 - The Vulkan device has only run on the software driver, never on a GPU and never on Windows (the Win32 surface
   code in `vk_platform_win32.cpp` is compiled but has not run).
-- Not in `GfxDevice` yet: indirect draws and dispatches, queries, copies and resolves between images, multisampled
+- Not in `GfxDevice` yet: indirect dispatches, queries, copies and resolves between images, multisampled
   targets, depth read while bound as the depth target, and recording on worker threads
   (image layouts are tracked in one place, which only suits one recording thread).
 - Shaders: converting them ahead of time and caching the result in the game's folder. The converter needs a GPU with the
@@ -281,7 +310,8 @@ samplers, textures, buffers, typed buffers, counters, draws, dispatch).
    PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. Done for the fastfiles we have. Left: the cache.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
-   lacks for them. Worker-thread recording here: one command buffer per deferred context, executed where
+   lacks for them. Done: 59, everything a draw goes through. Next: images and textures, buffer views and read-write
+   textures, making render targets, start-up and present, queries. Worker-thread recording here: one command buffer per deferred context, executed where
    `ExecuteCommandList` is.
 4. **Switch-over,** behind a setting until it matches: start-up makes the Vulkan device in place of the Direct3D
    one. First target is the main menu (2D, fonts, a handful of materials), then a map.

@@ -40,11 +40,13 @@ records/             AUTHORED small facts; the only input to the graph besides a
   bugs.tsv             everything worth fixing, for the enhanced build
 src/ include/        AUTHORED faithful reconstruction, mirroring the original source tree
 enhanced/            AUTHORED (once needed) overrides for the enhanced build, same layout as src/
-  gfx_vk/              the enhanced build's native Vulkan device (docs/vulkan.md); not an override of anything yet
+  gfx_vk/              the enhanced build's native Vulkan device, and the engine functions on it (namespace
+                       gfxvk, layer.h): a second redirect table the loader doesn't install yet (docs/vulkan.md)
 tests/differential/  differential tests (x64 Unicorn harness)
 tests/enhanced/      tests of the enhanced build: what each enhanced/ change must do
 tests/vulkan/        the Vulkan device run on a real Vulkan driver under the validation layer (tests/vulkan/run.py)
-                     and the shader converter: known answers (test_convert.py), the game's shaders (compare.py)
+                     and the shader converter: known answers (test_convert.py), the game's shaders (compare.py),
+                     and the engine functions on Vulkan against the reconstruction and known pixels (test_layer.py)
 tools/shaders/       the game's shaders out of the fastfiles, and a bytecode decoder
 docs/<topic>.md      method notes and per-build findings. Topic names, never dates.
 tools/               pipeline scripts (unpack/, ghidra/, pdb/, match/, graph/, recon/, net/, renderer/, prior/ for community names)

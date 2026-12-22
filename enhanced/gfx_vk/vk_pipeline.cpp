@@ -63,6 +63,7 @@ GfxVkShader *GfxVkShader_Create(GfxVkStage stage, const u32 *spirv, u32 wordCoun
 	for (u32 i = 0; i < bindingCount; i++)
 	{
 		shader->bindings[i] = bindings[i];
+		shader->writes |= bindings[i].binding >= GFXVK_BINDING_UNORDERED;
 		layoutBindings[i].binding = bindings[i].binding;
 		layoutBindings[i].descriptorType = bindings[i].type;
 		layoutBindings[i].descriptorCount = 1;

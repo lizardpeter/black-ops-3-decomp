@@ -56,7 +56,21 @@ static int Offscreen()
 	}
 	printf("device: %s, Vulkan %u.%u.%u\n", gfxVk.properties.deviceName, VK_API_VERSION_MAJOR(gfxVk.properties.apiVersion),
 		VK_API_VERSION_MINOR(gfxVk.properties.apiVersion), VK_API_VERSION_PATCH(gfxVk.properties.apiVersion));
-	const u64 baseline = GfxVkMemory_BytesInUse();
+	// a frame's uploads take another chunk when one is full, and the frames after it use them again
+	u64 baseline = 0;
+	for (u32 i = 0; i < GFXVK_FRAMES * 3; i++)
+	{
+		GfxVk_BeginFrame();
+		GfxVkUpload first, second, large;
+		CHECK(GfxVkUpload_Alloc(GFXVK_UPLOAD_CHUNK - 64, 1, &first) && GfxVkUpload_Alloc(128, 1, &second)
+			&& GfxVkUpload_Alloc(GFXVK_UPLOAD_CHUNK + 5, 256, &large), "uploads: %s", gfxVk.error);
+		CHECK(first.buffer != second.buffer && second.buffer != large.buffer, "chunks");
+		memset(large.data, 1, GFXVK_UPLOAD_CHUNK + 5);
+		GfxVk_EndFrame();
+		if (i == GFXVK_FRAMES - 1)
+			baseline = GfxVkMemory_BytesInUse();
+	}
+	CHECK(GfxVkMemory_BytesInUse() == baseline, "the frames' chunks are not used again");
 
 	GfxVkImage target, depth, texture;
 	GfxVkImageParms image = {};
@@ -233,14 +247,6 @@ static int Offscreen()
 	}
 	CHECK(pipelinesAfterFirst == 2, "pipelines after the first frame: %u, expected 2", pipelinesAfterFirst);
 	CHECK(GfxVkPipelines_Count() == 2, "pipelines after three frames: %u, expected 2", GfxVkPipelines_Count());
-
-	// the upload ring refuses what does not fit, and does not move
-	GfxVk_BeginFrame();
-	GfxVkUpload upload;
-	CHECK(GfxVkUpload_Alloc(GFXVK_UPLOAD_RING - 64, 1, &upload), "a nearly full ring: %s", gfxVk.error);
-	CHECK(!GfxVkUpload_Alloc(128, 1, &upload), "the ring gave out more than it has");
-	CHECK(GfxVkUpload_Alloc(64, 1, &upload), "the ring's last bytes: %s", gfxVk.error);
-	GfxVk_EndFrame();
 
 	// everything freed comes back once the frames that could use it are done
 	vk.DeviceWaitIdle(gfxVk.device);

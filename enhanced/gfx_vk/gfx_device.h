@@ -39,7 +39,7 @@ enum
 	GFXVK_BINDING_COUNTER = 104,   // the hidden counter of u0-u7 -> bindings 104-111
 	GFXVK_BINDINGS = 112,
 	// a buffer the shader declares with a texel format is a texel buffer in its t or u binding
-	GFXVK_VERTEX_STREAMS = 8,
+	GFXVK_VERTEX_STREAMS = 4,      // the engine's streams 0-2, and its stream 15 (per instance) as 3
 	GFXVK_VERTEX_ATTRIBUTES = 16,
 };
 
@@ -53,6 +53,7 @@ struct GfxVkShader
 {
 	u32 id;                        // unique for the life of the process: what pipeline keys hold
 	GfxVkStage stage;
+	bool writes;                   // it has read-write resources
 	VkShaderModule module;
 	VkDescriptorSetLayout setLayout;
 	u32 bindingCount;
@@ -137,16 +138,33 @@ struct GfxVkStageBindings
 	bool dirty;
 };
 
+// What a colour or depth-stencil slot draws to: one mip level and some slices of an image, in the view's own format (which
+// can be the sRGB one of an image that is read as plain).
+struct GfxVkTarget
+{
+	GfxVkImage *image;
+	VkImageView view;
+	VkFormat format;
+	u32 width, height;             // the mip level's
+	u32 layerCount;
+};
+
 class GfxDevice
 {
 public:
 	// Recording. One device records one command buffer at a time (the render thread's, or a worker's own).
 	void Begin(VkCommandBuffer commands);
+	// The next frame's commands, with everything that was set and bound still so, as a Direct3D context keeps it.
+	void Continue(VkCommandBuffer commands);
 	void End();
 
+	// Whole images, or views of them. A target may be null.
 	void SetRenderTargets(u32 colorCount, GfxVkImage *const *color, GfxVkImage *depth);
+	void SetRenderTargets(u32 colorCount, const GfxVkTarget *color, const GfxVkTarget *depth);
 	void ClearColor(GfxVkImage *image, const float *rgba);
+	void ClearColor(const GfxVkTarget *target, const float *rgba);
 	void ClearDepthStencil(GfxVkImage *image, bool clearDepth, float depth, bool clearStencil, u8 stencil);
+	void ClearDepthStencil(const GfxVkTarget *target, bool clearDepth, float depth, bool clearStencil, u8 stencil);
 	void SetViewport(const int *rect, float minDepth, float maxDepth);
 	void SetScissor(const int *rect);
 	void SetRenderStates(const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
@@ -162,6 +180,14 @@ public:
 	// buffers are shared by all stages: R_SetConstantBuffer, R_FlushConstantBuffers).
 	bool UploadConstants(u32 slot, const void *data, u32 size);
 	void SetSampler(GfxVkStage stage, u32 slot, VkSampler sampler);
+	// Everything a slot can hold, at once; null empties it. A buffer's view can carry both a range and texels: the
+	// shader's declaration decides which is used.
+	void SetResource(GfxVkStage stage, u32 slot, const GfxVkView *view);
+	void SetUnordered(GfxVkStage stage, u32 slot, const GfxVkView *view);
+	void SetCounter(GfxVkBuffer *counter, u32 value);
+	// While set, dispatches and draws that write the same resources are not made to wait for each other (the engine
+	// says when that is safe: 141DC7F90, 141DC8040).
+	void SetOverlap(bool overlapping);
 	void SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view);
 	void SetBuffer(GfxVkStage stage, u32 slot, GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize range);
 	// The same slots for a buffer the shader declares with a texel format.
@@ -175,14 +201,23 @@ public:
 
 	bool Draw(u32 vertexCount, u32 instanceCount, u32 firstVertex, u32 firstInstance);
 	bool DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, int vertexOffset, u32 firstInstance);
+	// Arguments as Direct3D's and Vulkan's agree: index count, instance count, first index, vertex offset, first instance.
+	bool DrawIndexedIndirect(VkBuffer arguments, VkDeviceSize offset);
 	bool Dispatch(u32 x, u32 y, u32 z);
 	void CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer);
+	// For commands recorded beside the device's own: ends the pass in progress first (the next draw resumes it).
+	void EndPass() { EndRendering(); }
+	VkCommandBuffer Commands() const { return cmd; }
 
 	u32 drawCount, dispatchCount, pipelineBinds, descriptorSets, renderPasses;
+	GfxVkStageBindings bindings[GFXVK_STAGES];
 
 private:
 	bool BeginRendering();
 	void EndRendering();
+	void WaitForWrites();
+	bool PrepareIndexed();
+	void ClearView(const GfxVkTarget *target, VkImageAspectFlags aspects, const VkClearValue *value);
 	bool PrepareImages(u32 firstStage, u32 stageCount);
 	bool BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint, VkPipelineLayout layout);
 	bool FlushDraw();
@@ -190,8 +225,8 @@ private:
 	VkCommandBuffer cmd;
 	bool rendering;
 	u32 colorCount;
-	GfxVkImage *color[GFXVK_MAX_COLOR_TARGETS];
-	GfxVkImage *depth;
+	GfxVkTarget color[GFXVK_MAX_COLOR_TARGETS];
+	GfxVkTarget depth;             // no image: none
 
 	const GfxVkShader *shaders[GFXVK_STAGES];
 	const GfxVkVertexLayout *vertexLayout;
@@ -205,6 +240,7 @@ private:
 
 	VkViewport viewport;
 	VkRect2D scissor;
+	bool viewportEmpty;            // nothing is drawn: Vulkan has no viewport without an area
 	u32 stencilRef;
 	VkBuffer vertexBuffer[GFXVK_VERTEX_STREAMS];
 	VkDeviceSize vertexOffset[GFXVK_VERTEX_STREAMS];
@@ -213,9 +249,10 @@ private:
 	VkDeviceSize indexOffset;
 	VkIndexType indexType;
 
-	GfxVkStageBindings bindings[GFXVK_STAGES];
 	bool pipelineDirty, viewportDirty, scissorDirty, stencilDirty, topologyDirty, vertexDirty, indexDirty;
 	bool imagesDirty;
+	bool shaderWrites;             // a dispatch or draw since the last barrier may have written resources
+	bool overlap;
 };
 
 const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkShader *const *shaders,

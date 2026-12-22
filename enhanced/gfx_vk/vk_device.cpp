@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "vk_device.h"
+#include "gfx_format.h"
 #include "vk_platform.h"
 
 GfxVkContext gfxVk;
@@ -291,11 +292,14 @@ static void Retire(const GfxVkRetired *item)
 
 static void DestroyRetired(GfxVkFrame *frame)
 {
+	Lock(&s_retireLock);  // other threads may be retiring into another frame's list, and this one was theirs a moment ago
 	for (u32 i = 0; i < frame->retiredCount; i++)
 	{
 		GfxVkRetired *item = &frame->retired[i];
 		if (item->view)
 			vk.DestroyImageView(gfxVk.device, item->view, nullptr);
+		if (item->bufferView)
+			vk.DestroyBufferView(gfxVk.device, item->bufferView, nullptr);
 		if (item->buffer)
 			vk.DestroyBuffer(gfxVk.device, item->buffer, nullptr);
 		if (item->image)
@@ -303,6 +307,17 @@ static void DestroyRetired(GfxVkFrame *frame)
 		GfxVkMemory_Free(&item->allocation);
 	}
 	frame->retiredCount = 0;
+	Unlock(&s_retireLock);
+}
+
+void GfxVkViews_Destroy(VkImageView imageView, VkBufferView bufferView)
+{
+	if (!imageView && !bufferView)
+		return;
+	GfxVkRetired item = {};
+	item.view = imageView;
+	item.bufferView = bufferView;
+	Retire(&item);
 }
 
 void GfxVkBuffer_Destroy(GfxVkBuffer *buffer)
@@ -331,18 +346,289 @@ void GfxVkImage_Destroy(GfxVkImage *image)
 	memset(image, 0, sizeof(*image));
 }
 
-// ---- the upload ring ---------------------------------------------------------------------------------------
+// ---- per-frame uploads -------------------------------------------------------------------------------------
+static GfxVkLock s_uploadLock;
+
 bool GfxVkUpload_Alloc(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *out)
 {
+	Lock(&s_uploadLock);
 	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
 	VkDeviceSize start = AlignUp(frame->uploadUsed, alignment ? alignment : 1);
-	if (start + size > frame->upload.size)
-		return Fail("the frame's upload ring is full");
+	while (!frame->upload[frame->uploadChunk].buffer || start + size > frame->upload[frame->uploadChunk].size)
+	{
+		if (frame->upload[frame->uploadChunk].buffer)
+		{
+			if (frame->uploadChunk + 1 == GFXVK_MAX_UPLOAD_CHUNKS)
+			{
+				Unlock(&s_uploadLock);
+				return Fail("a frame with too much to upload");
+			}
+			frame->uploadChunk++;
+			start = 0;
+		}
+		if (frame->upload[frame->uploadChunk].buffer)
+			continue;  // from an earlier frame
+		const VkBufferUsageFlags usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
+			| VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+		if (!GfxVkBuffer_Create(&frame->upload[frame->uploadChunk],
+			size > GFXVK_UPLOAD_CHUNK ? size : (VkDeviceSize)GFXVK_UPLOAD_CHUNK, usage, true))
+		{
+			Unlock(&s_uploadLock);
+			return false;
+		}
+	}
+	const GfxVkBuffer *chunk = &frame->upload[frame->uploadChunk];
 	frame->uploadUsed = start + size;
-	out->buffer = frame->upload.buffer;
+	out->buffer = chunk->buffer;
 	out->offset = start;
-	out->data = (char *)frame->upload.allocation.mapped + start;
+	out->data = (char *)chunk->allocation.mapped + start;
+	Unlock(&s_uploadLock);
 	return true;
+}
+
+// ---- resources' first contents -----------------------------------------------------------------------------
+// Direct3D takes a resource's contents when it is created. Here they are copied to host memory at once, so the caller's
+// can go, and the GPU copies them into the resource in a batch submitted ahead of the next frame's commands (or at once
+// when a batch grows large: loading a level makes no frames). A few batches go round, each with a fence.
+struct LoadBatch
+{
+	VkCommandPool pool;
+	VkCommandBuffer cmd;
+	VkFence fence;
+	bool submitted;
+	GfxVkBuffer *staging;
+	u32 stagingCount, stagingCapacity;
+	VkDeviceSize used;             // of the last staging buffer
+	VkDeviceSize total;
+};
+
+static LoadBatch s_loads[GFXVK_LOADS];
+static u32 s_load;                 // the batch being filled
+static bool s_loadOpen;            // it has commands
+static GfxVkLock s_loadLock;
+static GfxVkLock s_queueLock;      // one thread at a time may submit
+
+enum
+{
+	LOAD_STAGING = 8 << 20,
+	LOAD_BATCH_BYTES = 64 << 20,   // sent without waiting for a frame
+};
+
+static bool CreateLoads()
+{
+	for (LoadBatch &batch : s_loads)
+	{
+		memset(&batch, 0, sizeof(batch));
+		VkCommandPoolCreateInfo pool = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+		pool.queueFamilyIndex = gfxVk.queueFamily;
+		VkResult result = vk.CreateCommandPool(gfxVk.device, &pool, nullptr, &batch.pool);
+		if (result != VK_SUCCESS)
+			return Fail("vkCreateCommandPool", result);
+		VkCommandBufferAllocateInfo alloc = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+		alloc.commandPool = batch.pool;
+		alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		alloc.commandBufferCount = 1;
+		result = vk.AllocateCommandBuffers(gfxVk.device, &alloc, &batch.cmd);
+		if (result != VK_SUCCESS)
+			return Fail("vkAllocateCommandBuffers", result);
+		VkFenceCreateInfo fence = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+		result = vk.CreateFence(gfxVk.device, &fence, nullptr, &batch.fence);
+		if (result != VK_SUCCESS)
+			return Fail("vkCreateFence", result);
+	}
+	s_load = 0;
+	s_loadOpen = false;
+	return true;
+}
+
+// The GPU is done with a batch: its staging memory goes back.
+static void FinishLoad(LoadBatch *batch)
+{
+	if (batch->submitted)
+	{
+		vk.WaitForFences(gfxVk.device, 1, &batch->fence, VK_TRUE, ~0ull);
+		vk.ResetFences(gfxVk.device, 1, &batch->fence);
+		batch->submitted = false;
+	}
+	for (u32 i = 0; i < batch->stagingCount; i++)
+	{
+		vk.DestroyBuffer(gfxVk.device, batch->staging[i].buffer, nullptr);
+		GfxVkMemory_Free(&batch->staging[i].allocation);
+	}
+	batch->stagingCount = 0;
+	batch->used = batch->total = 0;
+}
+
+static void DestroyLoads()
+{
+	for (LoadBatch &batch : s_loads)
+	{
+		FinishLoad(&batch);
+		GfxVkPlatform_Free(batch.staging);
+		if (batch.fence)
+			vk.DestroyFence(gfxVk.device, batch.fence, nullptr);
+		if (batch.pool)
+			vk.DestroyCommandPool(gfxVk.device, batch.pool, nullptr);
+		memset(&batch, 0, sizeof(batch));
+	}
+}
+
+// Under the load lock: opens the batch if need be and finds staging space in it.
+static LoadBatch *LoadSpace(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *out)
+{
+	LoadBatch *batch = &s_loads[s_load];
+	if (!s_loadOpen)
+	{
+		FinishLoad(batch);
+		vk.ResetCommandPool(gfxVk.device, batch->pool, 0);
+		VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+		begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+		vk.BeginCommandBuffer(batch->cmd, &begin);
+		s_loadOpen = true;
+	}
+	VkDeviceSize start = AlignUp(batch->used, alignment);
+	if (!batch->stagingCount || start + size > batch->staging[batch->stagingCount - 1].size)
+	{
+		if (batch->stagingCount == batch->stagingCapacity)
+		{
+			const u32 capacity = batch->stagingCapacity ? batch->stagingCapacity * 2 : 16;
+			GfxVkBuffer *grown = (GfxVkBuffer *)GfxVkPlatform_Realloc(batch->staging, capacity * sizeof(GfxVkBuffer));
+			if (!grown)
+			{
+				Fail("out of memory loading a resource");
+				return nullptr;
+			}
+			batch->staging = grown;
+			batch->stagingCapacity = capacity;
+		}
+		if (!GfxVkBuffer_Create(&batch->staging[batch->stagingCount],
+			size > LOAD_STAGING ? size : (VkDeviceSize)LOAD_STAGING, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true))
+			return nullptr;
+		batch->stagingCount++;
+		start = 0;
+	}
+	const GfxVkBuffer *staging = &batch->staging[batch->stagingCount - 1];
+	batch->used = start + size;
+	batch->total += size;
+	out->buffer = staging->buffer;
+	out->offset = start;
+	out->data = (char *)staging->allocation.mapped + start;
+	return batch;
+}
+
+static bool SubmitLoads()
+{
+	if (!s_loadOpen)
+		return true;
+	LoadBatch *batch = &s_loads[s_load];
+	// buffers have no layout to change: one barrier hands all of them over
+	VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+	barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+	barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+	barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+	VkDependencyInfo dependency = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+	dependency.memoryBarrierCount = 1;
+	dependency.pMemoryBarriers = &barrier;
+	vk.CmdPipelineBarrier2(batch->cmd, &dependency);
+	VkResult result = vk.EndCommandBuffer(batch->cmd);
+	if (result != VK_SUCCESS)
+		return Fail("vkEndCommandBuffer", result);
+	VkCommandBufferSubmitInfo cmd = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
+	cmd.commandBuffer = batch->cmd;
+	VkSubmitInfo2 submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+	submit.commandBufferInfoCount = 1;
+	submit.pCommandBufferInfos = &cmd;
+	Lock(&s_queueLock);
+	result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, batch->fence);
+	Unlock(&s_queueLock);
+	if (result != VK_SUCCESS)
+		return Fail("vkQueueSubmit2", result);
+	batch->submitted = true;
+	s_loadOpen = false;
+	s_load = (s_load + 1) % GFXVK_LOADS;
+	return true;
+}
+
+bool GfxVk_FlushLoads()
+{
+	Lock(&s_loadLock);
+	const bool ok = SubmitLoads();
+	Unlock(&s_loadLock);
+	return ok;
+}
+
+bool GfxVkBuffer_Load(GfxVkBuffer *buffer, const void *data, VkDeviceSize size)
+{
+	if (!size)
+		return true;
+	Lock(&s_loadLock);
+	GfxVkUpload space;
+	LoadBatch *batch = LoadSpace(size, 16, &space);
+	bool ok = batch != nullptr;
+	if (ok)
+	{
+		memcpy(space.data, data, size);
+		const VkBufferCopy copy = {space.offset, 0, size};
+		vk.CmdCopyBuffer(batch->cmd, space.buffer, buffer->buffer, 1, &copy);
+		if (batch->total > LOAD_BATCH_BYTES)
+			ok = SubmitLoads();
+	}
+	Unlock(&s_loadLock);
+	return ok;
+}
+
+bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels)
+{
+	const GfxVkFormatBlock block = GfxVkFormat_Block(image->format);
+	if (!block.bytes)
+		return Fail("pixels in a format whose size isn't known", image->format);
+	Lock(&s_loadLock);
+	VkDeviceSize total = 0;
+	for (u32 slice = 0; slice < image->arrayLayers; slice++)
+		for (u32 level = 0; level < image->mipLevels; level++)
+			total = AlignUp(total, 16) + GfxVkImage_LevelSize(image, level, &block);
+	GfxVkUpload space;
+	LoadBatch *batch = LoadSpace(total, 16, &space);
+	bool ok = batch != nullptr;
+	if (ok)
+	{
+		GfxVkImage_Transition(batch->cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+		VkBufferImageCopy copies[32];
+		u32 count = 0;
+		VkDeviceSize at = 0;
+		for (u32 slice = 0; slice < image->arrayLayers; slice++)
+		{
+			for (u32 level = 0; level < image->mipLevels; level++, pixels++)
+			{
+				at = AlignUp(at, 16);
+				VkBufferImageCopy *copy = &copies[count++];
+				memset(copy, 0, sizeof(*copy));
+				copy->bufferOffset = space.offset + at;
+				copy->imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, slice, 1};
+				copy->imageExtent = GfxVkImage_LevelExtent(image, level);
+				const u32 rows = (copy->imageExtent.height + block.height - 1) / block.height;
+				const u32 rowBytes = (copy->imageExtent.width + block.width - 1) / block.width * block.bytes;
+				for (u32 z = 0; z < copy->imageExtent.depth; z++)
+				{
+					const u8 *from = (const u8 *)pixels->data + (u64)z * pixels->slicePitch;
+					for (u32 row = 0; row < rows; row++, from += pixels->rowPitch, at += rowBytes)
+						memcpy((u8 *)space.data + at, from, rowBytes);
+				}
+				if (count == 32 || (slice + 1 == image->arrayLayers && level + 1 == image->mipLevels))
+				{
+					vk.CmdCopyBufferToImage(batch->cmd, space.buffer, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count,
+						copies);
+					count = 0;
+				}
+			}
+		}
+		GfxVkImage_Transition(batch->cmd, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+		if (batch->total > LOAD_BATCH_BYTES)
+			ok = SubmitLoads();
+	}
+	Unlock(&s_loadLock);
+	return ok;
 }
 
 // ---- start-up ----------------------------------------------------------------------------------------------
@@ -580,11 +866,6 @@ static bool CreateFrames()
 		result = vk.CreateDescriptorPool(gfxVk.device, &descriptors, nullptr, &frame->descriptors);
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateDescriptorPool", result);
-		const VkBufferUsageFlags usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
-			| VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
-			| VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-		if (!GfxVkBuffer_Create(&frame->upload, GFXVK_UPLOAD_RING, usage, true))
-			return false;
 	}
 	return true;
 }
@@ -757,7 +1038,7 @@ bool GfxVk_Init(const GfxVkInitParms *parms)
 		if (result != VK_SUCCESS)
 			return Fail("creating the window's surface", result);
 	}
-	if (!PickGpu(gfxVk.swap.surface) || !CreateDevice(surfaceExtension != nullptr) || !CreateFrames())
+	if (!PickGpu(gfxVk.swap.surface) || !CreateDevice(surfaceExtension != nullptr) || !CreateFrames() || !CreateLoads())
 		return false;
 	gfxVk.frame = GFXVK_FRAMES - 1;  // the first BeginFrame moves to frame 0
 	if (!CreateNullResources())
@@ -775,7 +1056,9 @@ void GfxVk_Shutdown()
 	if (gfxVk.emptySetLayout)
 		vk.DestroyDescriptorSetLayout(gfxVk.device, gfxVk.emptySetLayout, nullptr);
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
-		GfxVkBuffer_Destroy(&gfxVk.frames[i].upload);
+		for (GfxVkBuffer &chunk : gfxVk.frames[i].upload)
+			GfxVkBuffer_Destroy(&chunk);
+	DestroyLoads();
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 	{
 		GfxVkFrame *frame = &gfxVk.frames[i];
@@ -814,6 +1097,7 @@ VkCommandBuffer GfxVk_BeginFrame()
 	DestroyRetired(frame);
 	vk.ResetCommandPool(gfxVk.device, frame->pool, 0);
 	vk.ResetDescriptorPool(gfxVk.device, frame->descriptors, 0);
+	frame->uploadChunk = 0;
 	frame->uploadUsed = 0;
 	VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
 	begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -856,7 +1140,12 @@ bool GfxVk_EndFrame()
 		submit.signalSemaphoreInfoCount = 1;
 		submit.pSignalSemaphoreInfos = &signal;
 	}
+	// what the frame draws with was loaded before it
+	if (!GfxVk_FlushLoads())
+		return false;
+	Lock(&s_queueLock);
 	result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, frame->fence);
+	Unlock(&s_queueLock);
 	if (result != VK_SUCCESS)
 		return Fail("vkQueueSubmit2", result);
 	frame->submitted = true;
@@ -868,7 +1157,9 @@ bool GfxVk_EndFrame()
 		present.swapchainCount = 1;
 		present.pSwapchains = &gfxVk.swap.swapchain;
 		present.pImageIndices = &gfxVk.swap.current;
+		Lock(&s_queueLock);
 		result = vk.QueuePresentKHR(gfxVk.queue, &present);
+		Unlock(&s_queueLock);
 		if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
 			return Fail("vkQueuePresentKHR", result);
 	}

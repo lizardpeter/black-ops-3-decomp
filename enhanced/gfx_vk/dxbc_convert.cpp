@@ -2719,3 +2719,62 @@ bool Dxbc_Convert(const void *container, u32 size, DxbcShader *out)
 	GfxVkPlatform_Free(converter);
 	return converted;
 }
+
+// The input signature's elements, six words each (name's offset, index, system value, type, register, masks), and the chunk
+// they are in; null when there is none or it doesn't fit.
+static const u8 *InputSignature(const u8 *container, u32 size, u32 *count, u32 *chunkSize)
+{
+	u32 chunks;
+	if (size < 32 || memcmp(container, "DXBC", 4))
+		return nullptr;
+	memcpy(&chunks, container + 28, 4);
+	for (u32 i = 0; i < chunks && 36 + i * 4 <= size; i++)
+	{
+		u32 at;
+		memcpy(&at, container + 32 + i * 4, 4);
+		if (at > size - 16 || memcmp(container + at, "ISGN", 4))
+			continue;
+		memcpy(chunkSize, container + at + 4, 4);
+		memcpy(count, container + at + 8, 4);
+		if (*chunkSize < 8 || *chunkSize > size - at - 8 || *count > (*chunkSize - 8) / 24)
+			return nullptr;
+		return container + at + 8;
+	}
+	return nullptr;
+}
+
+int Dxbc_InputRegister(const void *container, u32 size, const char *name, u32 index)
+{
+	u32 count, chunkSize;
+	const u8 *chunk = InputSignature((const u8 *)container, size, &count, &chunkSize);
+	if (!chunk)
+		return -1;
+	for (u32 i = 0; i < count; i++)
+	{
+		u32 element[5];
+		memcpy(element, chunk + 8 + i * 24, sizeof(element));
+		if (element[1] != index)
+			continue;
+		// names compare without regard to case
+		const char *want = name;
+		u32 at = element[0];
+		while (at < chunkSize && *want && ((chunk[at] ^ *want) & ~0x20) == 0)
+			at++, want++;
+		if (at < chunkSize && !*want && !chunk[at])
+			return (int)element[4];
+	}
+	return -1;
+}
+
+u32 Dxbc_InputCount(const void *container, u32 size)
+{
+	u32 count, chunkSize, given = 0;
+	const u8 *chunk = InputSignature((const u8 *)container, size, &count, &chunkSize);
+	for (u32 i = 0; chunk && i < count; i++)
+	{
+		u32 systemValue;
+		memcpy(&systemValue, chunk + 8 + i * 24 + 8, 4);
+		given += systemValue == 0;
+	}
+	return given;
+}

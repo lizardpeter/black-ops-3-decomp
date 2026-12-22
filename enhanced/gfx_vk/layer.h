@@ -1,0 +1,132 @@
+// gfx_vk/layer.h: the renderer's device-layer functions on Vulkan.
+//
+// Each function in namespace gfxvk is the Vulkan version of the engine function of the same name (docs/vulkan.md, "The
+// seam"): the same bookkeeping in the engine's own structures, then the drawing done with our device instead of Direct3D.
+// When the game starts with Vulkan, the loader points the originals at these (tools/runtime_link.py: the table
+// t7_vulkan_redirects); with Direct3D none of this runs. They are written from the enhanced build's versions, so the fixes
+// recorded in records/patches.tsv are in them.
+//
+// What isn't carried over: the calls that only told Direct3D's driver something Vulkan has no need of (its vendor
+// extensions for several GPUs, its lock around the immediate context when no commands are recorded).
+#pragma once
+
+#include "gfx_context.h"
+
+#include "gfx_d3d/r_buffers.h"
+#include "gfx_d3d/r_dx.h"
+#include "gfx_d3d/r_image.h"
+#include "gfx_d3d/r_init.h"
+#include "gfx_d3d/r_material.h"
+#include "gfx_d3d/r_meshdata.h"
+#include "gfx_d3d/r_rendertarget.h"
+#include "gfx_d3d/r_state.h"
+#include "gfx_d3d/rb_shade.h"
+
+namespace gfxvk
+{
+// r_state.cpp
+void R_SetShaderTexture(char *state, MaterialShaderType type, unsigned int slot, const void *texture);
+void R_SetBuffer(char *state, MaterialShaderType type, unsigned int slot, const void *buffer);
+void R_DispatchComputeShader(char *state, unsigned int x, unsigned int y, unsigned int z);
+void sub_141DED7F0(char *state, unsigned int x, unsigned int y, unsigned int z);
+void R_SetStateInternal(char *state, void *blendState, void *depthStencilState, void *rasterizerState,
+	unsigned char stencilRef);
+void sub_141D4A790(void *device, const int *rect, float maxDepth, float minDepth);
+void sub_141DEFC00(void *device, unsigned int slot);
+void sub_141DECF50(void *device, unsigned int slot);
+void sub_141DECF20(void *device, unsigned int slot);
+void sub_141DEE430(char *state);
+void sub_141DED680(char *state, int firstStream, int lastStream);
+bool RB_SetImageRenderTarget(char *state, const char *image);
+void sub_141DEE310(char *state);
+void sub_141DEE0A0(char *state, unsigned short renderTarget, unsigned char texture);
+void sub_141D4A9C0(char *state);
+void R_FlushViewportAndScissorUnconditional(char *state);
+void RB_SetRenderTarget(char *state, unsigned short renderTarget);
+void RB_SetRenderTargetSlice(char *state, unsigned short renderTarget, unsigned int slice);
+void RB_SetRenderTargetCombo(char *state, const char *group);
+void R_SetPixelShaderUAVs(char *state, unsigned int startSlot, unsigned int count, const char *bindings,
+	const unsigned int *initialCounts);
+int sub_141D45910(char *state, const GfxDrawCallList *list, unsigned int index);
+void *R_HW_CreateBlendState(const GfxStateMap *stateMap);
+void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap);
+void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char depthClip);
+void R_ClearScreenInternal(char *state, unsigned char whichToClear, const float *color, float depth, unsigned char stencil,
+	const int *viewport);
+void sub_141DC7F90(char *state);
+void sub_141DC8040(char *state);
+
+// r_shade.cpp
+void R_UpdateVertexDecl(char *state);
+void R_SetShaderPipeline(char *state, const char *pipeline);
+void R_SetupDrawMethodArgs(char *state, int argCount, const MaterialShaderArgument *arg);
+
+// r_state_utils.cpp, r_constantbuffers.cpp, r_init.cpp
+void R_FlushConstantBuffers(char *state);
+void sub_141DF1D00(char *state);
+void sub_141DF0B10(void *device);
+void sub_141DF0BB0(void *device);
+void sub_141DF0C50(void *device);
+void sub_141DF1F00(void *device);
+void sub_141D4A500(unsigned short samplerState);
+void R_SetConstantBuffer(char *state, unsigned int slot, const void *buffer);
+void sub_141DAB1C0(void *context);
+
+// r_meshdata.cpp, rb_shade.cpp
+void sub_141DC63A0(GfxMeshData *mesh);
+void sub_141DC64A0(GfxMeshData *mesh);
+void sub_141DC6570(GfxMeshData *mesh, unsigned char noOverwrite);
+void sub_141DC65F0(GfxMeshData *mesh, unsigned char noOverwrite);
+void R_SetQuadMesh(GfxMeshData *quadMesh, float x, float y, float w, float h, float s0, float t0, float s1, float t1);
+void R_InitBatchedQuadMesh(GfxMeshData *mesh);
+void R_DrawQuadMesh(char *state, const char *material, const GfxMeshData *quadMesh);
+void R_DrawBatchedQuadMesh(char *state, const char *material, const GfxMeshData *quadMesh, int quadCount, int firstQuad);
+void R_DrawTessTechnique(char *state, const GfxDrawPrimArgs *args);
+
+// r_buffers.cpp, r_material.cpp, db_load.cpp
+void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, int amdTransfer);
+void sub_141D7EC90(GfxBuffer *buffer, const void *data, unsigned int size);
+void *sub_141D7EDA0(GfxBuffer *buffer, void *context);
+void Load_BuildVertexDecl(MaterialVertexDeclaration **mtlVertDecl);
+void sub_1414A6F20();
+void sub_1414A6FF0();
+void sub_1414A70C0();
+void sub_1414A7190();
+void sub_1414A7260();
+void sub_1414A7330();
+void sub_1414A7400();
+
+// ---- shared by these files ----------------------------------------------------------------------------------
+#define STATE_FIELD(state, offset) (*(void **)((state) + (offset)))
+
+inline GfxContext *Context(char *state)
+{
+	return GfxObject_As<GfxContext>(STATE_FIELD(state, STATE_DEVICE));
+}
+
+// The four shader types the engine binds textures, buffers and samplers for; false for the others, which it only records.
+inline bool StageOf(unsigned int shaderType, GfxVkStage *stage)
+{
+	switch (shaderType)
+	{
+	case MTL_VERTEX_SHADER:
+		*stage = GFXVK_VS;
+		return true;
+	case MTL_PIXEL_SHADER:
+		*stage = GFXVK_PS;
+		return true;
+	case MTL_DOMAIN_SHADER:
+		*stage = GFXVK_DS;
+		return true;
+	case MTL_COMPUTE_SHADER:
+		*stage = GFXVK_CS;
+		return true;
+	default:
+		return false;
+	}
+}
+
+void SetIndexBuffer(char *state, void *buffer);
+void SetStreams(char *state, void *buffer0, int offset0, int stride0, void *buffer1, int stride1, void *buffer2, int stride2);
+void SetupTechniqueDraw(char *state);  // R_SetupTechniqueDraw, which the exe has inline in each function that draws
+}
