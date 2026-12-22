@@ -40,19 +40,30 @@ void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, 
 
 // Records a resource's size in the graphics memory statistics of one category (2 index buffers, 3 other
 // buffers, ...), under critical section 0x67.
+enum GfxMemoryCategory
+{
+	MEMORY_TEXTURES = 0,  // recorded under the texture's view
+	MEMORY_BACK_BUFFER = 1,
+	MEMORY_INDEX_BUFFERS = 2,
+	MEMORY_BUFFERS = 3,
+};
 void sub_141DD34C0(void *resource, const void *desc, int category);
+void sub_141DD3220(void *view, const void *textureDesc, int category);  // the same for a 2D texture, by its view
+void sub_141DD3340(void *view, const void *textureDesc);                // the same for a 3D texture
+int sub_141DD3730(void *resource, int category);  // one reference less: the references left; at 0 the record is dropped
 
-// A buffer of 16-bit integers the shaders read: the device buffer and its typed view, and the data and size it was
-// made from. Made by 141D7EE20 along with the index buffer at 14A32C238.
-struct GfxShaderReadBuffer
+// A buffer the shaders use, with its views, and the data and size it was made from (gfx_d3d/r_buffers.cpp; the name is
+// the PS4 builds').
+struct GfxBuffer
 {
 	void *buffer;        // +0x00 ID3D11Buffer
-	void *unused08;
-	void *view;          // +0x10 ID3D11ShaderResourceView
+	void *rwView;        // +0x08 ID3D11UnorderedAccessView, or null
+	void *view;          // +0x10 ID3D11ShaderResourceView, or null
 	const void *data;    // +0x18
-	int size;            // +0x20
+	int size;            // +0x20 in bytes
 };
-extern GfxShaderReadBuffer unk_14A32C210;
+extern GfxBuffer unk_14A32C210;  // 16-bit integers, made by 141D7EE20 along with the index buffer at 14A32C238
+extern GfxBuffer unk_14A32C240;  // made by 141D7F210
 extern void *unk_14A32C238;  // ID3D11Buffer: the index buffer 141D7EE20 makes
 void sub_141D7EE20(void *unused, const void *data, int size, const void *indexData, int indexSize);
 

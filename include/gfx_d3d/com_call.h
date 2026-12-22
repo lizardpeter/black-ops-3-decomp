@@ -60,7 +60,10 @@ enum DXGISwapChainSlot : unsigned int
 enum D3D11DeviceSlot : unsigned int
 {
 	DEV_CreateBuffer = 3,                // 141DAB4F9 `call [r10+0x18]`
+	DEV_CreateTexture2D = 5,             // 141DA8BBE `call [rax+0x28]`
+	DEV_CreateTexture3D = 6,             // 141DA5DAF `call [rax+0x30]`
 	DEV_CreateShaderResourceView = 7,    // 141D7EFCE `call [rax+0x38]`
+	DEV_CreateUnorderedAccessView = 8,   // 141D7F198 `call [rax+0x40]`
 	DEV_CreateInputLayout = 11,          // 141DC52CA `call [r10+0x58]`
 	DEV_CreateVertexShader = 12,         // 1414A6FD8 `call [r10+0x60]`
 	DEV_CreateGeometryShader = 13,       // 1414A7398 `call [r10+0x68]`
@@ -73,6 +76,22 @@ enum D3D11DeviceSlot : unsigned int
 	DEV_CreateRasterizerState = 22,      // 141DEDFDB `call [rax+0xb0]`
 	DEV_CreateSamplerState = 23,         // 141D4A75E `call [rax+0xb8]`
 	DEV_GetDeviceRemovedReason = 39,     // 141D4689C `call [rdx+0x138]`
+};
+
+// ID3D11View, ID3D11Texture2D
+enum D3D11ResourceSlot : unsigned int
+{
+	VIEW_GetResource = 7,        // 141DA5A80 `call [rax+0x38]`
+	TEXTURE2D_GetDesc = 10,      // 141DA5A8E `call [rax+0x50]`
+};
+
+// The AMD driver's extension device (unk_1486F0E78): the creation methods with one more argument, how the resource is
+// shared between GPUs.
+enum AmdExtDeviceSlot : unsigned int
+{
+	AMD_CreateBuffer = 5,        // 141DA8CBF `call [rax+0x28]`
+	AMD_CreateTexture2D = 7,     // 141DA8B8C `call [rax+0x38]`
+	AMD_CreateTexture3D = 8,     // 141DA5D5C `call [rax+0x40]`
 };
 
 // ID3D11DeviceContext
@@ -104,6 +123,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_RSSetState = 43,             // 141D4528D `call [rax+0x158]`
 	CTX_RSSetViewports = 44,         // 141D4A7F3 `call [rax+0x160]`
 	CTX_RSSetScissorRects = 45,      // 141DEE4BD `call [rax+0x168]`
+	CTX_CopySubresourceRegion = 46,  // 141DA5BAC `call r10` ([rax+0x170])
 	CTX_ClearRenderTargetView = 50,  // 141DEF5F3 `call [rax+0x190]`
 	CTX_HSSetShader = 60,            // 141DE9AE0 `call [rax+0x1e0]`
 	CTX_HSSetConstantBuffers = 62,   // 141D80073 `call [rax+0x1f0]`

@@ -8,13 +8,15 @@
 
 enum CriticalSection
 {
-	CRITSECT_D3D_CONTEXT = 0x34,
-	CRITSECT_LUI = 0x3D,  // the PS4's CRITSECT_LUI (51), taken by UI_CoD_SetInitialMenu as there  // taken around every use of the immediate context and the swap chain
+	CRITSECT_D3D_CONTEXT = 0x34,  // taken around every use of the immediate context and the swap chain
+	CRITSECT_LUI = 0x3D,  // the PS4's CRITSECT_LUI (51), taken by UI_CoD_SetInitialMenu as there
+	CRITSECT_DELAYED_RELEASE = 0x48,  // the queue of views to release later (141DA5310, 141DA5490)
 };
 
 enum ScopedCriticalSectionType
 {
 	SCOPED_CRITSECT_NORMAL = 0,
+	SCOPED_CRITSECT_DISABLED = 1,  // the lock is chained but nothing is entered
 	SCOPED_CRITSECT_RELEASE = 2,
 	SCOPED_CRITSECT_TRY = 3,
 };

@@ -70,7 +70,6 @@ void sub_141DAB810(const GfxWindowParms *wndParms);
 void sub_141DAC3E0();
 void sub_141DAB1C0(void *context);
 void R_StoreWindowSettings(const GfxWindowParms *wndParms);
-void sub_141DD3730(void *view, int unbind);
 void sub_141DD2C80(void *view, unsigned int slot);
 void sub_141DCA670();
 void sub_141DCDA90(int sceneWidth, int sceneHeight, int displayWidth, int displayHeight, bool unknown, bool unknown2);

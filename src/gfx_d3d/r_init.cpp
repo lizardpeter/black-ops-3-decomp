@@ -17,6 +17,7 @@
 #include "gfx_d3d/r_dvars.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_init.h"
+#include "gfx_d3d/r_resource_desc.h"
 
 #define T7_SOURCE "gfx_d3d/r_init.cpp"
 #include <t7_static.h>
@@ -207,7 +208,7 @@ void sub_141DAD0C0()
 {
 	if (!dx_windowHwnd || !dx_swapChain)
 		return;
-	sub_141DD3730(**(void ***)((char *)gfx_renderTargetState + 0x20E8), 1);
+	sub_141DD3730(**(void ***)((char *)gfx_renderTargetState + 0x20E8), MEMORY_BACK_BUFFER);
 	for (unsigned int i = 0; i < 0x6E; i++)
 	{
 		char *view = (char *)gfx_renderTargetState + (unsigned short)i * 0xAE0;
@@ -274,36 +275,6 @@ void R_CreateBufferEx(const void *desc, const void *initialData, void **buffer, 
 		sub_141D6E5F0(*buffer, amdTransfer == 0);
 }
 
-enum
-{
-	DXGI_FORMAT_R16G16B16A16_UINT = 0xC,
-	DXGI_FORMAT_R16G16B16A16_SNORM = 0xD,
-	D3D11_SRV_DIMENSION_BUFFER = 1,
-	D3D11_USAGE_DEFAULT = 0,
-	D3D11_USAGE_IMMUTABLE = 1,
-	D3D11_BIND_INDEX_BUFFER = 2,
-	D3D11_BIND_SHADER_RESOURCE = 8,
-	D3D11_BIND_UNORDERED_ACCESS = 0x80,
-	MEMORY_INDEX_BUFFERS = 2,
-	MEMORY_BUFFERS = 3,
-};
-
-struct D3D11_SUBRESOURCE_DATA
-{
-	const void *pSysMem;
-	unsigned int SysMemPitch;
-	unsigned int SysMemSlicePitch;
-};
-
-struct D3D11_BUFFER_SRV_DESC
-{
-	unsigned int Format;
-	unsigned int ViewDimension;
-	unsigned int FirstElement;
-	unsigned int NumElements;
-	unsigned long long unused;
-};
-
 // 141D7EE20  gfx_d3d/r_init.cpp
 // Makes an immutable index buffer from indexData, and an immutable buffer the shaders read as four 16-bit signed
 // normalised values per 8 bytes from data, with its view; keeps the second in 14A32C210. The second buffer's
@@ -355,17 +326,18 @@ void sub_141D7EE20(void *, const void *data, int size, const void *indexData, in
 	}
 	sub_141DD34C0(buffer, &desc, MEMORY_BUFFERS);
 
-	D3D11_BUFFER_SRV_DESC viewDesc;
-	viewDesc.unused = 0;
+	D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc;
+	viewDesc.Buffer.Flags = 0;
+	viewDesc.Buffer.unused = 0;
 	viewDesc.Format = DXGI_FORMAT_R16G16B16A16_SNORM;
 	viewDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
-	viewDesc.FirstElement = 0;
-	viewDesc.NumElements = (unsigned int)((unsigned long long)(long long)size >> 3);
+	viewDesc.Buffer.FirstElement = 0;
+	viewDesc.Buffer.NumElements = (unsigned int)((unsigned long long)(long long)size >> 3);
 	ComCall<int>(dx_device, DEV_CreateShaderResourceView, buffer, &viewDesc, &view);
 	unk_14A32C210.buffer = buffer;
 	unk_14A32C210.view = view;
 	unk_14A32C210.data = data;
 	unk_14A32C210.size = size;
-	unk_14A32C210.unused08 = nullptr;
+	unk_14A32C210.rwView = nullptr;
 }
 
