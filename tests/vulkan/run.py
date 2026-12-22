@@ -39,7 +39,7 @@ def main():
     failed = False
     for mode in ("offscreen", "swapchain"):
         # with the check that work reading what other work wrote waits for it, which a software driver would not show
-        env = {**os.environ, "VK_LAYER_ENABLES": "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT"}
+        env = {**os.environ, "VK_LAYER_VALIDATE_SYNC": "1"}
         r = subprocess.run([exe, mode], capture_output=True, text=True, env=env)
         out = r.stdout + r.stderr
         print(out.rstrip())

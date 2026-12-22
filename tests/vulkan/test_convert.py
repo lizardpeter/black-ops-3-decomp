@@ -24,7 +24,7 @@ import dxbc  # noqa: E402
 FILE = {name: n for n, name in enumerate(dxbc.OPERANDS)}
 OP = {name: n for n, name in enumerate(dxbc.OPS)}
 # also check that work which reads what other work wrote waits for it
-SYNC = {**os.environ, "VK_LAYER_ENABLES": "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT"}
+SYNC = {**os.environ, "VK_LAYER_VALIDATE_SYNC": "1"}
 NAN, INF = float("nan"), float("inf")
 ONES = 0xFFFFFFFF
 

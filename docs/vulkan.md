@@ -256,7 +256,9 @@ samplers, textures, buffers, typed buffers, counters, draws direct and indirect,
   alone.
 - All the Vulkan tests run with the validation layer's synchronization checks, because a software driver hides a missing
   wait. They found two: a swap chain image changed layout before the display was done with it (and was presented without
-  waiting for the change back), and filling a counter waited for the wrong kind of transfer. Both are fixed. The checks don't
+  waiting for the change back), and the wait after
+  filling a counter named only clears. Both are fixed; layer 1.4.341 no longer reports either (1.3.275 does), and it
+  does report the counter's wait when it is left out altogether. The checks don't
   see what shaders do to buffers here, so the tests count those barriers instead.
 - CI's validation layer is newer than the one the tests were written under, and it found a real fault on the first
   run: the semaphore a present waits on was kept per frame, and the presentation engine can hold it until that
