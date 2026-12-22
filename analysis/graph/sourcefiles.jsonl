@@ -1265,6 +1265,7 @@
 {"path": "gfx_d3d/r_constantbuffers.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_debug.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_debug_alloc.cpp", "subsystem": "gfx_d3d"}
+{"path": "gfx_d3d/r_device.h", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_dobj_skin.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_dpvs.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_dpvs_umbra.cpp", "subsystem": "gfx_d3d"}

@@ -12,6 +12,8 @@ int rand(void);
 void *malloc(unsigned long long size);
 void *realloc(void *block, unsigned long long size);
 void free(void *block);
+void qsort(void *base, unsigned long long count, unsigned long long size, int (*compare)(const void *, const void *));
+unsigned long long wcstombs(char *dest, const wchar_t *source, unsigned long long count);
 int *_errno(void);
 void _invalid_parameter_noinfo(void);
 

@@ -134,3 +134,28 @@ typedef struct DXGI_GAMMA_CONTROL_CAPABILITIES
 #define DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING 0x800
 #define DXGI_PRESENT_ALLOW_TEARING 0x200
 #define DXGI_FEATURE_PRESENT_ALLOW_TEARING 0
+
+// ---- adapters and display modes (gfx_d3d/r_device.cpp) ----
+
+typedef struct _LUID
+{
+	DWORD LowPart;
+	LONG HighPart;
+} LUID;
+
+typedef struct DXGI_ADAPTER_DESC
+{
+	wchar_t Description[128];
+	UINT VendorId;
+	UINT DeviceId;
+	UINT SubSysId;
+	UINT Revision;
+	unsigned long long DedicatedVideoMemory;
+	unsigned long long DedicatedSystemMemory;
+	unsigned long long SharedSystemMemory;
+	LUID AdapterLuid;
+} DXGI_ADAPTER_DESC;
+static_assert(sizeof(DXGI_ADAPTER_DESC) == 0x130, "DXGI_ADAPTER_DESC");
+
+#define DXGI_ENUM_MODES_SCALING 2
+#define DXGI_ERROR_NOT_CURRENTLY_AVAILABLE ((HRESULT)0x887A0022L)

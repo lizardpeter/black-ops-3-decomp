@@ -7,9 +7,11 @@
 
 #include "vk_platform.h"
 
+bool g_noVulkan;  // as on a computer without a driver for it
+
 void *GfxVkPlatform_OpenLoader()
 {
-	return dlopen("libvulkan.so.1", RTLD_NOW);
+	return g_noVulkan ? nullptr : dlopen("libvulkan.so.1", RTLD_NOW);
 }
 
 void *GfxVkPlatform_Symbol(void *library, const char *name)

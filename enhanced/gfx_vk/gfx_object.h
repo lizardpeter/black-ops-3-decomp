@@ -27,6 +27,7 @@ enum GfxObjectKind : u32
 	GFXOBJ_RASTERIZER,
 	GFXOBJ_QUERY,
 	GFXOBJ_SWAP_CHAIN,
+	GFXOBJ_DEVICE,
 };
 
 struct GfxObject
@@ -159,6 +160,13 @@ struct GfxSwapChainObject : GfxObject
 	enum { Kind = GFXOBJ_SWAP_CHAIN };
 };
 GfxSwapChainObject *GfxSwapChainObject_Create();
+
+// What dx_device points at, for the same reason. The device itself is gfxVk.
+struct GfxDeviceObject : GfxObject
+{
+	enum { Kind = GFXOBJ_DEVICE };
+};
+GfxDeviceObject *GfxDeviceObject_Create();
 
 GfxBlendObject *GfxBlendObject_Get(const GfxVkBlendState *description);
 GfxDepthStencilObject *GfxDepthStencilObject_Get(const GfxVkDepthStencilState *description);

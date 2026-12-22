@@ -92,6 +92,11 @@ GfxSwapChainObject *GfxSwapChainObject_Create()
 	return NewObject<GfxSwapChainObject>();
 }
 
+GfxDeviceObject *GfxDeviceObject_Create()
+{
+	return NewObject<GfxDeviceObject>();
+}
+
 GfxObject *GfxObject_Check(void *pointer, GfxObjectKind kind)
 {
 	GfxObject *object = (GfxObject *)pointer;
@@ -149,6 +154,7 @@ static void Destroy(GfxObject *object)
 		break;
 	case GFXOBJ_QUERY:
 	case GFXOBJ_SWAP_CHAIN:
+	case GFXOBJ_DEVICE:
 		break;
 	case GFXOBJ_SAMPLER:           // these live as long as the device: the engine keeps one per sampler state for good, and
 	case GFXOBJ_SHADER:            // the lists below hold a reference to each of the others

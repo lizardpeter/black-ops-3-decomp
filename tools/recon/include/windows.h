@@ -14,6 +14,7 @@ extern "C" {
 
 typedef int BOOL;
 typedef unsigned long DWORD;
+typedef unsigned short WORD;
 typedef unsigned int UINT;
 typedef long LONG;
 typedef unsigned long long WPARAM;
@@ -131,6 +132,70 @@ typedef union _LARGE_INTEGER
 	};
 	long long QuadPart;
 } LARGE_INTEGER;
+DWORD ResumeThread(HANDLE hThread);
+HANDLE CreateEventA(void *lpEventAttributes, BOOL bManualReset, BOOL bInitialState, const char *lpName);
+typedef struct _OSVERSIONINFOA
+{
+	DWORD dwOSVersionInfoSize;
+	DWORD dwMajorVersion;
+	DWORD dwMinorVersion;
+	DWORD dwBuildNumber;
+	DWORD dwPlatformId;
+	char szCSDVersion[128];
+} OSVERSIONINFOA;
+BOOL GetVersionExA(OSVERSIONINFOA *lpVersionInformation);
+
+typedef struct _devicemodeA
+{
+	char dmDeviceName[32];
+	WORD dmSpecVersion;
+	WORD dmDriverVersion;
+	WORD dmSize;
+	WORD dmDriverExtra;
+	DWORD dmFields;
+	LONG dmPositionX;
+	LONG dmPositionY;
+	DWORD dmDisplayOrientation;
+	DWORD dmDisplayFixedOutput;
+	short dmColor;
+	short dmDuplex;
+	short dmYResolution;
+	short dmTTOption;
+	short dmCollate;
+	char dmFormName[32];
+	WORD dmLogPixels;
+	DWORD dmBitsPerPel;
+	DWORD dmPelsWidth;
+	DWORD dmPelsHeight;
+	DWORD dmDisplayFlags;
+	DWORD dmDisplayFrequency;
+	DWORD dmICMMethod;
+	DWORD dmICMIntent;
+	DWORD dmMediaType;
+	DWORD dmDitherType;
+	DWORD dmReserved1;
+	DWORD dmReserved2;
+	DWORD dmPanningWidth;
+	DWORD dmPanningHeight;
+} DEVMODEA;
+static_assert(sizeof(DEVMODEA) == 0x9C, "DEVMODEA");
+#define ENUM_CURRENT_SETTINGS ((DWORD)-1)
+BOOL EnumDisplaySettingsA(const char *lpszDeviceName, DWORD iModeNum, DEVMODEA *lpDevMode);
+
+typedef struct _DISPLAY_DEVICEA
+{
+	DWORD cb;
+	char DeviceName[32];
+	char DeviceString[128];
+	DWORD StateFlags;
+	char DeviceID[128];
+	char DeviceKey[128];
+} DISPLAY_DEVICEA;
+static_assert(sizeof(DISPLAY_DEVICEA) == 0x1A8, "DISPLAY_DEVICEA");
+#define DISPLAY_DEVICE_ATTACHED_TO_DESKTOP 1
+#define DISPLAY_DEVICE_PRIMARY_DEVICE 4
+#define DISPLAY_DEVICE_MIRRORING_DRIVER 8
+BOOL EnumDisplayDevicesA(const char *lpDevice, DWORD iDevNum, DISPLAY_DEVICEA *lpDisplayDevice, DWORD dwFlags);
 BOOL QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount);
 BOOL QueryPerformanceFrequency(LARGE_INTEGER *lpFrequency);
 DWORD WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds);

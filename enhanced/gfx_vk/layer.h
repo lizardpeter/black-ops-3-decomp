@@ -137,6 +137,19 @@ void sub_141D46720();
 void sub_141D46220();
 void sub_141DAD0C0();
 
+// r_device.cpp, r_startup.cpp, r_init.cpp: the start
+void sub_141DAA790();
+HRESULT sub_141DAB250(const GfxWindowParms *wndParms);
+bool sub_141DAB5A0(const GfxWindowParms *wndParms);
+bool sub_141DA7EB0();
+bool FontCache_Init();
+void sub_141DC9950();
+void R_InitLightingData();
+void sub_141E07710();
+void sub_141DA9270(int *x, int *y, int *width, int *height);
+void sub_141DA94D0();
+void sub_141DAC020();
+
 // ---- shared by these files ----------------------------------------------------------------------------------
 #define STATE_FIELD(state, offset) (*(void **)((state) + (offset)))
 

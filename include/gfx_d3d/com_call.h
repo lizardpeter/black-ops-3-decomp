@@ -28,16 +28,24 @@ enum DXGIObjectSlot : unsigned int
 	OBJECT_GetParent = 6,  // 141DAB2CD `call [rax+0x30]`
 };
 
+// IDXGIDevice1
+enum DXGIDevice1Slot : unsigned int
+{
+	DEVICE1_SetMaximumFrameLatency = 12,  // 141DAACD1 `call [r8+0x60]`
+};
+
 // IDXGIAdapter
 enum DXGIAdapterSlot : unsigned int
 {
 	ADAPTER_EnumOutputs = 7,  // 141DAC0A1 `call [rax+0x38]`
+	ADAPTER_GetDesc = 8,      // 141DAAA60 `call [rax+0x40]`
 };
 
 // IDXGIFactory
 enum DXGIFactorySlot : unsigned int
 {
 	FACTORY_MakeWindowAssociation = 8,  // 141DAB362 `call [rax+0x40]`
+	FACTORY_EnumAdapters1 = 12,         // 141DAA830 `call [rax+0x60]`
 	FACTORY_CreateSwapChain = 10,       // 1423F3CE0 (window procedure, message 0x8042) `call [rax+0x50]`
 	FACTORY5_CheckFeatureSupport = 28,  // public (IDXGIFactory5)
 };
@@ -46,6 +54,7 @@ enum DXGIFactorySlot : unsigned int
 enum DXGIOutputSlot : unsigned int
 {
 	OUTPUT_GetDesc = 7,  // 141DAB3AE `call [rax+0x38]`
+	OUTPUT_GetDisplayModeList = 8,            // 141DAA903 `call [rax+0x40]`
 	OUTPUT_GetGammaControlCapabilities = 13,  // 141D46220 `call [rax+0x68]`
 	OUTPUT_SetGammaControl = 14,              // 141D46220 `call [rax+0x70]`
 };

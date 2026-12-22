@@ -217,3 +217,12 @@ BlackOps3_MSStore	141DF1770	matches	src/gfx_d3d/r_cmdbuf.cpp
 BlackOps3_MSStore	141DF13F0	matches	src/gfx_d3d/r_cmdbuf.cpp	
 BlackOps3_MSStore	141D4AA40	matches	src/gfx_d3d/r_cmdbuf.cpp	
 BlackOps3_MSStore	141D457F0	matches	src/gfx_d3d/r_cmdbuf.cpp	
+BlackOps3_MSStore	141DA0770	matches	src/gfx_d3d/r_startup.cpp	
+BlackOps3_MSStore	141DA7EB0	matches	src/gfx_d3d/r_startup.cpp	
+BlackOps3_MSStore	141DAB5A0	matches	src/gfx_d3d/r_startup.cpp	
+BlackOps3_MSStore	141DB2C20	matches	src/gfx_d3d/r_startup.cpp	
+BlackOps3_MSStore	141DC9950	matches	src/gfx_d3d/r_startup.cpp	
+BlackOps3_MSStore	141E07710	matches	src/gfx_d3d/r_startup.cpp	
+BlackOps3_MSStore	141DA8D60	matches	src/gfx_d3d/r_device.cpp	
+BlackOps3_MSStore	141DA8FC0	matches	src/gfx_d3d/r_device.cpp	
+BlackOps3_MSStore	141DAA790	matches	src/gfx_d3d/r_device.cpp	

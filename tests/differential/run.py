@@ -137,6 +137,7 @@ def main():
 
     syms.BUILD = BUILD  # test setups look up this build's globals
     recon_to_orig = {va: mapsyms[name] for name, va in recon.exports.items() if name in mapsyms}
+    orig_to_recon = {orig: va for va, orig in recon_to_orig.items()}
 
     explicit = {}
     for test in sorted(Path(__file__).parent.glob("test_*.py")):
@@ -177,12 +178,13 @@ def main():
                 # a name with "!" is an import; an int is an address (a test's own fake code, e.g. a vtable entry in scratch)
                 at = lambda s: s if isinstance(s, int) else m.import_stub(s) if "!" in s else mapsyms[s] if s in mapsyms else symbols.resolve(BUILD, s)[0]  # noqa: E731
                 fakes = {at(s): fn for s, fn in wanted.items()}
-                fakes.update({recon.exports[s]: fn for s, fn in wanted.items() if not isinstance(s, int) and s in recon.exports})
+                # found by address, so that a test which names a function plainly keeps working once that function is
+                # reconstructed
+                fakes.update({orig_to_recon[a]: fn for a, fn in list(fakes.items()) if a in orig_to_recon})
                 # an observed function that is also reconstructed is reached at the reconstruction's own copy
                 # when the reconstruction calls it: watch both, and report either as the original address
                 observe = {at(s): spec for s, spec in case.get("observe", {}).items()}
-                observe.update({recon.exports[s]: spec for s, spec in case.get("observe", {}).items()
-                                if not isinstance(s, int) and s in recon.exports})
+                observe.update({orig_to_recon[a]: spec for a, spec in list(observe.items()) if a in orig_to_recon})
                 # a return site in the exe and mid-function hooks (harness.Machine.call), for functions whose
                 # pointer-decoding blocks look at their caller
                 site = case.get("ret_site")

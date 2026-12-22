@@ -1497,7 +1497,7 @@ BlackOps3_MSStore	141DA66F0	function		R_InitImages	gfx_d3d/r_image.cpp	PS4_Beta_
 BlackOps3_MSStore	141DA7A00	function		sub_141DA7A00	gfx_d3d/r_init.cpp	unnamed	0	name unknown: fills a DXGI_SWAP_CHAIN_DESC from the window parameters (141DABB90); in fullscreen picks the enumerated mode closest to r_refreshRate; called by 141DAC790 before IDXGISwapChain::ResizeTarget (vtable +0x70)
 BlackOps3_MSStore	141DA7B50	function		R_StoreWindowSettings	src/gfx_d3d/r_init.cpp	behaviour	0.9	the original R_CreateDevice path calls this address with the window parms (tests/differential/test_r_swapchain.py fakes it here and both builds record the same 0x30-byte GfxWindowParms); first carried from the Steam build's BOIII name by callee match
 BlackOps3_MSStore	141DA7CA0	function		Material_Init	gfx_d3d/r_material.cpp	PS4_Beta_Ship symbols+match:string	0.90	matched to PS4_Beta_Ship 000AE7F40 (Material_Init, named by PS4_Beta_Ship symbols) by string: 2 unique string(s): "Could not find material '%s'"
-BlackOps3_MSStore	141DA7EB0	function		FxComputeRender_Init	effectscore/fx_compute_render.cpp	PS4_Beta_Ship symbols+match:string	0.85	matched to PS4_Beta_Ship 000829230 (FxComputeRender_Init, named by PS4_Beta_Ship symbols) by string: 1 unique string(s): 'computeSpriteLightmap'
+BlackOps3_MSStore	141DA7EB0	function		sub_141DA7EB0	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: makes the buffers, targets, meshes and queries the render thread draws with; the PS4 builds' FxComputeRender_Init (string 'computeSpriteLightmap') is inlined in it
 BlackOps3_MSStore	141DAA730	function		sub_141DAA730	gfx_d3d/r_init.cpp	unnamed	0	name unknown: the qsort comparator 141DAA790 passes for each monitor's DXGI_MODE_DESC list (width, height, then refresh rate); not a Ghidra function start (only referenced as a pointer), entry from that reference
 BlackOps3_MSStore	141DAB1C0	function		sub_141DAB1C0	gfx_d3d/r_init.cpp	unnamed	0	name unknown: binds dx_constantBuffers to slots 0-11 of every shader stage (context vtable +0x38, +0x80, +0xB0, +0x210, +0x238)
 BlackOps3_MSStore	141DAB250	function		sub_141DAB250	gfx_d3d/r_init.cpp	unnamed	0	name unknown: makes the swap chain: IDXGIDevice1 -> adapter -> factory, SendMessageA(win_hWnd, 0x8042, factory, &desc) (the window procedure calls IDXGIFactory::CreateSwapChain into dx_swapChain), MakeWindowAssociation(7), monitor size, fullscreen entry, 12 dynamic constant buffers, RegisterRawInputDevices for the raw-input window
@@ -10607,3 +10607,125 @@ BlackOps3_MSStore	144F55D60	data		unk_144F55D60	gfx_d3d/r_image.h	behaviour	0	na
 BlackOps3_MSStore	1484B11A0	data		unk_1484B11A0	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: the render thread's own input block (0x1960 bytes), zeroed at start-up (141DAB5A0)
 BlackOps3_MSStore	1486BEF30	data		unk_1486BEF30	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: dvar_t* (int), read and ignored at the end of 141DF0CF0
 BlackOps3_MSStore	1486BF030	data		unk_1486BF030	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: dvar_t* (int): code constant 0xCC of a worker's state
+BlackOps3_MSStore	140007D90	function		sub_140007D90	gfx_d3d/r_device.cpp	behaviour	0	name unknown: the GPUs behind a display
+BlackOps3_MSStore	140007E50	function		sub_140007E50	gfx_d3d/r_device.cpp	behaviour	0	name unknown: loads it
+BlackOps3_MSStore	140007FF0	function		sub_140007FF0	gfx_d3d/r_device.cpp	behaviour	0	name unknown: lets go of it
+BlackOps3_MSStore	140008080	function		sub_140008080	gfx_d3d/r_device.cpp	behaviour	0	name unknown: 0x300 bytes: the driver's version as text
+BlackOps3_MSStore	14002DBB0	function		sub_14002DBB0	gfx_d3d/r_device.cpp	behaviour	0	name unknown: the IDXGIAdapter of a GPU
+BlackOps3_MSStore	141362390	function		sub_141362390	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: the video decoder's thread
+BlackOps3_MSStore	14156A7D0	function		sub_14156A7D0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: makes noise and hands it to a std::function<void(void *, int, void *, int)>, which it destroys
+BlackOps3_MSStore	141D6AFC0	function		sub_141D6AFC0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	141D86C50	function		sub_141D86C50	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	141D9C810	function		sub_141D9C810	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	141D9C840	function		sub_141D9C840	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	141D9C860	function		sub_141D9C860	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	141D9CA40	function		sub_141D9CA40	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: forgets every glyph
+BlackOps3_MSStore	141DA7670	function		sub_141DA7670	gfx_d3d/r_device.cpp	behaviour	0	name unknown: ends the game with it
+BlackOps3_MSStore	141DA8D60	function		sub_141DA8D60	gfx_d3d/r_device.cpp	behaviour	0	name unknown: AMD's driver extension and its interfaces
+BlackOps3_MSStore	141DA8F50	function		sub_141DA8F50	gfx_d3d/r_device.cpp	behaviour	0	name unknown: asks to update the driver; yes ends the game
+BlackOps3_MSStore	141DA8FC0	function		sub_141DA8FC0	gfx_d3d/r_device.cpp	behaviour	0	name unknown: the driver version check and which GPUs there are
+BlackOps3_MSStore	141DA9940	function		sub_141DA9940	gfx_d3d/r_device.cpp	behaviour	0	name unknown: settings chosen by the card
+BlackOps3_MSStore	141DAA490	function		sub_141DAA490	gfx_d3d/r_device.cpp	behaviour	0	name unknown: every setting low, 800 x 600 in a window
+BlackOps3_MSStore	141DAA790	function		sub_141DAA790	gfx_d3d/r_device.cpp	behaviour	0	name unknown: finds the video card, makes the Direct3D device, lists the display modes
+BlackOps3_MSStore	141DAB5A0	function		sub_141DAB5A0	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: starts the renderer once there is a device and a window
+BlackOps3_MSStore	141DC9950	function		sub_141DC9950	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: makes the run-time meshes and the shaders' scene buffers
+BlackOps3_MSStore	141DD2FF0	function		sub_141DD2FF0	gfx_d3d/r_device.cpp	behaviour	0	name unknown: used by gfx_d3d/r_device.cpp
+BlackOps3_MSStore	141DE28B0	function		sub_141DE28B0	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	141DFDD80	function		sub_141DFDD80	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	141E07710	function		sub_141E07710	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: makes the draws' data buffers
+BlackOps3_MSStore	142211480	function		sub_142211480	gfx_d3d/r_device.cpp	behaviour	0	name unknown: used by gfx_d3d/r_device.cpp
+BlackOps3_MSStore	142924D60	function		sub_142924D60	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: FT_New_Library
+BlackOps3_MSStore	142929A50	function		sub_142929A50	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: FT_Add_Default_Modules
+BlackOps3_MSStore	142EC7630	data		unk_142EC7630	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	142ECC630	data		unk_142ECC630	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	142F27760	data		unk_142F27760	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: the table of the one that calls 141D7EE20
+BlackOps3_MSStore	1430FA790	data		unk_1430FA790	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: points at the one above
+BlackOps3_MSStore	14310FEC0	data		unk_14310FEC0	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: makes a heap
+BlackOps3_MSStore	14311AACC	data		unk_14311AACC	gfx_d3d/r_device.cpp	behaviour	0	name unknown: the one feature level asked for
+BlackOps3_MSStore	143B10F80	data		unk_143B10F80	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: the video decoder's state
+BlackOps3_MSStore	147C8D6E0	data		unk_147C8D6E0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	147C8D700	data		unk_147C8D700	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: "computeSpriteLightmap", and their read-write views
+BlackOps3_MSStore	1484B08C0	data		unk_1484B08C0	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	1484B2B00	data		unk_1484B2B00	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: 0x8000 nodes of 0x40 bytes, each pointing to the next, and after them the first free
+BlackOps3_MSStore	1486BEF90	data		unk_1486BEF90	gfx_d3d/r_device.cpp	behaviour	0	name unknown: int: AMD's
+BlackOps3_MSStore	1486BEFB8	data		unk_1486BEFB8	gfx_d3d/r_device.cpp	behaviour	0	name unknown: bool: the settings have been chosen for this card
+BlackOps3_MSStore	1486BF0E8	data		unk_1486BF0E8	gfx_d3d/r_device.cpp	behaviour	0	name unknown: int: NVIDIA's driver version, the last time
+BlackOps3_MSStore	1486BF140	data		unk_1486BF140	gfx_d3d/r_device.cpp	behaviour	0	name unknown: bool: AMD's shader extensions
+BlackOps3_MSStore	1486C3968	data		unk_1486C3968	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: a staging buffer the CPU reads
+BlackOps3_MSStore	1486EFA90	data		unk_1486EFA90	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: images
+BlackOps3_MSStore	1486EFAA8	data		unk_1486EFAA8	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	1486EFAE8	data		unk_1486EFAE8	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: the glyph cache's texture
+BlackOps3_MSStore	1486F0E58	data		unk_1486F0E58	gfx_d3d/r_device.cpp	behaviour	0	name unknown: NvAPI: the GPU the device is on
+BlackOps3_MSStore	1486F0E60	data		unk_1486F0E60	gfx_d3d/r_device.cpp	behaviour	0	name unknown: AMD's extension and three interfaces of it (the last two are in r_dx.h)
+BlackOps3_MSStore	1486F0E70	data		unk_1486F0E70	gfx_d3d/r_device.cpp	behaviour	0	name unknown: used by gfx_d3d/r_device.cpp
+BlackOps3_MSStore	1486F0F00	data		unk_1486F0F00	gfx_d3d/r_device.cpp	behaviour	0	name unknown: no driver extensions
+BlackOps3_MSStore	148704970	data		unk_148704970	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	1487049B8	data		unk_1487049B8	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: batched quads
+BlackOps3_MSStore	148704EF8	data		unk_148704EF8	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	148704FD0	data		unk_148704FD0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: the numbers 0 to 0xFFFFF, and a vertex buffer of them
+BlackOps3_MSStore	148704FD8	data		unk_148704FD8	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	148704FE0	data		unk_148704FE0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: a mesh per frame in flight, of four sizes
+BlackOps3_MSStore	148705130	data		unk_148705130	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	148705280	data		unk_148705280	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	1487053D0	data		unk_1487053D0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	148A65B00	data		unk_148A65B00	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	148B4AC00	data		unk_148B4AC00	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	148BEBF80	data		unk_148BEBF80	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	148C14060	data		unk_148C14060	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: texture streaming's counters
+BlackOps3_MSStore	149AD7A50	data		unk_149AD7A50	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	149FADB40	data		unk_149FADB40	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A06DC60	data		unk_14A06DC60	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: four, then the next four STRIDE bytes on: particles, six frames' worth
+BlackOps3_MSStore	14A322870	data		unk_14A322870	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A32C1E0	data		unk_14A32C1E0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A32C778	data		unk_14A32C778	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A333F7C	data		unk_14A333F7C	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	14A503A60	data		unk_14A503A60	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A503F40	data		unk_14A503F40	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A503FA0	data		unk_14A503FA0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: FRONTEND_BUFFERS of FRONTEND_BUFFER_STRIDE bytes
+BlackOps3_MSStore	14A508640	data		unk_14A508640	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A508AE0	data		unk_14A508AE0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: four, SCENE_BUFFER_STRIDE apart: pointers to the three below at +0, +0x1028, +0x1030
+BlackOps3_MSStore	14A860460	data		unk_14A860460	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A860500	data		unk_14A860500	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A8605A0	data		unk_14A8605A0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A860640	data		unk_14A860640	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A8606C0	data		unk_14A8606C0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A860740	data		unk_14A860740	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A8607D0	data		unk_14A8607D0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A860870	data		unk_14A860870	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14B21EE80	data		unk_14B21EE80	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: four of 0x21F0 bytes
+BlackOps3_MSStore	14F2B48B6	data		unk_14F2B48B6	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	14FE33198	data		unk_14FE33198	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	14FEB3A30	data		unk_14FEB3A30	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: "colorLUT3DLinear", and its read-write view
+BlackOps3_MSStore	150042D58	data		unk_150042D58	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: 0x470210 bytes
+BlackOps3_MSStore	150446D60	data		unk_150446D60	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	150446E68	data		unk_150446E68	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: FT_Library
+BlackOps3_MSStore	150446E70	data		unk_150446E70	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: its heap, over the 0x200000 bytes at 150447490
+BlackOps3_MSStore	150446E7B	data		unk_150446E7B	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	150446E80	data		unk_150446E80	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: ID3D11Texture2D: glyphs are written here first
+BlackOps3_MSStore	150447490	data		unk_150447490	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	15065F490	data		unk_15065F490	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	15465F930	data		unk_15465F930	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15465FC68	data		unk_15465FC68	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	154660310	data		unk_154660310	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	154660328	data		unk_154660328	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	1546607B0	data		unk_1546607B0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	1546790C8	data		unk_1546790C8	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	1546790E0	data		unk_1546790E0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15467D0B0	data		unk_15467D0B0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15467D0D0	data		unk_15467D0D0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15467D0E8	data		unk_15467D0E8	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15467D100	data		unk_15467D100	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: each of these: memory, and below the buffer it is uploaded to
+BlackOps3_MSStore	15467D118	data		unk_15467D118	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15467D130	data		unk_15467D130	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15488F9B0	data		unk_15488F9B0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	15488FA50	data		unk_15488FA50	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	1548A2C88	data		unk_1548A2C88	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: 0xA0000 bytes
+BlackOps3_MSStore	158835227	data		unk_158835227	gfx_d3d/r_device.cpp	behaviour	0	name unknown: safe mode: every setting low
+BlackOps3_MSStore	159B7FA48	data		unk_159B7FA48	gfx_d3d/r_device.cpp	behaviour	0	name unknown: the card's memory in megabytes, and its name
+BlackOps3_MSStore	159B7FA4C	data		unk_159B7FA4C	gfx_d3d/r_device.cpp	behaviour	0	name unknown: used by gfx_d3d/r_device.cpp
+BlackOps3_MSStore	1423A9A60	function		Dvar_SetBool	universal/dvar.h	behaviour	0.7	(dvar, bool, source): every use passes a bool dvar; beside Dvar_SetInt
+BlackOps3_MSStore	140008180	function		NvAPI_Initialize	gfx_d3d/r_device.h	behaviour	0.8	called first of all NvAPI calls by 141DA8FC0, 0 is success
+BlackOps3_MSStore	140009BE0	function		NvAPI_SYS_GetDriverAndBranchVersion	gfx_d3d/r_device.h	behaviour	0.8	(version out, 64-byte branch out); the version is compared with 35878
+BlackOps3_MSStore	14000AD40	function		NvAPI_EnumPhysicalGPUs	gfx_d3d/r_device.h	behaviour	0.8	(64 handles out, count out)
+BlackOps3_MSStore	14002EA50	function		NvAPI_D3D11_IsNvShaderExtnOpCodeSupported	gfx_d3d/r_device.h	behaviour	0.8	(device, code, bool out), called for codes 1 and 3-8
+BlackOps3_MSStore	14002EBF0	function		NvAPI_D3D11_SetNvShaderExtnSlot	gfx_d3d/r_device.h	behaviour	0.8	(device, slot), once every code is supported

@@ -14,7 +14,7 @@ va	size	name	callers	sockets	http	voice	netinfo	host	dw_file	dw_class
 141507FE0	156	FUN_141507fe0	2						bdLobby/bdLobbyCommon/bdBufferParams.inl	bdBufferParams
 1415081F0	1739	FUN_1415081f0	0						bdLobby/bdLobbyCommon/bdBufferParams.inl	bdBufferParams
 14151BAF0	416	FUN_14151baf0	1	htonl						
-141DA8F50	103	FUN_141da8f50	1					http://support.activision.com/articles/en_US/FAQ/Updating-Video-Card-Drivers-on-a-PC		
+141DA8F50	103	sub_141DA8F50	1					http://support.activision.com/articles/en_US/FAQ/Updating-Video-Card-Drivers-on-a-PC		
 141ED5630	229	Live_InitPlatform	1	WSAStartup						
 141ED6610	948	FUN_141ed6610	1					https://mtx.demonware.net		
 141EDC660	1328	Fileshare_Init	1					https://elite.callofduty.com/elitetv		

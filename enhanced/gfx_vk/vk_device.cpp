@@ -666,7 +666,7 @@ static void ClearNew(VkCommandBuffer cmd, GfxVkImage *image)
 	GfxVkImage_Transition(cmd, image, GfxVkImage_ReadLayout(image));
 }
 
-bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count)
+bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count, u32 toSlice)
 {
 	Lock(&s_loadLock);
 	const bool ok = OpenLoad();
@@ -675,7 +675,7 @@ bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fr
 		VkCommandBuffer cmd = s_loads[s_load].cmd;
 		GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 		GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-		GfxVkImage_RecordLevels(cmd, to, toLevel, from, fromLevel, count);
+		GfxVkImage_RecordLevels(cmd, to, toLevel, from, fromLevel, count, 1, toSlice);
 		GfxVkImage_Transition(cmd, from, GfxVkImage_ReadLayout(from));
 		GfxVkImage_Transition(cmd, to, GfxVkImage_ReadLayout(to));
 	}

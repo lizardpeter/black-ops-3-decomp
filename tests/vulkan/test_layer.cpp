@@ -7,6 +7,8 @@
 //                               it was asked for; then images made from pixels, read back
 //   test_layer present <seed>   frames shown in a window: what reaches its images, sizes and V-Sync changing, a window that
 //                               can't be drawn to, a lost GPU; the queries that say how far the GPU has got; a resize
+//   test_layer start <number>   the renderer's start, on a Windows with the monitors of that number: the monitors and their modes, the
+//                               device, the window, then everything made before the first frame, both ways (layer_start.h)
 //   test_layer draw <folder>    scenes drawn through the engine functions with materials put together here and shaders from
 //                               <folder>, and checked by their pixels
 //
@@ -26,7 +28,9 @@
 #include "gfx_d3d/r_cmdbuf.h"
 #include "gfx_d3d/r_dvars.h"
 #include "gfx_d3d/r_fence.h"
+#include "gfx_d3d/r_device.h"
 #include "gfx_d3d/r_resource_desc.h"
+#include "gfx_d3d/r_startup_bodies.h"
 #include "gfx_d3d/rb_backend.h"
 #define private public  // the test compares what the device was told
 #include "layer.h"
@@ -68,7 +72,7 @@ void *unk_1486F0E68, *unk_1486F0E78;
 extern const unsigned int s_constantBufferSize[12];
 extern const bool s_constantBufferUsed[12];
 const bool s_constantBufferUsed[12] = {false, true, false, true, false, false, false, false, true};
-char unk_1484B11A0[1];
+char unk_1484B11A0[STATE_INPUT_SIZE];
 const dvar_t *unk_1486BEF30;
 const unsigned int s_constantBufferSize[12] = {0, 3024, 944, 256, 144, 160, 1040, 240, 2016, 65520, 61152, 65472};
 char unk_150013CC0[IMAGE_COUNT * IMAGE_SIZE];
@@ -110,8 +114,9 @@ unsigned char unk_1486F0F5C;
 bool Load_Stream(bool, const void *, int) { return true; }
 static int s_vsync;
 const dvar_t *r_vsync = (const dvar_t *)&s_vsync;
-bool Dvar_GetBool(const dvar_t *dvar) { return dvar == r_vsync ? s_vsync != 0 : s_dvar != 0; }
-int Dvar_GetInt(const dvar_t *) { return s_dvar; }
+// a dvar here is a pointer to its value
+int Dvar_GetInt(const dvar_t *dvar) { return dvar ? *(const int *)dvar : 0; }
+bool Dvar_GetBool(const dvar_t *dvar) { return Dvar_GetInt(dvar) != 0; }
 int NvAPI_D3D11_BeginUAVOverlap(void *) { return 0; }
 int NvAPI_D3D11_EndUAVOverlap(void *) { return 0; }
 const char *sub_141DA7680(int) { return ""; }
@@ -238,6 +243,8 @@ bool RB_GfxStateMap_DepthStencilStateLess(const GfxStateMap &, const GfxStateMap
 bool RB_GfxStateMap_PrimitiveStateLess(const GfxStateMap &, const GfxStateMap &) { return false; }
 void RB_Set2D(char *state) { *(int *)(state + STATE_VIEWPORT_X) = 1; }
 
+static char *s_memory;                 // what _PMem_Alloc hands out (layer_start.h)
+
 // ---- the window's side ------------------------------------------------------------------------------------------
 void *unk_1486F0F18[GPU_FENCE_COUNT];
 unsigned int unk_1486F0F58;
@@ -291,6 +298,14 @@ void *Z_VirtualReserve(unsigned long long size)
 void sub_1423BEAF0() { abort(); }
 void sub_141DC9760(GfxMeshData *mesh, int indexCount, int vertCount, int vertSize)
 {
+	if (s_memory)  // the start: with memory and buffers, as the exe's
+	{
+		mesh->indices = (unsigned short *)_PMem_Alloc(indexCount * 2ull, 0x80, nullptr, 2);
+		const D3D11_BUFFER_DESC indices = {(UINT)indexCount * 2, D3D11_USAGE_DYNAMIC, D3D11_BIND_INDEX_BUFFER, D3D11_CPU_ACCESS_WRITE, 0, 0};
+		const D3D11_BUFFER_DESC verts = {(UINT)(vertCount * vertSize), D3D11_USAGE_DYNAMIC, D3D11_BIND_VERTEX_BUFFER, D3D11_CPU_ACCESS_WRITE, 0, 0};
+		R_CreateBufferEx(&indices, nullptr, &mesh->ib, 0);
+		R_CreateBufferEx(&verts, nullptr, &mesh->vb.buffer, 0);
+	}
 	mesh->indexCount = 0, mesh->totalIndexCount = (u32)indexCount, mesh->vertSize = vertSize, mesh->vb.total = vertCount * vertSize;
 }
 
@@ -328,7 +343,8 @@ struct Redirect
 	X(sub_141D7F210) X(sub_141D7EE20) X(R_CreateTexture2DEx) X(sub_141DA50E0) X(sub_141DA5840) X(Image_Create2DTextureArray) \
 	X(Image_Create3DTexture) X(Image_CreateCubeTexture) X(Image_CreateCubeTextureArray) X(sub_141DA6290) X(sub_141DEBAB0) \
 	X(sub_141DD2200) X(sub_141DD24F0) X(sub_141DD26A0) X(sub_141DD27B0) X(sub_141DF0CF0) X(sub_141D457F0) X(sub_141D452C0) \
-	X(sub_141D45380) X(sub_141393620) X(sub_141361CA0) X(sub_141DC9850)
+	X(sub_141D45380) X(sub_141393620) X(sub_141361CA0) X(sub_141DC9850) X(FontCache_Init) X(sub_141DA7EB0) X(sub_141DAB5A0) \
+	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -1201,6 +1217,8 @@ struct Fake
 };
 static const void *s_fakeMethods[128];
 static int s_fakesLive;
+static Fake *s_fakeList[1 << 14];     // the first ones made, for the start's comparison
+static u32 s_fakeCount;
 static u32 FakeAddRef(Fake *f) { return (u32)++f->references; }
 static u32 FakeRelease(Fake *f)
 {
@@ -1227,6 +1245,8 @@ static Fake *MakeFake(u32 slot, Fake *resource, const void *desc, u32 size)
 	if (desc)
 		memcpy(f->desc, desc, size);
 	s_fakesLive++;
+	if (s_fakeCount < sizeof(s_fakeList) / sizeof(s_fakeList[0]))
+		s_fakeList[s_fakeCount++] = f;
 	return f;
 }
 template <u32 Slot, typename Desc>
@@ -1239,6 +1259,11 @@ template <u32 Slot, typename Desc>
 static int FakeView(const void *, Fake *resource, const Desc *desc, Fake **out)
 {
 	*out = MakeFake(Slot, resource, desc, sizeof(Desc));
+	return 0;
+}
+static int FakeQuery(const void *, const D3D11_QUERY_DESC *desc, Fake **out)
+{
+	*out = MakeFake(DEV_CreateQuery, nullptr, desc, sizeof(*desc));
 	return 0;
 }
 static Fake *s_fakeSwapBuffer;
@@ -1352,6 +1377,11 @@ static void CompareView(const char *what, const void *wantPointer, void *gotPoin
 	{
 		CHECK(object->kind == GFXOBJ_BUFFER && ((GfxBufferObject *)object)->size == want->desc[0]
 			&& ((GfxBufferObject *)object)->dynamic == (want->desc[1] == D3D11_USAGE_DYNAMIC), "%s: buffer", what);
+		return;
+	}
+	if (want->slot == DEV_CreateQuery)
+	{
+		CHECK(object->kind == GFXOBJ_QUERY, "%s: query", what);
 		return;
 	}
 	const bool target = want->slot == DEV_CreateRenderTargetView || want->slot == DEV_CreateDepthStencilView;
@@ -1505,9 +1535,8 @@ static void CheckLevel(const char *what, GfxTextureObject *texture, u32 level, u
 	context->BeginFrame();
 }
 
-static int CreateTest(u64 seed)
+static void RememberDirect3D()
 {
-	s_random = seed * 0x9E3779B97F4A7C15ull + 1;
 	MakeDirect3D();
 	s_fakeMethods[UNK_AddRef] = (const void *)FakeAddRef;
 	s_fakeMethods[UNK_Release] = (const void *)FakeRelease;
@@ -1520,13 +1549,20 @@ static int CreateTest(u64 seed)
 	s_deviceMethods[DEV_CreateUnorderedAccessView] = (const void *)FakeView<DEV_CreateUnorderedAccessView, D3D11_UNORDERED_ACCESS_VIEW_DESC>;
 	s_deviceMethods[DEV_CreateRenderTargetView] = (const void *)FakeView<DEV_CreateRenderTargetView, D3D11_RENDER_TARGET_VIEW_DESC>;
 	s_deviceMethods[DEV_CreateDepthStencilView] = (const void *)FakeView<DEV_CreateDepthStencilView, D3D11_DEPTH_STENCIL_VIEW_DESC>;
+	s_deviceMethods[DEV_CreateQuery] = (const void *)FakeQuery;
 	s_nullMethods[CTX_CopySubresourceRegion] = (const void *)FakeCopy;
-	static const void *swapMethods[32], *swapChain = swapMethods;
-	swapMethods[SWAPCHAIN_GetBuffer] = (const void *)FakeGetBuffer;
-	dx_swapChain = &swapChain;
 	s_createImageView = vk.CreateImageView, vk.CreateImageView = CreateImageView;
 	s_createImage = vk.CreateImage, vk.CreateImage = CreateImage;
 	s_copyImage = vk.CmdCopyImage, vk.CmdCopyImage = CopyImage;
+}
+
+static int CreateTest(u64 seed)
+{
+	s_random = seed * 0x9E3779B97F4A7C15ull + 1;
+	RememberDirect3D();
+	static const void *swapMethods[32], *swapChain = swapMethods;
+	swapMethods[SWAPCHAIN_GetBuffer] = (const void *)FakeGetBuffer;
+	dx_swapChain = &swapChain;
 	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
 	s_context = GfxContext_Create();
 	s_context->BeginFrame();
@@ -2821,11 +2857,21 @@ static int DrawTest(const char *folder)
 	return s_failures;
 }
 
+extern bool g_noVulkan;
+#include "layer_start.h"
+
 int main(int argc, char **argv)
 {
 	if (argc != 3)
 		return 2;
 	PrepareRedirects();
+	if (!strcmp(argv[1], "start"))  // makes its own device
+	{
+		const int failures = StartTest(strtoull(argv[2], nullptr, 0));
+		printf("start %s: %s\n", argv[2], failures ? "FAILED" : "ok");
+		fflush(stdout);
+		_exit(failures ? 1 : 0);
+	}
 	GfxVkInitParms parms = {};
 	parms.validation = true;
 	parms.presents = !strcmp(argv[1], "present");

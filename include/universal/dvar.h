@@ -63,6 +63,7 @@ enum DvarSetSource
 };
 
 void Dvar_SetInt(const dvar_t *dvar, int value, DvarSetSource source);
+void Dvar_SetBool(const dvar_t *dvar, bool value, DvarSetSource source);  // 1423A9A60
 
 bool Dvar_GetBool(const dvar_t *dvar);
 int Dvar_GetInt(const dvar_t *dvar);

@@ -21,6 +21,14 @@ typedef struct tagMONITORINFO
 	DWORD dwFlags;
 } MONITORINFO;
 
+typedef struct tagMONITORINFOEXA
+{
+	MONITORINFO info;  // the SDK has these fields in place
+	char szDevice[32];
+} MONITORINFOEXA;
+static_assert(sizeof(MONITORINFOEXA) == 0x48, "MONITORINFOEXA");
+#define MONITOR_DEFAULTTONEAREST 2
+
 typedef struct tagRAWINPUTDEVICE
 {
 	USHORT usUsagePage;
@@ -30,6 +38,7 @@ typedef struct tagRAWINPUTDEVICE
 } RAWINPUTDEVICE;
 
 #define SM_CXSCREEN 0
+#define SM_REMOTESESSION 0x1000
 #define SM_CYSCREEN 1
 #define PM_NOREMOVE 0x0000
 #define RIDEV_INPUTSINK 0x00000100
@@ -40,6 +49,7 @@ typedef struct tagRAWINPUTDEVICE
 
 int GetSystemMetrics(int nIndex);
 BOOL GetMonitorInfoA(HMONITOR hMonitor, MONITORINFO *lpmi);
+HMONITOR MonitorFromWindow(HWND hwnd, DWORD dwFlags);
 BOOL RegisterRawInputDevices(const RAWINPUTDEVICE *pRawInputDevices, UINT uiNumDevices, UINT cbSize);
 long long SendMessageA(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
 BOOL GetMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax);

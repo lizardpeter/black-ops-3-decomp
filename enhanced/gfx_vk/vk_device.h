@@ -99,7 +99,7 @@ VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 f
 void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout layout);
 // Copies mip levels of the first slices between images already in the transfer layouts.
 void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count,
-	u32 sliceCount = 1);
+	u32 sliceCount = 1, u32 toSlice = 0);
 VkSampler GfxVkSampler_Create(const VkSamplerCreateInfo *info);
 void GfxVkViews_Destroy(VkImageView imageView, VkBufferView bufferView);  // deferred likewise; either may be null
 
@@ -116,7 +116,7 @@ bool GfxVkBuffer_Load(GfxVkBuffer *buffer, const void *data, VkDeviceSize size);
 bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels);  // leaves the image as shaders read it
 // Copies mip levels of the first slice between images that only shaders read, in the same batches: both keep the layout they
 // are read in, so the frame being recorded doesn't notice.
-bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);
+bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count, u32 toSlice = 0);
 VkImageLayout GfxVkImage_ReadLayout(const GfxVkImage *image);  // the layout shaders sample it in
 bool GfxVk_FlushLoads();             // sends what is waiting; GfxVk_EndFrame does it too
 
