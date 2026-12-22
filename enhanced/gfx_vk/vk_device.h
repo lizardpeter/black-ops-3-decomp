@@ -97,8 +97,9 @@ void GfxVkImage_Destroy(GfxVkImage *image);          // deferred likewise
 VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 firstMip, u32 mipCount,
 	u32 firstLayer, u32 layerCount);
 void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout layout);
-// Copies mip levels of the first slice between images already in the transfer layouts.
-void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);
+// Copies mip levels of the first slices between images already in the transfer layouts.
+void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count,
+	u32 sliceCount = 1);
 VkSampler GfxVkSampler_Create(const VkSamplerCreateInfo *info);
 void GfxVkViews_Destroy(VkImageView imageView, VkBufferView bufferView);  // deferred likewise; either may be null
 
@@ -144,15 +145,24 @@ struct GfxVkRetired
 struct GfxVkFrame
 {
 	VkCommandPool pool;
-	VkCommandBuffer cmd;
-	VkFence fence;
+	VkCommandBuffer *parts;        // a frame's commands, in as many pieces as it was sent to the GPU in
+	u32 partCount, partCapacity;
+	VkCommandBuffer cmd;           // the one being recorded
+	u64 done;                      // what the GPU's count of finished parts is once it is through the frame, 0 for none
 	VkDescriptorPool descriptors;
 	GfxVkBuffer upload[GFXVK_MAX_UPLOAD_CHUNKS];
 	u32 uploadChunk;               // the one being filled
 	VkDeviceSize uploadUsed;       // of it
 	GfxVkRetired *retired;
 	u32 retiredCount, retiredCapacity;
-	bool submitted;
+};
+
+// How far the GPU has got: a count it raises with every submission of one kind.
+struct GfxVkTimeline
+{
+	VkSemaphore semaphore;
+	volatile u64 submitted;        // the count once everything sent is done
+	volatile u64 reached;          // the count when last asked
 };
 
 struct GfxVkSwapChain
@@ -162,8 +172,10 @@ struct GfxVkSwapChain
 	VkSurfaceFormatKHR format;
 	VkPresentModeKHR presentMode;
 	VkExtent2D extent;
+	bool sizedByUs;                // the window doesn't say how large its images must be
+	bool vsync;
+	bool stale;                    // the window changed: make it again before the next present
 	u32 imageCount;
-	u32 current;
 	GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
 	VkSemaphore acquired[GFXVK_FRAMES];
 	// One per swap chain image, not per frame: the presentation engine can hold a present's semaphore until that
@@ -173,11 +185,8 @@ struct GfxVkSwapChain
 
 struct GfxVkInitParms
 {
-	void *window;                 // null: no surface, no swap chain (the renderer's own tests draw off screen)
-	const char *surfaceExtension; // overrides the platform's (tests: VK_EXT_headless_surface), or null
-	u32 width, height;
+	bool presents;                // a window will be attached (the renderer's own tests draw off screen)
 	bool validation;              // ask for the Khronos validation layer when it is installed
-	bool vsync;                   // false (the default the game uses): present immediately, tearing allowed
 };
 
 struct GfxVkContext
@@ -196,8 +205,11 @@ struct GfxVkContext
 	GfxVkFrame frames[GFXVK_FRAMES];
 	u32 frame;                    // the frame being recorded
 	u64 frameNumber;
+	volatile bool recording;      // a frame is
+	u32 recordingThread;          // the thread that began it
+	GfxVkTimeline frameTimeline, loadTimeline;
+	bool lost;                    // the GPU is gone (removed, reset or hung): nothing works any more
 	GfxVkSwapChain swap;
-	bool hasSwapChain;
 	VkSampler nullSampler;         // for an empty sampler slot: samplers have no null descriptor
 	VkDescriptorSetLayout emptySetLayout;
 	char error[256];              // why the last call that failed did
@@ -207,11 +219,24 @@ extern GfxVkContext gfxVk;
 
 bool GfxVk_Init(const GfxVkInitParms *parms);
 void GfxVk_Shutdown();
+// The window frames are shown in. The engine makes its device before the window.
+bool GfxVk_AttachWindow(void *window);
+
 // Starts recording a frame: waits for the GPU to finish the one recorded GFXVK_FRAMES ago, frees what that frame
-// retired, and returns the command buffer. With a swap chain, also acquires the image to present.
+// retired, and returns the command buffer.
 VkCommandBuffer GfxVk_BeginFrame();
-// Submits the frame; with a swap chain, presents it.
-bool GfxVk_EndFrame();
-bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync);
-GfxVkImage *GfxVk_BackBuffer();
+// Sends what the frame has recorded so far to the GPU and returns the command buffer for the rest of it.
+VkCommandBuffer GfxVk_SubmitPart();
+// Sends the rest of the frame. With an image, then copies it to the window (scaled when their sizes differ) and presents.
+// The image for it is only asked of the window here, after the GPU has the frame's work, so a wait for the display holds up
+// nothing. A window that can't be drawn to (minimised) is no error: nothing is presented. V-Sync off presents at once,
+// tearing allowed.
+bool GfxVk_EndFrame(GfxVkImage *present = nullptr, bool vsync = false);
+bool GfxVk_LastPresented();          // whether that showed anything
+
+// A point in the GPU's work: after everything recorded up to now. From any thread.
+u64 GfxVk_Point();
+bool GfxVk_PointReached(u64 point);  // whether the GPU is past it; asks only once it has been sent
+bool GfxVk_PointSent(u64 point);
+void GfxVk_WaitForPoint(u64 point);  // one that has been sent
 void GfxVk_SetError(const char *what, int result);

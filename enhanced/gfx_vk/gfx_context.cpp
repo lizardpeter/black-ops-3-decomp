@@ -27,10 +27,16 @@ void GfxContext::BeginFrame()
 	begun = true;
 }
 
-void GfxContext::EndFrame()
+bool GfxContext::EndFrame(GfxTextureObject *present, bool vsync)
 {
 	device.End();
-	GfxVk_EndFrame();
+	return GfxVk_EndFrame(present ? &present->image : nullptr, vsync);
+}
+
+void GfxContext::Submit()
+{
+	device.End();
+	device.Continue(GfxVk_SubmitPart(), true);
 }
 
 void GfxContext::ReleaseAll()
@@ -62,6 +68,13 @@ void GfxContext::SetTargets(u32 count, GfxTargetObject *const *colors, GfxTarget
 	}
 	Hold(&depthTarget, depth);
 	device.SetRenderTargets(count, newTargets, depth ? &depth->target : nullptr);
+}
+
+void GfxContext::SetTargetsOnly(u32 count, GfxTargetObject *const *colors, GfxTargetObject *depth)
+{
+	SetTargets(count, colors, depth);
+	for (u32 slot = 0; slot < GFXVK_UNORDERED_SLOTS; slot++)
+		SetReadWriteView(GFXVK_PS, slot, nullptr, ~0u);
 }
 
 void GfxContext::SetView(GfxVkStage stage, u32 slot, GfxViewObject *view)

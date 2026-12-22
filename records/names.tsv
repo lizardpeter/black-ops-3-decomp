@@ -10589,3 +10589,21 @@ BlackOps3_MSStore	148704980	data		unk_148704980	gfx_d3d/r_state.h	behaviour	0	na
 BlackOps3_MSStore	15465FC80	data		unk_15465FC80	gfx_d3d/r_state.h	behaviour	0	name unknown: two GfxImage each followed by its unordered-access view (0x110 bytes)
 BlackOps3_MSStore	154896E7A	data		unk_154896E7A	gfx_d3d/r_state.h	behaviour	0	name unknown: cleared when the two textures at 15465FC80 are released
 BlackOps3_MSStore	1486F0E68	data		unk_1486F0E68	gfx_d3d/r_dx.h	behaviour	0	name unknown: an AMD driver extension interface; methods 3 and 4 sit where NVIDIA's overlap calls do
+BlackOps3_MSStore	141DA60E0	function		sub_141DA60E0	gfx_d3d/r_image.cpp	behaviour	0	name unknown: (image, from): shares another image's textures, releasing its own; false when the other has none
+BlackOps3_MSStore	141DA9270	function		sub_141DA9270	gfx_d3d/r_init.cpp	behaviour	0	name unknown: (x, y, width, height out): the rectangle of the monitor r_monitor names, through the device's adapter
+BlackOps3_MSStore	141DA94D0	function		sub_141DA94D0	gfx_d3d/r_init.cpp	behaviour	0	name unknown: sets r_mode to the size of the monitor r_monitor names
+BlackOps3_MSStore	141D46220	function		sub_141D46220	gfx_d3d/r_init.h	behaviour	0	name unknown: gives the swap chain's monitor a straight gamma curve
+BlackOps3_MSStore	141DF0CF0	function		sub_141DF0CF0	gfx_d3d/r_cmdbuf.cpp	behaviour	0	name unknown: (state, frontend data, input): makes a zeroed render state ready to draw
+BlackOps3_MSStore	141DF13F0	function		sub_141DF13F0	gfx_d3d/r_cmdbuf.cpp	behaviour	0	name unknown: (state memory, view info, context): makes a worker's render state
+BlackOps3_MSStore	141D4AA40	function		sub_141D4AA40	gfx_d3d/r_cmdbuf.cpp	behaviour	0	name unknown: (unused, job, state): ExecuteCommandList of what a worker recorded, then releases it
+BlackOps3_MSStore	141D457F0	function		sub_141D457F0	gfx_d3d/r_cmdbuf.cpp	behaviour	0	name unknown: (state, target, part, target, part): CopyResource between two render targets
+BlackOps3_MSStore	141DA93E0	function		sub_141DA93E0	gfx_d3d/r_init.h	behaviour	0	name unknown: (width, height, source): sets r_mode to "%ix%i"
+BlackOps3_MSStore	142ED1580	data		unk_142ED1580	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: vec4 per value of r_alphaMap: what replaces the material's map (141DF13F0)
+BlackOps3_MSStore	142ED15C0	data		unk_142ED15C0	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: vec4 per value of r_specularMap: what replaces the material's map (141DF13F0)
+BlackOps3_MSStore	142ED15F0	data		unk_142ED15F0	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: vec4 per value of r_glossMap: what replaces the material's map (141DF13F0)
+BlackOps3_MSStore	142ED1660	data		unk_142ED1660	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: vec4 per value of r_occlusionMap: what replaces the material's map (141DF13F0)
+BlackOps3_MSStore	142ED16A0	data		unk_142ED16A0	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: vec4 per value of r_colorMap: what replaces the material's map (141DF13F0)
+BlackOps3_MSStore	144F55D60	data		unk_144F55D60	gfx_d3d/r_image.h	behaviour	0	name unknown: 0xC60000 bytes; a texture pointer inside is never released (141DA60E0)
+BlackOps3_MSStore	1484B11A0	data		unk_1484B11A0	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: the render thread's own input block (0x1960 bytes), zeroed at start-up (141DAB5A0)
+BlackOps3_MSStore	1486BEF30	data		unk_1486BEF30	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: dvar_t* (int), read and ignored at the end of 141DF0CF0
+BlackOps3_MSStore	1486BF030	data		unk_1486BF030	gfx_d3d/r_cmdbuf.h	behaviour	0	name unknown: dvar_t* (int): code constant 0xCC of a worker's state

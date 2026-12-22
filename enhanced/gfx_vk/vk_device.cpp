@@ -266,7 +266,7 @@ u64 GfxVkMemory_BytesReserved()
 
 // ---- retiring resources ------------------------------------------------------------------------------------
 // A buffer or image the engine frees may still be read by commands already recorded or queued. It is put on the
-// recording frame's list and destroyed when that frame slot comes round again, after its fence.
+// recording frame's list and destroyed when that frame slot comes round again, once the GPU is through that frame.
 static GfxVkLock s_retireLock;
 
 static void Retire(const GfxVkRetired *item)
@@ -389,13 +389,12 @@ bool GfxVkUpload_Alloc(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *o
 // ---- resources' first contents -----------------------------------------------------------------------------
 // Direct3D takes a resource's contents when it is created. Here they are copied to host memory at once, so the caller's
 // can go, and the GPU copies them into the resource in a batch submitted ahead of the next frame's commands (or at once
-// when a batch grows large: loading a level makes no frames). A few batches go round, each with a fence.
+// when a batch grows large: loading a level makes no frames). A few batches go round.
 struct LoadBatch
 {
 	VkCommandPool pool;
 	VkCommandBuffer cmd;
-	VkFence fence;
-	bool submitted;
+	u64 done;                      // on the timeline of loads: 0 when it isn't with the GPU
 	GfxVkBuffer *staging;
 	u32 stagingCount, stagingCapacity;
 	VkDeviceSize used;             // of the last staging buffer
@@ -407,6 +406,80 @@ static u32 s_load;                 // the batch being filled
 static bool s_loadOpen;            // it has commands
 static GfxVkLock s_loadLock;
 static GfxVkLock s_queueLock;      // one thread at a time may submit
+
+static bool CreateTimeline(GfxVkTimeline *timeline)
+{
+	VkSemaphoreTypeCreateInfo type = {VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
+	type.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+	VkSemaphoreCreateInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+	info.pNext = &type;
+	const VkResult result = vk.CreateSemaphore(gfxVk.device, &info, nullptr, &timeline->semaphore);
+	return result == VK_SUCCESS ? true : Fail("vkCreateSemaphore", result);
+}
+
+static void WaitFor(GfxVkTimeline *timeline, u64 value)
+{
+	if (!value || __atomic_load_n(&timeline->reached, __ATOMIC_ACQUIRE) >= value)
+		return;
+	VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+	wait.semaphoreCount = 1;
+	wait.pSemaphores = &timeline->semaphore;
+	const uint64_t values[1] = {value};
+	wait.pValues = values;
+	const VkResult result = vk.WaitSemaphores(gfxVk.device, &wait, ~0ull);
+	if (result == VK_ERROR_DEVICE_LOST)
+		gfxVk.lost = true;
+	if (result != VK_SUCCESS)
+		Fail("vkWaitSemaphores", result);
+}
+
+static bool Reached(GfxVkTimeline *timeline, u64 value)
+{
+	if (__atomic_load_n(&timeline->reached, __ATOMIC_ACQUIRE) >= value)
+		return true;
+	uint64_t reached = 0;
+	const VkResult result = vk.GetSemaphoreCounterValue(gfxVk.device, timeline->semaphore, &reached);
+	if (result == VK_ERROR_DEVICE_LOST)
+		gfxVk.lost = true;
+	if (result != VK_SUCCESS)
+		return false;
+	__atomic_store_n(&timeline->reached, (u64)reached, __ATOMIC_RELEASE);  // the count only grows; an older one only asks again
+	return reached >= value;
+}
+
+// Sends one command buffer, which raises the timeline's count, and returns that count, or 0. Each timeline has one thread
+// sending to it at a time. `wait` and `signal` are the swap chain's semaphores.
+static u64 Submit(VkCommandBuffer commands, GfxVkTimeline *timeline, VkSemaphore wait = VK_NULL_HANDLE,
+	VkSemaphore signal = VK_NULL_HANDLE)
+{
+	const u64 value = timeline->submitted + 1;
+	VkCommandBufferSubmitInfo cmd = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
+	cmd.commandBuffer = commands;
+	VkSemaphoreSubmitInfo waits = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO}, signals[2] = {waits, waits};
+	waits.semaphore = wait;
+	waits.stageMask = signals[0].stageMask = signals[1].stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	signals[0].semaphore = timeline->semaphore;
+	signals[0].value = value;
+	signals[1].semaphore = signal;
+	VkSubmitInfo2 submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+	submit.waitSemaphoreInfoCount = wait ? 1 : 0;
+	submit.pWaitSemaphoreInfos = &waits;
+	submit.commandBufferInfoCount = 1;
+	submit.pCommandBufferInfos = &cmd;
+	submit.signalSemaphoreInfoCount = signal ? 2 : 1;
+	submit.pSignalSemaphoreInfos = signals;
+	Lock(&s_queueLock);
+	const VkResult result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, VK_NULL_HANDLE);
+	Unlock(&s_queueLock);
+	if (result != VK_SUCCESS)
+	{
+		gfxVk.lost |= result == VK_ERROR_DEVICE_LOST;
+		Fail("vkQueueSubmit2", result);
+		return 0;
+	}
+	__atomic_store_n(&timeline->submitted, value, __ATOMIC_RELEASE);
+	return value;
+}
 
 enum
 {
@@ -431,25 +504,17 @@ static bool CreateLoads()
 		result = vk.AllocateCommandBuffers(gfxVk.device, &alloc, &batch.cmd);
 		if (result != VK_SUCCESS)
 			return Fail("vkAllocateCommandBuffers", result);
-		VkFenceCreateInfo fence = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-		result = vk.CreateFence(gfxVk.device, &fence, nullptr, &batch.fence);
-		if (result != VK_SUCCESS)
-			return Fail("vkCreateFence", result);
 	}
 	s_load = 0;
 	s_loadOpen = false;
-	return true;
+	return CreateTimeline(&gfxVk.loadTimeline);
 }
 
 // The GPU is done with a batch: its staging memory goes back.
 static void FinishLoad(LoadBatch *batch)
 {
-	if (batch->submitted)
-	{
-		vk.WaitForFences(gfxVk.device, 1, &batch->fence, VK_TRUE, ~0ull);
-		vk.ResetFences(gfxVk.device, 1, &batch->fence);
-		batch->submitted = false;
-	}
+	WaitFor(&gfxVk.loadTimeline, batch->done);
+	batch->done = 0;
 	for (u32 i = 0; i < batch->stagingCount; i++)
 	{
 		vk.DestroyBuffer(gfxVk.device, batch->staging[i].buffer, nullptr);
@@ -459,24 +524,12 @@ static void FinishLoad(LoadBatch *batch)
 	batch->used = batch->total = 0;
 }
 
-// Something let go of between two frames may be in a batch that went out after the fence its memory waits for.
-static void WaitForLoads()
-{
-	Lock(&s_loadLock);
-	for (LoadBatch &batch : s_loads)
-		if (batch.submitted)
-			vk.WaitForFences(gfxVk.device, 1, &batch.fence, VK_TRUE, ~0ull);
-	Unlock(&s_loadLock);
-}
-
 static void DestroyLoads()
 {
 	for (LoadBatch &batch : s_loads)
 	{
 		FinishLoad(&batch);
 		GfxVkPlatform_Free(batch.staging);
-		if (batch.fence)
-			vk.DestroyFence(gfxVk.device, batch.fence, nullptr);
 		if (batch.pool)
 			vk.DestroyCommandPool(gfxVk.device, batch.pool, nullptr);
 		memset(&batch, 0, sizeof(batch));
@@ -550,17 +603,9 @@ static bool SubmitLoads()
 	VkResult result = vk.EndCommandBuffer(batch->cmd);
 	if (result != VK_SUCCESS)
 		return Fail("vkEndCommandBuffer", result);
-	VkCommandBufferSubmitInfo cmd = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
-	cmd.commandBuffer = batch->cmd;
-	VkSubmitInfo2 submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
-	submit.commandBufferInfoCount = 1;
-	submit.pCommandBufferInfos = &cmd;
-	Lock(&s_queueLock);
-	result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, batch->fence);
-	Unlock(&s_queueLock);
-	if (result != VK_SUCCESS)
-		return Fail("vkQueueSubmit2", result);
-	batch->submitted = true;
+	batch->done = Submit(batch->cmd, &gfxVk.loadTimeline);
+	if (!batch->done)
+		return false;
 	s_loadOpen = false;
 	s_load = (s_load + 1) % GFXVK_LOADS;
 	return true;
@@ -741,8 +786,8 @@ static bool CreateInstance(const GfxVkInitParms *parms, const char *surfaceExten
 	return missing ? Fail(missing) : true;
 }
 
-// The first queue family that draws and computes and, with a surface, presents to it.
-static bool FindQueueFamily(VkPhysicalDevice gpu, VkSurfaceKHR surface, u32 *family)
+// The first queue family that draws and computes. On Windows that one presents; attaching the window makes sure.
+static bool FindQueueFamily(VkPhysicalDevice gpu, u32 *family)
 {
 	VkQueueFamilyProperties families[32];
 	u32 count = 32;
@@ -752,13 +797,6 @@ static bool FindQueueFamily(VkPhysicalDevice gpu, VkSurfaceKHR surface, u32 *fam
 		const VkQueueFlags wanted = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT;
 		if ((families[i].queueFlags & wanted) != wanted)
 			continue;
-		if (surface)
-		{
-			VkBool32 presents = VK_FALSE;
-			vk.GetPhysicalDeviceSurfaceSupportKHR(gpu, i, surface, &presents);
-			if (!presents)
-				continue;
-		}
 		*family = i;
 		return true;
 	}
@@ -766,7 +804,7 @@ static bool FindQueueFamily(VkPhysicalDevice gpu, VkSurfaceKHR surface, u32 *fam
 }
 
 // A discrete GPU before an integrated one before anything else; each must be Vulkan 1.3 with a usable queue.
-static bool PickGpu(VkSurfaceKHR surface)
+static bool PickGpu()
 {
 	VkPhysicalDevice gpus[16];
 	u32 count = 16;
@@ -777,7 +815,7 @@ static bool PickGpu(VkSurfaceKHR surface)
 		VkPhysicalDeviceProperties properties;
 		vk.GetPhysicalDeviceProperties(gpus[i], &properties);
 		u32 family;
-		if (properties.apiVersion < VK_API_VERSION_1_3 || !FindQueueFamily(gpus[i], surface, &family))
+		if (properties.apiVersion < VK_API_VERSION_1_3 || !FindQueueFamily(gpus[i], &family))
 			continue;
 		int score = properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3
 			: properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 2 : 1;
@@ -789,7 +827,7 @@ static bool PickGpu(VkSurfaceKHR surface)
 			gfxVk.queueFamily = family;
 		}
 	}
-	return best >= 0 ? true : Fail("no Vulkan 1.3 GPU that can draw to the window");
+	return best >= 0 ? true : Fail("no Vulkan 1.3 GPU");
 }
 
 static bool CreateDevice(bool withSwapChain)
@@ -872,9 +910,12 @@ static bool CreateDevice(bool withSwapChain)
 	VkPhysicalDeviceVulkan11Features want11 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
 	want11.shaderDrawParameters = VK_TRUE;
 	want13.pNext = &want11;
+	VkPhysicalDeviceTimelineSemaphoreFeatures wantTimeline = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES};
+	wantTimeline.timelineSemaphore = VK_TRUE;  // every Vulkan 1.2 device has it
 	VkPhysicalDeviceRobustness2FeaturesEXT wantRobust = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
 	wantRobust.robustBufferAccess2 = wantRobust.robustImageAccess2 = wantRobust.nullDescriptor = VK_TRUE;
 	want11.pNext = &wantRobust;
+	wantRobust.pNext = &wantTimeline;
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
 	want.features = gfxVk.enabled;
@@ -915,17 +956,6 @@ static bool CreateFrames()
 		VkResult result = vk.CreateCommandPool(gfxVk.device, &pool, nullptr, &frame->pool);
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateCommandPool", result);
-		VkCommandBufferAllocateInfo alloc = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-		alloc.commandPool = frame->pool;
-		alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-		alloc.commandBufferCount = 1;
-		result = vk.AllocateCommandBuffers(gfxVk.device, &alloc, &frame->cmd);
-		if (result != VK_SUCCESS)
-			return Fail("vkAllocateCommandBuffers", result);
-		VkFenceCreateInfo fence = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-		result = vk.CreateFence(gfxVk.device, &fence, nullptr, &frame->fence);
-		if (result != VK_SUCCESS)
-			return Fail("vkCreateFence", result);
 		const VkDescriptorPoolSize sizes[] = {
 			{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_SAMPLER, 16384},
 			{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 65536}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8192},
@@ -940,22 +970,22 @@ static bool CreateFrames()
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateDescriptorPool", result);
 	}
-	return true;
+	return CreateTimeline(&gfxVk.frameTimeline);
 }
 
 // ---- the swap chain ----------------------------------------------------------------------------------------
-static void DestroySwapChainViews()
+static void DestroySwapChain(VkSwapchainKHR swapchain)
 {
 	for (u32 i = 0; i < gfxVk.swap.imageCount; i++)
 	{
-		if (gfxVk.swap.images[i].view)
-			vk.DestroyImageView(gfxVk.device, gfxVk.swap.images[i].view, nullptr);
 		if (gfxVk.swap.rendered[i])
 			vk.DestroySemaphore(gfxVk.device, gfxVk.swap.rendered[i], nullptr);
 		gfxVk.swap.rendered[i] = VK_NULL_HANDLE;
 		memset(&gfxVk.swap.images[i], 0, sizeof(GfxVkImage));
 	}
 	gfxVk.swap.imageCount = 0;
+	if (swapchain)
+		vk.DestroySwapchainKHR(gfxVk.device, swapchain, nullptr);
 }
 
 // The game leaves V-Sync off: IMMEDIATE presents the moment the frame is done and may tear, which is the lowest
@@ -977,33 +1007,58 @@ static VkPresentModeKHR PickPresentMode(bool vsync)
 	return mailbox ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
 }
 
-bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
+static bool PickSurfaceFormat(VkSurfaceFormatKHR *format)
+{
+	VkSurfaceFormatKHR formats[64];
+	u32 count = 64;
+	vk.GetPhysicalDeviceSurfaceFormatsKHR(gfxVk.gpu, gfxVk.swap.surface, &count, formats);
+	for (u32 i = 0; i < count; i++)
+	{
+		VkFormatProperties properties;
+		vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, formats[i].format, &properties);
+		if ((formats[i].format == VK_FORMAT_B8G8R8A8_UNORM || formats[i].format == VK_FORMAT_R8G8B8A8_UNORM)
+			&& formats[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR
+			&& (properties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT))
+		{
+			*format = formats[i];
+			return true;
+		}
+	}
+	return Fail("the window takes no 8-bit format the frame can be copied to");
+}
+
+// Makes the swap chain for the window as it is now, in place of the one there. A window without an area gets none.
+static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 {
 	GfxVkSwapChain *swap = &gfxVk.swap;
-	vk.DeviceWaitIdle(gfxVk.device);
 	VkSurfaceCapabilitiesKHR caps;
 	VkResult result = vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(gfxVk.gpu, swap->surface, &caps);
 	if (result != VK_SUCCESS)
 		return Fail("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", result);
-	VkSurfaceFormatKHR formats[64];
-	u32 formatCount = 64;
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(gfxVk.gpu, swap->surface, &formatCount, formats);
-	if (!formatCount)
-		return Fail("the surface has no formats");
-	swap->format = formats[0];
-	for (u32 i = 0; i < formatCount; i++)
+	if (!(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT))
+		return Fail("the window's images can't be copied to");
+	if (!swap->swapchain && (!caps.currentExtent.width || !caps.currentExtent.height))
+		return true;  // still minimised
+	// what is still being shown or copied to must be over; other threads may be sending loads meanwhile
+	Lock(&s_queueLock);
+	vk.DeviceWaitIdle(gfxVk.device);
+	Unlock(&s_queueLock);
+	swap->sizedByUs = caps.currentExtent.width == 0xFFFFFFFF;
+	swap->extent = swap->sizedByUs ? VkExtent2D{width, height} : caps.currentExtent;
+	swap->vsync = vsync;
+	const VkSwapchainKHR old = swap->swapchain;
+	swap->swapchain = VK_NULL_HANDLE;
+	if (!swap->extent.width || !swap->extent.height)
 	{
-		if (formats[i].format == VK_FORMAT_B8G8R8A8_UNORM
-			&& formats[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-			swap->format = formats[i];
+		DestroySwapChain(old);
+		return true;  // still stale: the next present looks again
+	}
+	if (!PickSurfaceFormat(&swap->format))
+	{
+		DestroySwapChain(old);
+		return false;
 	}
 	swap->presentMode = PickPresentMode(vsync);
-	swap->extent = caps.currentExtent;
-	if (swap->extent.width == 0xFFFFFFFF)
-	{
-		swap->extent.width = width;
-		swap->extent.height = height;
-	}
 	u32 imageCount = caps.minImageCount + 1;
 	if (caps.maxImageCount && imageCount > caps.maxImageCount)
 		imageCount = caps.maxImageCount;
@@ -1017,26 +1072,27 @@ bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
 	info.imageColorSpace = swap->format.colorSpace;
 	info.imageExtent = swap->extent;
 	info.imageArrayLayers = 1;
-	info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	info.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 	info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	info.preTransform = caps.currentTransform;
 	info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 	info.presentMode = swap->presentMode;
 	info.clipped = VK_TRUE;
-	info.oldSwapchain = swap->swapchain;
-	VkSwapchainKHR created;
+	info.oldSwapchain = old;
+	VkSwapchainKHR created = VK_NULL_HANDLE;
 	result = vk.CreateSwapchainKHR(gfxVk.device, &info, nullptr, &created);
+	DestroySwapChain(old);
 	if (result != VK_SUCCESS)
 		return Fail("vkCreateSwapchainKHR", result);
-	DestroySwapChainViews();
-	if (swap->swapchain)
-		vk.DestroySwapchainKHR(gfxVk.device, swap->swapchain, nullptr);
 	swap->swapchain = created;
 
 	VkImage images[GFXVK_MAX_SWAP_IMAGES];
-	u32 count = GFXVK_MAX_SWAP_IMAGES;
+	u32 count = 0;
+	vk.GetSwapchainImagesKHR(gfxVk.device, swap->swapchain, &count, nullptr);
+	if (count > GFXVK_MAX_SWAP_IMAGES)
+		return Fail("a swap chain with too many images", (int)count);
 	result = vk.GetSwapchainImagesKHR(gfxVk.device, swap->swapchain, &count, images);
-	if (result != VK_SUCCESS && result != VK_INCOMPLETE)
+	if (result != VK_SUCCESS)
 		return Fail("vkGetSwapchainImagesKHR", result);
 	swap->imageCount = count;
 	for (u32 i = 0; i < count; i++)
@@ -1044,42 +1100,40 @@ bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
 		GfxVkImage *image = &swap->images[i];
 		image->image = images[i];
 		image->format = swap->format.format;
-		image->extent.width = swap->extent.width;
-		image->extent.height = swap->extent.height;
-		image->extent.depth = 1;
+		image->extent = {swap->extent.width, swap->extent.height, 1};
 		image->mipLevels = 1;
 		image->arrayLayers = 1;
 		image->samples = VK_SAMPLE_COUNT_1_BIT;
 		image->aspect = VK_IMAGE_ASPECT_COLOR_BIT;
 		image->usage = info.imageUsage;
-		image->layout = VK_IMAGE_LAYOUT_UNDEFINED;
-		image->ownsImage = false;
-		image->view = GfxVkImage_CreateView(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, 0, 1);
-		if (!image->view)
-			return false;
 		VkSemaphoreCreateInfo semaphore = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
 		result = vk.CreateSemaphore(gfxVk.device, &semaphore, nullptr, &swap->rendered[i]);
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateSemaphore", result);
 	}
+	swap->stale = false;
 	return true;
 }
 
-static bool CreateSwapChain(const GfxVkInitParms *parms)
+bool GfxVk_AttachWindow(void *window)
 {
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	VkResult result = GfxVkPlatform_CreateSurface(gfxVk.instance, window, &swap->surface);
+	if (result != VK_SUCCESS)
+		return Fail("creating the window's surface", result);
+	VkBool32 presents = VK_FALSE;
+	vk.GetPhysicalDeviceSurfaceSupportKHR(gfxVk.gpu, gfxVk.queueFamily, swap->surface, &presents);
+	if (!presents)
+		return Fail("the GPU can't show pictures in the window");
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 	{
 		VkSemaphoreCreateInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-		if (vk.CreateSemaphore(gfxVk.device, &info, nullptr, &gfxVk.swap.acquired[i]) != VK_SUCCESS)
-			return Fail("vkCreateSemaphore");
+		result = vk.CreateSemaphore(gfxVk.device, &info, nullptr, &swap->acquired[i]);
+		if (result != VK_SUCCESS)
+			return Fail("vkCreateSemaphore", result);
 	}
-	gfxVk.hasSwapChain = true;
-	return GfxVk_ResizeSwapChain(parms->width, parms->height, parms->vsync);
-}
-
-GfxVkImage *GfxVk_BackBuffer()
-{
-	return gfxVk.hasSwapChain ? &gfxVk.swap.images[gfxVk.swap.current] : nullptr;
+	swap->stale = true;  // made at the first present
+	return true;
 }
 
 // ---- the null resources ------------------------------------------------------------------------------------
@@ -1100,23 +1154,11 @@ static bool CreateNullResources()
 bool GfxVk_Init(const GfxVkInitParms *parms)
 {
 	memset(&gfxVk, 0, sizeof(gfxVk));
-	const char *surfaceExtension = parms->surfaceExtension;
-	if (!surfaceExtension && parms->window)
-		surfaceExtension = GfxVkPlatform_SurfaceExtension();
-	if (!CreateInstance(parms, surfaceExtension))
-		return false;
-	if (surfaceExtension)
-	{
-		VkResult result = GfxVkPlatform_CreateSurface(gfxVk.instance, parms->window, &gfxVk.swap.surface);
-		if (result != VK_SUCCESS)
-			return Fail("creating the window's surface", result);
-	}
-	if (!PickGpu(gfxVk.swap.surface) || !CreateDevice(surfaceExtension != nullptr) || !CreateFrames() || !CreateLoads())
+	if (!CreateInstance(parms, parms->presents ? GfxVkPlatform_SurfaceExtension() : nullptr) || !PickGpu() ||
+		!CreateDevice(parms->presents) || !CreateFrames() || !CreateLoads())
 		return false;
 	gfxVk.frame = GFXVK_FRAMES - 1;  // the first BeginFrame moves to frame 0
-	if (!CreateNullResources())
-		return false;
-	return surfaceExtension ? CreateSwapChain(parms) : true;
+	return CreateNullResources();
 }
 
 void GfxVk_Shutdown()
@@ -1137,17 +1179,14 @@ void GfxVk_Shutdown()
 		GfxVkFrame *frame = &gfxVk.frames[i];
 		DestroyRetired(frame);
 		GfxVkPlatform_Free(frame->retired);
+		GfxVkPlatform_Free(frame->parts);
 		vk.DestroyDescriptorPool(gfxVk.device, frame->descriptors, nullptr);
-		vk.DestroyFence(gfxVk.device, frame->fence, nullptr);
 		vk.DestroyCommandPool(gfxVk.device, frame->pool, nullptr);
-		if (gfxVk.hasSwapChain)
-			vk.DestroySemaphore(gfxVk.device, gfxVk.swap.acquired[i], nullptr);
+		vk.DestroySemaphore(gfxVk.device, gfxVk.swap.acquired[i], nullptr);
 	}
-	if (gfxVk.hasSwapChain)
-	{
-		DestroySwapChainViews();
-		vk.DestroySwapchainKHR(gfxVk.device, gfxVk.swap.swapchain, nullptr);
-	}
+	DestroySwapChain(gfxVk.swap.swapchain);
+	vk.DestroySemaphore(gfxVk.device, gfxVk.frameTimeline.semaphore, nullptr);
+	vk.DestroySemaphore(gfxVk.device, gfxVk.loadTimeline.semaphore, nullptr);
 	vk.DestroyDevice(gfxVk.device, nullptr);
 	if (gfxVk.swap.surface)
 		vk.DestroySurfaceKHR(gfxVk.instance, gfxVk.swap.surface, nullptr);
@@ -1156,87 +1195,190 @@ void GfxVk_Shutdown()
 }
 
 // ---- frames ------------------------------------------------------------------------------------------------
+// Moves the frame on to its next command buffer.
+static bool OpenPart(GfxVkFrame *frame)
+{
+	if (frame->partCount == frame->partCapacity)
+	{
+		const u32 capacity = frame->partCapacity + 4;
+		VkCommandBuffer *grown = (VkCommandBuffer *)GfxVkPlatform_Realloc(frame->parts, capacity * sizeof(VkCommandBuffer));
+		if (!grown)
+			return Fail("out of memory for a frame's commands");
+		frame->parts = grown;
+		VkCommandBufferAllocateInfo alloc = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+		alloc.commandPool = frame->pool;
+		alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		alloc.commandBufferCount = capacity - frame->partCapacity;
+		const VkResult result = vk.AllocateCommandBuffers(gfxVk.device, &alloc, frame->parts + frame->partCapacity);
+		if (result != VK_SUCCESS)
+			return Fail("vkAllocateCommandBuffers", result);
+		frame->partCapacity = capacity;
+	}
+	frame->cmd = frame->parts[frame->partCount++];
+	VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+	begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+	const VkResult result = vk.BeginCommandBuffer(frame->cmd, &begin);
+	return result == VK_SUCCESS ? true : Fail("vkBeginCommandBuffer", result);
+}
+
+static bool SendPart(GfxVkFrame *frame, VkSemaphore wait = VK_NULL_HANDLE, VkSemaphore signal = VK_NULL_HANDLE)
+{
+	const VkResult result = vk.EndCommandBuffer(frame->cmd);
+	if (result != VK_SUCCESS)
+		return Fail("vkEndCommandBuffer", result);
+	// what it draws with was loaded before it
+	if (!GfxVk_FlushLoads())
+		return false;
+	const u64 done = Submit(frame->cmd, &gfxVk.frameTimeline, wait, signal);
+	if (done)
+		frame->done = done;
+	return done != 0;
+}
+
 VkCommandBuffer GfxVk_BeginFrame()
 {
 	gfxVk.frame = (gfxVk.frame + 1) % GFXVK_FRAMES;
 	gfxVk.frameNumber++;
 	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
-	if (frame->submitted)
-	{
-		vk.WaitForFences(gfxVk.device, 1, &frame->fence, VK_TRUE, ~0ull);
-		vk.ResetFences(gfxVk.device, 1, &frame->fence);
-		frame->submitted = false;
-	}
-	if (frame->retiredCount)
-		WaitForLoads();
+	WaitFor(&gfxVk.frameTimeline, frame->done);
+	frame->done = 0;
+	if (frame->retiredCount)  // something let go of between two frames may be in a load that went out after them
+		WaitFor(&gfxVk.loadTimeline, __atomic_load_n(&gfxVk.loadTimeline.submitted, __ATOMIC_ACQUIRE));
 	DestroyRetired(frame);
 	vk.ResetCommandPool(gfxVk.device, frame->pool, 0);
 	vk.ResetDescriptorPool(gfxVk.device, frame->descriptors, 0);
 	frame->uploadChunk = 0;
 	frame->uploadUsed = 0;
-	VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-	begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-	vk.BeginCommandBuffer(frame->cmd, &begin);
-	if (gfxVk.hasSwapChain)
-	{
-		VkResult result = vk.AcquireNextImageKHR(gfxVk.device, gfxVk.swap.swapchain, ~0ull,
-			gfxVk.swap.acquired[gfxVk.frame], VK_NULL_HANDLE, &gfxVk.swap.current);
-		if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-			GfxVk_SetError("vkAcquireNextImageKHR", result);
-		// its previous contents are not kept
-		gfxVk.swap.images[gfxVk.swap.current].layout = VK_IMAGE_LAYOUT_UNDEFINED;
-	}
+	frame->partCount = 0;
+	OpenPart(frame);
+	gfxVk.recordingThread = GfxVkPlatform_ThreadId();
+	gfxVk.recording = true;
 	return frame->cmd;
 }
 
-bool GfxVk_EndFrame()
+VkCommandBuffer GfxVk_SubmitPart()
 {
 	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
-	if (gfxVk.hasSwapChain)
-		GfxVkImage_Transition(frame->cmd, GfxVk_BackBuffer(), VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-	VkResult result = vk.EndCommandBuffer(frame->cmd);
-	if (result != VK_SUCCESS)
-		return Fail("vkEndCommandBuffer", result);
-	VkCommandBufferSubmitInfo cmd = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
-	cmd.commandBuffer = frame->cmd;
-	VkSemaphoreSubmitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
-	wait.semaphore = gfxVk.swap.acquired[gfxVk.frame];
-	wait.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-	VkSemaphoreSubmitInfo signal = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
-	signal.semaphore = gfxVk.swap.rendered[gfxVk.swap.current];
-	signal.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-	VkSubmitInfo2 submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
-	submit.commandBufferInfoCount = 1;
-	submit.pCommandBufferInfos = &cmd;
-	if (gfxVk.hasSwapChain)
+	SendPart(frame);
+	OpenPart(frame);
+	return frame->cmd;
+}
+
+static bool s_presented;
+
+bool GfxVk_LastPresented()
+{
+	return s_presented;
+}
+
+// Asks the window for an image, making the swap chain anew when it no longer fits. `*index` is ~0 without one.
+static bool AcquireImage(const GfxVkImage *shown, bool vsync, u32 *index)
+{
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	*index = ~0u;
+	if (swap->vsync != vsync || (swap->sizedByUs
+		&& (swap->extent.width != shown->extent.width || swap->extent.height != shown->extent.height)))
+		swap->stale = true;
+	for (u32 attempt = 0; attempt < 2; attempt++)
 	{
-		submit.waitSemaphoreInfoCount = 1;
-		submit.pWaitSemaphoreInfos = &wait;
-		submit.signalSemaphoreInfoCount = 1;
-		submit.pSignalSemaphoreInfos = &signal;
+		if (swap->stale && !MakeSwapChain(shown->extent.width, shown->extent.height, vsync))
+			return false;
+		if (!swap->swapchain)
+			return true;
+		// a second is far more than any display takes; a window that shows nothing must not stop the game
+		const VkResult result = vk.AcquireNextImageKHR(gfxVk.device, swap->swapchain, 1000000000ull,
+			swap->acquired[gfxVk.frame], VK_NULL_HANDLE, index);
+		if (result == VK_SUCCESS)
+			return true;
+		if (result == VK_SUBOPTIMAL_KHR)
+		{
+			swap->stale = true;  // this image still shows
+			return true;
+		}
+		*index = ~0u;
+		if (result == VK_TIMEOUT || result == VK_NOT_READY)
+			return true;
+		if (result != VK_ERROR_OUT_OF_DATE_KHR)
+		{
+			gfxVk.lost |= result == VK_ERROR_DEVICE_LOST;
+			return Fail("vkAcquireNextImageKHR", result);
+		}
+		swap->stale = true;
 	}
-	// what the frame draws with was loaded before it
-	if (!GfxVk_FlushLoads())
+	return true;  // the window is changing right now: the next frame gets it
+}
+
+static bool Present(GfxVkFrame *frame, GfxVkImage *shown, bool vsync)
+{
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	u32 index;
+	if (!AcquireImage(shown, vsync, &index))
 		return false;
+	if (index == ~0u)
+		return true;
+	if (!OpenPart(frame))
+		return false;
+	GfxVkImage *image = &swap->images[index];
+	image->layout = VK_IMAGE_LAYOUT_UNDEFINED;  // what it held is not kept
+	GfxVkImage_Transition(frame->cmd, shown, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	GfxVkImage_Transition(frame->cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	VkImageBlit blit = {};
+	blit.srcSubresource = blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+	blit.srcOffsets[1] = {(int)shown->extent.width, (int)shown->extent.height, 1};
+	blit.dstOffsets[1] = {(int)image->extent.width, (int)image->extent.height, 1};
+	const bool sameSize = shown->extent.width == image->extent.width && shown->extent.height == image->extent.height;
+	vk.CmdBlitImage(frame->cmd, shown->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image->image,
+		VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, sameSize ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
+	GfxVkImage_Transition(frame->cmd, image, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+	if (!SendPart(frame, swap->acquired[gfxVk.frame], swap->rendered[index]))
+		return false;
+	VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+	present.waitSemaphoreCount = 1;
+	present.pWaitSemaphores = &swap->rendered[index];
+	present.swapchainCount = 1;
+	present.pSwapchains = &swap->swapchain;
+	present.pImageIndices = &index;
 	Lock(&s_queueLock);
-	result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, frame->fence);
+	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
 	Unlock(&s_queueLock);
-	if (result != VK_SUCCESS)
-		return Fail("vkQueueSubmit2", result);
-	frame->submitted = true;
-	if (gfxVk.hasSwapChain)
+	if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
+		swap->stale = true;
+	else if (result != VK_SUCCESS)
 	{
-		VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-		present.waitSemaphoreCount = 1;
-		present.pWaitSemaphores = &gfxVk.swap.rendered[gfxVk.swap.current];
-		present.swapchainCount = 1;
-		present.pSwapchains = &gfxVk.swap.swapchain;
-		present.pImageIndices = &gfxVk.swap.current;
-		Lock(&s_queueLock);
-		result = vk.QueuePresentKHR(gfxVk.queue, &present);
-		Unlock(&s_queueLock);
-		if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-			return Fail("vkQueuePresentKHR", result);
+		gfxVk.lost |= result == VK_ERROR_DEVICE_LOST;
+		return Fail("vkQueuePresentKHR", result);
 	}
+	s_presented = result != VK_ERROR_OUT_OF_DATE_KHR;
 	return true;
+}
+
+bool GfxVk_EndFrame(GfxVkImage *shown, bool vsync)
+{
+	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	s_presented = false;
+	const bool sent = SendPart(frame);
+	gfxVk.recording = false;
+	return sent && (!shown || !gfxVk.swap.surface || Present(frame, shown, vsync));
+}
+
+u64 GfxVk_Point()
+{
+	// in this order: a part sent in between makes the point the next one's, which is later but never too early
+	const bool recording = gfxVk.recording;
+	return __atomic_load_n(&gfxVk.frameTimeline.submitted, __ATOMIC_ACQUIRE) + (recording ? 1 : 0);
+}
+
+bool GfxVk_PointSent(u64 point)
+{
+	return __atomic_load_n(&gfxVk.frameTimeline.submitted, __ATOMIC_ACQUIRE) >= point;
+}
+
+bool GfxVk_PointReached(u64 point)
+{
+	return GfxVk_PointSent(point) && Reached(&gfxVk.frameTimeline, point);
+}
+
+void GfxVk_WaitForPoint(u64 point)
+{
+	WaitFor(&gfxVk.frameTimeline, point);
 }

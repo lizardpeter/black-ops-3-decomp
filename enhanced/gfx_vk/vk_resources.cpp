@@ -235,14 +235,15 @@ VkImageLayout GfxVkImage_ReadLayout(const GfxVkImage *image)
 		: VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 }
 
-void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count)
+void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count,
+	u32 sliceCount)
 {
 	for (u32 i = 0; i < count; i++)
 	{
 		const VkExtent3D source = GfxVkImage_LevelExtent(from, fromLevel + i), dest = GfxVkImage_LevelExtent(to, toLevel + i);
 		VkImageCopy copy = {};
-		copy.srcSubresource = {from->aspect, fromLevel + i, 0, 1};
-		copy.dstSubresource = {to->aspect, toLevel + i, 0, 1};
+		copy.srcSubresource = {from->aspect, fromLevel + i, 0, sliceCount};
+		copy.dstSubresource = {to->aspect, toLevel + i, 0, sliceCount};
 		copy.extent = {source.width < dest.width ? source.width : dest.width,
 			source.height < dest.height ? source.height : dest.height, source.depth < dest.depth ? source.depth : dest.depth};
 		vk.CmdCopyImage(cmd, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,

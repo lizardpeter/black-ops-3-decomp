@@ -425,11 +425,7 @@ bool RB_SetImageRenderTarget(char *state, const char *image)
 	GfxContext *context = Context(state);
 	GfxTargetObject *color = GfxObject_As<GfxTargetObject>(view);
 	if (context)
-	{
-		context->SetTargets(1, &color, nullptr);
-		for (unsigned int slot = 0; slot < UAV_SLOTS; slot++)
-			context->SetReadWriteView(GFXVK_PS, slot, nullptr, ~0u);
-	}
+		context->SetTargetsOnly(1, &color, nullptr);
 	state[STATE_VIEWPORT_SET] = 1;
 	*(unsigned int *)(state + STATE_VIEWPORT_WIDTH) = *(const unsigned short *)(image + IMAGE_WIDTH);
 	*(unsigned int *)(state + STATE_VIEWPORT_HEIGHT) = *(const unsigned short *)(image + IMAGE_HEIGHT);
@@ -472,11 +468,7 @@ void RB_SetRenderTarget(char *state, unsigned short renderTarget)
 	{
 		memset(sent, 0, 16);
 		if (GfxContext *context = Context(state))
-		{
-			context->SetTargets(0, nullptr, nullptr);
-			for (unsigned int slot = 0; slot < UAV_SLOTS; slot++)
-				context->SetReadWriteView(GFXVK_PS, slot, nullptr, ~0u);
-		}
+			context->SetTargetsOnly(0, nullptr, nullptr);
 	}
 	else
 	{

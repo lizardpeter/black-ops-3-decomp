@@ -6,6 +6,7 @@
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_init.h"
+#include "gfx_d3d/r_rendertarget.h"
 #include "gfx_d3d/r_resource_desc.h"
 #include "qcommon/qcommon.h"
 #include "universal/dvar.h"
@@ -543,4 +544,35 @@ void sub_141DEBAB0(void **view, const void *pixels, int width, int height, int r
 	ComCall<int>(dx_device, DEV_CreateShaderResourceView, texture, &viewDesc, view);
 	sub_141DD3220(*view, &desc, MEMORY_TEXTURES);
 	ComCall<unsigned long>(texture, UNK_Release);
+}
+
+static void ShareTexture(void **to, void *texture)
+{
+	*to = texture;
+	ComCall<unsigned long>(texture, UNK_AddRef);
+	sub_141DD35D0(*to, MEMORY_TEXTURES);
+}
+
+// 141DA60E0  gfx_d3d/r_image.cpp
+// Gives an image another's textures, in place of its own. False, and nothing done, when the other has none.
+bool sub_141DA60E0(GfxImage *image, const GfxImage *from)
+{
+	if (!from || !from->texture)
+		return false;
+	char *old = (char *)image->texture;
+	if (old && (old < unk_144F55D60 || old >= unk_144F55D60 + sizeof(unk_144F55D60)))
+	{
+		sub_141DD3730(old, MEMORY_TEXTURES);
+		ComCall<unsigned long>(image->texture, UNK_Release);
+	}
+	ShareTexture(&image->texture, from->texture);
+	if (image->fallbackTexture)
+	{
+		sub_141DD3730(image->fallbackTexture, MEMORY_TEXTURES);
+		ComCall<unsigned long>(image->fallbackTexture, UNK_Release);
+		image->fallbackTexture = nullptr;
+	}
+	if (from->fallbackTexture)
+		ShareTexture(&image->fallbackTexture, from->fallbackTexture);
+	return true;
 }

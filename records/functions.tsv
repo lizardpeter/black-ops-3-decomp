@@ -207,3 +207,13 @@ BlackOps3_MSStore	141DC53D0	matches	src/gfx_d3d/r_material.cpp
 BlackOps3_MSStore	141DC5640	matches	src/gfx_d3d/r_material.cpp	
 BlackOps3_MSStore	141DC9850	matches	src/gfx_d3d/r_buffers.cpp	
 BlackOps3_MSStore	141DEBAB0	matches	src/gfx_d3d/r_image.cpp	
+BlackOps3_MSStore	141DA60E0	matches	src/gfx_d3d/r_image.cpp	
+BlackOps3_MSStore	141DA9270	matches	src/gfx_d3d/r_init.cpp	
+BlackOps3_MSStore	141DA94D0	matches	src/gfx_d3d/r_init.cpp	
+BlackOps3_MSStore	141DAC020	matches	src/gfx_d3d/r_init.cpp	
+BlackOps3_MSStore	141D46220	matches	src/gfx_d3d/r_init.cpp	
+BlackOps3_MSStore	141DF0CF0	matches	src/gfx_d3d/r_cmdbuf.cpp	
+BlackOps3_MSStore	141DF1770	matches	src/gfx_d3d/r_cmdbuf.cpp	
+BlackOps3_MSStore	141DF13F0	matches	src/gfx_d3d/r_cmdbuf.cpp	
+BlackOps3_MSStore	141D4AA40	matches	src/gfx_d3d/r_cmdbuf.cpp	
+BlackOps3_MSStore	141D457F0	matches	src/gfx_d3d/r_cmdbuf.cpp	

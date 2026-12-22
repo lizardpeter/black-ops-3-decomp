@@ -86,6 +86,8 @@ void Image_CreateCubeTexture(GfxImage *image, unsigned int size, unsigned int le
 void Image_CreateCubeTextureArray(GfxImage *image, unsigned int size, unsigned int levelCount, unsigned int cubeCount,
                                   unsigned int flags, int format, const D3D11_SUBRESOURCE_DATA *init);     // 141DA5F90
 void sub_141DA6290(GfxImage *image);
+bool sub_141DA60E0(GfxImage *image, const GfxImage *from);
+extern char unk_144F55D60[0xC60000];  // memory whose addresses stand in for textures that are not the image's to release
 void sub_141DEBAB0(void **view, const void *pixels, int width, int height, int rowPitch, int format);
 
 // Not rebuilt yet

@@ -94,6 +94,29 @@ typedef struct DXGI_OUTPUT_DESC
 } DXGI_OUTPUT_DESC;
 static_assert(sizeof(DXGI_OUTPUT_DESC) == 0x60, "DXGI_OUTPUT_DESC");
 
+typedef struct DXGI_RGB
+{
+	float Red;
+	float Green;
+	float Blue;
+} DXGI_RGB;
+
+typedef struct DXGI_GAMMA_CONTROL
+{
+	DXGI_RGB Scale;
+	DXGI_RGB Offset;
+	DXGI_RGB GammaCurve[1025];
+} DXGI_GAMMA_CONTROL;
+
+typedef struct DXGI_GAMMA_CONTROL_CAPABILITIES
+{
+	BOOL ScaleAndOffsetSupported;
+	float MaxConvertedValue;
+	float MinConvertedValue;
+	UINT NumGammaControlPoints;
+	float ControlPointPositions[1025];
+} DXGI_GAMMA_CONTROL_CAPABILITIES;
+
 #define DXGI_MWA_NO_WINDOW_CHANGES 1
 #define DXGI_MWA_NO_ALT_ENTER 2
 #define DXGI_MWA_NO_PRINT_SCREEN 4

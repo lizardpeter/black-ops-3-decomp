@@ -315,6 +315,11 @@ def test_atomics():
         ins("store_structured", group(), imm(2), imm(0), imm(8, 9, 0, 0)), ins("sync", flags=3 << 11),
         ins("atomic_or", group("x"), imm(2, 4, 0, 0), imm(0x18)),
         ins("ld_structured", r(0, mask="xy"), imm(2), imm(0), reg("tgsm", 0, swizzle="yxxx")), store(6, r(0), 2),
+        # past the end of the group's memory: it stays inside, at the last word
+        ins("store_structured", group("x"), imm(0x3FFFFFF0), imm(0), imm(55)), ins("store_structured", group("x"), imm(0), imm(0), imm(3)),
+        ins("sync", flags=3 << 11), ins("ld_structured", r(0, mask="x"), imm(0x100000), imm(4), reg("tgsm", 0, swizzle="xxxx")), store(20, r(0)),
+        ins("ld_structured", r(0, mask="x"), imm(3), imm(4), reg("tgsm", 0, swizzle="xxxx")), store(21, r(0)),
+        ins("ld_structured", r(0, mask="x"), imm(0), imm(0), reg("tgsm", 0, swizzle="xxxx")), store(22, r(0)),
         ins("store_raw", reg("uav", 0, mask="yw"), imm(40), imm(1, 2, 3, 4)),
         # nothing is bound to u2 and t3: what is written to one goes nowhere, so the other still reads 0
         ins("store_raw", reg("uav", 2, mask="x"), imm(0), imm(77)), ins("mov", r(0, mask="x"), imm(0)),
@@ -326,6 +331,8 @@ def test_atomics():
     got = run("atomics", body, extra=shared + empty)
     for n, w in enumerate([0, 0, 0, 1]):
         expect(got[16 + n], w, f"empty slot {n}")
+    for n, w in enumerate([55, 55, 3]):
+        expect(got[20 + n], w, f"group memory's end {n}")
     for n, w in enumerate([100, 100, 100, 5, 6, 6, 0x19, 8, 0xEEEEEEEE, 0xEEEEEEEE, 0xEEEEEEEE, 2, 0xEEEEEEEE, 4]):
         expect(got[n], w, f"word {n}")
     for n, w in enumerate([100, 100, 100, 105, 500, ONES, 7, 100, 100]):

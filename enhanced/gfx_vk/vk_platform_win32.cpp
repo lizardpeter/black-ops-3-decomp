@@ -40,6 +40,11 @@ void GfxVkPlatform_Free(void *block)
 	free(block);
 }
 
+unsigned int GfxVkPlatform_ThreadId()
+{
+	return GetCurrentThreadId();
+}
+
 const char *GfxVkPlatform_SurfaceExtension()
 {
 	return "VK_KHR_win32_surface";

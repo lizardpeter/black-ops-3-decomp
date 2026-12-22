@@ -5,6 +5,8 @@
 //                               nothing) and of the Vulkan version: after every call both render states must hold the same
 //   test_layer create <seed>    random textures, buffers and render targets made both ways, against a Direct3D that remembers what
 //                               it was asked for; then images made from pixels, read back
+//   test_layer present <seed>   frames shown in a window: what reaches its images, sizes and V-Sync changing, a window that
+//                               can't be drawn to, a lost GPU; the queries that say how far the GPU has got; a resize
 //   test_layer draw <folder>    scenes drawn through the engine functions with materials put together here and shaders from
 //                               <folder>, and checked by their pixels
 //
@@ -16,12 +18,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #include "database/db_load.h"
 #include "gfx_d3d/com_call.h"
+#include "gfx_d3d/r_cmdbuf.h"
 #include "gfx_d3d/r_dvars.h"
+#include "gfx_d3d/r_fence.h"
 #include "gfx_d3d/r_resource_desc.h"
+#include "gfx_d3d/rb_backend.h"
 #define private public  // the test compares what the device was told
 #include "layer.h"
 #include "gfx_format.h"
@@ -48,8 +54,8 @@ static int s_failures;
 enum
 {
 	TARGETS = 8,
-	STATE_SIZE = 0x9000,
-	FRONTEND_SIZE = 0xF9540,
+	STATE_ROOM = 0x9000,
+	FRONTEND_SIZE = 0xF9640,
 };
 static GfxRenderTarget s_targets[TARGETS];
 void *gfx_renderTargetState = s_targets;
@@ -60,6 +66,10 @@ int dx_vendor, dx_gpuCount = 1;
 bool dx_nvapiInitialized;
 void *unk_1486F0E68, *unk_1486F0E78;
 extern const unsigned int s_constantBufferSize[12];
+extern const bool s_constantBufferUsed[12];
+const bool s_constantBufferUsed[12] = {false, true, false, true, false, false, false, false, true};
+char unk_1484B11A0[1];
+const dvar_t *unk_1486BEF30;
 const unsigned int s_constantBufferSize[12] = {0, 3024, 944, 256, 144, 160, 1040, 240, 2016, 65520, 61152, 65472};
 char unk_150013CC0[IMAGE_COUNT * IMAGE_SIZE];
 GfxMeshData unk_148704980;
@@ -98,7 +108,9 @@ char *unk_14F93C388;
 unsigned char unk_1486F0F5C;
 
 bool Load_Stream(bool, const void *, int) { return true; }
-bool Dvar_GetBool(const dvar_t *) { return s_dvar != 0; }
+static int s_vsync;
+const dvar_t *r_vsync = (const dvar_t *)&s_vsync;
+bool Dvar_GetBool(const dvar_t *dvar) { return dvar == r_vsync ? s_vsync != 0 : s_dvar != 0; }
 int Dvar_GetInt(const dvar_t *) { return s_dvar; }
 int NvAPI_D3D11_BeginUAVOverlap(void *) { return 0; }
 int NvAPI_D3D11_EndUAVOverlap(void *) { return 0; }
@@ -226,6 +238,62 @@ bool RB_GfxStateMap_DepthStencilStateLess(const GfxStateMap &, const GfxStateMap
 bool RB_GfxStateMap_PrimitiveStateLess(const GfxStateMap &, const GfxStateMap &) { return false; }
 void RB_Set2D(char *state) { *(int *)(state + STATE_VIEWPORT_X) = 1; }
 
+// ---- the window's side ------------------------------------------------------------------------------------------
+void *unk_1486F0F18[GPU_FENCE_COUNT];
+unsigned int unk_1486F0F58;
+void *unk_148705520[6];
+int vidConfig_sceneWidth, vidConfig_sceneHeight;
+HWND dx_windowHwnd;
+HANDLE sys_quitEvent;
+bool dx_stereoActivated;
+void (*dx_videoChangeCallback)(bool sizeChanged);
+const dvar_t *r_backBufferCount = (const dvar_t *)&s_dvar;
+int dx_monitorCount;
+unsigned int dx_modeCount[DX_MAX_MONITORS];
+DXGI_MODE_DESC *dx_modes[DX_MAX_MONITORS];
+static int s_windowWidth, s_windowHeight, s_messages;
+static char s_log[4096];
+static void Log(const char *format, ...)
+{
+	const size_t length = strlen(s_log);
+	va_list args;
+	va_start(args, format);
+	vsnprintf(s_log + length, sizeof(s_log) - length, format, args);
+	va_end(args);
+}
+void sub_141DCA670() { Log("buffers;"); }
+void sub_141DABB90(GfxWindowParms *parms)
+{
+	*parms = {};
+	parms->displayWidth = s_windowWidth, parms->displayHeight = s_windowHeight;
+	Log("parms, back buffer %d;", dx_backBuffer != nullptr);
+}
+void R_StoreWindowSettings(const GfxWindowParms *parms)
+{
+	vidConfig_displayWidth = parms->displayWidth, vidConfig_displayHeight = parms->displayHeight;
+	vidConfig_sceneWidth = parms->displayWidth / 2, vidConfig_sceneHeight = parms->displayHeight / 2;
+	Log("store;");
+}
+BOOL PeekMessageA(MSG *, HWND, UINT, UINT, UINT) { return s_messages > 0; }
+BOOL GetMessageA(MSG *, HWND, UINT, UINT) { return --s_messages != 1; }  // the last but one is WM_QUIT
+BOOL TranslateMessage(const MSG *) { Log("translate;"); return 1; }
+long long DispatchMessageA(const MSG *) { Log("dispatch;"); return 0; }
+BOOL SetEvent(HANDLE) { Log("quit;"); return 1; }
+void sub_141DCDA90(int a, int b, int c, int d, bool e, bool f) { Log("targets %d %d %d %d %d %d;", a, b, c, d, e, f); }
+void sub_141DB5010() { Log("5010;"); }
+void sub_141DEBFA0() { Log("BFA0;"); }
+void *Z_VirtualReserve(unsigned long long size)
+{
+	void *memory = malloc((size + 0xFFF) & ~0xFFFull);
+	memset(memory, 0xEE, (size + 0xFFF) & ~0xFFFull);
+	return memory;
+}
+void sub_1423BEAF0() { abort(); }
+void sub_141DC9760(GfxMeshData *mesh, int indexCount, int vertCount, int vertSize)
+{
+	mesh->indexCount = 0, mesh->totalIndexCount = (u32)indexCount, mesh->vertSize = vertSize, mesh->vb.total = vertCount * vertSize;
+}
+
 static u32 s_errors, s_errorHash;
 void Com_Error_(const char *, int, errorParm_t code, const char *format, ...)
 {
@@ -259,7 +327,8 @@ struct Redirect
 	X(R_DrawQuadMesh) X(R_DrawBatchedQuadMesh) X(R_DrawTessTechnique) X(R_CreateBufferEx) X(R_CreateGfxBuffer) X(R_CreateRWTexture) \
 	X(sub_141D7F210) X(sub_141D7EE20) X(R_CreateTexture2DEx) X(sub_141DA50E0) X(sub_141DA5840) X(Image_Create2DTextureArray) \
 	X(Image_Create3DTexture) X(Image_CreateCubeTexture) X(Image_CreateCubeTextureArray) X(sub_141DA6290) X(sub_141DEBAB0) \
-	X(sub_141DD2200) X(sub_141DD24F0) X(sub_141DD26A0) X(sub_141DD27B0)
+	X(sub_141DD2200) X(sub_141DD24F0) X(sub_141DD26A0) X(sub_141DD27B0) X(sub_141DF0CF0) X(sub_141D457F0) X(sub_141D452C0) \
+	X(sub_141D45380) X(sub_141393620) X(sub_141361CA0) X(sub_141DC9850)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -297,7 +366,7 @@ static void UseVulkan(bool vulkan)
 // ---- a Direct3D that only remembers what is bound ----------------------------------------------------------------
 struct Bound
 {
-	void *views[GFXVK_STAGES][64], *constants[GFXVK_STAGES][16], *shaders[GFXVK_STAGES];
+	void *views[GFXVK_STAGES][64], *constants[GFXVK_STAGES][16], *samplers[GFXVK_STAGES][16], *shaders[GFXVK_STAGES];
 	void *targets[8], *depth, *readWrite[8];
 	u32 targetCount;
 	void *streams[16];
@@ -349,6 +418,20 @@ static void SetConstantBuffers(const void *, u32 slot, u32 count, void *const *b
 {
 	for (u32 i = 0; i < count; i++)
 		s_bound.constants[Stage][slot + i] = buffers[i];
+}
+template <u32 Stage>
+static void SetSamplers(const void *, u32 slot, u32 count, void *const *samplers)
+{
+	for (u32 i = 0; i < count; i++)
+		s_bound.samplers[Stage][slot + i] = samplers[i];
+}
+// The first of the two to need a sampler makes it for both.
+static int CreateSampler(const void *, const void *, void **out)
+{
+	CHECK(out >= dx_samplerStates && out < dx_samplerStates + 0x4000, "a sampler made elsewhere");
+	*out = nullptr;
+	gfxvk::sub_141D4A500((unsigned short)(out - dx_samplerStates));
+	return 0;
 }
 template <u32 Stage>
 static void SetShaderObject(const void *, void *shader, void *, u32)
@@ -406,6 +489,8 @@ static void MakeDirect3D()
 		{CTX_VSSetConstantBuffers, (const void *)SetConstantBuffers<GFXVK_VS>}, {CTX_PSSetConstantBuffers, (const void *)SetConstantBuffers<GFXVK_PS>},
 		{CTX_GSSetConstantBuffers, (const void *)SetConstantBuffers<GFXVK_GS>}, {CTX_HSSetConstantBuffers, (const void *)SetConstantBuffers<GFXVK_HS>},
 		{CTX_DSSetConstantBuffers, (const void *)SetConstantBuffers<GFXVK_DS>}, {CTX_CSSetConstantBuffers, (const void *)SetConstantBuffers<GFXVK_CS>},
+		{CTX_VSSetSamplers, (const void *)SetSamplers<GFXVK_VS>}, {CTX_PSSetSamplers, (const void *)SetSamplers<GFXVK_PS>},
+		{CTX_DSSetSamplers, (const void *)SetSamplers<GFXVK_DS>}, {CTX_CSSetSamplers, (const void *)SetSamplers<GFXVK_CS>},
 		{CTX_VSSetShader, (const void *)SetShaderObject<GFXVK_VS>}, {CTX_PSSetShader, (const void *)SetShaderObject<GFXVK_PS>},
 		{CTX_GSSetShader, (const void *)SetShaderObject<GFXVK_GS>}, {CTX_HSSetShader, (const void *)SetShaderObject<GFXVK_HS>},
 		{CTX_DSSetShader, (const void *)SetShaderObject<GFXVK_DS>},
@@ -418,6 +503,7 @@ static void MakeDirect3D()
 	};
 	for (const auto &m : methods)
 		s_nullMethods[m.slot] = m.method;
+	s_deviceMethods[DEV_CreateSamplerState] = (const void *)CreateSampler;
 }
 
 // What the Vulkan context has bound must be what Direct3D would have.
@@ -429,7 +515,12 @@ static void CompareBound(const char *what, const GfxContext *c)
 			CHECK(c->views[stage][slot] == s_bound.views[stage][slot], "%s: stage %u's t%u is %p, the original's %p", what, stage, slot,
 				(void *)c->views[stage][slot], s_bound.views[stage][slot]);
 		for (u32 slot = 0; slot < 16; slot++)
+		{
 			CHECK(c->constants[stage][slot] == s_bound.constants[stage][slot], "%s: stage %u's b%u differs", what, stage, slot);
+			const GfxSamplerObject *sampler = (const GfxSamplerObject *)s_bound.samplers[stage][slot];
+			CHECK(c->device.bindings[stage].samplers[slot] == (sampler ? sampler->sampler : VK_NULL_HANDLE), "%s: stage %u's s%u differs", what,
+				stage, slot);
+		}
 		if (stage != GFXVK_CS)
 			CHECK(c->device.shaders[stage] == (s_bound.shaders[stage] ? ((GfxShaderObject *)s_bound.shaders[stage])->shader : nullptr),
 				"%s: stage %u's shader is %p, the original's %p", what, stage, (void *)c->device.shaders[stage], s_bound.shaders[stage]);
@@ -551,7 +642,7 @@ static u32 Random(u32 below)
 
 struct Side
 {
-	alignas(16) char state[STATE_SIZE];
+	alignas(16) char state[STATE_ROOM];
 	char constants[12][0x4000];
 	unsigned long long cache[12][0x1000];
 	GfxRenderTarget targets[TARGETS];
@@ -588,7 +679,7 @@ static void Both(const char *what, Call call)
 		side->vb = gfxBuf_dynamicVertexBuffer;
 	}
 	UseVulkan(false);
-	for (u32 at = 0; at < STATE_SIZE; at += 4)
+	for (u32 at = 0; at < STATE_ROOM; at += 4)
 	{
 		if ((at & ~7u) == STATE_DEVICE || (at >= STATE_CONSTANT_DATA && at < STATE_CONSTANT_DATA + 12 * 8)
 			|| (at >= STATE_CONSTANT_BUFFER_CACHE && at < STATE_CONSTANT_BUFFER_CACHE + 12 * 8))
@@ -703,6 +794,18 @@ static int StateTest(u64 seed)
 		{
 			char *shader = (char *)calloc(1, 0x40);
 			*(const char **)shader = names[0];
+			if (stage != PIPELINE_VERTEX_SHADER && stage != PIPELINE_TESSELLATED_VERTEX_SHADER)
+			{
+				// a device shader to tell apart; without a vertex shader nothing is drawn with it
+				static GfxVkShader made[64];
+				static u32 count;
+				GfxShaderObject *object = (GfxShaderObject *)calloc(1, sizeof(GfxShaderObject));
+				object->methods = GfxQueryObject_Create()->methods;
+				object->references = 1000;
+				object->kind = GFXOBJ_SHADER;
+				object->shader = &made[count++];
+				*(void **)(shader + SHADER_OBJECT) = object;
+			}
 			FIELD(p, stage) = (stage / 8 + i) % 5 == 4 && stage != PIPELINE_VERTEX_SHADER && stage != PIPELINE_TESSELLATED_VERTEX_SHADER ? nullptr : shader;
 		}
 		static const u8 types[12] = {2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6}, shaders[4] = {0, 1, 5, 6};
@@ -784,7 +887,7 @@ static int StateTest(u64 seed)
 		unk_145BC9F60[i * DRAW_OBJECT_SIZE + DRAW_OBJECT_FLAGS] = (char)(i & 3);
 	}
 
-	for (u32 at = 0; at < STATE_SIZE; at += 4)
+	for (u32 at = 0; at < STATE_ROOM; at += 4)
 		if (at < 0x1D00 || (at >= STATE_CODE_CONSTANT_VERSIONS && at < 0x2300))
 			*(u32 *)(s_sides[0].state + at) = Random(3);
 	for (u32 i = 0; i < 101; i++)
@@ -809,7 +912,7 @@ static int StateTest(u64 seed)
 	STATE_FIELD(s_sides[0].state, STATE_COMPUTE_SHADER) = calloc(1, 64);
 	for (u32 i = 0; i < 3; i++)
 		((u32 *)((char *)STATE_FIELD(s_sides[0].state, STATE_COMPUTE_SHADER) + COMPUTE_SHADER_GROUP_SIZE))[i] = 4u << i;
-	memcpy(s_sides[1].state, s_sides[0].state, STATE_SIZE);
+	memcpy(s_sides[1].state, s_sides[0].state, STATE_ROOM);
 	for (int side = 0; side < 2; side++)
 	{
 		for (u32 i = 0; i < 12; i++)
@@ -820,18 +923,24 @@ static int StateTest(u64 seed)
 		STATE_FIELD(s_sides[side].state, STATE_DEVICE) = side ? (void *)context : (void *)&s_nullObject;
 	}
 
+	static char input[STATE_INPUT_SIZE];
+	memcpy(input, s_sides[0].state + STATE_INPUT, sizeof(input));
 	static GfxDrawCall draws[24];
 	static const GfxDrawCall *drawList[24];
 	void *argumentBuffer = GfxBufferObject_Create(256, true, nullptr);
 	u32 counts[64] = {};
 	for (u32 step = 0; step < 6000; step++)
 	{
-		const u32 op = Random(27);
+		const u32 op = Random(28);
 		counts[op]++;
 		if (Random(400) == 0)
 		{
 			context->EndFrame();
 			context->BeginFrame();
+		}
+		else if (Random(400) == 0)
+		{
+			context->Submit();  // part of the frame: nothing may come unbound
 		}
 		const u32 a = Random(1 << 20), b = Random(1 << 20), c = Random(1 << 20);
 		switch (op)
@@ -1037,11 +1146,44 @@ static int StateTest(u64 seed)
 				return 0;
 			});
 			break;
+		case 27:
+		{
+			if (step % 3)
+				break;
+			// the state afresh, from what a view brings; then the pointers the other operations here need
+			static char view[0x300];
+			view[VIEW_DRAW_METHOD_TYPE] = (char)(c % 3);
+			*(char **)(s_frontend + FRONTEND_VIEW) = c % 4 ? view : nullptr;
+			static const u32 fields[] = {0xF9548, 0xF9530, 0xF9568, 0xF9580, 0x96380, 0xF9558, 0xF9618};
+			for (u32 i = 0; i < 7; i++)
+				*(void **)(s_frontend + fields[i]) = &buffers[(a + i) % VIEWS];
+			void *compute = STATE_FIELD(s_sides[0].state, STATE_COMPUTE_SHADER);
+			Both("sub_141DF1770", [&](char *s) {
+				sub_141DF1770(s, a % 9 ? s_frontend : nullptr, b % 3 ? input : unk_1484B11A0);
+				CHECK(STATE_FIELD(s, STATE_CONSTANT_DATA + 8) == s + 0x4120 && STATE_FIELD(s, STATE_CONSTANT_DATA + 8 * 8) == s + 0x4120 + 3024 + 256
+					&& !STATE_FIELD(s, STATE_CONSTANT_DATA) && STATE_FIELD(s, STATE_CONSTANT_BUFFER_CACHE + 8 * 8) == s + 0x5678 + (3024 + 256) * 2
+					&& !STATE_FIELD(s, STATE_CONSTANT_BUFFER_CACHE + 9 * 8), "where the constants lie");
+				return 0;
+			});
+			for (Side &side : s_sides)
+			{
+				memcpy(side.state + STATE_INPUT, input, STATE_INPUT_SIZE);
+				STATE_FIELD(side.state, STATE_FRONTEND) = STATE_FIELD(side.state, STATE_BACKEND_DATA) = s_frontend;
+				STATE_FIELD(side.state, STATE_COMPUTE_SHADER) = compute;
+				for (u32 i = 0; i < 12; i++)
+				{
+					STATE_FIELD(side.state, STATE_CONSTANT_DATA + i * 8) = side.constants[i];
+					STATE_FIELD(side.state, STATE_CONSTANT_BUFFER_CACHE + i * 8) = side.cache[i];
+				}
+				memset(side.cache, 0, sizeof(side.cache));
+			}
+			break;
+		}
 		}
 	}
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
-	for (u32 op = 0; op < 27; op++)
+	for (u32 op = 0; op < 28; op++)
 		CHECK(counts[op], "operation %u never ran", op);
 	return s_failures;
 }
@@ -1716,6 +1858,421 @@ static int CreateTest(u64 seed)
 	return s_failures;
 }
 
+// ---- the window ---------------------------------------------------------------------------------------------
+static PFN_vkCreateSwapchainKHR s_createSwapchain;
+static PFN_vkCmdBlitImage s_blitImage;
+static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR s_surfaceCapabilities;
+static PFN_vkAcquireNextImageKHR s_acquire;
+static PFN_vkQueuePresentKHR s_present;
+static PFN_vkQueueSubmit2 s_submit;
+static VkExtent2D s_surfaceSize = {0xFFFFFFFF, 0xFFFFFFFF};  // what the window says its images must be; all ones: whatever we like
+static u32 s_swapChains, s_presents, s_blits, s_submits, s_outOfDate, s_submitsAtAcquire;
+static bool s_suboptimal, s_loseDevice;
+static VkExtent2D s_shown;
+static VkFilter s_filter;
+
+static VkResult VKAPI_PTR CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *info, const VkAllocationCallbacks *a, VkSwapchainKHR *out)
+{
+	VkSwapchainCreateInfoKHR readable = *info;
+	readable.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;  // for the test to see what was shown
+	s_swapChains++;
+	return s_createSwapchain(device, &readable, a, out);
+}
+static VkResult VKAPI_PTR SurfaceCapabilities(VkPhysicalDevice gpu, VkSurfaceKHR surface, VkSurfaceCapabilitiesKHR *caps)
+{
+	const VkResult result = s_surfaceCapabilities(gpu, surface, caps);
+	caps->currentExtent = s_surfaceSize;
+	return result;
+}
+static VkResult VKAPI_PTR Acquire(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore, VkFence fence, u32 *index)
+{
+	s_submitsAtAcquire = s_submits;
+	if (s_outOfDate)
+	{
+		s_outOfDate--;
+		return VK_ERROR_OUT_OF_DATE_KHR;
+	}
+	const VkResult result = s_acquire(device, swapchain, timeout, semaphore, fence, index);
+	return result == VK_SUCCESS && s_suboptimal ? VK_SUBOPTIMAL_KHR : result;
+}
+static VkResult VKAPI_PTR QueuePresent(VkQueue queue, const VkPresentInfoKHR *info)
+{
+	s_presents++;
+	return s_present(queue, info);
+}
+static VkResult VKAPI_PTR QueueSubmit(VkQueue queue, u32 count, const VkSubmitInfo2 *submits, VkFence fence)
+{
+	s_submits++;
+	return s_loseDevice ? VK_ERROR_DEVICE_LOST : s_submit(queue, count, submits, fence);
+}
+// Also copies what the window's image got to the readback buffer.
+static void VKAPI_PTR BlitImage(VkCommandBuffer cmd, VkImage from, VkImageLayout fromLayout, VkImage to, VkImageLayout toLayout, u32 count,
+	const VkImageBlit *blits, VkFilter filter)
+{
+	s_blitImage(cmd, from, fromLayout, to, toLayout, count, blits, filter);
+	s_blits++;
+	s_filter = filter;
+	s_shown = {(u32)blits->dstOffsets[1].x, (u32)blits->dstOffsets[1].y};
+	GfxVkImage image = {};
+	image.image = to;
+	image.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+	image.layout = toLayout;
+	GfxVkImage_Transition(cmd, &image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	VkBufferImageCopy copy = {};
+	copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+	copy.imageExtent = {s_shown.width, s_shown.height, 1};
+	vk.CmdCopyImageToBuffer(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s_readback.buffer, 1, &copy);
+	GfxVkImage_Transition(cmd, &image, toLayout);
+}
+
+static u8 s_picture[256 * 256 * 4];
+static void ResizeBackBuffer(u32 width, u32 height)
+{
+	vidConfig_displayWidth = (int)width, vidConfig_displayHeight = (int)height;
+	sub_141DD27B0(&s_targets[RENDER_TARGET_BACK_BUFFER]);
+}
+
+// A new picture on the back buffer, presented; what the window gets must be that picture, at the window's size.
+static bool ShowPicture(const char *what, u32 windowWidth, u32 windowHeight)
+{
+	const u32 width = (u32)vidConfig_displayWidth, height = (u32)vidConfig_displayHeight;
+	for (u32 i = 0; i < width * height * 4; i++)
+		s_picture[i] = (u8)Random(256);
+	const GfxVkPixels pixels = {s_picture, width * 4, width * height * 4};
+	GfxVkImageParms parms = {};
+	parms.format = VK_FORMAT_R8G8B8A8_UNORM;
+	parms.width = width, parms.height = height, parms.depth = parms.mipLevels = parms.arrayLayers = 1;
+	parms.samples = VK_SAMPLE_COUNT_1_BIT;
+	parms.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	GfxTextureObject *picture = GfxTextureObject_Create(&parms, &pixels);
+	s_context->device.CopyImage(&((GfxTextureObject *)dx_backBuffer)->image, &picture->image);
+	GfxObject_Release(picture);
+	const u32 blits = s_blits, presents = s_presents, submits = s_submits;
+	const u64 frame = gfxVk.frameNumber;
+	memset(s_readback.allocation.mapped, 0xCC, 1 << 20);
+	dx_stereoActivated = true;
+	gfxvk::sub_141D46720();
+	CHECK(gfxVk.frameNumber == frame + 1 && gfxVk.recording && s_context->device.Commands(), "%s: the next frame isn't open", what);
+	CHECK(!dx_stereoActivated, "%s: 3D Vision", what);
+	if (s_blits == blits)
+	{
+		CHECK(s_presents == presents && !GfxVk_LastPresented(), "%s: presented without a picture", what);
+		return false;
+	}
+	CHECK(s_presents == presents + 1 && GfxVk_LastPresented(), "%s: not presented", what);
+	CHECK(s_submitsAtAcquire > submits, "%s: the window was asked for an image before the GPU had the frame", what);
+	CHECK(s_shown.width == windowWidth && s_shown.height == windowHeight && gfxVk.swap.extent.width == windowWidth
+		&& gfxVk.swap.extent.height == windowHeight, "%s: shown at %ux%u", what, s_shown.width, s_shown.height);
+	vk.DeviceWaitIdle(gfxVk.device);
+	if (width != windowWidth || height != windowHeight)
+	{
+		CHECK(s_filter == VK_FILTER_LINEAR, "%s: scaled without filtering", what);
+		return true;
+	}
+	const u8 *got = (const u8 *)s_readback.allocation.mapped;
+	const bool bgr = gfxVk.swap.format.format == VK_FORMAT_B8G8R8A8_UNORM;
+	for (u32 i = 0; i < width * height * 4; i++)
+	{
+		const u32 from = bgr && i % 4 != 3 ? i - i % 4 + 2 - i % 4 : i;
+		if (got[from] != s_picture[i])
+		{
+			CHECK(false, "%s: byte %u is %u, drawn %u", what, i, got[from], s_picture[i]);
+			break;
+		}
+	}
+	return true;
+}
+
+static void *AskElsewhere(void *query)
+{
+	int result = 0x55;
+	const u64 submitted = gfxVk.frameTimeline.submitted;
+	const int answer = sub_141D45380(query, &result, 4);
+	CHECK(answer == 1 && result == 0x55, "another thread was told %d about work the GPU doesn't have", answer);
+	CHECK(gfxVk.frameTimeline.submitted == submitted, "another thread sent the frame");
+	return nullptr;
+}
+
+static bool Wait(void *query, u32 size)
+{
+	for (u32 i = 0; i < 10000000; i++)
+	{
+		long long value = -1;
+		const int answer = sub_141D45380(query, size ? &value : nullptr, size);
+		if (answer == 0)
+		{
+			CHECK(value == (size == 0 ? -1ll : size == 4 ? (long long)0xFFFFFFFF00000001ull : 1), "a query's value of %u bytes is %llx", size, value);
+			return true;
+		}
+		CHECK(answer == 1 && value == -1, "a query not there yet answered %d", answer);
+	}
+	return false;
+}
+
+static void QueryTest()
+{
+	// six meshes, each with the fence of a frame; the fences there already are kept
+	static GfxMeshData meshes[6];
+	unk_148705520[2] = GfxQueryObject_Create();
+	void *kept = unk_148705520[2];
+	sub_141DC9850(meshes, 60, 100, 32, nullptr);
+	CHECK(unk_148705520[2] == kept && !((GfxQueryObject *)kept)->point, "a fence that was there");
+	for (u32 i = 0; i < 6; i++)
+	{
+		bool zero = true;
+		for (u32 at = 0; at < 4096; at++)
+			zero &= !meshes[i].vb.verts[at];
+		CHECK(zero && meshes[i].vb.total == 3200, "mesh %u", i);
+		CHECK(Wait(unk_148705520[i], 4), "a new fence is never reached");
+	}
+	for (u32 i = 0; i < GPU_FENCE_COUNT; i++)
+		unk_1486F0F18[i] = GfxQueryObject_Create();
+
+	// in the frame being recorded: another thread is told to wait; this one gets the work sent, and once
+	void *query = unk_148705520[0];
+	sub_141D452C0(query);
+	pthread_t thread;
+	pthread_create(&thread, nullptr, AskElsewhere, query);
+	pthread_join(thread, nullptr);
+	u64 submitted = gfxVk.frameTimeline.submitted;
+	CHECK(Wait(query, 4), "never reached");
+	CHECK(gfxVk.frameTimeline.submitted == submitted + 1, "%llu sends for one question", gfxVk.frameTimeline.submitted - submitted);
+	CHECK(Wait(query, 8) && Wait(query, 0) && gfxVk.frameTimeline.submitted == submitted + 1, "asking again sends nothing");
+	// ended in a frame that is over
+	sub_141D452C0(query);
+	gfxvk::sub_141D46720();
+	submitted = gfxVk.frameTimeline.submitted;
+	CHECK(Wait(query, 4) && gfxVk.frameTimeline.submitted == submitted, "a frame sent needs no sending");
+	// between frames: everything sent so far
+	s_context->EndFrame();
+	sub_141D452C0(query);
+	CHECK(((GfxQueryObject *)query)->point == gfxVk.frameTimeline.submitted, "a point between frames");
+	CHECK(Wait(query, 4), "never reached");
+	s_context->BeginFrame();
+	// the GPU can't be past what waits for the CPU: a timeline of our own holds it
+	VkSemaphoreTypeCreateInfo type = {VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
+	type.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+	VkSemaphoreCreateInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+	info.pNext = &type;
+	VkSemaphore gate;
+	vk.CreateSemaphore(gfxVk.device, &info, nullptr, &gate);
+	VkSemaphoreSubmitInfo held = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
+	held.semaphore = gate;
+	held.value = 1;
+	held.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	VkSubmitInfo2 submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
+	submit.waitSemaphoreInfoCount = 1;
+	submit.pWaitSemaphoreInfos = &held;
+	s_submit(gfxVk.queue, 1, &submit, VK_NULL_HANDLE);
+	void *fences[3];
+	unk_1486F0F58 = GPU_FENCE_COUNT - 2;
+	for (void *&fence : fences)
+		sub_141393620(nullptr, &fence);
+	CHECK(fences[0] == unk_1486F0F18[6] && fences[1] == unk_1486F0F18[7] && fences[2] == unk_1486F0F18[0] && unk_1486F0F58 == 1, "the ring of fences");
+	submitted = gfxVk.frameTimeline.submitted;
+	int data = 7;
+	CHECK(sub_141361CA0(nullptr, &fences[0]) == 1 && sub_141361CA0(nullptr, &fences[2]) == 1 && sub_141D45380(fences[1], &data, 4) == 1 && data == 7,
+		"a fence the GPU isn't at");
+	CHECK(gfxVk.frameTimeline.submitted == submitted + 1, "asked three times, sent once");
+	PFN_vkSignalSemaphore signal = (PFN_vkSignalSemaphore)vk.GetDeviceProcAddr(gfxVk.device, "vkSignalSemaphore");
+	VkSemaphoreSignalInfo open = {VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO};
+	open.semaphore = gate;
+	open.value = 1;
+	signal(gfxVk.device, &open);
+	CHECK(Wait(fences[2], 4) && !sub_141361CA0(nullptr, &fences[0]) && !sub_141361CA0(nullptr, &fences[1]), "the fences are passed");
+	// loads go round a few batches: one still with the GPU is waited for before it is filled again
+	held.value = 2;
+	s_submit(gfxVk.queue, 1, &submit, VK_NULL_HANDLE);
+	static struct { PFN_vkSignalSemaphore signal; VkSemaphore gate; volatile bool open; } later;
+	later = {signal, gate, false};
+	pthread_create(&thread, nullptr, [](void *) -> void * {
+		usleep(200000);
+		later.open = true;
+		VkSemaphoreSignalInfo info = {VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO};
+		info.semaphore = later.gate;
+		info.value = 2;
+		later.signal(gfxVk.device, &info);
+		return nullptr;
+	}, nullptr);
+	GfxBufferObject *loaded[GFXVK_LOADS + 1];
+	for (u32 i = 0; i <= GFXVK_LOADS; i++)
+	{
+		CHECK(i == GFXVK_LOADS || !later.open, "a load waited for the GPU");
+		loaded[i] = GfxBufferObject_Create(64, false, s_picture);
+		GfxVk_FlushLoads();
+	}
+	CHECK(later.open, "a batch of loads was filled again while the GPU had it");
+	pthread_join(thread, nullptr);
+	for (GfxBufferObject *buffer : loaded)
+		GfxObject_Release(buffer);
+	void *none = nullptr;
+	CHECK(!sub_141361CA0(nullptr, &none), "no fence is a passed one");
+	vk.DeviceWaitIdle(gfxVk.device);
+	vk.DestroySemaphore(gfxVk.device, gate, nullptr);
+}
+
+// The window changes size: the original's steps, but for the calls to Direct3D's swap chain.
+static void ResizeTest()
+{
+	static GfxRenderTarget made[2][RENDER_TARGET_COUNT];
+	static char logs[2][sizeof(s_log)];
+	u32 statistics[2];
+	static const void *fake = s_nullMethods;
+	void *context = dx_context, *swapChain = dx_swapChain;
+	for (u32 round = 0; round < 5; round++)
+	{
+		for (int side = 0; side < 2; side++)
+		{
+			gfx_renderTargetState = made[side];
+			memset(made[side], 0, sizeof(made[side]));
+			GfxTextureObject *texture = MakeTexture(VK_FORMAT_R8G8B8A8_UNORM, 8, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, nullptr);
+			for (u32 i = 0; i < RENDER_TARGET_COUNT; i++)
+			{
+				GfxRenderTarget *target = &made[side][i];
+				target->numColorRenderTargets = 1;
+				target->fromImage = i % 7 == 5;
+				target->flags = i % 9 == 8 ? RENDER_TARGET_KEEP : 0;
+				for (u32 j = 0; j < 2; j++)
+				{
+					target->resolutions[j].width = 8;
+					target->resolutions[j].textures[RT_COLOR0] = ViewOf(texture);
+					target->resolutions[j].colorViews[0] = GfxTargetObject_Create(texture, texture->image.format, 0, 0, 1);
+					target->resolutions[j].depthViews = &target->resolutions[j].depthView;
+				}
+			}
+			vidConfig_displayWidth = 64, vidConfig_displayHeight = 64;
+			s_windowWidth = round == 1 ? 80 : 64, s_windowHeight = round == 2 ? 80 : 64;
+			s_messages = 3;
+			dx_windowHwnd = round == 3 ? nullptr : (HWND)1;
+			dx_backBuffer = texture;
+			dx_videoChangeCallback = round == 4 ? nullptr : +[](bool changed) { Log("changed %d;", changed); };
+			dx_context = side ? context : (void *)&fake;
+			dx_swapChain = side ? swapChain : (void *)&fake;
+			s_statistics = s_statisticsHash = 0;
+			s_log[0] = 0;
+			gfxVk.swap.stale = false;
+			side ? gfxvk::sub_141DAD0C0() : ::sub_141DAD0C0();
+			statistics[side] = s_statistics * 31 + s_statisticsHash;
+			memcpy(logs[side], s_log, sizeof(s_log));
+			if (round == 3)
+				CHECK(dx_backBuffer == texture && !gfxVk.swap.stale, "a resize without a window");
+			else
+				CHECK(!dx_backBuffer && gfxVk.swap.stale == (side == 1), "after a resize: %p", dx_backBuffer);
+			// what is kept still has its views, everything else has been let go of
+			for (u32 i = 0; i < RENDER_TARGET_COUNT; i++)
+			{
+				const bool kept = i % 7 == 5 || i % 9 == 8 || round == 3;
+				CHECK((made[side][i].resolutions[1].textures[RT_COLOR0] != nullptr) == kept && made[side][i].numColorRenderTargets == (kept ? 1 : 0),
+					"target %u after a resize", i);
+			}
+		}
+		CHECK(!strcmp(logs[0], logs[1]) && statistics[0] == statistics[1], "a resize, round %u:\n%s\nthe original's:\n%s", round, logs[1], logs[0]);
+	}
+	CHECK(strstr(logs[1], "parms, back buffer 0;store;translate;dispatch;quit;translate;dispatch;translate;dispatch;targets 32 32 64 64 1 0;5010;BFA0;"),
+		"a resize's steps: %s", logs[1]);
+	gfx_renderTargetState = s_targets;
+	dx_context = context;
+	dx_swapChain = swapChain;
+}
+
+static int PresentTest(u64 seed)
+{
+	s_random = seed * 104729 + 3;
+	MakeDirect3D();
+	s_createSwapchain = vk.CreateSwapchainKHR, vk.CreateSwapchainKHR = CreateSwapchain;
+	s_blitImage = vk.CmdBlitImage, vk.CmdBlitImage = BlitImage;
+	s_surfaceCapabilities = vk.GetPhysicalDeviceSurfaceCapabilitiesKHR, vk.GetPhysicalDeviceSurfaceCapabilitiesKHR = SurfaceCapabilities;
+	s_acquire = vk.AcquireNextImageKHR, vk.AcquireNextImageKHR = Acquire;
+	s_present = vk.QueuePresentKHR, vk.QueuePresentKHR = QueuePresent;
+	s_submit = vk.QueueSubmit2, vk.QueueSubmit2 = QueueSubmit;
+	UseVulkan(true);
+	dx_device = dx_context = s_context = GfxContext_Create();
+	s_context->BeginFrame();
+	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
+	ResizeBackBuffer(64, 48);
+	CHECK(!ShowPicture("before there is a window", 0, 0), "shown without a window");
+	CHECK(GfxVk_AttachWindow(nullptr), "the window: %s", gfxVk.error);
+	CHECK(!ShowPicture("before there is a swap chain", 0, 0), "shown without a swap chain");
+	dx_swapChain = GfxSwapChainObject_Create();
+	for (u32 i = 0; i < 7; i++)
+		CHECK(ShowPicture("a frame", 64, 48), "not shown");
+	CHECK(s_swapChains == 1, "%u swap chains for seven frames", s_swapChains);
+	VkPresentModeKHR modes[16];
+	u32 count = 16;
+	vk.GetPhysicalDeviceSurfacePresentModesKHR(gfxVk.gpu, gfxVk.swap.surface, &count, modes);
+	bool immediate = false;
+	for (u32 i = 0; i < count; i++)
+		immediate |= modes[i] == VK_PRESENT_MODE_IMMEDIATE_KHR;
+	CHECK(immediate == (gfxVk.swap.presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR), "V-Sync off presents in mode %d", gfxVk.swap.presentMode);
+	s_vsync = 1;
+	for (u32 i = 0; i < 3; i++)
+		CHECK(ShowPicture("V-Sync", 64, 48), "not shown");
+	CHECK(gfxVk.swap.presentMode == VK_PRESENT_MODE_FIFO_KHR && s_swapChains == 2, "V-Sync on presents in mode %d", gfxVk.swap.presentMode);
+	s_vsync = 0;
+	CHECK(ShowPicture("V-Sync off again", 64, 48) && gfxVk.swap.presentMode != VK_PRESENT_MODE_FIFO_KHR, "V-Sync stayed on");
+
+	// the game's size changes and the window takes any; then the window has a size of its own
+	ResizeBackBuffer(200, 100);
+	CHECK(ShowPicture("larger", 200, 100) && ShowPicture("larger", 200, 100) && s_swapChains == 4, "%u swap chains", s_swapChains);
+	s_surfaceSize = {100, 50};
+	s_outOfDate = 1;
+	CHECK(ShowPicture("a smaller window", 100, 50) && s_swapChains == 5, "a window that changed shows the frame at once");
+	CHECK(ShowPicture("a smaller window", 100, 50) && s_swapChains == 5, "and keeps its swap chain");
+	s_surfaceSize = {200, 100};
+	s_outOfDate = 2;
+	CHECK(!ShowPicture("a window still changing", 200, 100), "shown in a window that changed twice");
+	CHECK(ShowPicture("a window that settled", 200, 100), "not shown");
+	const u32 before = s_swapChains;
+	s_suboptimal = true;
+	CHECK(ShowPicture("an image that no longer fits quite", 200, 100) && s_swapChains == before, "not shown");
+	s_suboptimal = false;
+	CHECK(ShowPicture("the one after", 200, 100) && s_swapChains == before + 1, "the swap chain isn't made again");
+	s_surfaceSize = {0, 0};
+	s_outOfDate = 1;
+	for (u32 i = 0; i < 4; i++)
+		CHECK(!ShowPicture("minimised", 0, 0) && !gfxVk.swap.swapchain && s_swapChains == before + 1, "minimised");
+	s_surfaceSize = {200, 100};
+	for (u32 i = 0; i < 4; i++)
+		CHECK(ShowPicture("back again", 200, 100) && s_swapChains == before + 2, "not back");
+
+	QueryTest();
+	ResizeTest();
+	ResizeBackBuffer(64, 48);
+	s_surfaceSize = {64, 48};
+	CHECK(ShowPicture("after a resize", 64, 48), "not shown");
+	CHECK(!s_errors, "%u errors", s_errors);
+	// swap chains replaced while the GPU is at work on them
+	for (u32 i = 0; i < 24; i++)
+	{
+		s_vsync = i / 3 % 2;
+		const float color[4] = {0, 1, 0, 1};
+		s_context->device.ClearColor(&((GfxTextureObject *)dx_backBuffer)->image, color);
+		gfxvk::sub_141D46720();
+	}
+	s_vsync = 0;
+	CHECK(ShowPicture("V-Sync off at last", 64, 48), "not shown");
+	// everything let go of comes back, however the frames were cut up
+	const u64 inUse = GfxVkMemory_BytesInUse();
+	for (u32 i = 0; i < 20; i++)
+	{
+		for (u32 part = 0; part < i; part++)
+			s_context->Submit();
+		CHECK(ShowPicture("in parts", 64, 48), "not shown");
+	}
+	for (const GfxVkFrame &frame : gfxVk.frames)
+		CHECK(frame.partCount <= 21 && frame.partCapacity <= 24, "%u command buffers for %u parts", frame.partCapacity, frame.partCount);
+	CHECK(GfxVkMemory_BytesInUse() == inUse, "memory in use went from %llu to %llu", inUse, GfxVkMemory_BytesInUse());
+
+	vk.DeviceWaitIdle(gfxVk.device);
+	void *query = unk_148705520[0];
+	sub_141D452C0(query);
+	s_loseDevice = true;
+	gfxvk::sub_141D46720();
+	CHECK(gfxVk.lost && s_errors == 1, "a lost GPU: %u errors", s_errors);
+	CHECK(sub_141D45380(query, nullptr, 0) == 0, "the game waits for a GPU that is gone");
+	return s_failures;
+}
+
 // ---- scenes -------------------------------------------------------------------------------------------------
 static const char *s_folder;
 static char *ReadShader(const char *name, unsigned int *length)
@@ -1859,8 +2416,8 @@ static int DrawTest(const char *folder)
 	(void)start;
 
 	// render targets as the engine makes them
-	static const struct { u32 size, slices; bool depth; } targets[] = {{64, 1, true}, {32, 1, false}, {16, 6, true}};
-	for (u32 i = 0; i < 3; i++)
+	static const struct { u32 size, slices; bool depth; } targets[] = {{64, 1, true}, {32, 1, false}, {16, 6, true}, {8, 1, false}, {64, 1, true}};
+	for (u32 i = 0; i < 5; i++)
 	{
 		GfxRenderTarget *target = &s_targets[i + 1];
 		GfxResolutionParts *parts = &target->resolutions[0];
@@ -1941,7 +2498,13 @@ static int DrawTest(const char *folder)
 		SetTint(state, 0.5f, 0.5f, 0.5f, 1);
 		quad.mesh.vb.used = 0;
 		R_SetQuadMesh(&quad.mesh, 32, 32, 32, 32, 0, 0, 1, 1);
+		const u32 drawn = context->device.drawCount;
+		if (frame % 2)
+			context->Submit();  // the GPU gets the first quad now; the rest of the frame goes on as it was
 		R_DrawQuadMesh(state, opaque.material.bytes, &quad.mesh);
+		CHECK(context->device.drawCount == drawn + 1, "the frame's draws are counted over its parts");
+		if (frame % 2)
+			context->Submit(), context->Submit();
 		R_DrawQuadMesh(state, additive.material.bytes, &quad.mesh);
 		ReadTarget(context, 1, 0);
 		Pixel(64, 8, 8, 255, 0, 51, 255, "first quad, red texel");
@@ -2068,6 +2631,34 @@ static int DrawTest(const char *folder)
 		Pixel(64, 8, 8, 0, 0, 51, 255, "red written over");
 		Pixel(64, 40, 40, 51, 102, 153, 255, "the empty viewport's corner");
 
+		s_scene = "targets copied over others";
+		sub_141D457F0(state, 1, RT_COLOR0, 5, RT_COLOR0);
+		ReadTarget(context, 5, 0);
+		Pixel(64, 24, 8, 0, 255, 51, 255, "the copy, green");
+		Pixel(64, 40, 40, 51, 102, 153, 255, "the copy, the clear");
+		// the depth buffer: 0.75 under the first quad, 0 elsewhere, so a quad at 0.5 over all of it stays out of that corner
+		sub_141D457F0(state, 1, RT_DEPTH, 5, RT_DEPTH);
+		RB_SetRenderTarget(state, 5);
+		R_ClearScreenInternal(state, CLEAR_COLOR, grey, 0, 0, nullptr);
+		*(float *)(state + STATE_DEPTH_RANGE) = *(float *)(state + STATE_DEPTH_RANGE + 4) = 0.5f;
+		memset(state + STATE_VIEWPORT_SENT, 0, 16);
+		state[STATE_VIEWPORT_CHANGED] = 1;
+		SetTint(state, 1, 1, 1, 1);
+		quad.mesh.vb.used = 0;
+		R_SetQuadMesh(&quad.mesh, 0, 0, 64, 64, 0, 0, 1, 1);
+		R_DrawQuadMesh(state, nearer.material.bytes, &quad.mesh);
+		*(float *)(state + STATE_DEPTH_RANGE) = 1.0f;
+		*(float *)(state + STATE_DEPTH_RANGE + 4) = 0.0f;
+		memset(state + STATE_VIEWPORT_SENT, 0, 16);
+		state[STATE_VIEWPORT_CHANGED] = 1;
+		quad.mesh.vb.used = 0;
+		R_SetQuadMesh(&quad.mesh, 0, 0, 32, 32, 0, 0, 1, 1);
+		ReadTarget(context, 5, 0);
+		Pixel(64, 8, 8, 51, 102, 153, 255, "behind the copied depth");
+		Pixel(64, 40, 8, 0, 255, 51, 255, "in front of it");
+		sub_141D457F0(state, 1, RT_STENCIL, 5, RT_COLOR0);  // the original faults; nothing is copied
+		RB_SetRenderTarget(state, 1);
+
 		s_scene = "constants that didn't change for some frames";
 		SetTint(state, 1, 1, 1, 1);
 		R_DrawQuadMesh(state, fromTarget.material.bytes, &quad.mesh);
@@ -2084,6 +2675,17 @@ static int DrawTest(const char *folder)
 		R_DrawQuadMesh(state, fromTarget.material.bytes, &quad.mesh);
 		ReadTarget(context, 1, 0);
 		Pixel(64, 8, 8, 255, 0, 51, 255, "the tint and the target's size are still there");
+
+		s_scene = "the same draw again after the frame was cut";
+		R_ClearScreenInternal(state, CLEAR_COLOR | CLEAR_DEPTH, grey, 0.0f, 0, nullptr);
+		SetTint(state, 0.25f, 0.25f, 0.25f, 0.5f);
+		R_DrawQuadMesh(state, additive.material.bytes, &quad.mesh);
+		context->Submit();  // nothing is set again: all of it has to carry over
+		CHECK(context->DrawIndexed(6, 1, 0, 0, 0), "%s", gfxVk.error);
+		ReadTarget(context, 1, 0);
+		Pixel(64, 8, 8, 179, 102, 255, 255, "added twice");
+		Pixel(64, 40, 40, 51, 102, 153, 255, "the clear");
+		SetTint(state, 1, 1, 1, 1);
 
 		s_scene = "constants written again between two draws, bound once";
 		static Scene rewritten;
@@ -2226,6 +2828,7 @@ int main(int argc, char **argv)
 	PrepareRedirects();
 	GfxVkInitParms parms = {};
 	parms.validation = true;
+	parms.presents = !strcmp(argv[1], "present");
 	if (!GfxVk_Init(&parms))
 	{
 		printf("%s\n", gfxVk.error);
@@ -2236,7 +2839,8 @@ int main(int argc, char **argv)
 	s_pipelineBarrier = vk.CmdPipelineBarrier2;
 	vk.CmdPipelineBarrier2 = PipelineBarrier;
 	const int failures = !strcmp(argv[1], "state") ? StateTest(strtoull(argv[2], nullptr, 0))
-		: !strcmp(argv[1], "create") ? CreateTest(strtoull(argv[2], nullptr, 0)) : DrawTest(argv[2]);
+		: !strcmp(argv[1], "create") ? CreateTest(strtoull(argv[2], nullptr, 0))
+		: !strcmp(argv[1], "present") ? PresentTest(strtoull(argv[2], nullptr, 0)) : DrawTest(argv[2]);
 	printf("%s %s: %s\n", argv[1], argv[2], failures ? "FAILED" : "ok");
 	fflush(stdout);
 	_exit(failures ? 1 : 0);  // what the engine keeps for good is not freed

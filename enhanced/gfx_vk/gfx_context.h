@@ -21,10 +21,13 @@ struct GfxContext : GfxObject
 
 	// A frame, for the context that has the frame's command buffer: everything bound stays bound.
 	void BeginFrame();
-	void EndFrame();
+	bool EndFrame(GfxTextureObject *present = nullptr, bool vsync = false);  // presents a texture, as GfxVk_EndFrame
+	void Submit();                 // sends what the frame has recorded so far to the GPU
 	void ReleaseAll();             // unbinds everything
 
 	void SetTargets(u32 count, GfxTargetObject *const *colors, GfxTargetObject *depth);
+	// As OMSetRenderTargets: the pixel shader's read-write views are unbound with the old targets.
+	void SetTargetsOnly(u32 count, GfxTargetObject *const *colors, GfxTargetObject *depth);
 	void SetView(GfxVkStage stage, u32 slot, GfxViewObject *view);
 	void SetReadWriteView(GfxVkStage stage, u32 slot, GfxViewObject *view, u32 initialCount);  // ~0: the counter stays
 	void SetSampler(GfxVkStage stage, u32 slot, GfxSamplerObject *sampler);

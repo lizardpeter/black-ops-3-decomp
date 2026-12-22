@@ -343,3 +343,153 @@ void sub_141D7EE20(void *, const void *data, int size, const void *indexData, in
 	unk_14A32C210.rwView = nullptr;
 }
 
+// The output r_monitor names, or null: the device's adapter is asked for it. The original has this inline in 141DA9270 and
+// 141DA94D0, which read the monitor's rectangle whether or not GetMonitorInfo filled it in (B0115).
+static bool ChosenMonitor(RECT *monitor)
+{
+	const int number = Dvar_GetInt(r_monitor);
+	void *output = nullptr;
+	void *dxgiDevice;
+	void *adapter;
+	ComCall<HRESULT>(dx_device, UNK_QueryInterface, &IID_IDXGIDevice1, &dxgiDevice);
+	ComCall<HRESULT>(dxgiDevice, OBJECT_GetParent, &IID_IDXGIAdapter1, &adapter);
+	ComCall<HRESULT>(adapter, ADAPTER_EnumOutputs, number - 1 > 0 ? number - 1 : 0, &output);
+	const bool found = output != nullptr;
+	if (found)
+	{
+		DXGI_OUTPUT_DESC outputDesc;
+		ComCall<HRESULT>(output, OUTPUT_GetDesc, &outputDesc);
+		ComCall<unsigned long>(output, UNK_Release);
+		MONITORINFO monitorInfo;
+		monitorInfo.cbSize = sizeof(monitorInfo);
+		GetMonitorInfoA(outputDesc.Monitor, &monitorInfo);
+		*monitor = monitorInfo.rcMonitor;
+	}
+	ComCall<unsigned long>(adapter, UNK_Release);
+	ComCall<unsigned long>(dxgiDevice, UNK_Release);
+	return found;
+}
+
+// 141DA9270  gfx_d3d/r_init.cpp
+// Where the monitor r_monitor names is, and its size. The desktop's size at the origin without a device or when there is no
+// such monitor (as measured now, or when the device was made).
+void sub_141DA9270(int *x, int *y, int *width, int *height)
+{
+	if (!dx_device)
+	{
+		Dvar_GetInt(r_monitor);
+		*x = 0;
+		*y = 0;
+		*width = GetSystemMetrics(SM_CXSCREEN);
+		*height = GetSystemMetrics(SM_CYSCREEN);
+		return;
+	}
+	RECT monitor;
+	if (ChosenMonitor(&monitor))
+	{
+		*x = monitor.left;
+		*y = monitor.top;
+		*width = monitor.right - monitor.left;
+		*height = monitor.bottom - monitor.top;
+	}
+	else
+	{
+		*x = 0;
+		*y = 0;
+		*width = dx_desktopWidth;
+		*height = dx_desktopHeight;
+	}
+}
+
+// 141DA94D0  gfx_d3d/r_init.cpp
+// Sets r_mode to the size of the monitor r_monitor names (borderless windows cover it), falling back as 141DA9270 does.
+void sub_141DA94D0()
+{
+	int width, height;
+	RECT monitor;
+	if (!dx_device)
+	{
+		Dvar_GetInt(r_monitor);
+		width = GetSystemMetrics(SM_CXSCREEN);
+		height = GetSystemMetrics(SM_CYSCREEN);
+	}
+	else if (ChosenMonitor(&monitor))
+	{
+		width = monitor.right - monitor.left;
+		height = monitor.bottom - monitor.top;
+	}
+	else
+	{
+		width = dx_desktopWidth;
+		height = dx_desktopHeight;
+	}
+	sub_141DA93E0(width, height, 0);
+}
+
+// 141DAC020  gfx_d3d/r_init.cpp
+// Enters fullscreen on the monitor r_monitor names, or with 0 on whichever the window is on: the window thread does it
+// (message 0x8044). r_currentMonitor is then the monitor's number, found by listing them when none was named. Last the
+// monitor's gamma is made linear.
+void sub_141DAC020()
+{
+	if (!dx_device || !dx_swapChain)
+		return;
+	int number = Dvar_GetInt(r_monitor);
+	void *output = nullptr;
+	void *dxgiDevice;
+	void *adapter;
+	ComCall<HRESULT>(dx_device, UNK_QueryInterface, &IID_IDXGIDevice1, &dxgiDevice);
+	ComCall<HRESULT>(dxgiDevice, OBJECT_GetParent, &IID_IDXGIAdapter1, &adapter);
+	if (number)
+		ComCall<HRESULT>(adapter, ADAPTER_EnumOutputs, number - 1, &output);
+	SendMessageA(win_hWnd, 0x8044, 1, (LPARAM)output);
+	if (!output)
+	{
+		void *current;
+		ComCall<HRESULT>(dx_swapChain, SWAPCHAIN_GetContainingOutput, &current);
+		number = 0;
+		HRESULT hr = ComCall<HRESULT>(adapter, ADAPTER_EnumOutputs, 0, &output);
+		while (hr != DXGI_ERROR_NOT_FOUND)
+		{
+			number++;
+			if (output == current)
+				break;
+			ComCall<unsigned long>(output, UNK_Release);
+			hr = ComCall<HRESULT>(adapter, ADAPTER_EnumOutputs, number, &output);
+		}
+		ComCall<unsigned long>(current, UNK_Release);
+	}
+	Dvar_SetInt(r_currentMonitor, number, DVAR_SOURCE_INTERNAL);
+	if (output)
+		ComCall<unsigned long>(output, UNK_Release);
+	ComCall<unsigned long>(adapter, UNK_Release);
+	ComCall<unsigned long>(dxgiDevice, UNK_Release);
+	sub_141D46220();
+}
+
+// 141D46220  gfx_d3d (file unknown)
+// Gives the monitor the swap chain is on a straight gamma curve: point i of n is i / n, so the last one falls short of 1
+// (B0116).
+void sub_141D46220()
+{
+	void *output;
+	if (ComCall<HRESULT>(dx_swapChain, SWAPCHAIN_GetContainingOutput, &output) < 0)
+		return;
+	DXGI_GAMMA_CONTROL_CAPABILITIES caps;
+	if (ComCall<HRESULT>(output, OUTPUT_GetGammaControlCapabilities, &caps) >= 0)
+	{
+		DXGI_GAMMA_CONTROL gamma;
+		gamma.Scale = {1.0f, 1.0f, 1.0f};
+		gamma.Offset = {0.0f, 0.0f, 0.0f};
+		const float step = 1.0f / (float)caps.NumGammaControlPoints;
+		for (unsigned int i = 0; i < caps.NumGammaControlPoints; i++)
+		{
+			float value = (float)i * step;
+			value = value <= 1.0f ? value : 1.0f;
+			value = value >= 0.0f ? value : 0.0f;
+			gamma.GammaCurve[i] = {value, value, value};
+		}
+		ComCall<HRESULT>(output, OUTPUT_SetGammaControl, &gamma);
+	}
+	ComCall<unsigned long>(output, UNK_Release);
+}

@@ -12,7 +12,7 @@ void GfxDevice::Begin(VkCommandBuffer commands)
 	Continue(commands);
 }
 
-void GfxDevice::Continue(VkCommandBuffer commands)
+void GfxDevice::Continue(VkCommandBuffer commands, bool sameFrame)
 {
 	cmd = commands;
 	rendering = false;
@@ -23,7 +23,8 @@ void GfxDevice::Continue(VkCommandBuffer commands)
 	vertexDirty = indexDirty = imagesDirty = true;
 	for (u32 i = 0; i < GFXVK_STAGES; i++)
 		bindings[i].dirty = true;
-	drawCount = dispatchCount = pipelineBinds = descriptorSets = renderPasses = 0;
+	if (!sameFrame)
+		drawCount = dispatchCount = pipelineBinds = descriptorSets = renderPasses = 0;
 	// the frame before wrote through whatever it liked: one barrier for all of it
 	VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
 	barrier.srcStageMask = barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -824,6 +825,19 @@ void GfxDevice::CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer)
 	region.imageSubresource.layerCount = 1;
 	region.imageExtent = image->extent;
 	vk.CmdCopyImageToBuffer(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer->buffer, 1, &region);
+	imagesDirty = true;
+}
+
+void GfxDevice::CopyImage(GfxVkImage *to, GfxVkImage *from)
+{
+	if (to == from)
+		return;
+	EndRendering();
+	WaitForWrites();
+	GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	GfxVkImage_RecordLevels(cmd, to, 0, from, 0, from->mipLevels < to->mipLevels ? from->mipLevels : to->mipLevels,
+		from->arrayLayers < to->arrayLayers ? from->arrayLayers : to->arrayLayers);
 	imagesDirty = true;
 }
 

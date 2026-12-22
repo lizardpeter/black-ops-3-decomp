@@ -6,8 +6,8 @@
 //               blend states read that texture; the result is read back and compared pixel for pixel. It checks
 //               Direct3D's conventions hold (clip-space y up, clockwise front faces), that state is taken from what
 //               is bound at the draw, that a second frame builds no new pipeline, and that freed memory comes back.
-//   swapchain:  a swap chain on a headless surface: frames are acquired and presented, V-Sync off picks the
-//               immediate mode where the surface has it, and a resize makes a working swap chain again.
+//   swapchain:  a window (a headless surface): frames sent in one piece or several are shown in it, its size and V-Sync
+//               change, and everything is torn down again. test_layer.cpp looks at what arrives.
 #include <stdio.h>
 #include <string.h>
 
@@ -279,41 +279,47 @@ static int SwapChain()
 {
 	GfxVkInitParms parms = {};
 	parms.validation = true;
-	parms.surfaceExtension = "VK_EXT_headless_surface";
-	parms.width = 640;
-	parms.height = 360;
-	if (!GfxVk_Init(&parms))
+	parms.presents = true;
+	if (!GfxVk_Init(&parms) || !GfxVk_AttachWindow(nullptr))
 	{
 		printf("FAIL init: %s\n", gfxVk.error);
 		return 1;
 	}
-	VkPresentModeKHR modes[16];
-	u32 count = 16;
-	vk.GetPhysicalDeviceSurfacePresentModesKHR(gfxVk.gpu, gfxVk.swap.surface, &count, modes);
-	bool immediate = false;
-	for (u32 i = 0; i < count; i++)
-		immediate |= modes[i] == VK_PRESENT_MODE_IMMEDIATE_KHR;
-	printf("present mode %d (immediate available: %d), %u images, %ux%u\n", gfxVk.swap.presentMode, immediate,
-		gfxVk.swap.imageCount, gfxVk.swap.extent.width, gfxVk.swap.extent.height);
-	CHECK(!immediate || gfxVk.swap.presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR,
-		"V-Sync off did not pick the immediate mode: %d", gfxVk.swap.presentMode);
-	CHECK(gfxVk.swap.extent.width == 640 && gfxVk.swap.extent.height == 360, "extent");
 	const float colors[2][4] = {{0.1f, 0.2f, 0.3f, 1}, {0.3f, 0.2f, 0.1f, 1}};
+	GfxVkImage shown[2];
+	for (u32 i = 0; i < 2; i++)
+	{
+		GfxVkImageParms image = {};
+		image.width = 640u << i;
+		image.height = 360u << i;
+		image.depth = image.mipLevels = image.arrayLayers = 1;
+		image.samples = VK_SAMPLE_COUNT_1_BIT;
+		image.format = VK_FORMAT_R8G8B8A8_UNORM;
+		image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+		CHECK(GfxVkImage_Create(&shown[i], &image), "image: %s", gfxVk.error);
+	}
 	for (u32 i = 0; i < 12; i++)
 	{
-		if (i == 6)
-		{
-			CHECK(GfxVk_ResizeSwapChain(1280, 720, true), "resize: %s", gfxVk.error);
-			CHECK(gfxVk.swap.presentMode == VK_PRESENT_MODE_FIFO_KHR, "V-Sync on did not pick FIFO");
-			CHECK(gfxVk.swap.extent.width == 1280 && gfxVk.swap.extent.height == 720, "extent after the resize");
-		}
+		const u32 which = i / 6;
 		VkCommandBuffer cmd = GfxVk_BeginFrame();
 		GfxDevice device;
 		device.Begin(cmd);
-		device.ClearColor(GfxVk_BackBuffer(), colors[i & 1]);
+		device.ClearColor(&shown[which], colors[i & 1]);
+		if (i % 3 == 2)
+		{
+			device.End();
+			device.Continue(GfxVk_SubmitPart(), true);
+		}
 		device.End();
-		CHECK(GfxVk_EndFrame(), "frame %u: %s", i, gfxVk.error);
+		CHECK(GfxVk_EndFrame(&shown[which], which != 0) && GfxVk_LastPresented(), "frame %u: %s", i, gfxVk.error);
+		CHECK(gfxVk.swap.extent.width == 640u << which && gfxVk.swap.extent.height == 360u << which, "extent");
+		if (i % 6 == 0)
+			printf("present mode %d, %u images, %ux%u\n", gfxVk.swap.presentMode, gfxVk.swap.imageCount, gfxVk.swap.extent.width,
+				gfxVk.swap.extent.height);
 	}
+	CHECK(gfxVk.swap.presentMode == VK_PRESENT_MODE_FIFO_KHR, "V-Sync on did not pick FIFO");
+	GfxVkImage_Destroy(&shown[0]);
+	GfxVkImage_Destroy(&shown[1]);
 	GfxVk_Shutdown();
 	return s_failures;
 }

@@ -154,8 +154,9 @@ class GfxDevice
 public:
 	// Recording. One device records one command buffer at a time (the render thread's, or a worker's own).
 	void Begin(VkCommandBuffer commands);
-	// The next frame's commands, with everything that was set and bound still so, as a Direct3D context keeps it.
-	void Continue(VkCommandBuffer commands);
+	// The next frame's commands, or more of this one's, with everything that was set and bound still so, as a Direct3D
+	// context keeps it.
+	void Continue(VkCommandBuffer commands, bool sameFrame = false);
 	void End();
 
 	// Whole images, or views of them. A target may be null.
@@ -205,6 +206,7 @@ public:
 	bool DrawIndexedIndirect(VkBuffer arguments, VkDeviceSize offset);
 	bool Dispatch(u32 x, u32 y, u32 z);
 	void CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer);
+	void CopyImage(GfxVkImage *to, GfxVkImage *from);  // all of it, to one of the same shape
 	void CopyLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);  // of the first slice
 	// For commands recorded beside the device's own: ends the pass in progress first (the next draw resumes it).
 	void EndPass() { EndRendering(); }

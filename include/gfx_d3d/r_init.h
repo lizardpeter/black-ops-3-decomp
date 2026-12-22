@@ -65,6 +65,10 @@ extern void *gfx_renderTargetState;  // GfxRenderTarget[RENDER_TARGET_COUNT] (gf
 HRESULT sub_141DAB250(const GfxWindowParms *wndParms);
 void sub_141DAD0C0();
 void sub_141DAC020();
+void sub_141DA9270(int *x, int *y, int *width, int *height);
+void sub_141DA94D0();
+void sub_141DA93E0(int width, int height, int source);  // sets r_mode to "WxH"
+void sub_141D46220();
 void sub_141DABB90(GfxWindowParms *wndParms);
 void sub_141DAB810(const GfxWindowParms *wndParms);
 void sub_141DAC3E0();

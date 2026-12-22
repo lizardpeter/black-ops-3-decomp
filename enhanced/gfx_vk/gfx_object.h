@@ -25,6 +25,8 @@ enum GfxObjectKind : u32
 	GFXOBJ_BLEND,
 	GFXOBJ_DEPTH_STENCIL,
 	GFXOBJ_RASTERIZER,
+	GFXOBJ_QUERY,
+	GFXOBJ_SWAP_CHAIN,
 };
 
 struct GfxObject
@@ -142,6 +144,22 @@ struct GfxRasterizerObject : GfxObject
 	enum { Kind = GFXOBJ_RASTERIZER };
 	const GfxVkRasterizerState *state;
 };
+
+// A point in the GPU's work, for the CPU to ask whether it has been passed (Direct3D's event queries).
+struct GfxQueryObject : GfxObject
+{
+	enum { Kind = GFXOBJ_QUERY };
+	volatile u64 point;            // GfxVk_Point when it was last ended, 0 before
+};
+GfxQueryObject *GfxQueryObject_Create();
+
+// What dx_swapChain points at: the engine asks whether there is one. The swap chain itself is the device's (GfxVkSwapChain).
+struct GfxSwapChainObject : GfxObject
+{
+	enum { Kind = GFXOBJ_SWAP_CHAIN };
+};
+GfxSwapChainObject *GfxSwapChainObject_Create();
+
 GfxBlendObject *GfxBlendObject_Get(const GfxVkBlendState *description);
 GfxDepthStencilObject *GfxDepthStencilObject_Get(const GfxVkDepthStencilState *description);
 GfxRasterizerObject *GfxRasterizerObject_Get(const GfxVkRasterizerState *description);

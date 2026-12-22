@@ -28,6 +28,12 @@ enum DXGIObjectSlot : unsigned int
 	OBJECT_GetParent = 6,  // 141DAB2CD `call [rax+0x30]`
 };
 
+// IDXGIAdapter
+enum DXGIAdapterSlot : unsigned int
+{
+	ADAPTER_EnumOutputs = 7,  // 141DAC0A1 `call [rax+0x38]`
+};
+
 // IDXGIFactory
 enum DXGIFactorySlot : unsigned int
 {
@@ -40,6 +46,8 @@ enum DXGIFactorySlot : unsigned int
 enum DXGIOutputSlot : unsigned int
 {
 	OUTPUT_GetDesc = 7,  // 141DAB3AE `call [rax+0x38]`
+	OUTPUT_GetGammaControlCapabilities = 13,  // 141D46220 `call [rax+0x68]`
+	OUTPUT_SetGammaControl = 14,              // 141D46220 `call [rax+0x70]`
 };
 
 // IDXGISwapChain (0-17), IDXGISwapChain2 (29-35)
@@ -143,8 +151,10 @@ enum D3D11ContextSlot : unsigned int
 	CTX_RSSetViewports = 44,         // 141D4A7F3 `call [rax+0x160]`
 	CTX_RSSetScissorRects = 45,      // 141DEE4BD `call [rax+0x168]`
 	CTX_CopySubresourceRegion = 46,  // 141DA5BAC `call r10` ([rax+0x170])
+	CTX_CopyResource = 47,           // 141D458D7 `call [rax+0x178]`
 	CTX_ClearRenderTargetView = 50,  // 141DEF5F3 `call [rax+0x190]`
 	CTX_ClearDepthStencilView = 53,  // 141DEF922 `call [rax+0x1a8]`
+	CTX_ExecuteCommandList = 58,     // 141D4AAF3 `call [rax+0x1d0]`
 	CTX_HSSetShader = 60,            // 141DE9AE0 `call [rax+0x1e0]`
 	CTX_HSSetConstantBuffers = 62,   // 141D80073 `call [rax+0x1f0]`
 	CTX_DSSetShaderResources = 63,   // 141DEE248 `jmp [rax+0x1f8]`

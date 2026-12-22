@@ -37,8 +37,7 @@
 	X(CreateGraphicsPipelines) X(CreateComputePipelines) X(DestroyPipeline) \
 	X(CreateCommandPool) X(DestroyCommandPool) X(ResetCommandPool) X(AllocateCommandBuffers) \
 	X(BeginCommandBuffer) X(EndCommandBuffer) X(CmdExecuteCommands) \
-	X(CreateFence) X(DestroyFence) X(WaitForFences) X(ResetFences) X(GetFenceStatus) \
-	X(CreateSemaphore) X(DestroySemaphore) \
+	X(CreateSemaphore) X(DestroySemaphore) X(GetSemaphoreCounterValue) X(WaitSemaphores) \
 	X(CmdPipelineBarrier2) X(CmdBeginRendering) X(CmdEndRendering) \
 	X(CmdBindPipeline) X(CmdBindDescriptorSets) X(CmdBindVertexBuffers2) X(CmdBindIndexBuffer) \
 	X(CmdSetViewport) X(CmdSetScissor) X(CmdSetStencilReference) X(CmdSetPrimitiveTopology) \

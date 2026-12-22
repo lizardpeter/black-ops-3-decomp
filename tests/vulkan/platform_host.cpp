@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #include "vk_platform.h"
 
@@ -34,6 +35,11 @@ void *GfxVkPlatform_Realloc(void *block, unsigned long long size)
 void GfxVkPlatform_Free(void *block)
 {
 	free(block);
+}
+
+unsigned int GfxVkPlatform_ThreadId()
+{
+	return (unsigned int)gettid();
 }
 
 const char *GfxVkPlatform_SurfaceExtension()

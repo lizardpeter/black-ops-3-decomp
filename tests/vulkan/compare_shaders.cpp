@@ -609,12 +609,24 @@ static bool Close(u32 a, u32 b)
 
 // A reference module as we need it; returns its new length, 0 if it doesn't fit. Adds SignedZeroInfNanPreserve for 32-bit
 // floats, and drops the second branch vkd3d-shader 1.2 writes after a block has ended (a continue just before endloop).
+// Indices into group-shared memory are limited to its last word, as our translation limits them: random data makes shaders
+// index far past it, and the software driver then writes over its own memory.
 static u32 PrepareReference(const u32 *from, u32 words, u32 *to, u32 room)
 {
-	if (words + 13 > room)
+	if (words + 20 > room)
 		return 0;
 	memcpy(to, from, 20);
 	u32 at = 5;
+	static u32 arrayLength[1 << 18], typeOf[1 << 18], glsl;  // by id: an array's or a group-shared pointer's or variable's length
+	u32 next = from[3];
+	if (next > 1 << 18)
+		return 0;
+	for (u32 word = 5; word < words && !glsl; word += from[word] >> 16)
+		if ((from[word] & 0xFFFF) == 11 && !strcmp((const char *)&from[word + 2], "GLSL.std.450"))
+			glsl = from[word + 1];
+	const bool imports = glsl != 0;
+	if (!imports)
+		glsl = next++;
 	bool declared = false, open = true;
 	for (u32 word = 5; word < words; word += from[word] >> 16)
 	{
@@ -629,6 +641,13 @@ static u32 PrepareReference(const u32 *from, u32 words, u32 *to, u32 room)
 			to[at++] = 7 << 16 | 10;  // OpExtension
 			memcpy(&to[at], "SPV_KHR_float_controls\0", 24);
 			at += 6;
+			if (!imports && op != 10)  // OpExtInstImport, after the last extension
+			{
+				to[at++] = 6 << 16 | 11;
+				to[at++] = glsl;
+				memcpy(&to[at], "GLSL.std.450\0\0\0", 16);
+				at += 4;
+			}
 		}
 		if (op == 249 && !open)  // OpBranch
 			continue;
@@ -636,7 +655,31 @@ static u32 PrepareReference(const u32 *from, u32 words, u32 *to, u32 room)
 			open = true;
 		else if (op >= 249 && op <= 255)
 			open = false;
+		if (at + length + 32 > room)
+			return 0;
+		if (op == 43)  // OpConstant
+			typeOf[from[word + 2]] = from[word + 1];
+		else if (op == 28)  // OpTypeArray
+			arrayLength[from[word + 1]] = from[word + 3];
+		else if (op == 32 && from[word + 2] == 4)  // OpTypePointer to the group's memory
+			arrayLength[from[word + 1]] = arrayLength[from[word + 3]];
+		else if (op == 59 && from[word + 3] == 4)  // OpVariable
+			arrayLength[from[word + 2]] = arrayLength[from[word + 1]];
+		u32 index = 0;
+		if ((op == 65 || op == 66) && length == 5 && arrayLength[from[word + 3]])  // OpAccessChain, OpInBoundsAccessChain
+		{
+			// length - 1 as ~(-length), which needs no constant of its own; then the smaller of that and the index
+			const u32 type = typeOf[arrayLength[from[word + 3]]];
+			const u32 code[] = {4 << 16 | 126, type, next, arrayLength[from[word + 3]], 4 << 16 | 200, type, next + 1, next,
+				7 << 16 | 12, type, next + 2, glsl, 38, from[word + 4], next + 1};
+			memcpy(&to[at], code, sizeof(code));
+			at += sizeof(code) / 4;
+			index = next + 2;
+			next += 3;
+		}
 		memcpy(&to[at], &from[word], length * 4);
+		if (index)
+			to[at + 4] = index;
 		at += length;
 		if (op == 15)  // OpEntryPoint: the execution modes follow it
 		{
@@ -646,6 +689,7 @@ static u32 PrepareReference(const u32 *from, u32 words, u32 *to, u32 room)
 			to[at++] = 32;
 		}
 	}
+	to[3] = next;
 	return at;
 }
 

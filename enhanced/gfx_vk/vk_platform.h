@@ -10,6 +10,7 @@ void GfxVkPlatform_Log(const char *text);
 void *GfxVkPlatform_Alloc(unsigned long long size);          // zeroed
 void *GfxVkPlatform_Realloc(void *block, unsigned long long size);
 void GfxVkPlatform_Free(void *block);
+unsigned int GfxVkPlatform_ThreadId();
 // The instance extension the window's surface needs, and the surface for a window (an HWND in the game).
 const char *GfxVkPlatform_SurfaceExtension();
 VkResult GfxVkPlatform_CreateSurface(VkInstance instance, void *window, VkSurfaceKHR *surface);

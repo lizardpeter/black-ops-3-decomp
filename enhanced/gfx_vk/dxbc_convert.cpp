@@ -218,6 +218,7 @@ struct Resource
 	DxDimension dimension;
 	ValueType type;               // typed: what a read gives
 	u32 stride;                   // structured; 0 for raw
+	u32 words;                    // group-shared memory: its size
 	u32 variable, image;          // image: its type
 	u32 counter;                  // a structured view's hidden counter
 	u32 atomicPointer;
@@ -1077,7 +1078,8 @@ void Converter::Declare(DxOp op, u32 token, u32 at, u32 end)
 		resource.declared = true;
 		resource.stride = op == OP_DCL_TGSM_STRUCTURED ? code[at] : 0;
 		const u32 bytes = op == OP_DCL_TGSM_STRUCTURED ? code[at] * code[at + 1] : code[at];
-		resource.variable = Global(StorageWorkgroup, Type(SpvTypeArray, uint1, U(bytes / 4)));
+		resource.words = bytes / 4;
+		resource.variable = Global(StorageWorkgroup, Type(SpvTypeArray, uint1, U(resource.words)));
 		return;
 	}
 	case OP_DCL_INPUT:
@@ -1776,7 +1778,12 @@ u32 Converter::WordPointer(const Operand &where, u32 wordIndex)
 	if (where.file == FILE_TGSM)
 	{
 		if (where.index[0] < SLOTS_TGSM && tgsm[where.index[0]].variable)
-			return Value(SpvAccessChain, Pointer(StorageWorkgroup, uint1), tgsm[where.index[0]].variable, wordIndex);
+		{
+			// Direct3D keeps an access past the end inside the group's memory; no Vulkan feature does
+			const Resource &shared = tgsm[where.index[0]];
+			return Value(SpvAccessChain, Pointer(StorageWorkgroup, uint1), shared.variable,
+				Glsl(GlslUMin, uint1, wordIndex, U(shared.words - 1)));
+		}
 	}
 	else if (where.file == FILE_UAV)
 	{

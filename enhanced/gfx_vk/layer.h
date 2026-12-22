@@ -11,6 +11,7 @@
 #pragma once
 
 #include "gfx_context.h"
+#include "vk_platform.h"
 
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_dx.h"
@@ -123,6 +124,18 @@ void sub_141DD2200(GfxRenderTarget *target, unsigned char part, unsigned int res
 void sub_141DD24F0(GfxRenderTarget *target, int color, unsigned int resolution);
 void sub_141DD26A0(GfxRenderTarget *target, unsigned int resolution);
 void sub_141DD27B0(GfxRenderTarget *target);
+
+// r_cmdbuf.cpp, r_fence.cpp, r_present.cpp: the frame
+void sub_141DF0CF0(char *state, char *frontEnd, const void *input);
+void sub_141D457F0(char *state, unsigned short from, unsigned char fromPart, unsigned short to, unsigned char toPart);
+void sub_141D452C0(void *query);
+int sub_141D45380(void *query, void *data, unsigned int size);
+void sub_141393620(void *context, void **fence);
+int sub_141361CA0(void *context, void *const *fence);
+void sub_141DC9850(GfxMeshData *meshes, int indexCount, int vertCount, int vertSize, void *unused);
+void sub_141D46720();
+void sub_141D46220();
+void sub_141DAD0C0();
 
 // ---- shared by these files ----------------------------------------------------------------------------------
 #define STATE_FIELD(state, offset) (*(void **)((state) + (offset)))
