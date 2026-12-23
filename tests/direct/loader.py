@@ -14,7 +14,8 @@ import pefile
 EXPORTS = {"XInputGetCapabilities", "XInputGetDSoundAudioDeviceGuids", "XInputGetState", "XInputSetState",
            "T7LoaderInstallRedirects"}
 IMPORTS = {"LoadLibraryW", "GetProcAddress", "GetModuleHandleW", "GetModuleFileNameW", "GetSystemDirectoryW",
-           "VirtualProtect", "GetCurrentProcess", "TerminateProcess", "OutputDebugStringA", "FlushInstructionCache",
+           "VirtualProtect", "GetCommandLineW", "GetCurrentProcess", "TerminateProcess", "OutputDebugStringA",
+           "FlushInstructionCache",
            "DisableThreadLibraryCalls", "CreateFileW", "WriteFile", "CloseHandle"}
 
 

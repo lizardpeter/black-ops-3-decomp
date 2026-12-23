@@ -108,7 +108,7 @@ def verify_reconstruction(path):
         raise ValueError("Enhanced reconstruction has no exported functions")
     exports = {e.name.decode("ascii") for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
     required = {"T7EnhancedReconProbe", "T7EnhancedObserveGdkDispatch",
-                "T7EnhancedObservedGdkCalls", "T7EnhancedPrepareSaveFolder", "t7_redirects", "t7_redirects_identity"}
+                "T7EnhancedObservedGdkCalls", "T7EnhancedPrepareSaveFolder", "t7_redirects", "t7_redirects_identity", "t7_vulkan_redirects"}
     if not required <= exports:
         raise ValueError("Enhanced reconstruction is missing GDK bridge exports: " +
                          repr(sorted(required - exports)))
@@ -118,7 +118,7 @@ def verify_reconstruction(path):
 def check_redirects(original, recon):
     """recon.dll's redirect table, the way the loader checks it (runtime/loader): it names this exe (timestamp and image
     size) and its length matches its count; every entry's RVA is inside the exe, its first 16 bytes are the exe's
-    own there, and its target is one of recon.dll's exports. Returns ["<va> -> <export>"]."""
+    own there, and its target is one of recon.dll's exports. The Vulkan table (t7_vulkan_redirects) too. Returns ["<va> -> <export>"]."""
     import pefile
     import struct
     exe = pefile.PE(str(original), fast_load=True)
@@ -137,9 +137,13 @@ def check_redirects(original, recon):
         raise ValueError("recon.dll redirect table length disagrees with its count")
     if struct.unpack("<II", dll.get_data(identity - dbase, 8)) != (exe.FILE_HEADER.TimeDateStamp, size):
         raise ValueError("recon.dll redirect table names another executable")
+    vulkan = next(dbase + e.address for e in dll.DIRECTORY_ENTRY_EXPORT.symbols if e.name == b"t7_vulkan_redirects")
+    vulkan_count = struct.unpack("<Q", dll.get_data(vulkan - dbase, 8))[0]
+    if not vulkan_count:
+        raise ValueError("recon.dll has an empty Vulkan redirect table")
     # at the DLL's preferred base the targets are its exports' addresses (the loader sees them relocated with it)
     lines = []
-    for i in range(count):
+    for table, i in [(table, i) for i in range(count)] + [(vulkan, i) for i in range(vulkan_count)]:
         rva, target = struct.unpack("<QQ", dll.get_data(table - dbase + 8 + 32 * i, 16))
         head = dll.get_data(table - dbase + 8 + 32 * i + 16, 16)
         if rva + 16 > size or exe.get_data(rva, 16) != head:

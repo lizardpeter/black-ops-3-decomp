@@ -12,7 +12,8 @@
 //   tools/runtime_link.py): every replaced exe function must still start with the bytes the build saw;
 // - writes the redirects (a 14-byte jump at each replaced function's entry) when the offline GDK runtime calls
 //   T7LoaderInstallRedirects, from the exe's own GDK initialization in WinMain: after the exe's TLS callbacks, before
-//   the game's own initialization.
+//   the game's own initialization. With `+vulkan` on the command line the game draws with Vulkan: recon.dll's
+//   t7_vulkan_redirects are written first, then t7_redirects without the functions that table already replaces.
 // BlackOps3.exe stops if any of that fails. Other executables only get forwarding. Nothing on disk is changed;
 // deleting the loader, xgameruntime.dll and recon.dll restores the game.
 //
@@ -57,6 +58,7 @@ __declspec(dllimport) HANDLE WINAPI CreateFileW(const WCHAR *name, DWORD access,
                                                DWORD disposition, DWORD flags, HANDLE templ);
 __declspec(dllimport) BOOL WINAPI WriteFile(HANDLE file, const void *data, DWORD size, DWORD *written, void *overlapped);
 __declspec(dllimport) BOOL WINAPI CloseHandle(HANDLE handle);
+__declspec(dllimport) const WCHAR *WINAPI GetCommandLineW(void);
 
 // -- the system xinput9_1_0.dll's exports; each export of this DLL jumps through its slot (xinput_stubs.s)
 FARPROC xinput_slots[4];
@@ -133,6 +135,24 @@ static BOOL SameName(const WCHAR *path, const char *name)
 	return *path == 0;
 }
 
+// Whether the word is there by itself, not within a path or a quoted name.
+static BOOL OnCommandLine(const WCHAR *line, const char *word)
+{
+	BOOL quoted = 0, start = 1;
+	for (; *line; ++line)
+	{
+		DWORD n = 0;
+		while (start && !quoted && word[n] && line[n] == (WCHAR)word[n])
+			++n;
+		if (!word[n] && (!line[n] || line[n] == ' ' || line[n] == '\t'))
+			return 1;
+		if (*line == '"')
+			quoted = !quoted;
+		start = *line == ' ' || *line == '\t';
+	}
+	return 0;
+}
+
 // -- the enhanced build's redirect table (tools/runtime_link.py)
 struct Redirect
 {
@@ -154,8 +174,23 @@ struct RedirectIdentity
 };
 
 static BYTE *s_exe;
-static const struct Redirects *s_table;
+static const struct Redirects *s_table, *s_vulkanTable;
 static volatile long s_installed;
+
+// Every replaced function's first bytes and its replacement's address.
+static BOOL CheckEntries(const struct Redirects *table, const BYTE *dll, DWORD dllSize)
+{
+	for (unsigned long long i = 0; i < table->count; ++i)
+	{
+		const struct Redirect *r = &table->entries[i];
+		if (r->rva > EXE_IMAGE_SIZE - sizeof(r->prologue) || r->target - (ULONG_PTR)dll >= dllSize)
+			return Fail("T7 loader: invalid redirect address.\r\n");
+		for (int b = 0; b < 16; ++b)
+			if (s_exe[r->rva + b] != r->prologue[b])
+				return Fail("T7 loader: recon.dll does not match this executable.\r\n");
+	}
+	return 1;
+}
 
 // Checks the table against the running exe: its identity, its length within the DLL, and every replaced function's
 // first bytes and target. Nothing is written.
@@ -179,30 +214,40 @@ static BOOL CheckRedirects(HMODULE enhanced)
 		return Fail("T7 loader: invalid redirect table.\r\n");
 	if (identity->timestamp != EXE_TIMESTAMP || identity->imageSize != EXE_IMAGE_SIZE)
 		return Fail("T7 loader: recon.dll does not match this executable.\r\n");
-	for (unsigned long long i = 0; i < table->count; ++i)
+	if (!CheckEntries(table, dll, dllSize))
+		return 0;
+	if (OnCommandLine(GetCommandLineW(), "+vulkan"))
 	{
-		const struct Redirect *r = &table->entries[i];
-		if (r->rva > EXE_IMAGE_SIZE - sizeof(r->prologue) || r->target - (ULONG_PTR)dll >= dllSize)
-			return Fail("T7 loader: invalid redirect address.\r\n");
-		for (int b = 0; b < 16; ++b)
-			if (s_exe[r->rva + b] != r->prologue[b])
-				return Fail("T7 loader: recon.dll does not match this executable.\r\n");
+		const struct Redirects *vulkan = (const struct Redirects *)GetProcAddress(enhanced, "t7_vulkan_redirects");
+		ULONG_PTR offset = (ULONG_PTR)vulkan - (ULONG_PTR)dll;
+		if (!vulkan || offset > dllSize - sizeof(vulkan->count) || !vulkan->count ||
+		    vulkan->count > (dllSize - offset - sizeof(vulkan->count)) / sizeof(struct Redirect))
+			return Fail("T7 loader: recon.dll has no usable Vulkan redirect table.\r\n");
+		if (!CheckEntries(vulkan, dll, dllSize))
+			return 0;
+		s_vulkanTable = vulkan;
 	}
 	s_table = table;
 	return 1;
 }
 
-// Called once by the offline GDK runtime (xgameruntime.dll InitializeApiImpl), from the exe's WinMain. Returns 0 on
-// success; any failure ends the process.
-__declspec(dllexport) int T7LoaderInstallRedirects(void)
+static BOOL Replaced(const struct Redirects *table, unsigned long long rva)
 {
-	if (!s_table)
-		return 0;  // not the supported exe: forwarding only
-	if (__sync_lock_test_and_set(&s_installed, 1))
-		return 0;
-	for (unsigned long long i = 0; i < s_table->count; ++i)
+	for (unsigned long long i = 0; table && i < table->count; ++i)
+		if (table->entries[i].rva == rva)
+			return 1;
+	return 0;
+}
+
+// Writes a table's jumps, except for functions that `before`, already written, replaces.
+static BOOL WriteRedirects(const struct Redirects *table, const struct Redirects *before)
+{
+	unsigned long long count = 0;
+	for (unsigned long long i = 0; i < table->count; ++i)
 	{
-		const struct Redirect *r = &s_table->entries[i];
+		const struct Redirect *r = &table->entries[i];
+		if (Replaced(before, r->rva))
+			continue;
 		BYTE *code = s_exe + r->rva;
 		for (int b = 0; b < 16; ++b)
 			if (code[b] != r->prologue[b])
@@ -219,9 +264,30 @@ __declspec(dllexport) int T7LoaderInstallRedirects(void)
 			return Fail("T7 loader: could not restore executable page protection.\r\n");
 		if (!FlushInstructionCache(GetCurrentProcess(), code, 14))
 			return Fail("T7 loader: could not flush the instruction cache.\r\n");
+		++count;
+	}
+	LogHex(count);
+	return 1;
+}
+
+// Called once by the offline GDK runtime (xgameruntime.dll InitializeApiImpl), from the exe's WinMain. Returns 0 on
+// success; any failure ends the process.
+__declspec(dllexport) int T7LoaderInstallRedirects(void)
+{
+	if (!s_table)
+		return 0;  // not the supported exe: forwarding only
+	if (__sync_lock_test_and_set(&s_installed, 1))
+		return 0;
+	if (s_vulkanTable)
+	{
+		Log("Vulkan redirects written: ");
+		if (!WriteRedirects(s_vulkanTable, 0))
+			return 0;
+		Log("\r\n");
 	}
 	Log("redirects written: ");
-	LogHex(s_table->count);
+	if (!WriteRedirects(s_table, s_vulkanTable))
+		return 0;
 	Log("\r\nenhanced build active\r\n");
 	return 0;
 }

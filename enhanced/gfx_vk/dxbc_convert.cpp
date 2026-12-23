@@ -371,6 +371,7 @@ private:
 	const char *error;
 	u32 errorDetail;
 	const u32 *code;             // the program's tokens
+	List<u32> program;           // a copy of them, when they aren't on a 4-byte boundary where they are
 	u32 codeWords;
 	GfxVkStage stage;
 	DxbcShader *result;
@@ -403,7 +404,7 @@ void Converter::Free()
 {
 	capabilities.Free(), modes.Free(), decorations.Free(), globals.Free(), locals.Free(), body.Free(), interface.Free();
 	interned.Free(), inputElements.Free(), outputElements.Free(), temps.Free(), indexableTemps.Free();
-	indexableCounts.Free(), flow.Free(), cases.Free();
+	program.Free(), indexableCounts.Free(), flow.Free(), cases.Free();
 	if (internTable)
 		GfxVkPlatform_Free(internTable);
 	internTable = nullptr;
@@ -2534,12 +2535,26 @@ bool Converter::Run(const u8 *container, u32 size, DxbcShader *out)
 		const u8 *chunk = container + at + 8;
 		if (!memcmp(container + at, "SHEX", 4) || !memcmp(container + at, "SHDR", 4))
 		{
-			if (((u64)chunk & 3) || length < 8)
+			if (length < 8)
 			{
-				Fail("a misplaced program", at);
+				Fail("a program without a header", at);
 				break;
 			}
-			code = (const u32 *)chunk;
+			if ((u64)chunk & 3)
+			{
+				// in a fastfile's memory a shader starts at any byte
+				program.count = 0;
+				program.Reserve(length / 4);
+				if (program.failed)
+				{
+					Fail("out of memory", length);
+					break;
+				}
+				memcpy(program.data, chunk, length / 4 * 4);
+				code = program.data;
+			}
+			else
+				code = (const u32 *)chunk;
 			codeWords = code[1];
 			if (codeWords > length / 4)
 				Fail("a program past the end", codeWords);

@@ -53,6 +53,25 @@ int main(int argc, char **argv)
 			}
 			if (out)
 				fclose(out);
+			// the same from an odd address: in a fastfile's memory a shader starts at any byte
+			unsigned char *moved = (unsigned char *)malloc(size + 1);
+			memcpy(moved + 1, data, size);
+			DxbcShader again;
+			if (!Dxbc_Convert(moved + 1, (u32)size, &again))
+			{
+				printf("FAIL %s: from an odd address: %s (%u)\n", name, again.error, again.errorDetail);
+				failed++;
+			}
+			else
+			{
+				if (again.wordCount != shader.wordCount || memcmp(again.spirv, shader.spirv, shader.wordCount * 4ull))
+				{
+					printf("FAIL %s: another result from an odd address\n", name);
+					failed++;
+				}
+				GfxVkPlatform_Free(again.spirv);
+			}
+			free(moved);
 			words += shader.wordCount;
 			done++;
 			GfxVkPlatform_Free(shader.spirv);
