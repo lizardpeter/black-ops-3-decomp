@@ -11,7 +11,7 @@ import struct
 from unicorn.x86_const import UC_X86_REG_RCX
 
 import syms
-import test_lui_cod
+import test_lui_cod as L
 from hksvm import LOADBUFFER, SHARING_SECURE, HksVM
 
 HOOK = "?sub_14202B490@@YAXXZ"
@@ -190,8 +190,8 @@ def test_scoreboard_models_unchanged(env):
     """The function's own work, on every differential input: the original's calls and writes, before ours."""
     fakes = {ENTER: lambda mu: None, LEAVE: lambda mu: None, "hks_pushnamedcclosure": lambda mu: None,
              "hksi_lua_pcall": lambda mu: 0}
-    observe = test_lui_cod.CASES[0]["observe"] | {"hksi_lua_pcall": "qiii"}
-    for inp in test_lui_cod.inputs():
+    observe = L.CASES[0]["observe"] | {"hksi_lua_pcall": "qiii"}
+    for inp in L.inputs():
         def setup(w):
             inp["setup"](w)
             w.u64(syms.va("UI_luaVM"), w.alloc(b"\0" * 0x100))
