@@ -589,20 +589,14 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 		GfxVkStageBindings *b = &bindings[stage];
 		if (!shader || !b->dirty)
 			continue;
-		b->dirty = false;
 		if (!shader->bindingCount)
-			continue;
-		VkDescriptorSetAllocateInfo alloc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-		alloc.descriptorPool = gfxVk.frames[gfxVk.frame].descriptors;
-		alloc.descriptorSetCount = 1;
-		alloc.pSetLayouts = &shader->setLayout;
-		VkDescriptorSet set;
-		VkResult result = vk.AllocateDescriptorSets(gfxVk.device, &alloc, &set);
-		if (result != VK_SUCCESS)
 		{
-			GfxVk_SetError("the frame's descriptor pool is full", result);
-			return false;
+			b->dirty = false;
+			continue;
 		}
+		VkDescriptorSet set;
+		if (!GfxVkDescriptors_Alloc(shader->setLayout, &set))
+			return false;
 		VkWriteDescriptorSet writes[GFXVK_BINDINGS];
 		VkDescriptorImageInfo images[GFXVK_BINDINGS];
 		VkDescriptorBufferInfo buffers[GFXVK_BINDINGS];
@@ -694,6 +688,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 		vk.UpdateDescriptorSets(gfxVk.device, shader->bindingCount, writes, 0, nullptr);
 		vk.CmdBindDescriptorSets(cmd, bindPoint, layout, graphics ? stage : 0, 1, &set, 0, nullptr);
 		descriptorSets++;
+		b->dirty = false;
 	}
 	return true;
 }

@@ -136,6 +136,9 @@ struct GfxVkUpload
 // chunk when it runs out; false only when memory does.
 bool GfxVkUpload_Alloc(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *out);
 
+// A descriptor set for the frame being recorded, on the thread that records. The frame gets another pool when one is full.
+bool GfxVkDescriptors_Alloc(VkDescriptorSetLayout layout, VkDescriptorSet *out);
+
 // ---- frames and the device -------------------------------------------------------------------------------------
 struct GfxVkRetired
 {
@@ -154,7 +157,8 @@ struct GfxVkFrame
 	u32 partCount, partCapacity;
 	VkCommandBuffer cmd;           // the one being recorded
 	u64 done;                      // what the GPU's count of finished parts is once it is through the frame, 0 for none
-	VkDescriptorPool descriptors;
+	VkDescriptorPool *descriptorPools;  // as many as the busiest frame took
+	u32 descriptorPoolCount, descriptorPool;  // and the one being filled
 	GfxVkBuffer upload[GFXVK_MAX_UPLOAD_CHUNKS];
 	u32 uploadChunk;               // the one being filled
 	VkDeviceSize uploadUsed;       // of it

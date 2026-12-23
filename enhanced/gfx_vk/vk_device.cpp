@@ -1006,6 +1006,55 @@ static bool CreateDevice(bool withSwapChain)
 	return true;
 }
 
+static bool AddDescriptorPool(GfxVkFrame *frame)
+{
+	VkDescriptorPool *grown = (VkDescriptorPool *)GfxVkPlatform_Realloc(frame->descriptorPools,
+		(frame->descriptorPoolCount + 1) * sizeof(VkDescriptorPool));
+	if (!grown)
+		return Fail("out of memory for a frame's descriptors");
+	frame->descriptorPools = grown;
+	// room for about 3000 draws of a scene
+	const VkDescriptorPoolSize sizes[] = {
+		{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_SAMPLER, 16384},
+		{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 65536}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8192},
+		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1024},
+		{VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1024},
+	};
+	VkDescriptorPoolCreateInfo info = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+	info.maxSets = 16384;
+	info.poolSizeCount = sizeof(sizes) / sizeof(sizes[0]);
+	info.pPoolSizes = sizes;
+	const VkResult result = vk.CreateDescriptorPool(gfxVk.device, &info, nullptr, &grown[frame->descriptorPoolCount]);
+	if (result != VK_SUCCESS)
+		return Fail("vkCreateDescriptorPool", result);
+	frame->descriptorPoolCount++;
+	return true;
+}
+
+bool GfxVkDescriptors_Alloc(VkDescriptorSetLayout layout, VkDescriptorSet *out)
+{
+	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	VkDescriptorSetAllocateInfo alloc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+	alloc.descriptorSetCount = 1;
+	alloc.pSetLayouts = &layout;
+	for (bool next = false;; next = true)
+	{
+		if (next)
+		{
+			if (frame->descriptorPool + 1 == frame->descriptorPoolCount && !AddDescriptorPool(frame))
+				return false;
+			frame->descriptorPool++;
+		}
+		alloc.descriptorPool = frame->descriptorPools[frame->descriptorPool];
+		const VkResult result = vk.AllocateDescriptorSets(gfxVk.device, &alloc, out);
+		if (result == VK_SUCCESS)
+			return true;
+		// an empty pool has room for any set, so a second one that is full means something else is wrong
+		if (next || (result != VK_ERROR_OUT_OF_POOL_MEMORY && result != VK_ERROR_FRAGMENTED_POOL))
+			return Fail("vkAllocateDescriptorSets", result);
+	}
+}
+
 static bool CreateFrames()
 {
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
@@ -1016,19 +1065,8 @@ static bool CreateFrames()
 		VkResult result = vk.CreateCommandPool(gfxVk.device, &pool, nullptr, &frame->pool);
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateCommandPool", result);
-		const VkDescriptorPoolSize sizes[] = {
-			{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_SAMPLER, 16384},
-			{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 65536}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8192},
-			{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1024},
-			{VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1024},
-		};
-		VkDescriptorPoolCreateInfo descriptors = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-		descriptors.maxSets = 16384;
-		descriptors.poolSizeCount = sizeof(sizes) / sizeof(sizes[0]);
-		descriptors.pPoolSizes = sizes;
-		result = vk.CreateDescriptorPool(gfxVk.device, &descriptors, nullptr, &frame->descriptors);
-		if (result != VK_SUCCESS)
-			return Fail("vkCreateDescriptorPool", result);
+		if (!AddDescriptorPool(frame))
+			return false;
 	}
 	return CreateTimeline(&gfxVk.frameTimeline);
 }
@@ -1309,7 +1347,9 @@ void GfxVk_Shutdown()
 		DestroyRetired(frame);
 		GfxVkPlatform_Free(frame->retired);
 		GfxVkPlatform_Free(frame->parts);
-		vk.DestroyDescriptorPool(gfxVk.device, frame->descriptors, nullptr);
+		for (u32 k = 0; k < frame->descriptorPoolCount; k++)
+			vk.DestroyDescriptorPool(gfxVk.device, frame->descriptorPools[k], nullptr);
+		GfxVkPlatform_Free(frame->descriptorPools);
 		vk.DestroyCommandPool(gfxVk.device, frame->pool, nullptr);
 	}
 	vk.DestroySemaphore(gfxVk.device, gfxVk.frameTimeline.semaphore, nullptr);
@@ -1371,7 +1411,9 @@ VkCommandBuffer GfxVk_BeginFrame()
 		WaitFor(&gfxVk.loadTimeline, __atomic_load_n(&gfxVk.loadTimeline.submitted, __ATOMIC_ACQUIRE));
 	DestroyRetired(frame);
 	vk.ResetCommandPool(gfxVk.device, frame->pool, 0);
-	vk.ResetDescriptorPool(gfxVk.device, frame->descriptors, 0);
+	for (u32 i = 0; i <= frame->descriptorPool; i++)
+		vk.ResetDescriptorPool(gfxVk.device, frame->descriptorPools[i], 0);
+	frame->descriptorPool = 0;
 	frame->uploadChunk = 0;
 	frame->uploadUsed = 0;
 	frame->partCount = 0;

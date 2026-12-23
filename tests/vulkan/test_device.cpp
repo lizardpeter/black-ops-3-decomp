@@ -45,6 +45,30 @@ static void CheckPixel(const u8 *pixels, u32 x, u32 y, u8 r, u8 g, u8 b, u8 a, c
 		what, x, y, p[0], p[1], p[2], p[3], r, g, b, a);
 }
 
+// The software driver takes no notice of a descriptor pool's size. Real ones do, so these answer as they would.
+enum { POOL_SETS = 5000 };
+static struct { VkDescriptorPool pool; u32 used; } s_pools[16];
+static PFN_vkAllocateDescriptorSets s_allocateSets;
+static PFN_vkResetDescriptorPool s_resetPool;
+static u32 *SetsUsed(VkDescriptorPool pool)
+{
+	u32 i = 0;
+	while (s_pools[i].pool && s_pools[i].pool != pool)
+		i++;
+	s_pools[i].pool = pool;
+	return &s_pools[i].used;
+}
+static VkResult VKAPI_PTR AllocateSets(VkDevice device, const VkDescriptorSetAllocateInfo *info, VkDescriptorSet *sets)
+{
+	u32 *used = SetsUsed(info->descriptorPool);
+	return ++*used > POOL_SETS ? VK_ERROR_OUT_OF_POOL_MEMORY : s_allocateSets(device, info, sets);
+}
+static VkResult VKAPI_PTR ResetPool(VkDevice device, VkDescriptorPool pool, VkDescriptorPoolResetFlags flags)
+{
+	*SetsUsed(pool) = 0;
+	return s_resetPool(device, pool, flags);
+}
+
 static int Offscreen()
 {
 	GfxVkInitParms parms = {};
@@ -245,8 +269,77 @@ static int Offscreen()
 		memset(readback.allocation.mapped, 0, 64 * 64 * 4);
 		memset(output.allocation.mapped, 0xEE, 64 * 4);
 	}
+	// More draws than one descriptor pool has room for, each with constants of its own and writing one pixel; and more pipelines than
+	// the table starts with (they differ in what they would do to a target that isn't there).
+	enum { MANY = 9000, BLENDS = 2100 };  // the software driver has a limit of its own not far above
+	static const GfxVkBlendState *blends[BLENDS];
+	for (u32 i = 0; i < BLENDS; i++)
+	{
+		GfxVkBlendState blend = {};
+		blend.targets[0].colorWriteMask = rgba;
+		for (u32 k = 0; k < 3; k++)
+			blend.targets[1 + k].colorWriteMask = (i + 1) >> 4 * k & 15;
+		blends[i] = GfxVkBlendState_Create(&blend);
+	}
+	const u32 pipelinesBefore = GfxVkPipelines_Count();
+	CHECK(pipelinesBefore == 2, "pipelines after three frames: %u, expected 2", pipelinesBefore);
+	s_allocateSets = vk.AllocateDescriptorSets, s_resetPool = vk.ResetDescriptorPool;
+	vk.AllocateDescriptorSets = AllocateSets, vk.ResetDescriptorPool = ResetPool;
+	for (u32 pass = 0; pass < 4; pass++)
+	{
+		GfxDevice device;
+		device.Begin(GfxVk_BeginFrame());
+		GfxVkUpload vertexData;
+		GfxVkUpload_Alloc(sizeof(vertices), 4, &vertexData);
+		memcpy(vertexData.data, vertices, sizeof(vertices));
+		device.ClearColor(&target, black);
+		GfxVkImage *targets[1] = {&target};
+		device.SetRenderTargets(1, targets, nullptr);
+		device.SetViewport(full, 0.0f, 1.0f);
+		device.SetShader(GFXVK_VS, vs);
+		device.SetShader(GFXVK_PS, ps);
+		device.SetVertexLayout(layout);
+		device.SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+		device.SetSampler(GFXVK_PS, 0, sampler);
+		device.SetTexture(GFXVK_PS, 3, &texture, VK_NULL_HANDLE);
+		device.UploadConstants(1, noOffset, 16);
+		device.SetVertexBuffer(0, vertexData.buffer, vertexData.offset, sizeof(Vertex));
+		GfxVkUpload indexData;
+		GfxVkUpload_Alloc(sizeof(indices), 2, &indexData);
+		memcpy(indexData.data, indices, sizeof(indices));
+		device.SetIndexBuffer(indexData.buffer, indexData.offset, VK_INDEX_TYPE_UINT16);
+		for (u32 i = 0; i < MANY; i++)
+		{
+			const int x = i % 16, y = i / 16 % 32;
+			const int one[4] = {x, y, 1, 1};
+			const float color[4] = {(float)(i % 251) / 255, 0, 0, 1};
+			device.SetScissor(one);
+			device.SetRenderStates(blends[i % BLENDS], depthOff, cullBack, 0);
+			device.UploadConstants(1, noOffset, 16);
+			device.UploadConstants(2, color, 16);
+			if (!device.DrawIndexed(6, 1, 0, 0, 0))
+			{
+				CHECK(false, "draw %u of many: %s", i, gfxVk.error);
+				break;
+			}
+		}
+		device.CopyImageToBuffer(&target, &readback);
+		device.End();
+		CHECK(GfxVk_EndFrame(), "many draws: %s", gfxVk.error);
+		vk.DeviceWaitIdle(gfxVk.device);
+		for (u32 y = 0; y < 32; y++)
+			for (u32 x = 0; x < 16; x++)
+			{
+				const u32 pixel = y * 16 + x, last = MANY - 1 - (MANY - 1 - pixel) % 512;
+				CheckPixel((const u8 *)readback.allocation.mapped, x, y, (u8)(last % 251), 0, 0, 255, "one of many");
+			}
+		CHECK(GfxVkPipelines_Count() == pipelinesBefore + BLENDS, "%u pipelines", GfxVkPipelines_Count() - pipelinesBefore);
+	}
+	for (const GfxVkFrame &frame : gfxVk.frames)
+		CHECK(frame.descriptorPoolCount == 4, "%u descriptor pools", frame.descriptorPoolCount);
+	vk.AllocateDescriptorSets = s_allocateSets, vk.ResetDescriptorPool = s_resetPool;
+
 	CHECK(pipelinesAfterFirst == 2, "pipelines after the first frame: %u, expected 2", pipelinesAfterFirst);
-	CHECK(GfxVkPipelines_Count() == 2, "pipelines after three frames: %u, expected 2", GfxVkPipelines_Count());
 
 	// everything freed comes back once the frames that could use it are done
 	vk.DeviceWaitIdle(gfxVk.device);

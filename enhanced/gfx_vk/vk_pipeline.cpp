@@ -12,11 +12,11 @@
 
 enum
 {
-	PIPELINE_TABLE = 16384,  // slots, a power of two; filled to at most half
+	PIPELINE_TABLE = 1024,  // slots to start with, a power of two; there are twice as many once half are taken
 };
 
-static GfxVkPipeline *s_pipelines[PIPELINE_TABLE];
-static u32 s_pipelineCount;
+static GfxVkPipeline **s_pipelines;
+static u32 s_pipelineCount, s_pipelineSlots;
 static volatile char s_pipelineLock;
 static u32 s_nextId;
 
@@ -297,15 +297,43 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 	return entry;
 }
 
+// Under the lock.
+static bool GrowPipelines()
+{
+	const u32 slots = s_pipelineSlots ? s_pipelineSlots * 2 : PIPELINE_TABLE;
+	GfxVkPipeline **grown = (GfxVkPipeline **)GfxVkPlatform_Alloc((u64)slots * sizeof(GfxVkPipeline *));
+	if (!grown)
+		return false;
+	for (u32 i = 0; i < s_pipelineSlots; i++)
+		if (s_pipelines[i])
+		{
+			u32 slot = HashKey(&s_pipelines[i]->key) & (slots - 1);
+			while (grown[slot])
+				slot = (slot + 1) & (slots - 1);
+			grown[slot] = s_pipelines[i];
+		}
+	GfxVkPlatform_Free(s_pipelines);
+	s_pipelines = grown;
+	s_pipelineSlots = slots;
+	return true;
+}
+
 const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkShader *const *shaders,
 	const GfxVkVertexLayout *layout, const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
 	const GfxVkRasterizerState *rasterizer)
 {
-	const u32 mask = PIPELINE_TABLE - 1;
-	u32 slot = HashKey(key) & mask;
+	const auto hash = HashKey(key);
 	while (__atomic_test_and_set(&s_pipelineLock, __ATOMIC_ACQUIRE))
 		;
+	if (s_pipelineCount >= s_pipelineSlots / 2 && !GrowPipelines())
+	{
+		GfxVk_SetError("out of memory for the pipelines", 0);
+		__atomic_clear(&s_pipelineLock, __ATOMIC_RELEASE);
+		return nullptr;
+	}
+	const u32 mask = s_pipelineSlots - 1;
 	const GfxVkPipeline *found = nullptr;
+	u32 slot = hash & mask;
 	for (;; slot = (slot + 1) & mask)
 	{
 		GfxVkPipeline *entry = s_pipelines[slot];
@@ -319,21 +347,14 @@ const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkS
 	}
 	if (!found)
 	{
-		if (s_pipelineCount >= PIPELINE_TABLE / 2)
+		// Built under the lock: a second thread wanting the same new pipeline waits for it instead of
+		// building it twice. First use of a state combination is the only time this is slow.
+		GfxVkPipeline *built = BuildPipeline(key, shaders, layout, blend, depthStencil, rasterizer);
+		if (built)
 		{
-			GfxVk_SetError("the pipeline table is full", 0);
-		}
-		else
-		{
-			// Built under the lock: a second thread wanting the same new pipeline waits for it instead of
-			// building it twice. First use of a state combination is the only time this is slow.
-			GfxVkPipeline *built = BuildPipeline(key, shaders, layout, blend, depthStencil, rasterizer);
-			if (built)
-			{
-				s_pipelines[slot] = built;
-				s_pipelineCount++;
-				found = built;
-			}
+			s_pipelines[slot] = built;
+			s_pipelineCount++;
+			found = built;
 		}
 	}
 	__atomic_clear(&s_pipelineLock, __ATOMIC_RELEASE);
@@ -347,7 +368,7 @@ u32 GfxVkPipelines_Count()
 
 void GfxVkPipelines_Shutdown()
 {
-	for (u32 i = 0; i < PIPELINE_TABLE; i++)
+	for (u32 i = 0; i < s_pipelineSlots; i++)
 	{
 		GfxVkPipeline *entry = s_pipelines[i];
 		if (!entry)
@@ -355,7 +376,8 @@ void GfxVkPipelines_Shutdown()
 		vk.DestroyPipeline(gfxVk.device, entry->pipeline, nullptr);
 		vk.DestroyPipelineLayout(gfxVk.device, entry->layout, nullptr);
 		GfxVkPlatform_Free(entry);
-		s_pipelines[i] = nullptr;
 	}
-	s_pipelineCount = 0;
+	GfxVkPlatform_Free(s_pipelines);
+	s_pipelines = nullptr;
+	s_pipelineCount = s_pipelineSlots = 0;
 }

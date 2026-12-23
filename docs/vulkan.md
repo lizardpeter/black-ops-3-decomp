@@ -390,7 +390,8 @@ from JPEG and PNG files, settings that wait for a restart of the renderer, glass
 - **Five rebuilt functions have no Vulkan version and need none:** the workers' four (`R_DrawDepthCmd`, `R_DrawLitCmd`, `141DF13F0`, and
   `141D4AA40`, which runs what they recorded; see "Worker threads don't record") and `RB_ClearRenderTargetForMultiGpu`, which only does
   something with several GPUs.
-- The Vulkan functions record on one thread, as the game does. A frame's descriptor pool has a fixed size.
+- The Vulkan functions record on one thread, as the game does. A frame takes another descriptor pool when one is full, and the table of
+  pipelines grows, so a scene with many draws loses none.
 - **The immediate present mode** has not been used: the test driver's window doesn't offer it, only mailbox and FIFO.
 - **Frame pacing with V-Sync on.** With Direct3D the enhanced build waits for the display before it reads the mouse (P0018,
   docs/presentation.md). The Vulkan side of that isn't written, so V-Sync would have more delay than it needs.
