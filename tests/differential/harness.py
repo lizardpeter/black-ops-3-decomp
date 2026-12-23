@@ -416,7 +416,7 @@ class Machine:
         spec = self._observe.get(address)
         if spec is not None:
             # spec: one letter per argument: b = bool/char (low byte; the rest of the register is undefined),
-            # i = 32-bit integer, q = 64-bit, f = float, s = C string pointer
+            # h = 16-bit integer (likewise), i = 32-bit integer, q = 64-bit, f = float, s = C string pointer
             # arguments past the fourth are read from the stack: at the entry [rsp] is the return address, then
             # 32 bytes of shadow space (a float there is read as its 32-bit pattern too)
             got = []
@@ -431,7 +431,7 @@ class Machine:
                 elif kind == "s":
                     got.append(self.read_cstr(raw))
                 else:
-                    got.append(raw & {"q": MASK64, "b": 0xFF}.get(kind, 0xFFFFFFFF))
+                    got.append(raw & {"q": MASK64, "b": 0xFF, "h": 0xFFFF}.get(kind, 0xFFFFFFFF))
             self.observed.append((address, *got))
         fn = self._fakes.get(address)
         if fn:

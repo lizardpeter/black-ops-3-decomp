@@ -19,6 +19,7 @@ enum
 	GFXVK_LOADS = 4,                     // batches of resources' first contents on their way to the GPU
 	GFXVK_MAX_COLOR_TARGETS = 8,
 	GFXVK_MAX_SWAP_IMAGES = 8,
+	GFXVK_PRESENTS = 8,                  // the last ones, for GfxVk_WaitForDisplay
 	GFXVK_EXCLUSIVE_RETRY = 100,         // presents between two tries to get the monitor back
 };
 
@@ -136,6 +137,9 @@ struct GfxVkUpload
 // chunk when it runs out; false only when memory does.
 bool GfxVkUpload_Alloc(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *out);
 
+// A descriptor set for the frame being recorded, on the thread that records. The frame gets another pool when one is full.
+bool GfxVkDescriptors_Alloc(VkDescriptorSetLayout layout, VkDescriptorSet *out);
+
 // ---- frames and the device -------------------------------------------------------------------------------------
 struct GfxVkRetired
 {
@@ -154,7 +158,8 @@ struct GfxVkFrame
 	u32 partCount, partCapacity;
 	VkCommandBuffer cmd;           // the one being recorded
 	u64 done;                      // what the GPU's count of finished parts is once it is through the frame, 0 for none
-	VkDescriptorPool descriptors;
+	VkDescriptorPool *descriptorPools;  // as many as the busiest frame took
+	u32 descriptorPoolCount, descriptorPool;  // and the one being filled
 	GfxVkBuffer upload[GFXVK_MAX_UPLOAD_CHUNKS];
 	u32 uploadChunk;               // the one being filled
 	VkDeviceSize uploadUsed;       // of it
@@ -168,6 +173,12 @@ struct GfxVkTimeline
 	VkSemaphore semaphore;
 	volatile u64 submitted;        // the count once everything sent is done
 	volatile u64 reached;          // the count when last asked
+};
+
+struct GfxVkPresent
+{
+	u64 id;                        // counted up from 1 over all swap chains
+	u64 point;                     // the GPU has drawn it once it is past this
 };
 
 struct GfxVkSwapChain
@@ -184,6 +195,8 @@ struct GfxVkSwapChain
 	bool controlsMonitor;          // the driver lets it
 	bool exclusive;                // and it has it
 	u32 presentsWithout;           // since that was last asked for
+	GfxVkPresent presents[GFXVK_PRESENTS];  // what this swap chain was given last, by id
+	volatile u64 presented;        // the last one's id, 0 before the first
 	u32 imageCount;
 	GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
 	VkSemaphore acquired[GFXVK_FRAMES];
@@ -209,6 +222,7 @@ struct GfxVkContext
 	VkPhysicalDeviceMemoryProperties memory;
 	VkPhysicalDeviceFeatures enabled;
 	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
+	bool presentWait;             // VK_KHR_present_wait: it says when a picture is on screen
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
 	VkFormat depth24Stencil8;     // the GPU's format for it: AMD's have no 24-bit depth, and use 32 bits
 	GfxVkFrame frames[GFXVK_FRAMES];
@@ -223,6 +237,8 @@ struct GfxVkContext
 	GfxVkSwapChain swap;
 	VkSampler nullSampler;         // for an empty sampler slot: samplers have no null descriptor
 	VkDescriptorSetLayout emptySetLayout;
+	VkPipelineCache pipelineCache;  // the driver's compiled pipelines (disk_cache.h), or null
+	volatile u32 pipelinesMade;   // so far, of every kind
 	char error[256];              // why the last call that failed did
 };
 
@@ -249,6 +265,11 @@ VkCommandBuffer GfxVk_SubmitPart();
 // tearing allowed.
 bool GfxVk_EndFrame(GfxVkImage *present = nullptr, bool vsync = false);
 bool GfxVk_LastPresented();          // whether that showed anything
+
+// Waits until no more than `ahead` pictures are on their way to the screen, so that a frame begun after it isn't drawn long before it
+// can be seen. With V-Sync that is when they are shown; without it, or on a driver that can't say, when the GPU has drawn them. From any
+// thread. False when it took longer than the timeout, in milliseconds; those pictures aren't waited for again.
+bool GfxVk_WaitForDisplay(u32 ahead, u32 timeout);
 
 // A point in the GPU's work: after everything recorded up to now. From any thread.
 u64 GfxVk_Point();

@@ -136,11 +136,12 @@ def read_inputs():
 
 
 # ---- pictures -------------------------------------------------------------------------------------------------
-def picture_inputs():
+def picture_inputs(given=None):
+    """`given`: (the step that fails or None, width, height) for each case, for the enhanced build's test too."""
     r = random.Random(0x1421F0A70)
     out = []
-    for i, fails in enumerate([None, "create", "file", "frame", "convert"] * 5):
-        width, height = r.choice([(1, 1), (4, 3), (7, 2), (0, 5), (16, 9)])
+    for i, fails in enumerate([c[0] for c in given] if given else [None, "create", "file", "frame", "convert", "size", "copy"] * 5):
+        width, height = given[i][1:] if given else r.choice([(1, 1), (4, 3), (7, 2), (0, 5), (16, 9)])
         good = r.choice([0, 1])  # S_FALSE is no failure
 
         def hr(step, fails=fails, good=good):
@@ -155,17 +156,18 @@ def picture_inputs():
                 return hr(name)
             return run
 
-        def size(call, width=width, height=height):
+        def size(call, width=width, height=height, hr=hr):
             call.write(call.arg(0), struct.pack("<I", width))
             call.write(call.arg(1), struct.pack("<I", height))
-            return 0
+            return hr("size")
 
         def pixel_format(call):
             note(call.mu, "format", mem(call.mu, call.arg(0), 16))
             call.write(call.arg(0), b"\x99" * 16)
 
-        def copy(call, seed=i):
+        def copy(call, seed=i, hr=hr):
             call.write(call.arg(3), random.Random(seed).randbytes(call.arg(2)))
+            return hr("copy")
 
         def setup(w, step=step, size=size, pixel_format=pixel_format, copy=copy):
             w.m.wic = world(w, {(FAC, 0x18): step("file", ADP, 4), (ADP, 0x68): step("frame", OUT, 1), (OUT, 0x18): size, (OUT, 0x20): pixel_format,

@@ -6,6 +6,7 @@
 // game ends, however it ends). And it has the monitor to itself; here the driver is asked for that (GfxVk_SetFullscreen).
 // Both are done by the window's own thread, as the original has them done, so the window's size and the mode change together.
 
+#include "disk_cache.h"
 #include "layer.h"
 
 #include <string.h>
@@ -225,6 +226,7 @@ struct VulkanDisplay
 		dx_context = nullptr;
 		GfxObject_Release((GfxObject *)dx_device);
 		dx_device = nullptr;
+		GfxVkDiskCache_Close();  // the clean way out of the game: 142219A10 gets here before the process ends
 		GfxVkPipelines_Shutdown();
 		GfxObjects_Shutdown();
 		GfxVk_Shutdown();

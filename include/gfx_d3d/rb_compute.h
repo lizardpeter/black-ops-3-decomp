@@ -17,6 +17,8 @@
 //   static void ClearReadWriteView(void *view, const unsigned int *values);              on the game's own context
 //   static void BeginShared(void *view), EndShared(void *view);                          what it is of is one for all the GPUs
 //   static void FinishRecording(void *context, void **commandList);                      of a worker
+//   FIXED                                                                                1: without the original's mistakes, as the
+//                                                                                        enhanced build wants a pass
 #pragma once
 
 #include "gfx_d3d/r_init.h"
@@ -80,6 +82,17 @@ inline const char *ShadowBuffer(const char *imageOwner)
 	if (((handle >> 14) ^ *(const unsigned int *)entry) & 0xF)
 		entry = nullptr;
 	return *(const volatile int *)(entry + 0x20) >= 3 ? owner + 0x60 : *(const char *const *)(owner + 0x88) + 0x10;
+}
+
+// Sets a compute shader's sampler whatever the state says is there. The original doesn't note it, and the state goes on saying what was
+// there before (B0132).
+template <typename Device>
+inline void SetSamplerAlways(char *state, unsigned int slot, unsigned short samplerState)
+{
+	if (Device::FIXED)
+		*(unsigned short *)(state + STATE_SAMPLERS + MTL_COMPUTE_SHADER * 0x20 + slot * 2) = samplerState;
+	sub_141D4A500(samplerState);
+	Device::SetSampler(state, MTL_COMPUTE_SHADER, slot, samplerState);
 }
 
 // Neither a material nor a compute shader is set

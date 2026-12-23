@@ -284,3 +284,5 @@ BlackOps3_MSStore	141DE80C0	matches	src/gfx_d3d/r_capture.cpp
 BlackOps3_MSStore	14241BB40	matches	src/gfx_d3d/r_capture.cpp	
 BlackOps3_MSStore	141DCC390	matches	src/gfx_d3d/r_settings.cpp	
 BlackOps3_MSStore	142669A90	matches	src/glass/glass_renderer.cpp	
+BlackOps3_MSStore	14202B490	matches	src/lui/lui_cod.cpp	
+BlackOps3_MSStore	1420E6F40	matches	src/ui/lua_cod_luacalls.cpp	

@@ -229,6 +229,7 @@ inline float LinearFromSRGB(float x)
 }
 
 // The film settings as the shader wants them: a matrix for colour, then curves of four pairs of straight pieces
+template <typename Device>
 inline void SetFilmConstants(char *state, const GfxFilm *film)
 {
 	float matrix[4][4];
@@ -243,6 +244,8 @@ inline void SetFilmConstants(char *state, const GfxFilm *film)
 			saturation[row][column] = row == column ? luminance[row] + kept : luminance[row];
 	saturation[0][3] = 0.0f;
 	saturation[1][3] = 0.0f;
+	if (Device::FIXED)
+		saturation[2][3] = 0.0f;
 	saturation[3][0] = saturation[3][1] = saturation[3][2] = 0.0f;
 	saturation[3][3] = 1.0f;
 	MatrixMultiply44(matrix[0], saturation[0], colored[0]);
@@ -326,7 +329,7 @@ inline void SetLutConstants(char *state, const char *viewInfo, unsigned short co
 		{
 			const GfxFilm *film = (const GfxFilm *)(Settings() + POSTFX_FILM);
 			indices[0] = film->lutA;
-			indices[1] = indices[2] = indices[3] = film->lutB;  // lutC and lutD are not used (B0129)
+			indices[1] = indices[2] = indices[3] = film->lutB;  // not lutC and lutD: what fills the settings in (141DD8140) works out two and their weights (B0129)
 			memcpy(weights, film->lutBlendWeights, sizeof(weights));
 		}
 		else
@@ -358,7 +361,7 @@ inline void CreateVisionLut(char *state, const char *viewInfo)
 		for (unsigned int k = 0; k < VCOLOR_CONSTANTS; k++)
 			Copy(CONSTANT_VCOLOR + i * VCOLOR_CONSTANTS + k, POSTFX_VCOLOR + i * VCOLOR_SIZE + k * 16);
 	Copy(CONSTANT_VCOLOR_MIX, POSTFX_VCOLOR + VCOLOR_COUNT * VCOLOR_SIZE);
-	SetFilmConstants(state, (const GfxFilm *)(settings + POSTFX_FILM));
+	SetFilmConstants<Device>(state, (const GfxFilm *)(settings + POSTFX_FILM));
 
 	const auto Material = [&](unsigned int offset) -> const char *& { return *(const char **)(unk_1486EFDA0 + offset); };
 	if (!Material(WORLD_LUT_MATERIAL))

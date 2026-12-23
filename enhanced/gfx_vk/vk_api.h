@@ -35,6 +35,7 @@
 	X(CreateDescriptorPool) X(DestroyDescriptorPool) X(ResetDescriptorPool) X(AllocateDescriptorSets) \
 	X(UpdateDescriptorSets) \
 	X(CreateGraphicsPipelines) X(CreateComputePipelines) X(DestroyPipeline) \
+	X(CreatePipelineCache) X(DestroyPipelineCache) X(GetPipelineCacheData) \
 	X(CreateCommandPool) X(DestroyCommandPool) X(ResetCommandPool) X(AllocateCommandBuffers) \
 	X(BeginCommandBuffer) X(EndCommandBuffer) X(CmdExecuteCommands) \
 	X(CreateSemaphore) X(DestroySemaphore) X(GetSemaphoreCounterValue) X(WaitSemaphores) \
@@ -54,9 +55,10 @@
 	X(CreateSwapchainKHR) X(DestroySwapchainKHR) X(GetSwapchainImagesKHR) X(AcquireNextImageKHR) X(QueuePresentKHR)
 
 // VK_EXT_full_screen_exclusive, whose structures are in vulkan_win32.h (which wants the Windows SDK's types). Its functions are
-// there or null.
+// there or null. And VK_KHR_present_wait's one.
 #define GFXVK_OPTIONAL_INSTANCE_FUNCTIONS(X) X(GetPhysicalDeviceSurfaceCapabilities2KHR)
-#define GFXVK_OPTIONAL_DEVICE_FUNCTIONS(X) X(AcquireFullScreenExclusiveModeEXT) X(ReleaseFullScreenExclusiveModeEXT)
+#define GFXVK_OPTIONAL_DEVICE_FUNCTIONS(X) X(AcquireFullScreenExclusiveModeEXT) X(ReleaseFullScreenExclusiveModeEXT) \
+	X(WaitForPresentKHR)
 typedef VkResult (VKAPI_PTR *PFN_vkAcquireFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
 typedef VkResult (VKAPI_PTR *PFN_vkReleaseFullScreenExclusiveModeEXT)(VkDevice device, VkSwapchainKHR swapchain);
 enum { GFXVK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED = 3 };

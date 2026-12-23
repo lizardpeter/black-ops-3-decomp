@@ -1,4 +1,4 @@
-// lz4/lz4.cpp, enhanced (P0079): the game's LZ4 r131 is LZ4 1.11.1.
+// lz4/lz4.cpp, enhanced (P0093): the game's LZ4 r131 is LZ4 1.11.1.
 //
 // The game calls two of its functions: fastfile blocks (DB_DecompressIOStream 1414A1610) and in-memory files
 // (MemFile_*) go through LZ4_decompress_safe, and in-memory files are packed with LZ4_compress_default. The block format has

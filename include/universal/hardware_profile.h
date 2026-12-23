@@ -45,3 +45,4 @@ int Lua_CoD_LuaCall_SetHardwareProfileValue(lua_State *luaVM);
 int Lua_CoD_LuaCall_SaveHardwareProfile(lua_State *luaVM);
 int Lua_CoD_LuaCall_ApplyHardwareProfileSettings(lua_State *luaVM);
 int Lua_CoD_LuaCall_SyncHardwareProfileWithDvars(lua_State *luaVM);
+int Lua_CoD_LuaCall_ResetHardwareProfileSettings(lua_State *luaVM);

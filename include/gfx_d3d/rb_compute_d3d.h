@@ -9,6 +9,7 @@
 
 struct Direct3DCompute
 {
+	enum { FIXED = 0 };
 	static void *Context(char *state) { return *(void **)(state + STATE_DEVICE); }
 	static void SetReadWriteView(char *state, unsigned int slot, void *const *view, const unsigned int *initialCount = nullptr)
 	{
@@ -105,4 +106,10 @@ struct Direct3DCompute
 		const int sides[4] = {rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]};
 		ComCall<void>(Context(state), CTX_RSSetScissorRects, 1u, sides);
 	}
+};
+
+// The same device for the enhanced build's passes (FIXED in rb_compute.h)
+struct Direct3DComputeFixed : Direct3DCompute
+{
+	enum { FIXED = 1 };
 };

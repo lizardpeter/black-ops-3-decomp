@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "gfx_d3d/r_capture_bodies.h"
+#include "../gfx_d3d/r_capture_fixed.h"
 #include "gfx_d3d/r_rendercmds.h"
 #include "gfx_d3d/r_settings_bodies.h"
 #include "gfx_format.h"
@@ -18,11 +18,6 @@
 
 namespace gfxvk
 {
-enum
-{
-	TEXTURE_MAX_SIZE = 16384,              // Direct3D 11's own limit
-};
-
 static void BufferBarrier(VkCommandBuffer cmd, const GfxVkBuffer *buffer, VkPipelineStageFlags2 stage, VkAccessFlags2 access)
 {
 	VkBufferMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2};
@@ -77,7 +72,7 @@ void CopyCapture(void *targetView)
 
 static void *PictureView(const void *pixels, u32 width, u32 height, int format)
 {
-	if (!width || !height || width > TEXTURE_MAX_SIZE || height > TEXTURE_MAX_SIZE)
+	if (!width || !height || width > capture::TEXTURE_SIZE_MAX || height > capture::TEXTURE_SIZE_MAX)
 		return nullptr;
 	void *view = nullptr;
 	gfxvk::sub_141DEBAB0(&view, pixels, (int)width, (int)height, (int)(width * 4), format);
@@ -86,12 +81,18 @@ static void *PictureView(const void *pixels, u32 width, u32 height, int format)
 
 struct VulkanCapture
 {
-	enum { CAPTURE_CAN_FAIL = 1 };
+	enum { CAPTURE_CAN_FAIL = 1, CAPTURE_KEEPS_INSIDE = 1, CAPTURE_CHECKS_FILES = 1 };
 	// By the size it has. The original goes by the size asked for last, and can keep one that doesn't fit (B0139).
 	static bool CaptureFits(int width, int height)
 	{
 		const GfxReadBackObject *object = GfxObject_As<GfxReadBackObject>(unk_14D818670);
 		return object && object->width == (u32)width && object->height == (u32)height;
+	}
+	static void CaptureSize(int *width, int *height)
+	{
+		const GfxReadBackObject *object = GfxObject_As<GfxReadBackObject>(unk_14D818670);
+		*width = (int)object->width;
+		*height = (int)object->height;
 	}
 	static void MakeCapture(int width, int height)
 	{
@@ -107,29 +108,15 @@ struct VulkanCapture
 	{
 	}
 
-	// Plain memory, with room for the file's rows also when an image of another size is used again.
-	static unsigned char *MapThumbnail(GfxCodeImage *image, int width, int *rowPitch)
-	{
-		const int columns = width > image->image.width ? width : image->image.width;
-		*rowPitch = columns * 4;
-		const size_t size = (size_t)columns * 4 * image->image.height;
-		unk_1490FFE90 = malloc(size);
-		if (unk_1490FFE90)
-			memset(unk_1490FFE90, 0, size);
-		return (unsigned char *)unk_1490FFE90;
-	}
 	// Goes to the GPU ahead of the frame, from whichever thread: nothing but shaders uses these images.
-	static void FinishThumbnail(GfxCodeImage *image, int rowPitch)
+	static void FillImage(GfxCodeImage *image, const void *data, unsigned int rowPitch)
 	{
 		GfxViewObject *view = GfxObject_As<GfxViewObject>(image->image.texture);
-		GfxTextureObject *texture = view ? (GfxTextureObject *)GfxObject_Check(view->resource, GFXOBJ_TEXTURE) : nullptr;
-		if (texture && unk_1490FFE90)
+		if (GfxTextureObject *texture = view ? (GfxTextureObject *)GfxObject_Check(view->resource, GFXOBJ_TEXTURE) : nullptr)
 		{
-			const GfxVkPixels pixels = {unk_1490FFE90, (u32)rowPitch, 0};
+			const GfxVkPixels pixels = {data, rowPitch, 0};
 			GfxVkImage_Load(&texture->image, &pixels);
 		}
-		free(unk_1490FFE90);
-		unk_1490FFE90 = nullptr;
 	}
 
 	static void *TextureFromPixels(const void *pixels, unsigned int width, unsigned int height)
@@ -171,15 +158,15 @@ bool sub_141DE80C0(int, int, int width, int height, int, unsigned char *out)
 	const bool copied = CopyBack(copy, backBuffer);
 	ScopedCriticalSection_Destruct(&lock);
 	const u8 *pixels = copied ? Pixels(copy) : nullptr;
-	for (u32 row = 0; pixels && (int)row < height && row < copy->height; row++)
-		capture::ToBgr(out + (size_t)row * (u32)width * 3, pixels + (size_t)row * copy->rowPitch, 0, width < (int)copy->width ? width : (int)copy->width, 1);
+	if (pixels)
+		capture::ToBgrWithin(out, pixels, copy->rowPitch, (int)copy->width, (int)copy->height, width, height);
 	GfxObject_Release(copy);
 	return pixels != nullptr;
 }
 
 void sub_1423771C0(void *, GfxThumbnail *thumbnail)
 {
-	capture::LoadThumbnail<VulkanCapture>(thumbnail);
+	capture::LoadThumbnailFixed<VulkanCapture>(thumbnail);
 }
 
 void *Gfx_LoadTextureFromPng(const char *path)
@@ -202,36 +189,15 @@ bool sub_141DCC390()
 	return settings::Apply<VulkanSettings>();
 }
 
-// ---- a model file --------------------------------------------------------------------------------------------------
-// Whether a model file holds all that it says it does. The original doesn't look (B0136).
-static bool IsWhole(const UgcModelFile *file, unsigned long long size)
-{
-	unsigned long long at = offsetof(UgcModelFile, vertices);
-	if (size < at)
-		return false;
-	at += file->vertexCount * (unsigned long long)sizeof(UgcModelVertex);
-	for (int i = 0; i < capture::UGC_MODEL_TEXTURES; i++)
-	{
-		if (size < at + 8)
-			return false;
-		u32 extent[2];
-		memcpy(extent, (const char *)file + at, sizeof(extent));
-		if (extent[0] > TEXTURE_MAX_SIZE || extent[1] > TEXTURE_MAX_SIZE)
-			return false;
-		at += 8 + (unsigned long long)extent[0] * extent[1] * 4;
-	}
-	return size >= at;
-}
-
 void sub_14241BB40(char *model, const UgcModelFile *file, unsigned long long size)
 {
-	if (file && IsWhole(file, size))
-		capture::LoadUgcModel<VulkanCapture>(model, file, size);
+	capture::LoadUgcModelFixed<VulkanCapture>(model, file, size);
 }
 
 // ---- glass_renderer.cpp -----------------------------------------------------------------------------------------------
 struct VulkanGlass
 {
+	enum { FIXED = 1 };
 	static void CreateStructuredView(void *buffer, unsigned int, void **view)
 	{
 		GfxBufferObject *object = GfxObject_As<GfxBufferObject>(buffer);

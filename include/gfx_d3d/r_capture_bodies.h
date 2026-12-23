@@ -8,6 +8,9 @@
 //   static unsigned char *MapThumbnail(GfxCodeImage *image, int width, int *rowPitch);   somewhere to write an image's pixels
 //   static void FinishThumbnail(GfxCodeImage *image, int rowPitch);                      puts them into it
 //   CAPTURE_CAN_FAIL                                           MapCapture can return null, and nothing is read then
+//   CAPTURE_KEEPS_INSIDE                                       a texel past the picture's edge is the one at the edge. The original
+//                                                              reads what is in memory there (B0140)
+//   static void CaptureSize(int *width, int *height);          of the picture; only asked for with CAPTURE_KEEPS_INSIDE
 //   static void *TextureFromPixels(const void *pixels, unsigned int width, unsigned int height);   BGRX; its shader view
 //   static void *ModelTexture(const void *pixels, unsigned int width, unsigned int height);        RGBA; its shader view
 #pragma once
@@ -138,6 +141,24 @@ inline unsigned char ToByte(float value)
 	return (unsigned char)(int)(clamped * 255.0f);
 }
 
+struct Frame
+{
+	const unsigned char *pixels;
+	unsigned int rowPitch;
+	int width, height;                     // with CAPTURE_KEEPS_INSIDE
+};
+
+template <typename Device>
+inline const unsigned char *Texel(const Frame *frame, int x, int y)
+{
+	if (Device::CAPTURE_KEEPS_INSIDE)
+	{
+		x = x < 0 ? 0 : x >= frame->width ? frame->width - 1 : x;
+		y = y < 0 ? 0 : y >= frame->height ? frame->height - 1 : y;
+	}
+	return frame->pixels + ((unsigned int)y * frame->rowPitch + (unsigned int)x * 4);
+}
+
 // Part of a frame scaled to `width` by `height`. When that is larger than the part, the picture is put together from several
 // frames ("tiles"), each drawn a fraction of a texel further on: this frame is number tileX, tileY of them, and gives every so
 // many-th texel of the whole. `filtered`: each texel is spread over those it covers and added to what earlier tiles left there;
@@ -155,13 +176,15 @@ inline void Read(unsigned char *out, int width, int height, float x, float y, fl
 	y *= (float)tilesY;
 	ScopedCriticalSection lock;
 	ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
-	unsigned int rowPitch;
-	const unsigned char *pixels = Device::MapCapture(&rowPitch);
-	if (Device::CAPTURE_CAN_FAIL && !pixels)
+	Frame frame = {};
+	frame.pixels = Device::MapCapture(&frame.rowPitch);
+	if (Device::CAPTURE_CAN_FAIL && !frame.pixels)
 	{
 		ScopedCriticalSection_Destruct(&lock);
 		return;
 	}
+	if (Device::CAPTURE_KEEPS_INSIDE)
+		Device::CaptureSize(&frame.width, &frame.height);
 	if (!filtered)
 	{
 		const float stepX = regionWidth / (float)width, stepY = regionHeight / (float)height;
@@ -195,7 +218,7 @@ inline void Read(unsigned char *out, int width, int height, float x, float y, fl
 						continue;
 					texelY /= tilesY;
 				}
-				const unsigned char *texel = pixels + ((unsigned int)texelY * rowPitch + (unsigned int)fromX * 4);
+				const unsigned char *texel = Texel<Device>(&frame, fromX, texelY);
 				out[0] = texel[0];
 				out[1] = texel[1];
 				out[2] = texel[2];
@@ -220,8 +243,7 @@ inline void Read(unsigned char *out, int width, int height, float x, float y, fl
 			const float up = ((float)fromY - y) * scaleY, down = ((float)fromY - y + 1.0f) * scaleY;
 			for (int fromX = firstX; fromX < endX; fromX += tilesX)
 			{
-				const unsigned char *texel = pixels +
-					((unsigned int)(fromY / tilesY) * rowPitch + (unsigned int)(fromX / tilesX) * 4);
+				const unsigned char *texel = Texel<Device>(&frame, fromX / tilesX, fromY / tilesY);
 				const float start = ((float)fromX - x) * scaleX, end = ((float)fromX - x + 1.0f) * scaleX;
 				for (int row = (int)floorf(up); row < (int)ceilf(down); row++)
 				{
@@ -278,6 +300,14 @@ inline void ToBgr(unsigned char *out, const unsigned char *pixels, unsigned int 
 	}
 }
 
+// The same of a picture that may be smaller than what is asked for. What it doesn't cover stays as it is.
+inline void ToBgrWithin(unsigned char *out, const unsigned char *pixels, unsigned int rowPitch, int pictureWidth, int pictureHeight,
+	int width, int height)
+{
+	for (int row = 0; row < height && row < pictureHeight; row++)
+		ToBgr(out + (size_t)row * (unsigned int)width * 3, pixels + (size_t)row * rowPitch, 0, width < pictureWidth ? width : pictureWidth, 1);
+}
+
 // ---- thumbnails -------------------------------------------------------------------------------------------------------
 // An image for a thumbnail that has none yet, in a free slot. False when there is no slot or no image.
 inline bool FindSlot(GfxThumbnail *thumbnail)
@@ -297,8 +327,8 @@ inline bool FindSlot(GfxThumbnail *thumbnail)
 	return false;
 }
 
-template <typename Device>
-inline void LoadThumbnail(GfxThumbnail *thumbnail)  // 1423771C0
+// Where the JPEG decoder is to work: there are places for it in a film and in the menus.
+inline void SetDecoderMemory()
 {
 	if (cl_gamestateMode == 2)
 	{
@@ -316,6 +346,12 @@ inline void LoadThumbnail(GfxThumbnail *thumbnail)  // 1423771C0
 		unk_1490FFD78 = 0;
 	}
 	unk_1490FFD88 = 0;
+}
+
+template <typename Device>
+inline void LoadThumbnail(GfxThumbnail *thumbnail)  // 1423771C0
+{
+	SetDecoderMemory();
 	int format;
 	void *jpeg = sub_141DAE450(thumbnail->data, thumbnail->size, &thumbnail->width, &thumbnail->height, &format);
 	if (!jpeg)
@@ -352,6 +388,17 @@ inline void LoadThumbnail(GfxThumbnail *thumbnail)  // 1423771C0
 }
 
 // ---- files --------------------------------------------------------------------------------------------------------------
+enum
+{
+	TEXTURE_SIZE_MAX = 16384,              // of a side; Direct3D 11's own limit
+};
+
+inline bool IsTextureSize(unsigned int width, unsigned int height)
+{
+	return width && height && width <= TEXTURE_SIZE_MAX && height <= TEXTURE_SIZE_MAX;
+}
+
+// With CAPTURE_CHECKS_FILES a picture of a size no texture can have, or one that can't be read, gives none (B0144).
 template <typename Device>
 inline void *TextureFromPicture(const char *path)  // 1421F0A70
 {
@@ -366,15 +413,17 @@ inline void *TextureFromPicture(const char *path)  // 1421F0A70
 		if (ComCall<int>(decoder, WICDECODER_GetFrame, 0u, &frame) >= 0)
 		{
 			unsigned int width, height;
-			ComCall<int>(frame, WICSOURCE_GetSize, &width, &height);
+			bool usable = ComCall<int>(frame, WICSOURCE_GetSize, &width, &height) >= 0;
+			usable = !Device::CAPTURE_CHECKS_FILES || (usable && IsTextureSize(width, height));
 			GUID format = {};
 			ComCall<int>(frame, WICSOURCE_GetPixelFormat, &format);
-			if (WICConvertBitmapSource(GUID_WICPixelFormat32bppBGR, frame, &converted) >= 0)
+			if (usable && WICConvertBitmapSource(GUID_WICPixelFormat32bppBGR, frame, &converted) >= 0)
 			{
 				unsigned char *pixels = new unsigned char[width * height * 4];
-				ComCall<int>(converted, WICSOURCE_CopyPixels, (const void *)nullptr, width * 4, width * height * 4, pixels);
+				const int copied = ComCall<int>(converted, WICSOURCE_CopyPixels, (const void *)nullptr, width * 4, width * height * 4, pixels);
 				ComCall<unsigned long>(converted, UNK_Release);
-				view = Device::TextureFromPixels(pixels, width, height);
+				if (!Device::CAPTURE_CHECKS_FILES || copied >= 0)  // else a file that breaks off
+					view = Device::TextureFromPixels(pixels, width, height);
 				delete[] pixels;
 			}
 			ComCall<unsigned long>(frame, UNK_Release);
@@ -399,6 +448,13 @@ enum
 	LOD_SURFACE = 0x68,
 	LOD_BUFFERS = 0x70,
 	MATERIAL_IMAGES = 0x280,
+
+	// What LOD_BUFFERS points at: flags first. The mesh owns the buffers, which 141D6EEF0 releases when it is unloaded
+	MESH_BLENDS_SHARED = 8,                // the blend buffer is not the mesh's
+	MESH_POSITIONS = 0x30,
+	MESH_PACKED = 0x38,
+	MESH_BLENDS = 0x40,
+	MESH_INDICES = 0x48,
 };
 
 inline void MakeModelBuffer(void **buffer, const void *data, unsigned int size, unsigned int bindFlags)
@@ -415,29 +471,10 @@ inline void MakeModelBuffer(void **buffer, const void *data, unsigned int size, 
 	sub_141DD34C0(*buffer, &desc, MEMORY_INDEX_BUFFERS);
 }
 
-// The first material of the model takes the textures, its first level of detail the mesh.
-template <typename Device>
-inline void LoadUgcModel(char *model, const UgcModelFile *file, unsigned long long size)  // 14241BB40
+// The mesh's buffers, of what the file has: positions, the rest of each vertex, blends (all to the first bone) and indices.
+inline void MakeModelBuffers(const UgcModelFile *file, void **positionBuffer, void **packedBuffer, void **blendBuffer, void **indexBuffer)
 {
-	if (!model || !file || size < 0x20 || file->magic != UGC_MODEL_MAGIC || file->version != UGC_MODEL_VERSION)
-		return;
 	const unsigned int count = file->vertexCount;
-	const unsigned char *at = (const unsigned char *)(file->vertices + count);
-	void *views[UGC_MODEL_TEXTURES];
-	for (int i = 0; i < UGC_MODEL_TEXTURES; i++)
-	{
-		const unsigned int width = ((const unsigned int *)at)[0], height = ((const unsigned int *)at)[1];
-		at += 8;
-		views[i] = Device::ModelTexture(at, width, height);
-		at += width * height * 4;
-	}
-	memcpy(model + MODEL_BOUNDS, file->bounds, sizeof(file->bounds));
-	char *surface = *(char **)(*(char **)(model + MODEL_LOD) + LOD_SURFACE);
-	*(unsigned short *)(surface + 4) = (unsigned short)count;
-	*(unsigned short *)(surface + 6) = (unsigned short)((unsigned short)count / 3u);
-	char *buffers = *(char **)(*(char **)(model + MODEL_LOD) + LOD_BUFFERS);
-	*(unsigned int *)(buffers + 4) = count;
-	*(unsigned int *)(buffers + 0xC) = count;
 	float(*positions)[3] = new float[count][3];
 	unsigned int(*packed)[4] = new unsigned int[count][4];
 	for (unsigned int i = 0; i < count; i++)
@@ -447,21 +484,60 @@ inline void LoadUgcModel(char *model, const UgcModelFile *file, unsigned long lo
 		memcpy(packed[i], vertex->packed, sizeof(packed[i]));
 		packed[i][3] |= vertex->binormalSign >= 0.0f ? 0xC0000000 : 0;
 	}
-	MakeModelBuffer((void **)(buffers + 0x30), positions, count * 12, D3D11_BIND_VERTEX_BUFFER);
-	MakeModelBuffer((void **)(buffers + 0x38), packed, count * 16, D3D11_BIND_VERTEX_BUFFER);
+	MakeModelBuffer(positionBuffer, positions, count * 12, D3D11_BIND_VERTEX_BUFFER);
+	MakeModelBuffer(packedBuffer, packed, count * 16, D3D11_BIND_VERTEX_BUFFER);
 	unsigned char *blends = (unsigned char *)malloc(count * 12ull);
 	memset(blends, 0, count * 12ull);
 	for (unsigned int i = 0; i < count; i++)
 		blends[i * 12ull] = 0xFF;
-	MakeModelBuffer((void **)(buffers + 0x40), blends, count * 12, D3D11_BIND_VERTEX_BUFFER);
+	MakeModelBuffer(blendBuffer, blends, count * 12, D3D11_BIND_VERTEX_BUFFER);
 	free(blends);
 	unsigned short *indices = (unsigned short *)malloc(count * 2ull);
 	for (unsigned int i = 0; i < count; i++)
 		indices[i] = (unsigned short)i;
-	MakeModelBuffer((void **)(buffers + 0x48), indices, count * 2, D3D11_BIND_INDEX_BUFFER);
+	MakeModelBuffer(indexBuffer, indices, count * 2, D3D11_BIND_INDEX_BUFFER);
 	free(indices);
 	delete[] packed;
 	delete[] positions;
+}
+
+inline char *ModelMesh(char *model)
+{
+	return *(char **)(*(char **)(model + MODEL_LOD) + LOD_BUFFERS);
+}
+
+// The model's bounds and its first surface's counts
+inline void SetModelCounts(char *model, const UgcModelFile *file)
+{
+	const unsigned int count = file->vertexCount;
+	memcpy(model + MODEL_BOUNDS, file->bounds, sizeof(file->bounds));
+	char *surface = *(char **)(*(char **)(model + MODEL_LOD) + LOD_SURFACE);
+	*(unsigned short *)(surface + 4) = (unsigned short)count;
+	*(unsigned short *)(surface + 6) = (unsigned short)((unsigned short)count / 3u);
+	char *mesh = ModelMesh(model);
+	*(unsigned int *)(mesh + 4) = count;
+	*(unsigned int *)(mesh + 0xC) = count;
+}
+
+// The first material of the model takes the textures, its first level of detail the mesh.
+template <typename Device>
+inline void LoadUgcModel(char *model, const UgcModelFile *file, unsigned long long size)  // 14241BB40
+{
+	if (!model || !file || size < 0x20 || file->magic != UGC_MODEL_MAGIC || file->version != UGC_MODEL_VERSION)
+		return;
+	const unsigned char *at = (const unsigned char *)(file->vertices + file->vertexCount);
+	void *views[UGC_MODEL_TEXTURES];
+	for (int i = 0; i < UGC_MODEL_TEXTURES; i++)
+	{
+		const unsigned int width = ((const unsigned int *)at)[0], height = ((const unsigned int *)at)[1];
+		at += 8;
+		views[i] = Device::ModelTexture(at, width, height);
+		at += width * height * 4;
+	}
+	SetModelCounts(model, file);
+	char *mesh = ModelMesh(model);
+	MakeModelBuffers(file, (void **)(mesh + MESH_POSITIONS), (void **)(mesh + MESH_PACKED), (void **)(mesh + MESH_BLENDS),
+		(void **)(mesh + MESH_INDICES));
 	for (int i = 0; i < UGC_MODEL_TEXTURES; i++)
 	{
 		const char *material = **(const char *const *const *)(*(const char *const *)(model + MODEL_MATERIALS) + 8);

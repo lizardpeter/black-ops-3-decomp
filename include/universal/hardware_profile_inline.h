@@ -19,6 +19,22 @@ const char *sub_142396F80(const dvar_t *dvar);
 // 1491000D8: a string dvar registered with the GDK save directory as its value (hash 0xE3F20801, name unknown)
 extern const dvar_t *dvar_1491000D8;
 
+extern const dvar_t *splitscreen_horizontal;
+extern const dvar_t *com_drawFPS_PC;  // 148DEE2C8
+
+// A setting of the settings files (user_settings), as 14171DD80 finds it by name
+struct SettingLookup
+{
+	bool unknown00;
+	int unknown04;
+	int unknown08;
+	void *unknown10[2];
+};
+bool sub_14171DD80(const char *name, int controllerIndex, SettingLookup *setting, void **settings);
+bool sub_14171EAE0(int controllerIndex, const SettingLookup *setting, float value, void *settings);
+bool Settings_SetInt_Internal(int controllerIndex, const SettingLookup *setting, int value, void *settings);
+void sub_141DA9940(bool unknown);  // settings chosen by the card
+
 namespace hardware_profile
 {
 // The dvar for the current session mode (inlined before reads of a session-mode dvar's value)
@@ -151,5 +167,21 @@ inline void SkipRestOfLine(const char **data_p)
 		}
 	}
 	*data_p = p;
+}
+// What ResetHardwareProfileSettings resets: a few dvars by name, two of the saved settings of the first controller and
+// everything the hardware detection chooses. The values are stored in the profile after this.
+inline void ResetGameSettings()
+{
+	Dvar_Reset(cg_fov_default, DVAR_SOURCE_INTERNAL);
+	Dvar_Reset(splitscreen_horizontal, DVAR_SOURCE_INTERNAL);
+	Dvar_Reset(com_drawFPS_PC, DVAR_SOURCE_INTERNAL);
+	void *settings;
+	SettingLookup brightness = {false, 0, -1, {nullptr, nullptr}};
+	if (sub_14171DD80("r_sceneBrightness", 0, &brightness, &settings))
+		sub_14171EAE0(0, &brightness, 0.0f, settings);
+	SettingLookup teamIndicator = {false, 0, -1, {nullptr, nullptr}};
+	if (sub_14171DD80("team_indicator", 0, &teamIndicator, &settings))
+		Settings_SetInt_Internal(0, &teamIndicator, 0, settings);
+	sub_141DA9940(true);
 }
 }  // namespace hardware_profile

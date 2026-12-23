@@ -890,7 +890,7 @@ static bool CreateDevice(bool withSwapChain)
 	VkExtensionProperties available[512];
 	u32 availableCount = 512;
 	vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available);
-	const char *extensions[6];
+	const char *extensions[8];
 	u32 extensionCount = 0;
 	if (withSwapChain)
 	{
@@ -905,6 +905,8 @@ static bool CreateDevice(bool withSwapChain)
 	gfxVk.canBeExclusive = withSwapChain && gfxVk.canBeExclusive && HasName("VK_EXT_full_screen_exclusive", available, availableCount);
 	if (gfxVk.canBeExclusive)
 		extensions[extensionCount++] = "VK_EXT_full_screen_exclusive";
+	gfxVk.presentWait = withSwapChain && HasName("VK_KHR_present_id", available, availableCount) &&
+		HasName("VK_KHR_present_wait", available, availableCount);
 	gfxVk.memoryBudget = HasName("VK_EXT_memory_budget", available, availableCount);
 	if (gfxVk.memoryBudget)
 		extensions[extensionCount++] = "VK_EXT_memory_budget";
@@ -920,9 +922,19 @@ static bool CreateDevice(bool withSwapChain)
 	has11.pNext = &hasRobust;
 	VkPhysicalDeviceVulkan13Features has13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
 	has13.pNext = &has11;
+	VkPhysicalDevicePresentIdFeaturesKHR presentId = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
+	VkPhysicalDevicePresentWaitFeaturesKHR presentWait = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, &presentId};
+	if (gfxVk.presentWait)
+		hasRobust.pNext = &presentWait;
 	VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
+	gfxVk.presentWait = gfxVk.presentWait && presentId.presentId && presentWait.presentWait;
+	if (gfxVk.presentWait)
+	{
+		extensions[extensionCount++] = "VK_KHR_present_id";
+		extensions[extensionCount++] = "VK_KHR_present_wait";
+	}
 	if (!has13.dynamicRendering || !has13.synchronization2)
 		return Fail("the GPU lacks dynamic rendering or synchronization2");
 	// what the converted shaders are written with (dxbc_convert.cpp)
@@ -974,6 +986,8 @@ static bool CreateDevice(bool withSwapChain)
 	wantRobust.robustBufferAccess2 = wantRobust.robustImageAccess2 = wantRobust.nullDescriptor = VK_TRUE;
 	want11.pNext = &wantRobust;
 	wantRobust.pNext = &wantTimeline;
+	if (gfxVk.presentWait)
+		wantTimeline.pNext = &presentWait;
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
 	want.features = gfxVk.enabled;
@@ -995,6 +1009,7 @@ static bool CreateDevice(bool withSwapChain)
 	const char *missing = GfxVk_LoadDeviceFunctions(gfxVk.device, withSwapChain);
 	if (missing)
 		return Fail(missing);
+	gfxVk.presentWait = gfxVk.presentWait && vk.WaitForPresentKHR;
 	gfxVk.canBeExclusive &= vk.GetPhysicalDeviceSurfaceCapabilities2KHR && vk.AcquireFullScreenExclusiveModeEXT &&
 		vk.ReleaseFullScreenExclusiveModeEXT;
 	vk.GetDeviceQueue(gfxVk.device, gfxVk.queueFamily, 0, &gfxVk.queue);
@@ -1004,6 +1019,55 @@ static bool CreateDevice(bool withSwapChain)
 		? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
 	vk.GetPhysicalDeviceMemoryProperties(gfxVk.gpu, &gfxVk.memory);
 	return true;
+}
+
+static bool AddDescriptorPool(GfxVkFrame *frame)
+{
+	VkDescriptorPool *grown = (VkDescriptorPool *)GfxVkPlatform_Realloc(frame->descriptorPools,
+		(frame->descriptorPoolCount + 1) * sizeof(VkDescriptorPool));
+	if (!grown)
+		return Fail("out of memory for a frame's descriptors");
+	frame->descriptorPools = grown;
+	// room for about 3000 draws of a scene
+	const VkDescriptorPoolSize sizes[] = {
+		{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_SAMPLER, 16384},
+		{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 65536}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8192},
+		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1024},
+		{VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1024},
+	};
+	VkDescriptorPoolCreateInfo info = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+	info.maxSets = 16384;
+	info.poolSizeCount = sizeof(sizes) / sizeof(sizes[0]);
+	info.pPoolSizes = sizes;
+	const VkResult result = vk.CreateDescriptorPool(gfxVk.device, &info, nullptr, &grown[frame->descriptorPoolCount]);
+	if (result != VK_SUCCESS)
+		return Fail("vkCreateDescriptorPool", result);
+	frame->descriptorPoolCount++;
+	return true;
+}
+
+bool GfxVkDescriptors_Alloc(VkDescriptorSetLayout layout, VkDescriptorSet *out)
+{
+	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	VkDescriptorSetAllocateInfo alloc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+	alloc.descriptorSetCount = 1;
+	alloc.pSetLayouts = &layout;
+	for (bool next = false;; next = true)
+	{
+		if (next)
+		{
+			if (frame->descriptorPool + 1 == frame->descriptorPoolCount && !AddDescriptorPool(frame))
+				return false;
+			frame->descriptorPool++;
+		}
+		alloc.descriptorPool = frame->descriptorPools[frame->descriptorPool];
+		const VkResult result = vk.AllocateDescriptorSets(gfxVk.device, &alloc, out);
+		if (result == VK_SUCCESS)
+			return true;
+		// an empty pool has room for any set, so a second one that is full means something else is wrong
+		if (next || (result != VK_ERROR_OUT_OF_POOL_MEMORY && result != VK_ERROR_FRAGMENTED_POOL))
+			return Fail("vkAllocateDescriptorSets", result);
+	}
 }
 
 static bool CreateFrames()
@@ -1016,26 +1080,27 @@ static bool CreateFrames()
 		VkResult result = vk.CreateCommandPool(gfxVk.device, &pool, nullptr, &frame->pool);
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateCommandPool", result);
-		const VkDescriptorPoolSize sizes[] = {
-			{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_SAMPLER, 16384},
-			{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 65536}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8192},
-			{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1024},
-			{VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1024},
-		};
-		VkDescriptorPoolCreateInfo descriptors = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-		descriptors.maxSets = 16384;
-		descriptors.poolSizeCount = sizeof(sizes) / sizeof(sizes[0]);
-		descriptors.pPoolSizes = sizes;
-		result = vk.CreateDescriptorPool(gfxVk.device, &descriptors, nullptr, &frame->descriptors);
-		if (result != VK_SUCCESS)
-			return Fail("vkCreateDescriptorPool", result);
+		if (!AddDescriptorPool(frame))
+			return false;
 	}
 	return CreateTimeline(&gfxVk.frameTimeline);
 }
 
 // ---- the swap chain ----------------------------------------------------------------------------------------
+// Held while a thread waits for a picture on the swap chain, and to replace that.
+static GfxVkLock s_displayLock;
+struct HeldLock
+{
+	GfxVkLock *lock;
+
+	explicit HeldLock(GfxVkLock *l) : lock(l) { Lock(l); }
+	~HeldLock() { Unlock(lock); }
+};
+
 static void DestroySwapChain(VkSwapchainKHR swapchain)
 {
+	gfxVk.swap.presented = 0;
+	memset(gfxVk.swap.presents, 0, sizeof(gfxVk.swap.presents));
 	for (u32 i = 0; i < gfxVk.swap.imageCount; i++)
 	{
 		if (gfxVk.swap.rendered[i])
@@ -1145,6 +1210,7 @@ static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 	Lock(&s_queueLock);
 	vk.DeviceWaitIdle(gfxVk.device);
 	Unlock(&s_queueLock);
+	const HeldLock held(&s_displayLock);
 	GiveMonitorBack();
 	swap->sizedByUs = caps.currentExtent.width == 0xFFFFFFFF;
 	swap->extent = swap->sizedByUs ? VkExtent2D{width, height} : caps.currentExtent;
@@ -1256,6 +1322,7 @@ void GfxVk_DetachWindow()
 	vk.DeviceWaitIdle(gfxVk.device);
 	Unlock(&s_queueLock);
 	GiveMonitorBack();
+	const HeldLock held(&s_displayLock);
 	DestroySwapChain(swap->swapchain);
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 		vk.DestroySemaphore(gfxVk.device, swap->acquired[i], nullptr);
@@ -1309,7 +1376,9 @@ void GfxVk_Shutdown()
 		DestroyRetired(frame);
 		GfxVkPlatform_Free(frame->retired);
 		GfxVkPlatform_Free(frame->parts);
-		vk.DestroyDescriptorPool(gfxVk.device, frame->descriptors, nullptr);
+		for (u32 k = 0; k < frame->descriptorPoolCount; k++)
+			vk.DestroyDescriptorPool(gfxVk.device, frame->descriptorPools[k], nullptr);
+		GfxVkPlatform_Free(frame->descriptorPools);
 		vk.DestroyCommandPool(gfxVk.device, frame->pool, nullptr);
 	}
 	vk.DestroySemaphore(gfxVk.device, gfxVk.frameTimeline.semaphore, nullptr);
@@ -1371,7 +1440,9 @@ VkCommandBuffer GfxVk_BeginFrame()
 		WaitFor(&gfxVk.loadTimeline, __atomic_load_n(&gfxVk.loadTimeline.submitted, __ATOMIC_ACQUIRE));
 	DestroyRetired(frame);
 	vk.ResetCommandPool(gfxVk.device, frame->pool, 0);
-	vk.ResetDescriptorPool(gfxVk.device, frame->descriptors, 0);
+	for (u32 i = 0; i <= frame->descriptorPool; i++)
+		vk.ResetDescriptorPool(gfxVk.device, frame->descriptorPools[i], 0);
+	frame->descriptorPool = 0;
 	frame->uploadChunk = 0;
 	frame->uploadUsed = 0;
 	frame->partCount = 0;
@@ -1467,6 +1538,11 @@ static bool Present(GfxVkFrame *frame, GfxVkImage *shown, bool vsync)
 	present.swapchainCount = 1;
 	present.pSwapchains = &swap->swapchain;
 	present.pImageIndices = &index;
+	static uint64_t s_presentId;
+	VkPresentIdKHR presentId = {VK_STRUCTURE_TYPE_PRESENT_ID_KHR, nullptr, 1, &s_presentId};
+	s_presentId++;
+	if (gfxVk.presentWait)
+		present.pNext = &presentId;
 	Lock(&s_queueLock);
 	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
 	Unlock(&s_queueLock);
@@ -1481,7 +1557,44 @@ static bool Present(GfxVkFrame *frame, GfxVkImage *shown, bool vsync)
 		return Fail("vkQueuePresentKHR", result);
 	}
 	s_presented = result != VK_ERROR_OUT_OF_DATE_KHR && !monitorLost;
+	if (s_presented)
+	{
+		swap->presents[s_presentId % GFXVK_PRESENTS] = {s_presentId, frame->done};
+		__atomic_store_n(&swap->presented, s_presentId, __ATOMIC_RELEASE);
+	}
 	return true;
+}
+
+bool GfxVk_WaitForDisplay(u32 ahead, u32 timeout)
+{
+	static u64 s_gaveUp;  // what wasn't there in time
+	const HeldLock held(&s_displayLock);
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	const u64 last = __atomic_load_n(&swap->presented, __ATOMIC_ACQUIRE);
+	if (!swap->swapchain || last <= ahead)
+		return true;
+	const u64 id = last - ahead;
+	const GfxVkPresent present = swap->presents[id % GFXVK_PRESENTS];
+	if (present.id != id || id <= s_gaveUp)  // one that didn't go out, or was on the swap chain before this one
+		return true;
+	const uint64_t time = timeout * 1000000ull, point = present.point;
+	VkResult result;
+	if (gfxVk.presentWait && swap->presentMode == VK_PRESENT_MODE_FIFO_KHR)
+	{
+		result = vk.WaitForPresentKHR(gfxVk.device, swap->swapchain, id, time);
+	}
+	else
+	{
+		VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+		wait.semaphoreCount = 1;
+		wait.pSemaphores = &gfxVk.frameTimeline.semaphore;
+		wait.pValues = &point;
+		result = vk.WaitSemaphores(gfxVk.device, &wait, time);
+	}
+	// the window's troubles are the next present's to find and deal with
+	if (result == VK_TIMEOUT)
+		s_gaveUp = last;
+	return result != VK_TIMEOUT;
 }
 
 bool GfxVk_EndFrame(GfxVkImage *shown, bool vsync)

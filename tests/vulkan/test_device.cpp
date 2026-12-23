@@ -8,6 +8,7 @@
 //               is bound at the draw, that a second frame builds no new pipeline, and that freed memory comes back.
 //   swapchain:  a window (a headless surface): frames sent in one piece or several are shown in it, its size and V-Sync
 //               change, and everything is torn down again. test_layer.cpp looks at what arrives.
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -43,6 +44,30 @@ static void CheckPixel(const u8 *pixels, u32 x, u32 y, u8 r, u8 g, u8 b, u8 a, c
 	const u8 *p = pixels + (y * 64 + x) * 4;
 	CHECK(p[0] == r && p[1] == g && p[2] == b && p[3] == a, "%s at (%u, %u): got %u %u %u %u, expected %u %u %u %u",
 		what, x, y, p[0], p[1], p[2], p[3], r, g, b, a);
+}
+
+// The software driver takes no notice of a descriptor pool's size. Real ones do, so these answer as they would.
+enum { POOL_SETS = 5000 };
+static struct { VkDescriptorPool pool; u32 used; } s_pools[16];
+static PFN_vkAllocateDescriptorSets s_allocateSets;
+static PFN_vkResetDescriptorPool s_resetPool;
+static u32 *SetsUsed(VkDescriptorPool pool)
+{
+	u32 i = 0;
+	while (s_pools[i].pool && s_pools[i].pool != pool)
+		i++;
+	s_pools[i].pool = pool;
+	return &s_pools[i].used;
+}
+static VkResult VKAPI_PTR AllocateSets(VkDevice device, const VkDescriptorSetAllocateInfo *info, VkDescriptorSet *sets)
+{
+	u32 *used = SetsUsed(info->descriptorPool);
+	return ++*used > POOL_SETS ? VK_ERROR_OUT_OF_POOL_MEMORY : s_allocateSets(device, info, sets);
+}
+static VkResult VKAPI_PTR ResetPool(VkDevice device, VkDescriptorPool pool, VkDescriptorPoolResetFlags flags)
+{
+	*SetsUsed(pool) = 0;
+	return s_resetPool(device, pool, flags);
 }
 
 static int Offscreen()
@@ -245,8 +270,77 @@ static int Offscreen()
 		memset(readback.allocation.mapped, 0, 64 * 64 * 4);
 		memset(output.allocation.mapped, 0xEE, 64 * 4);
 	}
+	// More draws than one descriptor pool has room for, each with constants of its own and writing one pixel; and more pipelines than
+	// the table starts with (they differ in what they would do to a target that isn't there).
+	enum { MANY = 9000, BLENDS = 2100 };  // the software driver has a limit of its own not far above
+	static const GfxVkBlendState *blends[BLENDS];
+	for (u32 i = 0; i < BLENDS; i++)
+	{
+		GfxVkBlendState blend = {};
+		blend.targets[0].colorWriteMask = rgba;
+		for (u32 k = 0; k < 3; k++)
+			blend.targets[1 + k].colorWriteMask = (i + 1) >> 4 * k & 15;
+		blends[i] = GfxVkBlendState_Create(&blend);
+	}
+	const u32 pipelinesBefore = GfxVkPipelines_Count();
+	CHECK(pipelinesBefore == 2, "pipelines after three frames: %u, expected 2", pipelinesBefore);
+	s_allocateSets = vk.AllocateDescriptorSets, s_resetPool = vk.ResetDescriptorPool;
+	vk.AllocateDescriptorSets = AllocateSets, vk.ResetDescriptorPool = ResetPool;
+	for (u32 pass = 0; pass < 4; pass++)
+	{
+		GfxDevice device;
+		device.Begin(GfxVk_BeginFrame());
+		GfxVkUpload vertexData;
+		GfxVkUpload_Alloc(sizeof(vertices), 4, &vertexData);
+		memcpy(vertexData.data, vertices, sizeof(vertices));
+		device.ClearColor(&target, black);
+		GfxVkImage *targets[1] = {&target};
+		device.SetRenderTargets(1, targets, nullptr);
+		device.SetViewport(full, 0.0f, 1.0f);
+		device.SetShader(GFXVK_VS, vs);
+		device.SetShader(GFXVK_PS, ps);
+		device.SetVertexLayout(layout);
+		device.SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+		device.SetSampler(GFXVK_PS, 0, sampler);
+		device.SetTexture(GFXVK_PS, 3, &texture, VK_NULL_HANDLE);
+		device.UploadConstants(1, noOffset, 16);
+		device.SetVertexBuffer(0, vertexData.buffer, vertexData.offset, sizeof(Vertex));
+		GfxVkUpload indexData;
+		GfxVkUpload_Alloc(sizeof(indices), 2, &indexData);
+		memcpy(indexData.data, indices, sizeof(indices));
+		device.SetIndexBuffer(indexData.buffer, indexData.offset, VK_INDEX_TYPE_UINT16);
+		for (u32 i = 0; i < MANY; i++)
+		{
+			const int x = i % 16, y = i / 16 % 32;
+			const int one[4] = {x, y, 1, 1};
+			const float color[4] = {(float)(i % 251) / 255, 0, 0, 1};
+			device.SetScissor(one);
+			device.SetRenderStates(blends[i % BLENDS], depthOff, cullBack, 0);
+			device.UploadConstants(1, noOffset, 16);
+			device.UploadConstants(2, color, 16);
+			if (!device.DrawIndexed(6, 1, 0, 0, 0))
+			{
+				CHECK(false, "draw %u of many: %s", i, gfxVk.error);
+				break;
+			}
+		}
+		device.CopyImageToBuffer(&target, &readback);
+		device.End();
+		CHECK(GfxVk_EndFrame(), "many draws: %s", gfxVk.error);
+		vk.DeviceWaitIdle(gfxVk.device);
+		for (u32 y = 0; y < 32; y++)
+			for (u32 x = 0; x < 16; x++)
+			{
+				const u32 pixel = y * 16 + x, last = MANY - 1 - (MANY - 1 - pixel) % 512;
+				CheckPixel((const u8 *)readback.allocation.mapped, x, y, (u8)(last % 251), 0, 0, 255, "one of many");
+			}
+		CHECK(GfxVkPipelines_Count() == pipelinesBefore + BLENDS, "%u pipelines", GfxVkPipelines_Count() - pipelinesBefore);
+	}
+	for (const GfxVkFrame &frame : gfxVk.frames)
+		CHECK(frame.descriptorPoolCount == 4, "%u descriptor pools", frame.descriptorPoolCount);
+	vk.AllocateDescriptorSets = s_allocateSets, vk.ResetDescriptorPool = s_resetPool;
+
 	CHECK(pipelinesAfterFirst == 2, "pipelines after the first frame: %u, expected 2", pipelinesAfterFirst);
-	CHECK(GfxVkPipelines_Count() == 2, "pipelines after three frames: %u, expected 2", GfxVkPipelines_Count());
 
 	// everything freed comes back once the frames that could use it are done
 	vk.DeviceWaitIdle(gfxVk.device);
@@ -273,6 +367,111 @@ static int Offscreen()
 	GfxVkPipelines_Shutdown();
 	GfxVk_Shutdown();
 	return s_failures;
+}
+
+// The software driver has no VK_KHR_present_wait. These stand in for one that does.
+static PFN_vkQueuePresentKHR s_queuePresent;
+static volatile u64 s_shownId;
+static VkResult VKAPI_PTR QueuePresent(VkQueue queue, const VkPresentInfoKHR *info)
+{
+	const VkPresentIdKHR *id = (const VkPresentIdKHR *)info->pNext;
+	VkPresentInfoKHR rest = *info;
+	rest.pNext = nullptr;
+	const VkResult result = s_queuePresent(queue, &rest);
+	if (gfxVk.presentWait)
+	{
+		CHECK(id && id->sType == VK_STRUCTURE_TYPE_PRESENT_ID_KHR && id->swapchainCount == 1 && id->pPresentIds[0] > s_shownId, "a present without its number");
+		s_shownId = id->pPresentIds[0];
+	}
+	else
+		CHECK(!id, "a number for a driver that doesn't take any");
+	return result;
+}
+static PFN_vkWaitSemaphores s_waitSemaphores;
+static u64 s_waitedId, s_waitedPoint;
+static u32 s_displayWaits, s_gpuWaits;
+static bool s_tooLate;
+static VkResult VKAPI_PTR WaitForPresent(VkDevice device, VkSwapchainKHR swapchain, uint64_t id, uint64_t timeout)
+{
+	CHECK(device == gfxVk.device && (timeout == 1000000000ull || timeout == 20000000ull) && swapchain == gfxVk.swap.swapchain, "the wait's timeout is %llu", (unsigned long long)timeout);
+	CHECK(id <= s_shownId, "waiting for %llu of %llu", (unsigned long long)id, (unsigned long long)s_shownId);
+	s_displayWaits++, s_waitedId = id;
+	return s_tooLate ? VK_TIMEOUT : VK_SUCCESS;
+}
+static VkResult VKAPI_PTR WaitSemaphores(VkDevice device, const VkSemaphoreWaitInfo *info, uint64_t timeout)
+{
+	if (timeout == 1000000000ull)  // a frame's own waits have no end
+		s_gpuWaits++, s_waitedPoint = info->pValues[0];
+	return s_waitSemaphores(device, info, timeout);
+}
+
+static void Frame(GfxVkImage *shown, bool vsync)
+{
+	static const float color[4] = {0.5f, 0.5f, 0.5f, 1};
+	GfxDevice device;
+	device.Begin(GfxVk_BeginFrame());
+	device.ClearColor(shown, color);
+	device.End();
+	CHECK(GfxVk_EndFrame(shown, vsync) && GfxVk_LastPresented(), "frame: %s", gfxVk.error);
+}
+
+static volatile bool s_waiting;
+static void *Waiter(void *)
+{
+	while (s_waiting)
+		GfxVk_WaitForDisplay(0, 20);
+	return nullptr;
+}
+
+// What a frame's start waits for (GfxVk_WaitForDisplay).
+static void DisplayWait(GfxVkImage *shown)
+{
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	s_waitSemaphores = vk.WaitSemaphores, vk.WaitSemaphores = WaitSemaphores;
+	s_queuePresent = vk.QueuePresentKHR, vk.QueuePresentKHR = QueuePresent;
+	CHECK(!gfxVk.presentWait, "the driver can say when a picture is shown after all: test with it");
+	gfxVk.presentWait = true;
+	vk.WaitForPresentKHR = WaitForPresent;
+	for (u32 vsync = 0; vsync < 2; vsync++)
+	{
+		Frame(&shown[0], vsync != 0);  // on a swap chain made for it
+		s_displayWaits = s_gpuWaits = 0;
+		CHECK(GfxVk_WaitForDisplay(1, 1000) && !s_displayWaits && !s_gpuWaits, "nothing before the first picture to wait for");
+		Frame(&shown[0], vsync != 0);
+		Frame(&shown[0], vsync != 0);
+		const u64 last = swap->presented;
+		for (u32 ahead = 0; ahead < 3; ahead++)
+		{
+			s_displayWaits = s_gpuWaits = 0;
+			CHECK(GfxVk_WaitForDisplay(ahead, 1000), "%u ahead: too long", ahead);
+			if (vsync)
+				CHECK(s_displayWaits == 1 && !s_gpuWaits && s_waitedId == last - ahead, "%u ahead: waited for %llu of %llu", ahead, (unsigned long long)s_waitedId, (unsigned long long)last);
+			else
+				CHECK(!s_displayWaits && s_gpuWaits == 1 && s_waitedPoint == swap->presents[(last - ahead) % GFXVK_PRESENTS].point
+					&& s_waitedPoint && (ahead || GfxVk_PointReached(s_waitedPoint)), "%u ahead: waited for %llu", ahead, (unsigned long long)s_waitedPoint);
+		}
+		s_displayWaits = s_gpuWaits = 0;
+		CHECK(GfxVk_WaitForDisplay(3, 1000) && GfxVk_WaitForDisplay(99, 1000) && !s_displayWaits && !s_gpuWaits, "more ahead than there are");
+	}
+	s_tooLate = true, s_displayWaits = 0;
+	CHECK(!GfxVk_WaitForDisplay(1, 1000) && s_displayWaits == 1, "a display that is too late");
+	s_tooLate = false;
+	CHECK(GfxVk_WaitForDisplay(0, 1000) && s_displayWaits == 1, "pictures given up on are waited for again");
+	Frame(&shown[0], true);
+	CHECK(GfxVk_WaitForDisplay(1, 1000) && s_displayWaits == 1 && GfxVk_WaitForDisplay(0, 1000) && s_displayWaits == 2, "the next picture is");
+	// the game thread waits while the render thread presents and changes the window
+	pthread_t thread;
+	s_waiting = true;
+	pthread_create(&thread, nullptr, Waiter, nullptr);
+	for (u32 i = 0; i < 40; i++)
+		Frame(&shown[i / 5 & 1], i / 10 & 1);
+	s_waiting = false;
+	pthread_join(thread, nullptr);
+	gfxVk.presentWait = false;  // a driver without it
+	Frame(&shown[0], true);
+	s_displayWaits = s_gpuWaits = 0;
+	CHECK(GfxVk_WaitForDisplay(0, 1000) && !s_displayWaits && s_gpuWaits == 1, "without the extension the GPU is waited for");
+	vk.WaitSemaphores = s_waitSemaphores, vk.QueuePresentKHR = s_queuePresent;
 }
 
 static int SwapChain()
@@ -318,6 +517,7 @@ static int SwapChain()
 				gfxVk.swap.extent.height);
 	}
 	CHECK(gfxVk.swap.presentMode == VK_PRESENT_MODE_FIFO_KHR, "V-Sync on did not pick FIFO");
+	DisplayWait(shown);
 	GfxVkImage_Destroy(&shown[0]);
 	GfxVkImage_Destroy(&shown[1]);
 	GfxVk_Shutdown();

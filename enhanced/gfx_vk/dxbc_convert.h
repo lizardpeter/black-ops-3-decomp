@@ -7,6 +7,10 @@
 
 #include "gfx_device.h"
 
+// Shaders converted earlier are kept on disk (disk_cache.h) and used only while this is the same. Raise it with every change
+// of what comes out for any shader; tests/vulkan/test_convert.py fails when that was forgotten.
+enum { DXBC_CONVERTER_VERSION = 1 };
+
 struct DxbcShader
 {
 	GfxVkStage stage;

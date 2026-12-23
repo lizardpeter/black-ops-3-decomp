@@ -3,6 +3,7 @@
 //
 // The window itself, and fullscreen, are in layer_window.cpp.
 
+#include "disk_cache.h"
 #include "layer.h"
 
 #include <stdlib.h>
@@ -105,7 +106,10 @@ void sub_141DAA790()
 	if (!dx_monitorCount)
 		sub_141DA7670(va("No monitor found."));
 	const GfxVkInitParms parms = {true, false};
-	GfxContext *context = GfxVk_Init(&parms) ? GfxContext_Create() : nullptr;
+	const bool started = GfxVk_Init(&parms);
+	if (started)
+		GfxVkDiskCache_Open();  // before the first shader or pipeline
+	GfxContext *context = started ? GfxContext_Create() : nullptr;
 	GfxDeviceObject *device = context ? GfxDeviceObject_Create() : nullptr;
 	if (!device)
 		sub_141DA7670(va("Vulkan could not be started: %s", gfxVk.error));

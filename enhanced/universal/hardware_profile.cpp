@@ -199,3 +199,16 @@ void HardwareProfile_SyncWithDvars(bool makeLatchedCurrent)
 		s_hardwareProfile.changed = true;
 	}
 }
+
+// P0091: "Reset To Default" of the graphics options resets the enhanced build's settings too. The game resets its own
+// settings one by one, so ours, on the same page since P0090, would keep their values.
+int Lua_CoD_LuaCall_ResetHardwareProfileSettings(lua_State *luaVM)
+{
+	(void)luaVM;
+	hardware_profile::ResetGameSettings();
+	for (int i = 0; i < kEnhancedCount; i++)
+		if (const dvar_t *dvar = Dvar_FindVar(s_enhancedProfileSettings[i].dvarHash))
+			Dvar_Reset(dvar, DVAR_SOURCE_INTERNAL);
+	HardwareProfile_SyncWithDvars(false);
+	return 0;
+}

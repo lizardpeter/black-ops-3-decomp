@@ -1,4 +1,4 @@
-// zlib/zlib.cpp, enhanced (P0078, B0144): the game's zlib 1.2.8 is zlib 1.4.
+// zlib/zlib.cpp, enhanced (P0092, B0145): the game's zlib 1.2.8 is zlib 1.4.
 //
 // The game uses zlib through six functions and never looks into a stream's state: raw and zlib fastfiles
 // (DB_DecompressIOStream 1414A1610, the streamed reader 1414A2150), and one-shot inflating and deflating of messages,

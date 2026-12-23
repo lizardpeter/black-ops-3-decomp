@@ -40,13 +40,13 @@ release (`ENHANCED` in `tools/external/libraries.py`), compiled into the enhance
 
 | Library | Original | Enhanced | Patch |
 |---|---|---|---|
-| [zlib](../external/zlib-1.4) | 1.2.8 | 1.4 | P0078 |
-| [LZ4](../external/lz4-1.11.1) | r131 | 1.11.1 | P0079 |
+| [zlib](../external/zlib-1.4) | 1.2.8 | 1.4 | P0092 |
+| [LZ4](../external/lz4-1.11.1) | r131 | 1.11.1 | P0093 |
 
-**zlib (P0078).** The game calls six functions and never looks into a stream's state, so all six are replaced and the state
+**zlib (P0092).** The game calls six functions and never looks into a stream's state, so all six are replaced and the state
 is entirely zlib 1.4's (`enhanced/zlib/zlib.cpp`).
 
-**LZ4 (P0079).** The game calls two functions (`enhanced/lz4/lz4.cpp`); `external/config/lz4-1.11.1/options.h` has the options.
+**LZ4 (P0093).** The game calls two functions (`enhanced/lz4/lz4.cpp`); `external/config/lz4-1.11.1/options.h` has the options.
 
 ### Not replaced yet
 
