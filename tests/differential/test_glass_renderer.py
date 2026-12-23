@@ -99,7 +99,8 @@ def register(name, value):
     def fake(mu):
         float_values = [low(mu, x) for x in (UC_X86_REG_XMM2, UC_X86_REG_XMM3)] if name == "float" else []
         note(mu, name, low(mu, RCX), *float_values, *([] if float_values else [low(mu, R8) & (0xFF if name == "bool" else 0xFFFFFFFF), low(mu, R9)]),
-             *[stack(mu, i) & 0xFFFFFFFF for i in {"int": (4, 5, 7), "bool": (5,), "float": (4, 5, 7)}[name]])
+             *[stack(mu, i) & 0xFFFFFFFF for i in {"int": (4, 5), "bool": (), "float": (4, 5)}[name]],
+             stack(mu, 5 if name == "bool" else 7) & 0xFF)  # a bool: the exe writes one byte and leaves the rest as it was
         return value + (reg(mu, RCX) & 0xFFFF)
     return fake
 
