@@ -484,6 +484,7 @@ class Machine:
             # MSVC also passes floating-point values of varargs in the integer register; harmless otherwise
             mu.reg_write(INT_REGS[i], v)
         mu.reg_write(UC_X86_REG_RSP, sp)
+        self.entry_sp = sp
         mu.reg_write(UC_X86_REG_RBP, 0)
         mu.reg_write(UC_X86_REG_MXCSR, 0x1F80)  # all SSE exceptions masked, round to nearest
         self._journal = {}

@@ -14,7 +14,7 @@ garbage, so what they write there is compared like any global; the large clears 
   primary one; versions old and new, known and not.
 - sub_141DAA790: adapters without a device or monitors, up to nine monitors, mode lists with small, unsorted and nearly equal
   entries (only lists that leave a mode: with none, or a list that fails, the original reads outside its list, B0117), no card
-  at all (the error call is noted and returns), a remote desktop, every maker, driver features missing one by one, Windows versions around the limit, names that fill the buffer.
+  at all (the error call ends it, as in the game), a remote desktop, every maker, driver features missing one by one, Windows versions around the limit, names that fill the buffer.
 """
 import random
 import struct
@@ -74,6 +74,14 @@ def returns(value, *args):
     def run(mu):
         fake(mu)
         return value
+    return run
+
+
+def ends(fake):
+    """For a call that never returns in the game: the function under test ends there, as if it had returned."""
+    def run(mu):
+        fake(mu)
+        mu.reg_write(UC_X86_REG_RSP, _MACHINES[id(mu)].entry_sp)
     return run
 
 
@@ -595,7 +603,7 @@ def device_inputs():
             "NvAPI_D3D11_IsNvShaderExtnOpCodeSupported": code, "NvAPI_D3D11_SetNvShaderExtnSlot": noted("slot", "q", "i"),
             "?sub_141DA8D60@@YA_NPEAX@Z": noted("sub_141DA8D60", "q"), "Dvar_GetInt": int_dvars({0: c.get("latency", 1)}),
             "Dvar_GetBool": returns(c.get("known", 0), "Dvar_GetBool", "q"), "Dvar_SetBool": noted("Dvar_SetBool", "q", "b", "i"),
-            "Dvar_SetInt": noted("Dvar_SetInt", "q", "i", "i"), "sub_141DD2FF0": noted("sub_141DD2FF0"), "sub_141DA7670": noted("sub_141DA7670", "s"), "sub_141DAA490": noted("sub_141DAA490"),
+            "Dvar_SetInt": noted("Dvar_SetInt", "q", "i", "i"), "sub_141DD2FF0": noted("sub_141DD2FF0"), "sub_141DA7670": ends(noted("sub_141DA7670", "s")), "va": lambda mu: reg(mu, RCX), "sub_141DAA490": noted("sub_141DAA490"),
             "sub_141DA9940": noted("sub_141DA9940", "b"), "sub_142211480": noted("sub_142211480", "q"),
             "api-ms-win-crt-convert-l1-1-0.dll!wcstombs": narrow, "KERNEL32.dll!GetVersionExA": windows, "api-ms-win-crt-utility-l1-1-0.dll!qsort": sort}})
     return result
