@@ -306,10 +306,13 @@ triangles, text, the parts of a menu that go to a texture first, its masks, and 
 scenes and films use: occlusion queries, draws with images of their own, streamed cube arrays, images the code makes, materials'
 constants and films' textures. And a 3D scene itself (`layer_draw3d.cpp`): the function that draws one from start to end, with its
 volumetric lights, and the first passes it needs (`layer_postfx.cpp`): finding which lights reach which part of the screen, the lights' constants, the
-exposure and the kept sun shadow map. What lights the scene from that, and its blurs, are still Direct3D's.
+exposure and the kept sun shadow map. And what lights the scene from that (`layer_lighting.cpp`): sorting the screen's tiles by what is in
+them, the lighting itself, which starts as many groups as a shader counted (`GfxContext::DispatchIndirect`), and the table that grades
+the colours. And the lens flares' visibility queries (`layer_flares.cpp`).
 - **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
   build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
-  The loader is to install it at start-up when Vulkan is chosen. It doesn't yet.
+  Start the game with `+vulkan` and the loader (`runtime/loader`) writes that table first, then `t7_redirects` without the
+  functions the first already replaces. Without it the game draws with Direct3D as before.
 - **The engine's bookkeeping stays.** They leave the same bytes in the state, the targets and the engine's globals as the
   originals. The pointers the engine stores are our own reference-counted objects (`gfx_object.h`) whose first three
   methods work, so the 40 functions that only add or release references run as they are. Any other
@@ -400,7 +403,7 @@ exposure and the kept sun shadow map. What lights the scene from that, and its b
 - Hull and domain shaders are not converted, so tessellated draws are refused.
 - The Vulkan device has only run on the software driver, never on a GPU and never on Windows (the Win32 surface
   code in `vk_platform_win32.cpp` is compiled but has not run).
-- Not in `GfxDevice` yet: indirect dispatches, resolves between images, multisampled
+- Not in `GfxDevice` yet: resolves between images, multisampled
   targets, and depth read while bound as the depth target.
 - Shaders: converting them ahead of time and caching the result in the game's folder. The converter needs a GPU with the
   features listed in `CreateDevice` (`vk_device.cpp`); the device refuses to start without them.
