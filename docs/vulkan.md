@@ -292,7 +292,7 @@ samplers, textures, buffers, typed buffers, counters, draws direct and indirect,
   run: the semaphore a present waits on was kept per frame, and the presentation engine can hold it until that
   image is acquired again. It is per swap chain image now.
 
-**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 129 of the engine's functions have a version that
+**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 149 of the engine's functions have a version that
 calls the Vulkan device. They are the ones a draw goes through: textures, buffers, constants, samplers, render states,
 shaders and their arguments, vertex streams, render targets, clears, viewport and scissor, compute dispatch, meshes and
 four of the five draw functions (not the lens flares' queries), the loaders of shaders and vertex layouts, and everything in
@@ -309,7 +309,9 @@ volumetric lights, and the first passes it needs (`layer_postfx.cpp`): finding w
 exposure and the kept sun shadow map. And what lights the scene from that (`layer_lighting.cpp`): sorting the screen's tiles by what is in
 them, the lighting itself, which starts as many groups as a shader counted (`GfxContext::DispatchIndirect`), and the table that grades
 the colours. And what comes after it (`layer_effects.cpp`): both kinds of anti-aliasing, the particles that compute shaders draw, and
-order-independent transparency; those particles' passes wait for each other here, unlike the original (B0133, B0134). And the lens flares' visibility queries (`layer_flares.cpp`).
+order-independent transparency; those particles' passes wait for each other here, unlike the original (B0133, B0134). And the lens flares' visibility queries (`layer_flares.cpp`). And what goes the other way or happens rarely (`layer_capture.cpp`): pictures read
+back for screenshots and clips (`GfxReadBackObject`: the recording thread copies and sends at once, any thread may wait), thumbnails
+from JPEG and PNG files, settings that wait for a restart of the renderer, glass, and models players made.
 - **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
   build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
   Start the game with `+vulkan` and the loader (`runtime/loader`) writes that table first, then `t7_redirects` without the
@@ -382,8 +384,9 @@ order-independent transparency; those particles' passes wait for each other here
   The first round missed 17, and the comparison of what is bound and several scenes were added for them.
 
 **Not done or not checked:**
-- **The game doesn't use Vulkan yet,** and can't until every function on the boundary that it reaches has a version: a
-  frame is either all Direct3D or all Vulkan.
+- **No map has been drawn with it in the game.** The start, the films, the title screen and the main menu have (see "In the game"); the
+  passes of a 3D scene have only run in the tests. A map needs `mp_patch.ff` and `en_mp_patch.ff`.
+- **Two functions on the boundary are not rebuilt** (`141D6F610`, `141E087C0`): they only release objects, which works on ours as it is.
 - **Five rebuilt functions have no Vulkan version and need none:** the workers' four (`R_DrawDepthCmd`, `R_DrawLitCmd`, `141DF13F0`, and
   `141D4AA40`, which runs what they recorded; see "Worker threads don't record") and `RB_ClearRenderTargetForMultiGpu`, which only does
   something with several GPUs.
@@ -391,8 +394,6 @@ order-independent transparency; those particles' passes wait for each other here
 - **The immediate present mode** has not been used: the test driver's window doesn't offer it, only mailbox and FIFO.
 - **Frame pacing with V-Sync on.** With Direct3D the enhanced build waits for the display before it reads the mouse (P0018,
   docs/presentation.md). The Vulkan side of that isn't written, so V-Sync would have more delay than it needs.
-- **The video capture** (`14A333F50`) makes the texture it reads frames from with Direct3D, so with Vulkan it would stop the game with an
-  error that names the call.
 - **Exclusive fullscreen has not run on a real driver.** The software driver doesn't have the extension, so the tests answer in its
   place (see "Exclusive fullscreen"). The monitor's gamma curve is not carried over; the original only ever made it straight.
 - **Depth on AMD.** Their GPUs have no 24-bit depth, so D24S8 becomes a 32-bit float there. A
@@ -408,6 +409,23 @@ order-independent transparency; those particles' passes wait for each other here
   targets, and depth read while bound as the depth target.
 - Shaders: converting them ahead of time and caching the result in the game's folder. The converter needs a GPU with the
   features listed in `CreateDevice` (`vk_device.cpp`); the device refuses to start without them.
+
+## In the game
+
+Start `BlackOps3.exe` with `+vulkan`. Run so far under Wine on this project's test machine, with the software Vulkan driver: the start, the
+loading of all the front end's fastfiles (their shaders converted as they load), the intro films, the title screen, a popup and the main
+menu, up to the point where multiplayer needs the missing `en_mp_patch.ff`. The same start with Direct3D goes through Wine's
+translation to OpenGL and is much slower, so the times say nothing about a real GPU.
+
+What only the game showed, each fixed:
+- **Calls that went round the switch.** 13 functions have two replacements, the enhanced build's Direct3D one and the Vulkan one. The
+  linker tied 72 calls inside `recon.dll` to the Direct3D one, so on Vulkan nothing was ever presented. These calls now go to the exe's entry,
+  where the loader has put the jump to the version in use (`through_exe_asm` in `tools/build_recon.py`). The Vulkan tests compile the
+  same code as one program and could not see it.
+- **Memory.** With no frame ever ending, each start on the dynamic vertex buffer (17.5 MB) took a new copy: 8 GB in half a minute. A
+  consequence of the first one; copies are used again once frames end.
+- **Shaders at any address.** The converter wanted a shader on a 4-byte boundary, which files have and fastfile memory doesn't. The
+  test converts each shader from an odd address too now.
 
 ## Worker threads don't record
 
@@ -429,15 +447,14 @@ upload memory and descriptors per list, and the image layouts each list expects 
    scissor, four of the five draw functions, the three state-object creators, all five draw functions, the code-constant and code-texture
    setters, the sampler and input-layout creators, the post effects' per-view set-up, the shader loaders, buffers and textures with
    their views. render targets and their clears. Done too: the render states' set-up, the workers' command lists, the queries, the start. The window procedure, mode changes,
-   shutdown, the 2D, films and occlusion queries too. The 3D scenes' draw loop, their volumetric lights and the workers' recording too. Next: the other compute passes: lighting,
-   subsurface blur, ambient occlusion and particles. 20 functions to go. Names from the
-   PS4 builds as they are matched.
+   shutdown, the 2D, films and occlusion queries too. The 3D scenes' draw loop, their volumetric lights and the workers' recording too. The lighting, anti-aliasing, particles, transparency and
+   captures as well. **Done:** 177 of the 179; the other two only release objects.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. Done for the fastfiles we have. Left: the cache.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
-   lacks for them. Done: 129, everything a draw goes through, everything that is made, the frame, the start, fullscreen, the end and the 2D.
+   lacks for them. **Done:** 149, everything a draw goes through, everything that is made, the frame, the start, fullscreen, the end and the 2D.
    A frame with only 2D in it now reaches no function that still needs Direct3D, by following the calls from the render thread's
-   loop and from each of the 2D commands (calls through function pointers aren't seen that way). Next: the scenes, and the loader's switch to try the 2D in the game. 
+   loop and from each of the 2D commands (calls through function pointers aren't seen that way). 3D scenes too.
 4. **Switch-over,** behind a setting until it matches: start-up makes the Vulkan device in place of the Direct3D
-   one. First target is the main menu (2D, fonts, a handful of materials), then a map.
+   one (`+vulkan`). The main menu works; next is a map.
 5. **What Vulkan is for:** Reflex, the late latch on the GPU side, refresh rates and the menu options
    (docs/menus.md).

@@ -42,7 +42,7 @@ records/             AUTHORED small facts; the only input to the graph besides a
 src/ include/        AUTHORED faithful reconstruction, mirroring the original source tree
 enhanced/            AUTHORED (once needed) overrides for the enhanced build, same layout as src/
   gfx_vk/              the enhanced build's native Vulkan device, and the engine functions on it (namespace
-                       gfxvk, layer.h): a second redirect table the loader doesn't install yet (docs/vulkan.md)
+                       gfxvk, layer.h): a second redirect table, installed with `+vulkan` (docs/vulkan.md)
 tests/differential/  differential tests (x64 Unicorn harness)
 tests/enhanced/      tests of the enhanced build: what each enhanced/ change must do
 tests/vulkan/        the Vulkan device run on a real Vulkan driver under the validation layer (tests/vulkan/run.py)
