@@ -225,6 +225,15 @@ bool sub_141DAE720(void *, unsigned char *out, int rowPitch, unsigned int rows)
 	return !s_jpegBreaks;
 }
 bool sub_141DAE8F0(void *) { return s_jpegsOpen--, true; }
+static int s_slotsGivenUp;
+char unk_144F55D60[0xC60000];
+void sub_142377100(unsigned int slot)
+{
+	unk_1490FFD90[slot]->releaseFrame = unk_14A332A70 + 3;
+	unk_1490FFD90[slot]->used = 0;
+	unk_1490FFD90[slot] = nullptr;
+	s_slotsGivenUp++;
+}
 static void ThumbnailTest()
 {
 	GfxThumbnail thumbnail = {};
@@ -233,26 +242,30 @@ static void ThumbnailTest()
 	sub_1423771C0(nullptr, &thumbnail);
 	CHECK(thumbnail.state == THUMBNAIL_FAILED && thumbnail.slot == -1, "thumbnail: a file that is none");
 	thumbnail.size = 1234;
-	// new, the same image again, and again with a file larger than it: only what fits
+	// new, the same image again, and then files of other sizes: each gets an image of its own size, and the slot's old one is given up
 	static const struct { int width, height; } sizes[] = {{40, 30}, {40, 30}, {50, 35}, {20, 10}};
+	const GfxCodeImage *last = nullptr;
 	for (int i = 0; i < 4; i++)
 	{
 		Noise();
-		s_jpegWidth = sizes[i].width, s_jpegHeight = sizes[i].height;
+		const int width = s_jpegWidth = sizes[i].width, height = s_jpegHeight = sizes[i].height;
 		s_jpegBreaks = i == 1;
 		thumbnail.state = 0;
+		const int givenUp = s_slotsGivenUp;
 		sub_1423771C0(nullptr, &thumbnail);
 		CHECK(thumbnail.state == (i == 1 ? THUMBNAIL_FAILED : THUMBNAIL_DONE) && thumbnail.slot == 0 && thumbnail.image == unk_1490FFD90[0] && thumbnail.image
-			&& !unk_1490FFE90 && !s_jpegsOpen, "thumbnail: %d: state %d, slot %d", i, thumbnail.state, thumbnail.slot);
+			&& !s_jpegsOpen, "thumbnail: %d: state %d, slot %d", i, thumbnail.state, thumbnail.slot);
+		CHECK((thumbnail.image == last) == (i == 1) && s_slotsGivenUp - givenUp == (i > 1), "thumbnail: %d: the image", i);
+		last = thumbnail.image;
 		GfxTextureObject *texture = TextureBehind(thumbnail.image->image.texture);
-		CHECK(texture->image.extent.width == 40 && texture->image.extent.height == 30 && texture->references == 1 + (thumbnail.image->targetView != nullptr),
-			"thumbnail: the image's texture, %d references", texture->references);
-		static u8 want[40 * 30 * 4];
-		memset(want, 0, sizeof(want));
-		for (int y = 0; y < 30 && y < s_jpegHeight; y++)
-			memcpy(want + y * 160, s_noise + y * s_jpegWidth * 4, (s_jpegWidth < 40 ? s_jpegWidth : 40) * 4);
-		CheckLevel("a thumbnail", texture, 0, 0, want, sizeof(want));
+		CHECK((int)texture->image.extent.width == width && (int)texture->image.extent.height == height
+			&& texture->references == 1 + (thumbnail.image->targetView != nullptr), "thumbnail: the image's texture, %d references", texture->references);
+		CheckLevel("a thumbnail", texture, 0, 0, s_noise, (u32)(width * height * 4));
 	}
+	s_jpegWidth = 16385;
+	thumbnail.state = 0;
+	sub_1423771C0(nullptr, &thumbnail);
+	CHECK(thumbnail.state == THUMBNAIL_FAILED && !s_jpegsOpen && unk_1490FFD90[0] == last, "thumbnail: one no texture can hold");
 }
 
 // ---- pictures from files ----------------------------------------------------------------------------------------
@@ -330,6 +343,8 @@ static void ModelTest()
 	memcpy(bytes, s_noise, FILE_SIZE);
 	UgcModelFile *file = (UgcModelFile *)bytes;
 	file->magic = capture::UGC_MODEL_MAGIC, file->version = capture::UGC_MODEL_VERSION, file->vertexCount = COUNT;
+	for (int i = 0; i < 6; i++)
+		file->bounds[i] = (float)i;
 	for (int i = 0; i < COUNT; i++)
 		file->vertices[i].binormalSign = i % 2 ? -1.0f : 1.0f;
 	u8 *first = bytes + 0x28 + COUNT * 0x20, *second = first + 8 + FIRST;

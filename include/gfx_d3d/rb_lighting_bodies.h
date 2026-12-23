@@ -161,14 +161,6 @@ inline void ClearBufferView(char *state, unsigned int slot)
 	Device::SetBufferView(state, slot, &none);
 }
 
-// Not through the state's note of what is bound, which goes on saying what was there before (B0132)
-template <typename Device>
-inline void SetSamplerOnly(char *state, unsigned int slot, unsigned short samplerState)
-{
-	sub_141D4A500(samplerState);
-	Device::SetSampler(state, MTL_COMPUTE_SHADER, slot, samplerState);
-}
-
 template <typename Device>
 inline void SetTexturesForDeferred(char *state, const char *viewInfo, unsigned short gbuffer)
 {
@@ -197,8 +189,8 @@ inline void SetTexturesForDeferred(char *state, const char *viewInfo, unsigned s
 	SetTexture(0x39, unk_1486EFAE0 + IMAGE_TEXTURE);
 	Device::SetReadWriteView(state, 0,
 		&compute::PartsOf(state, draw3d::View<unsigned short>(viewInfo, draw3d::VI_SCENE_TARGET))->rwTextures[RT_COLOR0]);
-	SetSamplerOnly<Device>(state, 2, SAMPLER_STATE_DEFAULT);
-	SetSamplerOnly<Device>(state, 4, SAMPLER_2B2);
+	compute::SetSamplerAlways<Device>(state, 2, SAMPLER_STATE_DEFAULT);
+	compute::SetSamplerAlways<Device>(state, 4, SAMPLER_2B2);
 	compute::SetCodeTargetPart(state, 0x55, sub_141D6DD20(state, viewInfo), RT_COLOR0);
 	SetTexture(0x56, sub_141D6DDB0(state, viewInfo));
 	if (!Dvar_GetBool(unk_1486BF848) || !HasMotionVectors(viewInfo))
@@ -206,7 +198,7 @@ inline void SetTexturesForDeferred(char *state, const char *viewInfo, unsigned s
 	compute::SetCodeTargetPart(state, 0x63, draw3d::View<unsigned short>(viewInfo, VI_TARGET_E2E), RT_COLOR0);
 	const unsigned short now = draw3d::View<unsigned short>(viewInfo, VI_TARGETS_E58 + (Frame(state) & 1) * 2);
 	SetTexture(0x64, &compute::PartsOf(state, now)->textures[RT_COLOR0]);
-	SetSamplerOnly<Device>(state, 1, SAMPLER_2A9);
+	compute::SetSamplerAlways<Device>(state, 1, SAMPLER_2A9);
 }
 
 inline void SetSizeConstant(char *state, float width, float height)
@@ -379,6 +371,14 @@ inline void ClassifyTiles(char *state, const char *data, const char *viewInfo, u
 	sub_141DEE0A0(state, gbuffer, RT_DEPTH);
 }
 
+// What the scene is cleared to, in the lights' constants
+inline void SetLightsClearColor(char *lights)
+{
+	float clearColor[4];
+	R_GetClearColor(clearColor);
+	memcpy(*(char **)lights + 0x10, clearColor, sizeof(clearColor));
+}
+
 template <typename Device>
 inline void DeferredLighting(char *state, char *data, const char *viewInfo)
 {
@@ -434,6 +434,8 @@ inline void DeferredLighting(char *state, char *data, const char *viewInfo)
 	const GfxLightingTextures *textures = &unk_14A4FE020[draw3d::Surface(state)];
 	const bool showBlends = Dvar_GetBool(r_debugShowProbeBlends);
 	const bool byTile = View<char>(viewInfo, VI_PERMUTE_TILES) && !showBlends;
+	if (Device::FIXED)
+		SetLightsClearColor(lights);
 	sub_141D5B530(lights, 1);
 	const GfxResolutionParts *size = compute::PartsOf(state, View<unsigned short>(viewInfo, draw3d::VI_TARGET_DD4));
 	const float width = (float)size->width, height = (float)size->height;
@@ -455,10 +457,8 @@ inline void DeferredLighting(char *state, char *data, const char *viewInfo)
 	SetSizeConstant(state, width, height);
 	const bool more = Dvar_GetBool(unk_1486BF850);
 	const bool moving = Dvar_GetBool(unk_1486BF848) && HasMotionVectors(viewInfo);
-	// What the scene is cleared to, for next time: the lights' data is with the GPU already (B0131)
-	float clearColor[4];
-	R_GetClearColor(clearColor);
-	memcpy(*(char **)lights + 0x10, clearColor, sizeof(clearColor));
+	if (!Device::FIXED)
+		SetLightsClearColor(lights);  // for next time: the lights' data is with the GPU already (B0131)
 	RB_SetTexturesForDeferred(state, viewInfo, gbuffer);
 	RB_SetDeferredLightingConstants(state, viewInfo);
 	if (byTile)

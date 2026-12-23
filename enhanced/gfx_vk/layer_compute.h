@@ -9,6 +9,7 @@ namespace gfxvk
 {
 struct VulkanCompute
 {
+	enum { FIXED = 1 };
 	static void SetReadWriteView(char *state, unsigned int slot, void *const *view, const unsigned int *initialCount = nullptr)
 	{
 		if (GfxContext *context = Context(state))

@@ -7,7 +7,7 @@
 #include "gfx_d3d/r_init.h"
 #include "qcommon/common.h"
 #include "universal/dvar.h"
-#include "universal/hardware_profile.h"
+#include "universal/hardware_profile_inline.h"
 
 // 1420E7490  ui/lua_cod_luacalls.cpp
 // GetAvailableRefreshRates(width, height, monitor): a table {"144.000", "120.000", ...} of the refresh rates of the
@@ -152,6 +152,16 @@ int Lua_CoD_LuaCall_ApplyHardwareProfileSettings(lua_State *luaVM)
 {
 	(void)luaVM;
 	HardwareProfile_Apply();
+	return 0;
+}
+
+// 1420E6F40  ui/lua_cod_luacalls.cpp
+// ResetHardwareProfileSettings(): "Reset To Default" of the graphics options. Returns no values.
+int Lua_CoD_LuaCall_ResetHardwareProfileSettings(lua_State *luaVM)
+{
+	(void)luaVM;
+	hardware_profile::ResetGameSettings();
+	HardwareProfile_SyncWithDvars(false);
 	return 0;
 }
 

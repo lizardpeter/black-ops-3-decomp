@@ -20,6 +20,7 @@ from test_convert import OUT, declare, graphics, imm, ins, r, reg  # noqa: E402
 
 # the enhanced versions first: as in the game's build, the first definition of a function is the one used
 ENGINE = ["enhanced/gfx_d3d/r_shade.cpp", "enhanced/gfx_d3d/rb_shade.cpp", "enhanced/gfx_d3d/r_state_utils.cpp",
+          "enhanced/gfx_d3d/rb_lighting.cpp", "enhanced/gfx_d3d/rb_postfx.cpp", "enhanced/effectscore/fx_compute_render.cpp",
           "src/gfx_d3d/r_state.cpp", "src/gfx_d3d/r_state_utils.cpp", "src/gfx_d3d/r_constantbuffers.cpp",
           "src/gfx_d3d/r_meshdata.cpp", "src/gfx_d3d/r_image.cpp", "src/gfx_d3d/r_buffers.cpp",
           "src/gfx_d3d/r_rendertarget_pc.cpp", "src/gfx_d3d/r_init.cpp", "src/gfx_d3d/r_cmdbuf.cpp", "src/gfx_d3d/r_fence.cpp",

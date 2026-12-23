@@ -1,5 +1,6 @@
 // glass/glass_renderer_bodies.h (reconstructed): the body of GlassRenderer's constructor. What it asks of the device beyond
-// functions that have a Vulkan version is startup::CreateStructured's view (gfx_d3d/r_startup_bodies.h), from the class `Device`.
+// functions that have a Vulkan version is startup::CreateStructured's view (gfx_d3d/r_startup_bodies.h), from the class `Device`;
+// its FIXED is 1 for the enhanced build, which leaves out the original's mistakes.
 // Field names are descriptive.
 #pragma once
 
@@ -293,16 +294,24 @@ inline void MakeMeshBuffer(void **buffer, unsigned int size, unsigned int bindFl
 	R_CreateBufferEx(&desc, nullptr, buffer, 0);
 }
 
-// As much of the memory asked for as there is, less and less of it until there is. How many vertices it is for in `*count`.
+// As much of the memory asked for as there is. How many vertices it is for in `*count`.
+template <typename Device>
 inline char *AllocateVertices(unsigned int wanted, unsigned int *count)
 {
 	Arena *arena = &unk_1494B2CA0;
 	arena->Allocate(0, GPU_ALIGNMENT);
+	if (Device::FIXED)
+	{
+		// The alignment may have gone past the end: nothing fits then
+		const unsigned int room = arena->used < arena->size ? (arena->size - arena->used) / VERTEX_SIZE : 0;
+		*count = wanted < room ? wanted : room;
+		return *count ? (char *)arena->Allocate(*count * VERTEX_SIZE, GPU_ALIGNMENT) : nullptr;
+	}
 	unsigned int fits = (arena->size - arena->used) / VERTEX_SIZE;
 	if ((int)wanted <= (int)fits)
 		fits = wanted;
 	char *verts = nullptr;
-	for (; fits; fits -= 4)
+	for (; fits; fits -= 4)                // a number that isn't a multiple of 4 goes past 0 and never gets there (B0143)
 	{
 		verts = (char *)arena->Allocate(fits * VERTEX_SIZE, GPU_ALIGNMENT);
 		if (verts)
@@ -358,7 +367,7 @@ inline GlassRenderer *Construct(GlassRenderer *self, const Glasses *glasses)  //
 	void *vertexBlocks = unk_1494B2C88.Allocate((unsigned int)glasses->blockCount * RANGE_SIZE, 16);
 	unsigned short *indices = (unsigned short *)unk_1494B2CA0.Allocate((unsigned int)glasses->indexCount * 2, GPU_ALIGNMENT);
 	unsigned int vertexCount;
-	char *verts = AllocateVertices(glasses->vertexCount, &vertexCount);
+	char *verts = AllocateVertices<Device>(glasses->vertexCount, &vertexCount);
 	if (vertexCount < glasses->vertexCount)
 	{
 		const int counter = CounterOnce(&unk_15A3FA4C4, &unk_15A3FA4F4, "glass_missing_verts");
@@ -369,7 +378,9 @@ inline GlassRenderer *Construct(GlassRenderer *self, const Glasses *glasses)  //
 	{
 		GfxMeshData *mesh = (GfxMeshData *)(unk_14A8EABE0 + i * (long long)FRONTEND_STRIDE);
 		MakeMeshBuffer(&mesh->ib, (unsigned int)indexCount * 2, D3D11_BIND_INDEX_BUFFER);
-		MakeMeshBuffer(&mesh->vb.buffer, vertexCount * VERTEX_SIZE, D3D11_BIND_VERTEX_BUFFER);
+		// The device makes no buffer of nothing, and R_CreateBufferEx then ends the game
+		const unsigned int room = Device::FIXED && !vertexCount ? 1 : vertexCount;
+		MakeMeshBuffer(&mesh->vb.buffer, room * VERTEX_SIZE, D3D11_BIND_VERTEX_BUFFER);
 		mesh->totalIndexCount = (unsigned int)indexCount;
 		mesh->indices = indices;
 		mesh->vertSize = VERTEX_SIZE;

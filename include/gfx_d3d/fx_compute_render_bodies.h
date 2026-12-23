@@ -47,20 +47,13 @@ struct ContextUnlock
 	~ContextUnlock() { ScopedCriticalSection_Destruct(&lock); }
 };
 
-template <typename Device>
-inline void SetSamplerAlways(char *state, unsigned int slot, unsigned short samplerState)
-{
-	sub_141D4A500(samplerState);
-	Device::SetSampler(state, MTL_COMPUTE_SHADER, slot, samplerState);
-}
-
 // What a view's lights are, for a shader that lights particles
 template <typename Device>
 inline void SetLights(char *state, const char *viewInfo, unsigned int surface)
 {
 	RB_SetForwardLightingConstants(state, viewInfo);
-	SetSamplerAlways<Device>(state, 2, SAMPLER_STATE_DEFAULT);
-	SetSamplerAlways<Device>(state, 4, SAMPLER_2B2);
+	compute::SetSamplerAlways<Device>(state, 2, SAMPLER_STATE_DEFAULT);
+	compute::SetSamplerAlways<Device>(state, 4, SAMPLER_2B2);
 	const char *lights = View<const char *>(viewInfo, draw3d::VI_LIGHTS);
 	R_SetBuffer(state, MTL_COMPUTE_SHADER, 12, lights + 0x860);
 	compute::SetCodeSource(state, 0x51, nullptr, &unk_14A4FE020[surface].lightCull.image.texture);

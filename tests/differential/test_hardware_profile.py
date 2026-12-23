@@ -12,6 +12,7 @@ the string and push it. Dvar_GenerateHash runs for real.
 import random
 import struct
 
+import syms
 from harness import HEAP, SCRATCH, _MACHINES
 from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_RDX
 
@@ -137,7 +138,7 @@ CASES = [
 # in the model, so both runs must make the same calls with the same arguments.
 import zlib  # noqa: E402
 
-from unicorn.x86_const import UC_X86_REG_R9, UC_X86_REG_RCX, UC_X86_REG_RSP  # noqa: E402
+from unicorn.x86_const import UC_X86_REG_R9, UC_X86_REG_RCX, UC_X86_REG_RSP, UC_X86_REG_XMM2  # noqa: E402
 
 M = HEAP
 M_LOG, M_DVARS, M_TEXT, M_OUT, M_PARSE, M_STRINGS, M_PLAN = 0x1000, 0x3000, 0x6000, 0xE000, 0x12000, 0x17000, 0x18000
@@ -506,3 +507,54 @@ CASES += [
     {"symbol": "?Lua_CoD_LuaCall_SyncHardwareProfileWithDvars@@YAHPEAUlua_State@@@Z", "ret": "int",
      "fakes": PROFILE_FAKES, "inputs": profile_cases(10)},
 ]
+
+
+# ---- ResetHardwareProfileSettings: everything it calls is faked and observed; what it hands to the settings lookup is
+# recorded without its padding, and the lookup fills the setting in, which the set then has to be given.
+RESET = "?Lua_CoD_LuaCall_ResetHardwareProfileSettings@@YAHPEAUlua_State@@@Z"
+RESET_DVARS = ["cg_fov_default", "splitscreen_horizontal", "com_drawFPS_PC"]
+
+
+def reset_input(found, filled, dvars):
+    calls = []
+
+    def setting(mu, at):
+        raw = bytes(mu.mem_read(at, 0x20))
+        return raw[:1] + raw[4:12] + raw[16:]
+
+    def lookup(mu):
+        m, n = _MACHINES[id(mu)], len(calls)
+        at = mu.reg_read(UC_X86_REG_R8)
+        calls.append(n)
+        record(mu, "lookup", m.read_cstr(mu.reg_read(UC_X86_REG_RCX)), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+               setting(mu, at))
+        if found[n]:
+            mu.mem_write(at, filled[n])
+            mu.mem_write(mu.reg_read(UC_X86_REG_R9), struct.pack("<Q", 0x77770000 + n))
+        return 0xABCD00 | found[n]
+
+    def setter(name):
+        def fn(mu):
+            value = (mu.reg_read(UC_X86_REG_XMM2) if name == "float" else mu.reg_read(UC_X86_REG_R8)) & 0xFFFFFFFF
+            record(mu, name, mu.reg_read(UC_X86_REG_RCX) & 0xFFFFFFFF, setting(mu, mu.reg_read(UC_X86_REG_RDX)), value,
+                   mu.reg_read(UC_X86_REG_R9))
+            return 1
+        return fn
+
+    def setup(w):
+        calls.clear()
+        for name, value in zip(RESET_DVARS, dvars):
+            w.u64(syms.va(name), value)
+    return {"args": [bytes(0x100)], "setup": setup,
+            "fakes": {"sub_14171DD80": lookup, "sub_14171EAE0": setter("float"), "Settings_SetInt_Internal": setter("int"),
+                      "Dvar_Reset": lambda mu: None, "sub_141DA9940": lambda mu: None,
+                      "HardwareProfile_SyncWithDvars": lambda mu: None}}
+
+
+def reset_cases():
+    return [reset_input((a, b), (rng.randbytes(0x20), rng.randbytes(0x20)), [rng.getrandbits(40) for _ in range(3)])
+            for a in (0, 1) for b in (0, 1) for _ in range(3)]
+
+
+CASES += [{"symbol": RESET, "ret": "int", "inputs": reset_cases(),
+           "observe": {"Dvar_Reset": "qi", "sub_141DA9940": "b", "HardwareProfile_SyncWithDvars": "b"}}]

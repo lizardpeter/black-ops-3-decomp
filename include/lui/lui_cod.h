@@ -28,3 +28,33 @@ extern int s_uiScreen;                  // 1585C9058
 extern unsigned short s_messageDialoglInfoMode_2;
 
 void UI_SetActiveMenu(int localClientNum, int menu);
+
+struct lua_State;
+extern lua_State *UI_luaVM;  // 149AD3B28: the UI's VM
+
+struct scoreboardLine_s
+{
+	unsigned short model;
+	unsigned short team;
+	unsigned short clientNum;
+	unsigned short clientNumScoreInfoUpdated;
+	unsigned short ping;
+	unsigned short currentStreak;
+	unsigned short heroState;
+	unsigned short heroProgress;
+};
+
+// The PS4's scoreboardTeam_s with two more models a line
+struct scoreboardTeam_s
+{
+	unsigned short count;
+	unsigned short numAlive;
+	unsigned short shoutcasterListenInActive;
+	bool scoreboardFlipped;
+	scoreboardLine_s line[18];
+};
+static_assert(sizeof(scoreboardTeam_s) == 0x128, "scoreboardTeam_s");
+
+extern scoreboardTeam_s sharedUiInfo_scoreboardTeam[3];  // 1490FC14C: the PS4's sharedUiInfo.scoreboardTeam
+
+void sub_14202B490();
