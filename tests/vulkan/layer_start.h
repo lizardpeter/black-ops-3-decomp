@@ -249,8 +249,8 @@ void *sub_141D9C810(GfxGlyphMemory *, long) { return nullptr; }
 void sub_141D9C840(GfxGlyphMemory *, void *) {}
 void *sub_141D9C860(GfxGlyphMemory *, long, long, void *) { return nullptr; }
 static int s_glyphsFail;
-int sub_142924D60(GfxGlyphMemory *, void **library) { *library = (void *)0xF7F7; return s_glyphsFail; }
-void sub_142929A50(void *library) { Log("modules %p;", library); }
+int FT_New_Library(GfxGlyphMemory *, void **library) { *library = (void *)0xF7F7; return s_glyphsFail; }
+void FT_Add_Default_Modules(void *library) { Log("modules %p;", library); }
 void sub_141D9CA40() { Log("glyphs;"); }
 void sub_141D6AFC0() { Log("AFC0;"); }
 void sub_141D86C50() { Log("6C50;"); }
@@ -661,7 +661,7 @@ void sub_14156BF50(bool) {}
 long long unk_14A956CA0, unk_14AA50400;
 void sub_14238C5E0(void *) { Log("memory;"); }
 extern "C" int MFShutdown() { return 0; }
-int sub_142923280(void *) { return 0; }
+int FT_Done_Library(void *) { return 0; }
 extern "C" int NvAPI_Stereo_DestroyHandle(void *) { return 0; }
 
 static void EndTest()

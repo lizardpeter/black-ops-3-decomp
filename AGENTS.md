@@ -15,6 +15,7 @@ Every file is exactly one of these. They never share a folder.
 |---|---|---|
 | **Generated** | `analysis/<build>/`, `analysis/graph/`, `STATUS.md` | Only the scripts in `tools/`. Never hand-edit. Re-running the pipeline on the same input reproduces it. |
 | **Authored** | `src/`, `include/`, `tests/`, `docs/`, `records/` | People and agents. |
+| **Upstream** | `external/` (except `external/config/`) | Copied by `tools/external/vendor.py`. Never edit; CI compares every file with upstream's. |
 
 If a generated file is wrong, fix the script that wrote it and re-run. Don't patch the output.
 
@@ -39,6 +40,11 @@ records/             AUTHORED small facts; the only input to the graph besides a
   names.tsv            identifications in builds without symbols: name, method, evidence, confidence
   not_direct3d.tsv     what the Direct3D call scan finds that is something else, with the evidence
   bugs.tsv             everything worth fixing, for the enhanced build
+  library.tsv          the exe's functions that are the open-source libraries' (written by tools/external/extent.py)
+  external.tsv         which of their tables and strings the exe has (written by tools/external/check.py)
+external/            the open-source libraries linked into the Store exe, at the versions it contains, and the current
+                     releases the enhanced build uses (docs/external-libraries.md). Don't reconstruct a library function
+                     in src/: its source is here
 src/ include/        AUTHORED faithful reconstruction, mirroring the original source tree
 enhanced/            AUTHORED (once needed) overrides for the enhanced build, same layout as src/
   gfx_vk/              the enhanced build's native Vulkan device, and the engine functions on it (namespace

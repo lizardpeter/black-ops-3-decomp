@@ -1,0 +1,105 @@
+"""The open-source libraries linked into the Store exe: the pinned upstream revision of each, what is copied into
+external/, and how it is compiled for the check build; and the current releases the enhanced build uses instead
+(ENHANCED). docs/external-libraries.md has the evidence for each version. Ported from black-ops-2-decomp."""
+
+FLAC = ["-DFLAC__NO_DLL", '-DVERSION="1.2.1"', "-DFLAC__CPU_X86_64", "-DHAVE_STDINT_H", "-Dinline=__inline",
+        "-DSIZE_T_MAX=18446744073709551615ULL"]
+FT_UNITS = ["base/ftbase", "base/ftbbox", "base/ftbdf", "base/ftbitmap", "base/ftcid", "base/ftfstype",
+            "base/ftgasp", "base/ftglyph", "base/ftgxval", "base/ftinit", "base/ftlcdfil", "base/ftmm",
+            "base/ftotval", "base/ftpatent", "base/ftpfr", "base/ftstroke", "base/ftsynth", "base/ftsystem",
+            "base/fttype1", "base/ftwinfnt", "base/ftxf86", "autofit/autofit", "bdf/bdf", "bzip2/ftbzip2",
+            "cache/ftcache", "cff/cff", "cid/type1cid", "gzip/ftgzip", "lzw/ftlzw", "pcf/pcf", "pfr/pfr",
+            "psaux/psaux", "pshinter/pshinter", "psnames/psnames", "raster/raster", "sfnt/sfnt", "smooth/smooth",
+            "truetype/truetype", "type1/type1", "type42/type42", "winfonts/winfnt"]
+
+# files: git pathspecs of the upstream tree that are copied (":!x" excludes)
+# units: globs of the sources the check build compiles; skip: the ones among them the exe can't contain
+# within: compared with the exe together with the library that uses it (tools/external/identify.py)
+# at: functions known to be the library's, when it has no string or table to find it by
+# compiled = False: the source needs headers that are not public (the reason is in the note)
+LIBRARIES = [
+    dict(name="freetype", version="2.5.0", dir="freetype-2.5.0", license="FTL",
+         url="https://github.com/freetype/freetype", commit="25b7da5348829cd2bee26543c981d56a7960d756",
+         files=["README", "docs/CHANGES", "docs/FTL.TXT", "docs/LICENSE.TXT", "include", "src", ":!src/tools/**",
+                ":!src/gxvalid/**", ":!src/otvalid/**", ":!**/Jamfile", ":!**/*.mk"],
+         units=[f"src/{u}.c" for u in FT_UNITS], includes=["freetype-2.5.0/include"], flags=["-DFT2_BUILD_LIBRARY"],
+         note="the UI's font cache (FontCache_Init)"),
+    dict(name="zlib", version="1.2.8", dir="zlib-1.2.8", license="Zlib",
+         url="https://github.com/madler/zlib", commit="50893291621658f355bc5b4d450a8d06a563053d",
+         files=["README", "ChangeLog", "FAQ", "*.c", "*.h", "contrib/masmx64"],
+         units=["*.c", "contrib/masmx64/inffas8664.c"], skip=["gz*.c", "inffast.c"], includes=["zlib-1.2.8"],
+         flags=["-DASMV", "-DASMINF", "-D__int64=long long"],
+         asm=["contrib/masmx64/gvmat64.asm", "contrib/masmx64/inffasx64.asm"],
+         note="with its x64 assembly (contrib/masmx64)"),
+    dict(name="libjpeg", version="6b", dir="libjpeg-6b", license="IJG",
+         url="https://github.com/libjpeg-turbo/ijg", commit="5ead57a34a398aa798f35bd7a6abad19b2e453e2",
+         files=["README", "change.log", "jc*.c", "jd*.c", "je*.c", "jf*.c", "ji*.c", "jq*.c", "ju*.c", "jmemmgr.c",
+                "jmemnobs.c", "jmemansi.c", "j*.h", "jconfig.vc", "filelist.doc", "structure.doc", "libjpeg.doc",
+                ":!jpegtran.c"],
+         units=["j*.c"], skip=["jmemansi.c"], includes=["config/libjpeg"], flags=[], note="screenshots"),
+    dict(name="flac", version="1.2.1", dir="flac-1.2.1", license="BSD-3-Clause; include/share/alloc.h LGPL-2.1+",
+         url="https://github.com/xiph/flac", commit="ad6ede9d675aae9971fcde09ceb510f96138716b",
+         files=["AUTHORS", "COPYING.LGPL", "COPYING.Xiph", "README", "include/FLAC", "include/share/alloc.h",
+                "src/libFLAC", ":!src/libFLAC/ppc"],
+         units=["src/libFLAC/*.c"], skip=["src/libFLAC/ogg_*.c", "src/libFLAC/metadata_iterators.c"],
+         includes=["flac-1.2.1/include", "flac-1.2.1/src/libFLAC/include"], flags=FLAC, note="streamed sounds"),
+    dict(name="libtomcrypt", version="1.10", dir="libtomcrypt-1.10", license="public domain",
+         url="https://github.com/libtom/libtomcrypt", commit="99b6d03203687ec4ecaed2668e9ddf70dbe559f9",
+         files=["LICENSE", "README", "changes", "src"],
+         units=["src/**/*.c"], skip=["src/ciphers/aes/aes_tab.c", "src/ciphers/twofish/twofish_tab.c",
+                                     "src/ciphers/safer/safer_tab.c", "src/hashes/sha2/sha224.c",
+                                     "src/hashes/sha2/sha384.c", "src/hashes/whirl/whirltab.c", "src/prngs/sober128tab.c"],
+         includes=["config/libtom", "libtomcrypt-1.10/src/headers", "libtommath-0.39"],
+         flags=["-DLTC_SOURCE", "-DLTM_DESC", "-DLTC_NO_ASM", "-DUSE_LTM", "-include", "msvc.h"], note="DemonWare's bdCrypto"),
+    dict(name="libtommath", within="libtomcrypt", version="0.39", dir="libtommath-0.39", license="public domain",
+         url="https://github.com/libtom/libtommath", commit="f0b91a572efd34bc8c6fbcd864e6c777ac4e1ece",
+         files=["LICENSE", "changes.txt", "bn*.c", "*.h"], units=["bn*.c"], includes=["config/libtom"], flags=["-include", "msvc.h"],
+         note="big integers for LibTomCrypt"),
+    dict(name="jansson", version="2.4", dir="jansson-2.4", license="MIT",
+         url="https://github.com/akheron/jansson", commit="3279aacdeed2aac96741c02e2ddecbb5ae087ff8",
+         files=["LICENSE", "README.rst", "CHANGES", "src/*.c", "src/*.h", "src/*.in", "win32"],
+         units=["src/*.c"], includes=["jansson-2.4/win32", "jansson-2.4/src"], flags=[],
+         note="JSON for the game's storage and playlists; lightly edited by the game"),
+    dict(name="lz4", version="r131", dir="lz4-r131", license="BSD-2-Clause",
+         url="https://github.com/lz4/lz4", commit="d86dc916771c126afb797637dda9f6421c0cb998",
+         files=["lib/LICENSE", "lib/README.md", "lib/lz4.c", "lib/lz4.h", "NEWS"], units=["lib/lz4.c"],
+         includes=[], flags=[], at=["14009AB00", "14009B220"],
+         note="r129 to r131 have the same code"),
+    dict(name="lzma", version="15.06", dir="lzma-15.06", license="public domain",
+         url="https://github.com/jljusten/LZMA-SDK", commit="3277c559fdd738bf39170db5c67a92683a3a5a6b",
+         files=["C/LzmaDec.c", "C/LzmaDec.h", "C/7zTypes.h", "C/Precomp.h", "C/Compiler.h", "DOC/lzma-sdk.txt", "DOC/lzma-history.txt"],
+         units=["C/LzmaDec.c"], includes=[], flags=[], at=["14009BEE0", "14009D600"],
+         note="7-Zip's LZMA decoder (DB_LoadXFile). 15.05 to 17.01 have the same decoder"),
+    dict(name="xxhash", version="r40", dir="xxhash-r40", license="BSD-2-Clause",
+         url="https://github.com/Cyan4973/xxHash", commit="c7c4ae5f7b8c24a40e104b66d57221fb04aec501",
+         files=["LICENSE", "README.md", "xxhash.c", "xxhash.h"], units=["xxhash.c"], includes=[], flags=[], note=""),
+    dict(name="libHttpClient", version="e169f59 (2024-03-05)", dir="libHttpClient", license="MIT",
+         url="https://github.com/microsoft/libHttpClient", commit="e169f59ef655028167e6100f4be3a0b2f115cc85",
+         files=["LICENSE.md", "NOTICE.txt", "README.md", "Include", "Source"], compiled=False,
+         note="linked from Microsoft's GDK library. Needs the GDK's headers to compile"),
+    dict(name="xbox-live-api", version="8744d20 (GDK 2406)", dir="xbox-live-api", license="MIT",
+         url="https://github.com/microsoft/xbox-live-api", commit="8744d20a7545c57b4524e2aaee3a270ec49f9570",
+         files=["LICENSE.md", "README.md", "Include", "Source"], compiled=False,
+         note="nearest public revision: the exe has build 2024.03.20240404.1, which was never published. Needs the GDK's "
+              "headers and XAL, which is not open source, to compile"),
+    dict(name="rapidjson", version="bc90fbc (2023-08-02)", dir="rapidjson", license="MIT",
+         url="https://github.com/jasonsandlin/rapidjson", commit="bc90fbc12e6ec4054571c9e5e2fd1c38588ffd49",
+         files=["license.txt", "readme.md", "include"], compiled=False,
+         note="header only; xbox-live-api's submodule at that revision"),
+]
+
+# Current releases, linked into the enhanced DLL by tools/build_recon.py --enhanced (docs/external-libraries.md).
+# units are compiled as C with flags. Their globals are private to the DLL (never matched to the exe's by name).
+ENHANCED = [
+    dict(name="zlib (enhanced)", version="1.4", dir="zlib-1.4", license="Zlib",
+         url="https://github.com/madler/zlib", commit="99623ef7097352da7993ba614161fd6a311e046e",
+         files=["LICENSE", "README", "ChangeLog", "*.c", "*.h"],
+         units=["adler32.c", "crc32.c", "deflate.c", "inffast.c", "inflate.c", "inftrees.c", "trees.c", "zutil.c"],
+         includes=["zlib-1.4"], flags=["-DZ_PREFIX", "-DZ_SOLO"],
+         note="replaces the game's zlib (enhanced/zlib/zlib.cpp)"),
+    dict(name="lz4 (enhanced)", version="1.11.1", dir="lz4-1.11.1", license="BSD-2-Clause",
+         url="https://github.com/lz4/lz4", commit="aa4647fad575d01a874aaaadcdbe8e6a40e072f5",
+         files=["lib/LICENSE", "lib/README.md", "lib/lz4.c", "lib/lz4.h", "NEWS"], units=["lib/lz4.c"],
+         includes=["config/lz4-1.11.1"], flags=["-include", "options.h"],
+         note="replaces the game's LZ4 (enhanced/lz4/lz4.cpp)"),
+]

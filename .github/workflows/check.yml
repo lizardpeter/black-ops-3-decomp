@@ -42,6 +42,21 @@ jobs:
           python3 tools/build_recon.py --build BlackOps3_MSStore --enhanced
           python3 tests/enhanced/run.py -k cpu_
 
+  # The open-source libraries in external/ are upstream's files, compile for Windows x64, and hold the constants
+  # records/external.tsv says the Store exe contains (docs/external-libraries.md). Fixed runner image: which tables a
+  # compiler keeps depends on its version.
+  external-libraries:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/external/vendor.py --check
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q gcc-mingw-w64-x86-64 llvm >/dev/null
+          pip install -q --break-system-packages pefile numpy==2.2.1
+          python3 tools/fetch_originals.py BlackOps3_MSStore .work/originals --only exe
+      - run: python3 tools/external/check.py
+      - run: python3 tools/external/extent.py
+
   check:
     runs-on: ubuntu-latest
     steps:

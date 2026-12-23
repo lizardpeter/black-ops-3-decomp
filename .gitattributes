@@ -1,0 +1,2 @@
+# upstream's bytes, whatever the checkout's line-ending setting (tools/external/vendor.py --check)
+external/** -text linguist-vendored

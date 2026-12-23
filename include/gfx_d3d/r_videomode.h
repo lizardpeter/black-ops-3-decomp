@@ -69,4 +69,4 @@ extern GfxBuffer g_smaaMorphologicalWorkQueueHBuffer;
 extern GfxBuffer g_smaaMorphologicalWorkQueueVBuffer;
 extern GfxBuffer g_smaaIndirectBuffer;
 void sub_141DCA6D0();
-int sub_142923280(void *library);      // FT_Done_FreeType
+int FT_Done_Library(void *library);

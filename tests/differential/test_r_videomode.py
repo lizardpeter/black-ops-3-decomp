@@ -384,7 +384,7 @@ CASES = [
     {"symbol": "?sub_141DA8620@@YAXXZ", "ret": "void", "inputs": release_inputs(),
      "fakes": {**lock_fakes(), "USER32.dll!SendMessageA": send_message, "sub_141DD3730": noted("sub_141DD3730", "q", "i"),
                "R_ShutDownSingleRenderTargetPart": noted("R_ShutDownSingleRenderTargetPart", "q", "i"), "R_ReleaseGfxBuffer": noted("R_ReleaseGfxBuffer", "q"),
-               "sub_141DCA6D0": noted("sub_141DCA6D0"), "Image_Release": noted("Image_Release", "q"), "sub_142923280": noted("sub_142923280", "q")}},
+               "sub_141DCA6D0": noted("sub_141DCA6D0"), "Image_Release": noted("Image_Release", "q"), "FT_Done_Library": noted("FT_Done_Library", "q")}},
     {"symbol": "?sub_141DAD310@@YAXXZ", "ret": "void", "inputs": shutdown_inputs(),
      "fakes": {**lock_fakes(), "sub_141DD3730": noted("sub_141DD3730", "q", "i"), "sub_141DA8620": noted("sub_141DA8620"), "MFPlat.DLL!MFShutdown": noted("MFShutdown"),
                "USER32.dll!DestroyWindow": noted("DestroyWindow", "q"), "NvAPI_Stereo_DestroyHandle": noted("NvAPI_Stereo_DestroyHandle", "q"), "sub_14156BF50": noted("sub_14156BF50", "b"),

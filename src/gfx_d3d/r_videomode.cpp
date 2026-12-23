@@ -152,5 +152,5 @@ void sub_141DA8620()
 	ScopedCriticalSection_Destruct(&lock);
 	ReleaseView(&unk_150446E80);
 	Image_Release(unk_1486EFAE8);
-	sub_142923280(unk_150446E68);
+	FT_Done_Library(unk_150446E68);
 }

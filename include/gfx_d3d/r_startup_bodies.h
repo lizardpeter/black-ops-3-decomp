@@ -572,12 +572,12 @@ bool StartFontCache()  // 141DA0770
 		unk_15065F490.free = sub_141D9C840;
 		unk_15065F490.realloc = sub_141D9C860;
 		unk_15065F490.user = unk_150446E70;
-		if (sub_142924D60(&unk_15065F490, &unk_150446E68))
+		if (FT_New_Library(&unk_15065F490, &unk_150446E68))
 		{
 			ScopedCriticalSection_Destruct(&lock);
 			return false;
 		}
-		sub_142929A50(unk_150446E68);
+		FT_Add_Default_Modules(unk_150446E68);
 		unk_1486EFAE8->format = DXGI_FORMAT_A8_UNORM;
 		unk_1486EFAE8->levelCount = 1;
 		Image_Setup(unk_1486EFAE8, GLYPH_CACHE_SIZE, GLYPH_CACHE_SIZE, 1, 0, IMAGE_NO_MIPMAPS, DXGI_FORMAT_A8_UNORM);

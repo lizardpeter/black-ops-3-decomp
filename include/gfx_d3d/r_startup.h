@@ -48,8 +48,8 @@ extern void *(*unk_14310FEC0)(void *memory, unsigned int size, int, int, void *,
 void *sub_141D9C810(GfxGlyphMemory *memory, long size);
 void sub_141D9C840(GfxGlyphMemory *memory, void *block);
 void *sub_141D9C860(GfxGlyphMemory *memory, long oldSize, long newSize, void *block);
-int sub_142924D60(GfxGlyphMemory *memory, void **library);  // FT_New_Library
-void sub_142929A50(void *library);                          // FT_Add_Default_Modules
+int FT_New_Library(GfxGlyphMemory *memory, void **library);
+void FT_Add_Default_Modules(void *library);
 void sub_141D9CA40();                                       // forgets every glyph
 
 extern GfxImage unk_14FEB3A30;         // "colorLUT3DLinear", and its read-write view

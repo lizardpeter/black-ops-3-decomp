@@ -13,6 +13,7 @@
 """
 import csv
 import tomllib
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -105,11 +106,23 @@ def table(build: str) -> dict:
         for name, vas in targets.items():
             if len(vas) == 1:
                 out[name] = (vas.pop(), "function")
-    for r in read_tsv(ROOT / "records" / "names.tsv"):
-        if r["build"] == build:
-            # a row without a decorated name (identified by name only) is keyed by its plain name
-            out[r["symbol"] or r["name"]] = (int(r["va"], 16), r["kind"])
+    for r in recorded(build):
+        # a row without a decorated name (identified by name only) is keyed by its plain name
+        out[r["symbol"] or r["name"]] = (int(r["va"], 16), r["kind"])
     return out
+
+
+@lru_cache(maxsize=None)
+def recorded(build: str) -> list:
+    """The rows of records/names.tsv that name a symbol of the build. A library's file-static functions can have the
+    name of another's function (FreeType has a zlib of its own, with an `inflate`), so a name that
+    tools/external/identify.py gave (method `library ...`) counts only when no other function has it; one from any
+    other method comes before it."""
+    rows = [r for r in read_tsv(ROOT / "records" / "names.tsv") if r["build"] == build]
+    library = lambda r: r["method"].startswith("library ")  # noqa: E731
+    others = {r["symbol"] or r["name"] for r in rows if not library(r)}
+    count = Counter(r["symbol"] or r["name"] for r in rows if library(r))
+    return [r for r in rows if not library(r) or count[r["symbol"] or r["name"]] == 1 and (r["symbol"] or r["name"]) not in others]
 
 
 def by_plain_name(build: str) -> dict:
@@ -123,7 +136,6 @@ def by_plain_name(build: str) -> dict:
         else:
             out.setdefault(sym, va)
         out.setdefault(sym, va)
-    for r in read_tsv(ROOT / "records" / "names.tsv"):
-        if r["build"] == build:
-            out[r["name"]] = int(r["va"], 16)
+    for r in recorded(build):
+        out[r["name"]] = int(r["va"], 16)
     return out

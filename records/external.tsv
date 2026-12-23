@@ -1,0 +1,50 @@
+build	library	unit	kind	matched	of	matches
+BlackOps3_MSStore	freetype	src/autofit/autofit.c	data	6	6	af_indic_uniranges af_cjk_uniranges af_cjk_hani_blue_chars af_latin_uniranges strings:2
+BlackOps3_MSStore	freetype	src/base/ftbase.c	data	1	1	ft_trig_arctan_table
+BlackOps3_MSStore	freetype	src/base/ftmm.c	data	1	1	strings:1
+BlackOps3_MSStore	freetype	src/base/ftpatent.c	data	1	1	strings:1
+BlackOps3_MSStore	freetype	src/base/ftpfr.c	data	1	1	strings:1
+BlackOps3_MSStore	freetype	src/bdf/bdf.c	data	2	2	nibble_mask a2i
+BlackOps3_MSStore	freetype	src/cff/cff.c	data	5	7	cff_expert_encoding cff_standard_encoding cff_expertsubset_charset cff_expert_charset cff_isoadobe_charset
+BlackOps3_MSStore	freetype	src/cid/type1cid.c	data	31	31	strings:31
+BlackOps3_MSStore	freetype	src/gzip/ftgzip.c	data	8	8	border inflate_mask fixed_td fixed_tl cpdext cpdist cplext cplens
+BlackOps3_MSStore	freetype	src/pcf/pcf.c	data	4	8	pcf_accel_msb_header pcf_compressed_metric_header pcf_metric_msb_header pcf_metric_header
+BlackOps3_MSStore	freetype	src/pfr/pfr.c	data	1	1	pfr_header_fields
+BlackOps3_MSStore	freetype	src/psaux/psaux.c	data	2	2	ft_char_table t1_args_count
+BlackOps3_MSStore	freetype	src/psnames/psnames.c	data	222	224	ft_adobe_glyph_list t1_expert_encoding t1_standard_encoding ft_sid_names ft_mac_names strings:217
+BlackOps3_MSStore	freetype	src/sfnt/sfnt.c	data	10	13	tt_encodings metrics_header_fields maxp_fields_extra maxp_fields os2_fields_extra2 os2_fields_extra os2_fields name_record_fields pclt_fields header_fields
+BlackOps3_MSStore	freetype	src/truetype/truetype.c	data	12	14	fvaraxis_fields sfnt_id opcode_length Pop_Push_Count tt_default_graphics_state strings:7
+BlackOps3_MSStore	freetype	src/type42/type42.c	data	9	10	strings:9
+BlackOps3_MSStore	freetype	src/winfonts/winfnt.c	data	5	9	winfnt_header_fields winpe_rsrc_dir_fields winpe32_section_fields strings:2
+BlackOps3_MSStore	zlib	contrib/masmx64/inffas8664.c	data	3	3	strings:3
+BlackOps3_MSStore	zlib	crc32.c	data	1	1	crc_table
+BlackOps3_MSStore	zlib	deflate.c	data	1	1	strings:1
+BlackOps3_MSStore	zlib	infback.c	data	2	3	distfix lenfix
+BlackOps3_MSStore	zlib	inflate.c	data	2	3	distfix lenfix
+BlackOps3_MSStore	zlib	inftrees.c	data	5	5	dext dbase lext lbase strings:1
+BlackOps3_MSStore	zlib	trees.c	data	9	9	base_dist base_length _length_code _dist_code static_dtree static_ltree bl_order extra_dbits extra_lbits
+BlackOps3_MSStore	zlib	zutil.c	data	8	8	strings:8
+BlackOps3_MSStore	libjpeg	jcdctmgr.c	data	2	2	aanscalefactor aanscales
+BlackOps3_MSStore	libjpeg	jcparam.c	data	6	8	val_ac_chrominance val_dc_chrominance val_ac_luminance val_dc_luminance std_chrominance_quant_tbl std_luminance_quant_tbl
+BlackOps3_MSStore	libjpeg	jddctmgr.c	data	2	2	aanscalefactor aanscales
+BlackOps3_MSStore	libjpeg	jdhuff.c	data	2	2	extend_offset extend_test
+BlackOps3_MSStore	libjpeg	jdphuff.c	data	2	2	extend_offset extend_test
+BlackOps3_MSStore	libjpeg	jerror.c	data	123	123	strings:123
+BlackOps3_MSStore	libjpeg	jquant1.c	data	1	1	base_dither_matrix
+BlackOps3_MSStore	libjpeg	jutils.c	data	1	1	jpeg_natural_order
+BlackOps3_MSStore	flac	src/libFLAC/bitreader.c	data	1	1	byte_to_unary_table
+BlackOps3_MSStore	flac	src/libFLAC/crc.c	data	2	2	FLAC__crc16_table FLAC__crc8_table
+BlackOps3_MSStore	libtomcrypt	src/ciphers/aes/aes.c	data	17	20	Tks3 Tks2 Tks1 Tks0 TD3 TD2 TD1 Te4_3 Te4_2 Te4_1 Te4_0 TE3 TE2 TE1 Td4 TD0 TE0
+BlackOps3_MSStore	libtomcrypt	src/hashes/tiger.c	data	1	1	table
+BlackOps3_MSStore	libtomcrypt	src/mac/pelican/pelican.c	data	4	6	TE3 TE2 TE1 TE0
+BlackOps3_MSStore	libtomcrypt	src/math/ltm_desc.c	data	1	6	strings:1
+BlackOps3_MSStore	libtomcrypt	src/misc/base64/base64_decode.c	data	1	2	map
+BlackOps3_MSStore	libtomcrypt	src/misc/base64/base64_encode.c	data	1	2	strings:1
+BlackOps3_MSStore	libtomcrypt	src/misc/error_to_string.c	data	25	25	strings:25
+BlackOps3_MSStore	libtomcrypt	src/pk/asn1/der/ia5/der_length_ia5_string.c	data	1	2	ia5_table
+BlackOps3_MSStore	libtomcrypt	src/pk/asn1/der/utctime/der_encode_utctime.c	data	1	2	strings:1
+BlackOps3_MSStore	libtomcrypt	src/pk/ecc/ecc.c	data	25	25	strings:25
+BlackOps3_MSStore	libtommath	bn_mp_radix_smap.c	data	1	1	strings:1
+BlackOps3_MSStore	libtommath	bn_prime_tab.c	data	1	1	ltm_prime_tab
+BlackOps3_MSStore	jansson	src/dump.c	data	1	1	strings:1
+BlackOps3_MSStore	jansson	src/hashtable.c	data	1	1	primes

@@ -213,7 +213,7 @@ def font_inputs():
 
         result.append({"args": [], "setup": setup, "fakes": {
             "sub_141DA93E0": returns(0x9990, "heap", "q", "i", "i", "i", "q", "s", "i"),
-            "sub_142924D60": returns(fails, "FT_New_Library", "memory", "q")}})
+            "FT_New_Library": returns(fails, "FT_New_Library", "memory", "q")}})
     return result
 
 
@@ -620,7 +620,7 @@ CASES = [
         "Image_Setup": IMAGE_SETUP}, white),
     buffer_case("?sub_141E07710@@YAXXZ", [None, 0, 1, 2, 33, 34, 99], {}, dirty(("unk_14B21EE80", 4 * 0x21F0))),
     {"symbol": "?FontCache_Init@@YA_NXZ", "ret": "char", "inputs": font_inputs(),
-     "fakes": {**lock_fakes(), "sub_142929A50": noted("FT_Add_Default_Modules", "q"), "Image_Setup": IMAGE_SETUP, "sub_141D9CA40": noted("sub_141D9CA40")}},
+     "fakes": {**lock_fakes(), "FT_Add_Default_Modules": noted("FT_Add_Default_Modules", "q"), "Image_Setup": IMAGE_SETUP, "sub_141D9CA40": noted("sub_141D9CA40")}},
     {"symbol": "?sub_141DA7EB0@@YA_NXZ", "ret": "char", "inputs": resources_inputs(),
      "fakes": {**lock_fakes(), MEMSET: no_memset, "?R_CreateBufferEx@@YAXPEBX0PEAPEAXH@Z": make_buffer, "?R_CreateGfxBuffer@@YAXPEAUGfxBuffer@@IPEBXHH_N2@Z": GFX_BUFFER,
                "sub_141DD3730": noted("sub_141DD3730", "q", "i"), "?R_CreateRWTexture@@YAXPEAUGfxImage@@PEAUGfxRWTexture@@IIIHIHPEBD@Z": noted("R_CreateRWTexture", "q", "q", "i", "i", "i", "i", "i", "i", "s"),

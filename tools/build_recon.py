@@ -315,6 +315,24 @@ def function_thunk(q, slot, gadget_slot, index, n=0):
     return lines
 
 
+def external_objects(build_dir):
+    """The current library releases the enhanced build links (tools/external/libraries.py, ENHANCED), as C: [object].
+    Always -O2: upstream's code, not a reconstruction. Their globals are not exported or matched by name."""
+    sys.path.insert(0, str(ROOT / "tools" / "external"))
+    from libraries import ENHANCED
+    flags = [TRIPLE, "-std=c11", "-O2", "-w", "-ffp-contract=off", "-fno-stack-protector", "-ffreestanding", "-fno-builtin",
+             "-ffunction-sections"]
+    objs = []
+    for lib in ENHANCED:
+        src = ROOT / "external" / lib["dir"]
+        for unit in lib["units"]:
+            obj = build_dir / "obj" / "external" / lib["dir"] / Path(unit).with_suffix(".obj")
+            obj.parent.mkdir(parents=True, exist_ok=True)
+            run("clang", *flags, *[f"-I{ROOT / 'external' / i}" for i in lib["includes"]], *lib["flags"], "-c", src / unit, "-o", obj)
+            objs.append(obj)
+    return objs
+
+
 def main():
     build = sys.argv[sys.argv.index("--build") + 1] if "--build" in sys.argv else symbols.reference_build()
     reference = symbols.has_map(build)
@@ -372,6 +390,8 @@ def main():
     (BUILD / "fltused.c").write_text("int _fltused = 0;\n")
     run("clang", *CFLAGS, "-c", BUILD / "fltused.c", "-o", BUILD / "fltused.obj")
     env_objs = [BUILD / "fltused.obj"]
+    if enhanced:
+        env_objs += external_objects(BUILD)
 
     defined, exports, rows = set(), [], []
     for obj in sources:
