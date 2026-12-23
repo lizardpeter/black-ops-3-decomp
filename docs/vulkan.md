@@ -384,8 +384,8 @@ from JPEG and PNG files, settings that wait for a restart of the renderer, glass
   The first round missed 17, and the comparison of what is bound and several scenes were added for them.
 
 **Not done or not checked:**
-- **No map has been drawn with it in the game.** The start, the films, the title screen and the main menu have (see "In the game"); the
-  passes of a 3D scene have only run in the tests. A map needs `mp_patch.ff` and `en_mp_patch.ff`.
+- **No playable map has been drawn with it in the game.** The start, the films, the title screen and the main menu have, with the 3D
+  scenes behind them (see "In the game"). A map needs `mp_patch.ff` and `en_mp_patch.ff`.
 - **Two functions on the boundary are not rebuilt** (`141D6F610`, `141E087C0`): they only release objects, which works on ours as it is.
 - **Five rebuilt functions have no Vulkan version and need none:** the workers' four (`R_DrawDepthCmd`, `R_DrawLitCmd`, `141DF13F0`, and
   `141D4AA40`, which runs what they recorded; see "Worker threads don't record") and `RB_ClearRenderTargetForMultiGpu`, which only does
@@ -413,9 +413,11 @@ from JPEG and PNG files, settings that wait for a restart of the renderer, glass
 ## In the game
 
 Start `BlackOps3.exe` with `+vulkan`. Run so far under Wine on this project's test machine, with the software Vulkan driver: the start, the
-loading of all the front end's fastfiles (their shaders converted as they load), the intro films, the title screen, a popup and the main
-menu, up to the point where multiplayer needs the missing `en_mp_patch.ff`. The same start with Direct3D goes through Wine's
-translation to OpenGL and is much slower, so the times say nothing about a real GPU.
+loading of all the front end's fastfiles (their shaders converted as they load), the intro film, the title screen, a popup and the main
+menu, up to the point where multiplayer needs the missing `en_mp_patch.ff`. The title's burning "III" and the main menu's smoke and
+sparks are 3D scenes: about 120 draws and 80 compute passes each. They look as they do with Direct3D there, compared by eye. At 1280x800
+a scene takes the software driver about 7 seconds, spread over its own shaders (the heaviest is the light pass, `2d7679c8...`), so to see
+them, run in a small window with a low `ResolutionPercent` (`players\config.ini`). None of these times say anything about a real GPU.
 
 What only the game showed, each fixed:
 - **Calls that went round the switch.** 13 functions have two replacements, the enhanced build's Direct3D one and the Vulkan one. The
