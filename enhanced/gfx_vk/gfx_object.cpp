@@ -151,6 +151,58 @@ GfxDeviceObject *GfxDeviceObject_Create()
 	return NewObject<GfxDeviceObject>();
 }
 
+// Reading memory the CPU doesn't cache is many times slower, so cached memory is asked for when the buffer can be in it.
+static bool CreateReadBackBuffer(GfxVkBuffer *buffer, VkDeviceSize size)
+{
+	VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+	info.size = size;
+	info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+	info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+	VkResult result = vk.CreateBuffer(gfxVk.device, &info, nullptr, &buffer->buffer);
+	if (result != VK_SUCCESS)
+	{
+		GfxVk_SetError("vkCreateBuffer", result);
+		return false;
+	}
+	VkMemoryRequirements requirements;
+	vk.GetBufferMemoryRequirements(gfxVk.device, buffer->buffer, &requirements);
+	const VkMemoryPropertyFlags wanted = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+	VkMemoryPropertyFlags properties = wanted;
+	for (u32 i = 0; i < gfxVk.memory.memoryTypeCount; i++)
+		if ((requirements.memoryTypeBits >> i & 1)
+			&& (~gfxVk.memory.memoryTypes[i].propertyFlags & (wanted | VK_MEMORY_PROPERTY_HOST_CACHED_BIT)) == 0)
+			properties = wanted | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+	if (!GfxVkMemory_Alloc(&requirements, properties, &buffer->allocation))
+		return false;
+	result = vk.BindBufferMemory(gfxVk.device, buffer->buffer, buffer->allocation.memory, buffer->allocation.offset);
+	if (result != VK_SUCCESS)
+	{
+		GfxVk_SetError("vkBindBufferMemory", result);
+		return false;
+	}
+	buffer->size = size;
+	buffer->usage = info.usage;
+	return true;
+}
+
+GfxReadBackObject *GfxReadBackObject_Create(u32 width, u32 height)
+{
+	GfxReadBackObject *object = NewObject<GfxReadBackObject>();
+	if (!object)
+		return nullptr;
+	object->width = width;
+	object->height = height;
+	object->rowPitch = width * 4;
+	const VkDeviceSize size = ((VkDeviceSize)height + 2) * object->rowPitch + 4;
+	if (!CreateReadBackBuffer(&object->buffer, size))
+	{
+		GfxObject_Release(object);
+		return nullptr;
+	}
+	memset(object->buffer.allocation.mapped, 0, size);
+	return object;
+}
+
 GfxObject *GfxObject_Check(void *pointer, GfxObjectKind kind)
 {
 	GfxObject *object = (GfxObject *)pointer;
@@ -210,6 +262,9 @@ static void Destroy(GfxObject *object)
 		break;
 	case GFXOBJ_QUERY:
 		GfxVkQueries_Destroy(((GfxQueryObject *)object)->pool);
+		break;
+	case GFXOBJ_READ_BACK:
+		GfxVkBuffer_Destroy(&((GfxReadBackObject *)object)->buffer);
 		break;
 	case GFXOBJ_SWAP_CHAIN:
 	case GFXOBJ_DEVICE:

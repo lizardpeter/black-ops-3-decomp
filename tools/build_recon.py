@@ -134,6 +134,30 @@ def exe_relative_asm(asm_path, exe_data):
     return n
 
 
+THROUGH_EXE_PREFIX = "t7exe@"
+
+
+def through_exe_asm(asm_path, symbols):
+    """Rewrite one unit's calls to functions with two replacements (Direct3D's and Vulkan's) to go through the exe's
+    entry, where the loader has put the jump to the one this start uses. Linked directly, they would always reach
+    Direct3D's, whose definition has the exe function's name. Definitions and directives stay as they are.
+    Returns the number of references rewritten."""
+    out, n = [], 0
+    for line in asm_path.read_text().splitlines():
+        code = line.strip()
+        directive = code.startswith((".", "#")) and not code.startswith(".quad")
+        if not directive and not code.split("#", 1)[0].rstrip().endswith(":"):
+            for a, b in _TOKEN.findall(line.split("#", 1)[0]):
+                name = a or b.lstrip("$")
+                if name in symbols:
+                    line = line.replace(f'"{name}"' if a else name, f'"{THROUGH_EXE_PREFIX}{name}"', 1)
+                    n += 1
+        out.append(line)
+    if n:
+        asm_path.write_text("\n".join(out) + "\n")
+    return n
+
+
 def exe_preferred_base(build):
     """(ImageBase, SizeOfImage) from the build's exe header: what the slot table's addresses assume."""
     import pefile
@@ -487,7 +511,7 @@ def main():
                 # back to code: the exe-first thunks below are code, and in .tls$ (data, not executable, no unwind
                 # info) the first call into one faults in the game
                 "\t.text"]
-    redirects, vulkan_redirects = [], []
+    redirects, vulkan_redirects, through_exe = [], [], set()
     if enhanced:
         # exe first: a function src/ defines that the build identifies runs the exe's own copy (a thunk ahead of
         # src/'s definition); the enhanced/ replacements are what the loader points the exe at (t7_redirects).
@@ -514,6 +538,14 @@ def main():
         runtime_link.check_targets(build, exe_path, pe, vulkan_redirects)
         asm += runtime_link.redirect_asm(pe, vulkan_redirects, "t7_vulkan_redirects")
         asm += ["\t.text"]
+        # a function with a replacement in both tables: calls go to the exe's entry, which leads to the one in use
+        on_vulkan = {va for va, _ in vulkan_redirects}
+        for va, u in redirects:
+            if va in on_vulkan:
+                through_exe.add(u)
+                asm += function_thunk(f'"{THROUGH_EXE_PREFIX}{u}"', slot(va), gadget_slot, len(asm),
+                                      gadget[1] if gadget else 0)
+                hybrid.append(f"{THROUGH_EXE_PREFIX}{u}\texe-first\t{va:09X}")
     exe_base, exe_size = exe_preferred_base(build)
     asm += hybrid_entry(exe_base)
     asm += ["\t.data", "\t.p2align 3", "\t.globl t7_exe_slots_start", "t7_exe_slots_start:"]
@@ -528,6 +560,7 @@ def main():
     rewritten = 0
     for obj in objs:
         n = exe_relative_asm(obj.with_suffix(".s"), exe_data)
+        n += through_exe_asm(obj.with_suffix(".s"), through_exe) if through_exe else 0
         if n:
             run("clang", TRIPLE, "-c", obj.with_suffix(".s"), "-o", obj)
             rewritten += n

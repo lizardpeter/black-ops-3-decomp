@@ -11,6 +11,7 @@ extern "C" {
 #endif
 
 float floorf(float);
+float ceilf(float);
 double floor(double);
 float sqrtf(float);
 double sqrt(double);

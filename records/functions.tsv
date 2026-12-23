@@ -276,3 +276,11 @@ BlackOps3_MSStore	141D63D80	matches	src/gfx_d3d/rb_antialias.cpp
 BlackOps3_MSStore	14156C5B0	matches	src/effectscore/fx_compute_render.cpp	
 BlackOps3_MSStore	14156CD10	matches	src/effectscore/fx_compute_render.cpp	
 BlackOps3_MSStore	141DC80B0	matches	src/gfx_d3d/r_oit.cpp	
+BlackOps3_MSStore	1426848D0	matches	src/gfx_d3d/r_capture.cpp	
+BlackOps3_MSStore	142685220	matches	src/gfx_d3d/r_capture.cpp	
+BlackOps3_MSStore	1421F0A70	matches	src/gfx_d3d/r_capture.cpp	
+BlackOps3_MSStore	1423771C0	matches	src/gfx_d3d/r_capture.cpp	
+BlackOps3_MSStore	141DE80C0	matches	src/gfx_d3d/r_capture.cpp	
+BlackOps3_MSStore	14241BB40	matches	src/gfx_d3d/r_capture.cpp	
+BlackOps3_MSStore	141DCC390	matches	src/gfx_d3d/r_settings.cpp	
+BlackOps3_MSStore	142669A90	matches	src/glass/glass_renderer.cpp	

@@ -107,6 +107,7 @@ typedef struct tagRAWINPUT
 #define MWMO_INPUTAVAILABLE 0x0004
 #define WAIT_TIMEOUT 0x102
 #define WAIT_FAILED 0xFFFFFFFF
+#define INFINITE 0xFFFFFFFF
 
 HWND GetForegroundWindow(void);
 BOOL GetCursorPos(POINT *lpPoint);

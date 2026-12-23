@@ -15,6 +15,7 @@
 
 #include "cinematic/cinematic_mp4.h"
 #include "gfx_d3d/r_buffers.h"
+#include "gfx_d3d/r_capture.h"
 #include "gfx_d3d/r_code_image.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_image.h"
@@ -27,6 +28,8 @@
 #include "gfx_d3d/rb_shade.h"
 
 struct GfxShadowTileList;
+struct GlassRenderer;
+struct Glasses;
 
 namespace gfxvk
 {
@@ -183,6 +186,17 @@ void sub_141DAC790();
 void sub_141DAD310();
 long long sub_1423F3CE0(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
+// r_capture.cpp: pictures in and out
+bool sub_1426848D0(int width, int height, int unknown08, int unknown0C, int unknown34, int unknown38, float unknown48);
+void sub_142685220(unsigned char *out, int width, int height, float x, float y, float regionWidth, float regionHeight, int tileX, int tileY,
+	void *unused, char filtered);
+bool sub_141DE80C0(int unusedX, int unusedY, int width, int height, int unusedSize, unsigned char *out);
+void sub_1423771C0(void *unused, GfxThumbnail *thumbnail);
+void *Gfx_LoadTextureFromPng(const char *path);
+void sub_14241BB40(char *model, const UgcModelFile *file, unsigned long long size);
+bool sub_141DCC390();  // r_settings.cpp
+void *GlassRenderer_Construct(GlassRenderer *self, const Glasses *glasses);  // glass_renderer.cpp
+
 // rb_draw3d.cpp
 void RB_RenderVolumetricLights(char *state, const char *data, const char *viewInfo, unsigned char mode);
 void RB_RenderDownsampledDepthForVolumetricsAfterOIT(char *state, char *data, const char *viewInfo);
@@ -254,5 +268,6 @@ bool WindowMonitor(HWND window, MONITORINFOEXA *info);
 void SetIndexBuffer(char *state, void *buffer);
 void SetStreams(char *state, void *buffer0, int offset0, int stride0, void *buffer1, int stride1, void *buffer2, int stride2);
 void *LevelWriteView(void *view, int format, u32 level);  // of the 2D texture a view is of, as another format or a level of it
+void CopyCapture(void *targetView);  // the finished frame, to where the video capture reads it
 void SetupTechniqueDraw(char *state);  // R_SetupTechniqueDraw, which the exe has inline in each function that draws
 }

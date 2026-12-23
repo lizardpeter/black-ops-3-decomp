@@ -26,7 +26,8 @@ ENGINE = ["enhanced/gfx_d3d/r_shade.cpp", "enhanced/gfx_d3d/rb_shade.cpp", "enha
           "src/gfx_d3d/r_startup.cpp", "src/gfx_d3d/rb_shade.cpp", "src/gfx_d3d/rb_backend.cpp", "src/gfx_d3d/r_fontcache.cpp",
           "src/gfx_d3d/rb_query.cpp", "src/gfx_d3d/rb_draw3d.cpp", "src/effectscore/fx_lens_flares_manager.cpp", "src/gfx_d3d/rb_postfx.cpp", "src/gfx_d3d/rb_lighting.cpp",
           "src/gfx_d3d/rb_sunshadow.cpp", "src/gfx_d3d/rb_antialias.cpp", "src/effectscore/fx_compute_render.cpp", "src/gfx_d3d/r_oit.cpp", "src/gfx_d3d/r_code_image.cpp", "src/database/db_load.cpp", "src/cinematic/cinematic_mp4.cpp",
-          "src/gfx_d3d/r_videomode.cpp", "src/win32/win_wndproc.cpp"]
+          "src/gfx_d3d/r_videomode.cpp", "src/win32/win_wndproc.cpp",
+          "src/gfx_d3d/r_capture.cpp", "src/gfx_d3d/r_settings.cpp", "src/glass/glass_renderer.cpp"]
 
 
 def shaders():

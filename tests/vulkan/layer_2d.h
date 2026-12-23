@@ -8,7 +8,7 @@ const void *unk_15465F828;
 GfxFogConstants unk_14A322650[6];
 bool unk_14FB7FF0F;
 int unk_14FD0447C;
-GfxImageAndView unk_14FEB3190[2];
+GfxImageAndView unk_14FEB3190[8];
 const dvar_t *unk_1486BF7A8 = (const dvar_t *)&s_dvar;
 GfxSpriteCullTextures unk_14FB97CE0[2];
 unsigned char unk_150042D60[GLYPH_TEXTURE_SIZE * GLYPH_TEXTURE_SIZE];

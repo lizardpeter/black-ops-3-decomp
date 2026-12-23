@@ -20,9 +20,9 @@ struct VulkanBackend
 		if (GfxContext *context = Context(state))
 			context->SetIndexBuffer(nullptr);
 	}
-	// The video capture makes the texture it reads with Direct3D (1426848D0): there is none.
-	static void CopyCapture(void *)
+	static void CopyCapture(void *targetView)
 	{
+		gfxvk::CopyCapture(targetView);
 	}
 	static void SetBlend(char *state, void *blendState)
 	{

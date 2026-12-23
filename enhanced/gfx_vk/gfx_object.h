@@ -28,6 +28,7 @@ enum GfxObjectKind : u32
 	GFXOBJ_QUERY,
 	GFXOBJ_SWAP_CHAIN,
 	GFXOBJ_DEVICE,
+	GFXOBJ_READ_BACK,
 };
 
 struct GfxObject
@@ -172,6 +173,16 @@ struct GfxDeviceObject : GfxObject
 	enum { Kind = GFXOBJ_DEVICE };
 };
 GfxDeviceObject *GfxDeviceObject_Create();
+
+// A picture on its way back to the CPU (Direct3D's staging textures): memory the GPU copies an image of four bytes a texel to.
+struct GfxReadBackObject : GfxObject
+{
+	enum { Kind = GFXOBJ_READ_BACK };
+	GfxVkBuffer buffer;            // zero until it is copied to, and a row larger than the picture
+	u32 width, height, rowPitch;
+	volatile u64 point;            // GfxVk_Point when it was last copied to, 0 before
+};
+GfxReadBackObject *GfxReadBackObject_Create(u32 width, u32 height);
 
 GfxBlendObject *GfxBlendObject_Get(const GfxVkBlendState *description);
 GfxDepthStencilObject *GfxDepthStencilObject_Get(const GfxVkDepthStencilState *description);

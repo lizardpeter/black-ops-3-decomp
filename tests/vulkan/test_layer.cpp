@@ -43,6 +43,9 @@
 #include "gfx_d3d/rb_lighting.h"
 #include "gfx_d3d/rb_postfx.h"
 #include "gfx_d3d/rb_sunshadow.h"
+#include "gfx_d3d/r_capture.h"
+#include "gfx_d3d/r_settings.h"
+#include "glass/glass_renderer.h"
 #define private public  // the test compares what the device was told
 #include "layer.h"
 #include "gfx_format.h"
@@ -369,7 +372,8 @@ struct Redirect
 	X(sub_141D7EC90) X(sub_141D7EDA0) X(RB_StandardDrawCommands) X(RB_SetForwardLightingConstants) X(RB_SetDeferredLightingConstants) X(RB_GpuCullLights) X(DrawMesh) \
 	X(sub_141D62430) X(sub_141D6FB00) X(RB_SunShadowCacheUpdate) \
 	X(RB_SetTexturesForDeferred) X(sub_141D5BF40) X(RB_DeferredLighting) X(RB_CreateVisionLutCS) \
-	X(RB_FxFXAA) X(sub_141D636C0) X(sub_141D63D80) X(FxComputeRender_DispatchLmapGen) X(FxComputeRender_Dispatch) X(R_OIT_Apply)
+	X(RB_FxFXAA) X(sub_141D636C0) X(sub_141D63D80) X(FxComputeRender_DispatchLmapGen) X(FxComputeRender_Dispatch) X(R_OIT_Apply) \
+	X(sub_1426848D0) X(sub_142685220) X(sub_141DE80C0) X(sub_1423771C0) X(Gfx_LoadTextureFromPng) X(sub_14241BB40) X(sub_141DCC390) X(GlassRenderer_Construct)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -2579,6 +2583,7 @@ static void BlurTest(GfxContext *context);   // layer_draw3d.h
 static void FlareTest(GfxContext *context);  // layer_flares.h
 static void LightingTest(GfxContext *context);  // layer_lighting.h
 static void FXAATest(GfxContext *context);   // layer_effects.h
+static void CaptureTest(GfxContext *context);   // layer_capture.h
 static int DrawTest(const char *folder)
 {
 	s_folder = folder;
@@ -2997,6 +3002,7 @@ static int DrawTest(const char *folder)
 	FlareTest(context);
 	LightingTest(context);
 	FXAATest(context);
+	CaptureTest(context);
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	return s_failures;
@@ -3010,6 +3016,7 @@ extern bool g_noVulkan;
 #include "layer_flares.h"
 #include "layer_lighting.h"
 #include "layer_effects.h"
+#include "layer_capture.h"
 
 int main(int argc, char **argv)
 {

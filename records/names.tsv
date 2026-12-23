@@ -4303,7 +4303,7 @@ BlackOps3_MSStore	14265F810	function		snd_occlusionCallback	sound/snd_occlusion.
 BlackOps3_MSStore	142661120	function		SND_HashName		boiii-free symbols+match:order	0.80	matched to BlackOps3_Steam 142595ED0 (SND_HashName, named by boiii-free symbols) by order: the only call of FUN_1425843c0 after the start, in the same position
 BlackOps3_MSStore	142661B70	function		SND_Whizby	sound/snd_utils.cpp	PS4_Beta_Ship symbols+match:string	0.85	matched to PS4_Beta_Ship 000FAB580 (SND_Whizby, named by PS4_Beta_Ship symbols) by string: 1 unique string(s): 'prj_whizby'
 BlackOps3_MSStore	142669520	function		GlassCl_TouchPlayer	glass/glass_client.cpp	PS4_Beta_Ship symbols+match:string	0.85	matched to PS4_Beta_Ship 000FAF520 (GlassCl_TouchPlayer, named by PS4_Beta_Ship symbols) by string: 1 unique string(s): 'glass_break'
-BlackOps3_MSStore	142669A90	function		GlassRenderer::GlassRenderer	glass/glass_renderer.cpp	PS4_Beta_Release symbols+match:string	0.95	matched to PS4_Beta_Release 000DAA510 (GlassRenderer::GlassRenderer, named by PS4_Beta_Release symbols) by string: 3 unique string(s): 'glass_missing_verts'
+BlackOps3_MSStore	142669A90	function	?GlassRenderer_Construct@@YAPEAXPEAUGlassRenderer@@PEBUGlasses@@@Z	GlassRenderer::GlassRenderer	glass/glass_renderer.cpp	PS4_Beta_Release symbols+match:string	0.95	matched to PS4_Beta_Release 000DAA510 (GlassRenderer::GlassRenderer, named by PS4_Beta_Release symbols) by string: 3 unique string(s): 'glass_missing_verts'
 BlackOps3_MSStore	14266B7B0	function		GlassRenderer::Update	glass/glass_renderer.cpp	PS4_Beta_Release symbols+match:string	0.99	matched to PS4_Beta_Release 000DACF50 (GlassRenderer::Update, named by PS4_Beta_Release symbols) by string: 21 unique string(s): 'glass_glasses'
 BlackOps3_MSStore	1426712D0	function		GlassRenderer::DoMaintenance	glass/glass_renderer.cpp	PS4_Beta_Ship symbols+match:callee	0.75	matched to PS4_Beta_Ship 000FB44C0 (GlassRenderer::DoMaintenance, named by PS4_Beta_Ship symbols) by callee: only unmatched callee of glassMaintenanceCallback
 BlackOps3_MSStore	142671A30	function		glassUpdateCallback	glass/glass_renderer.cpp	PS4_Beta_Ship symbols+match:named	0.89	matched to PS4_Beta_Ship 000FAF960 (glassUpdateCallback, named by PS4_Beta_Ship symbols) by named: registered/tabled under 1 name(s): 'glassUpdate'
@@ -11033,3 +11033,73 @@ BlackOps3_MSStore	148B56C00	data		unk_148B56C00	gfx_d3d/rb_antialias.h	behaviour
 BlackOps3_MSStore	148C0EF84	data		unk_148C0EF84	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: which entry of 148B56C00 is written (PS4: streamFrontendGlob.imageBufferIndex)
 BlackOps3_MSStore	14A025C60	data		unk_14A025C60	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: six frames of particles for compute shaders, 0x4A0A8 bytes each; 14A06DC60 is the first one's buffers
 BlackOps3_MSStore	149F95B40	data		unk_149F95B40	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: six frames of what light maps of particles are wanted, 0x18030 bytes each; 149FADB40 is the first one's buffer
+BlackOps3_MSStore	1426848D0	function		sub_1426848D0	src/gfx_d3d/r_capture.cpp	behaviour	0	name unknown: gets the video capture ready (makes the staging texture 141D469A0 copies frames to)
+BlackOps3_MSStore	142685220	function		sub_142685220	src/gfx_d3d/r_capture.cpp	behaviour	0	name unknown: waits for the video capture's event, maps its texture and copies a scaled part of the frame out
+BlackOps3_MSStore	1423771C0	function		sub_1423771C0	src/gfx_d3d/r_capture.cpp	behaviour	0	name unknown: decodes a JPEG file into a code image named ui_screenshot%02d
+BlackOps3_MSStore	141DE80C0	function		sub_141DE80C0	src/gfx_d3d/r_capture.cpp	behaviour	0	name unknown: the back buffer as rows of BGR, for the screenshot and screenshotJpeg commands (141DE86B0)
+BlackOps3_MSStore	14241BB40	function		sub_14241BB40	src/gfx_d3d/r_capture.cpp	behaviour	0	name unknown: puts a file that begins "BO3-UGC " into a loaded model
+BlackOps3_MSStore	141DAE450	function		sub_141DAE450	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: starts decoding a JPEG file in memory (libjpeg), gives its size
+BlackOps3_MSStore	141DAE720	function		sub_141DAE720	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: decodes the file sub_141DAE450 opened to RGBA rows and closes it
+BlackOps3_MSStore	141DAE8F0	function		sub_141DAE8F0	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: closes the file sub_141DAE450 opened
+BlackOps3_MSStore	14D818660	data		unk_14D818660	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the video capture's width as last asked for
+BlackOps3_MSStore	14D818664	data		unk_14D818664	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the video capture's height as last asked for
+BlackOps3_MSStore	14D818668	data		unk_14D818668	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: written by 1426848D0
+BlackOps3_MSStore	14D81866C	data		unk_14D81866C	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: written by 1426848D0
+BlackOps3_MSStore	14D818678	data		unk_14D818678	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the video capture's event is made
+BlackOps3_MSStore	14D818688	data		unk_14D818688	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the video capture's memory for a frame
+BlackOps3_MSStore	14D818690	data		unk_14D818690	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: cleared by 1426848D0
+BlackOps3_MSStore	14D818694	data		unk_14D818694	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: written by 1426848D0
+BlackOps3_MSStore	14D818698	data		unk_14D818698	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: written by 1426848D0
+BlackOps3_MSStore	14D8186A8	data		unk_14D8186A8	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: written by 1426848D0
+BlackOps3_MSStore	149ABF738	data		unk_149ABF738	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: whether unk_149ABF730 is there
+BlackOps3_MSStore	149ABF730	data		unk_149ABF730	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: memory, of which the thumbnails' decoder uses a part at +0x6304A0
+BlackOps3_MSStore	1599AE178	data		unk_1599AE178	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: memory the thumbnails' decoder uses in the menus
+BlackOps3_MSStore	1490FFD78	data		unk_1490FFD78	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the size of the thumbnail decoder's memory
+BlackOps3_MSStore	1490FFD80	data		unk_1490FFD80	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the thumbnail decoder's memory
+BlackOps3_MSStore	1490FFD88	data		unk_1490FFD88	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: cleared with it by 1423771C0
+BlackOps3_MSStore	1490FFD90	data		unk_1490FFD90	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the thumbnails' code images, 32
+BlackOps3_MSStore	1490FFE90	data		unk_1490FFE90	gfx_d3d/r_capture_bodies.h	behaviour	0	name unknown: the staging texture of the thumbnail being decoded
+BlackOps3_MSStore	142DB8DD8	data		CLSID_WICImagingFactory	gfx_d3d/r_capture_bodies.h	behaviour	0.9	GUID {cacaf262-9370-4615-a13b-9f5539da4c0a}, the public class id
+BlackOps3_MSStore	142E6A6B8	data		IID_IWICImagingFactory	gfx_d3d/r_capture_bodies.h	behaviour	0.9	GUID {ec5ec8a9-c395-4314-9c77-54d7a935ff70}, the public interface id
+BlackOps3_MSStore	142DB8DE8	data		GUID_WICPixelFormat32bppBGR	gfx_d3d/r_capture_bodies.h	behaviour	0.9	GUID {6fddc324-4e03-4bfe-b185-3d77768dc90e}, the public format id
+BlackOps3_MSStore	142CFE598	function	??_U@YAPEAX_K@Z	operator new[]		behaviour	0.9	a jump to operator new (142CFE538), called where arrays are made (1421F0BAB, 14241BE0E)
+BlackOps3_MSStore	142CFE590	function	??_V@YAXPEAX@Z	operator delete[]		behaviour	0.9	a jump to operator delete, called on what operator new[] gave (1421F0CB0, 14241C219)
+BlackOps3_MSStore	141DCC390	function		sub_141DCC390	src/gfx_d3d/r_settings.cpp	behaviour	0	name unknown: applies latched graphics settings, remakes the render targets when they ask for it
+BlackOps3_MSStore	141DCCEF0	function		sub_141DCCEF0	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: waits for the render thread once (R_SyncRenderThread), by a flag it clears
+BlackOps3_MSStore	1414DA910	function		sub_1414DA910	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: calls a function for every asset of a type
+BlackOps3_MSStore	141DA4FF0	function		sub_141DA4FF0	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: what 141DCC390 calls for every asset when images are to be loaded again
+BlackOps3_MSStore	141E08740	function		sub_141E08740	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: calls 141E087C0
+BlackOps3_MSStore	141D63660	function		sub_141D63660	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: called by 141DCC390 before the render targets are made again
+BlackOps3_MSStore	141DD1F90	function		sub_141DD1F90	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: called by 141DCC390 after the render targets are made again
+BlackOps3_MSStore	141DD1DB0	function		sub_141DD1DB0	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: called by 141DCC390 after the render targets are made again
+BlackOps3_MSStore	141DC8770	function		sub_141DC8770	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: called by 141DCC390 with each further size of the scene's targets
+BlackOps3_MSStore	141DCAC80	function		sub_141DCAC80	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: called on the main thread before the materials are sorted
+BlackOps3_MSStore	14238CB50	function		sub_14238CB50	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: lists every asset of a type, returns how many
+BlackOps3_MSStore	141DC5A10	function		sub_141DC5A10	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: whether one material is drawn before another
+BlackOps3_MSStore	141DC5C00	function		sub_141DC5C00	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: std::sort's part that sorts (begin, end, count, less)
+BlackOps3_MSStore	1486BF710	data		unk_1486BF710	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: a latched dvar
+BlackOps3_MSStore	1486BF4D0	data		unk_1486BF4D0	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: a latched dvar
+BlackOps3_MSStore	1486BEEC0	data		unk_1486BEEC0	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: a latched dvar
+BlackOps3_MSStore	1486BF1C8	data		unk_1486BF1C8	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: a latched dvar
+BlackOps3_MSStore	1486BF220	data		unk_1486BF220	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: a latched dvar
+BlackOps3_MSStore	1486BF310	data		unk_1486BF310	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: a latched dvar
+BlackOps3_MSStore	14FEB3B6D	data		unk_14FEB3B6D	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: set while images are loaded again
+BlackOps3_MSStore	1546836B0	data		unk_1546836B0	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: first argument of 141DD1DB0
+BlackOps3_MSStore	1546790BC	data		unk_1546790BC	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: second argument of 141DD1DB0
+BlackOps3_MSStore	15465FC60	data		unk_15465FC60	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: counts frames, modulo the number of GPUs
+BlackOps3_MSStore	1486EFA80	data		unk_1486EFA80	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: the materials are to be sorted again
+BlackOps3_MSStore	1486EFA81	data		unk_1486EFA81	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: the materials may be sorted
+BlackOps3_MSStore	1598046E8	data		unk_1598046E8	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: an event 141DCC390 looks at before it sorts the materials
+BlackOps3_MSStore	1486EFA84	data		unk_1486EFA84	gfx_d3d/r_settings_bodies.h	behaviour	0	name unknown: how many materials 141DCC390 sorted
+BlackOps3_MSStore	14266ACA0	function		GlassRenderer_Reset	glass/glass_renderer_bodies.h	behaviour	0.6	GlassRenderer::Reset: called last by the constructor, as in the PS4 builds; lets go of every shard and block
+BlackOps3_MSStore	142661F10	function		sub_142661F10	glass/glass_renderer_bodies.h	behaviour	0	name unknown: sets up one of GlassRenderer's two allocators of ranges
+BlackOps3_MSStore	1494B2C88	data		unk_1494B2C88	glass/glass_renderer_bodies.h	behaviour	0	name unknown: an arena (base, size, used) GlassRenderer takes its memory from
+BlackOps3_MSStore	1494B2CA0	data		unk_1494B2CA0	glass/glass_renderer_bodies.h	behaviour	0	name unknown: an arena (base, size, used) for what GlassRenderer's buffers are filled from
+BlackOps3_MSStore	14A8EABE0	data		unk_14A8EABE0	glass/glass_renderer_bodies.h	behaviour	0	name unknown: GfxMeshData, the glass mesh in the frontend's data (14A860910 + 0x8A2D0)
+BlackOps3_MSStore	1486B2BB8	data		unk_1486B2BB8	glass/glass_renderer_bodies.h	behaviour	0	name unknown: pointer to the map's world, bounds at +0x2C0
+BlackOps3_MSStore	15A3FA4C4	data		unk_15A3FA4C4	glass/glass_renderer_bodies.h	behaviour	0	name unknown: guard of the counter glass_missing_verts
+BlackOps3_MSStore	15A3FA4F4	data		unk_15A3FA4F4	glass/glass_renderer_bodies.h	behaviour	0	name unknown: number of the counter glass_missing_verts
+BlackOps3_MSStore	15A3FA500	data		unk_15A3FA500	glass/glass_renderer_bodies.h	behaviour	0	name unknown: guard of the counter glass_unused_mem
+BlackOps3_MSStore	15A3FA4A0	data		unk_15A3FA4A0	glass/glass_renderer_bodies.h	behaviour	0	name unknown: number of the counter glass_unused_mem
+BlackOps3_MSStore	15A3FA4E8	data		unk_15A3FA4E8	glass/glass_renderer_bodies.h	behaviour	0	name unknown: guard of the counter glass_unused_gfx_mem
+BlackOps3_MSStore	15A3FA494	data		unk_15A3FA494	glass/glass_renderer_bodies.h	behaviour	0	name unknown: number of the counter glass_unused_gfx_mem
