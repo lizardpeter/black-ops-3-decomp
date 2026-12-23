@@ -20,6 +20,7 @@ jobs:
             src
             include
             enhanced
+            external
             tools
             tests
             records
