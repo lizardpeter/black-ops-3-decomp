@@ -190,6 +190,14 @@ void RB_PrepareVolumetricLightingData(char *state, char *data, const char *viewI
 void RB_ApplyVolumetricLights(char *state, char *data, const char *viewInfo);
 void RB_StandardDrawCommands(char *state, char *data, char *viewInfo);
 
+// fx_lens_flares_manager.cpp
+void DrawMesh(char *state, const char *viewInfo, const char *const *material, const GfxMeshData *mesh, unsigned int instanceId, unsigned int sourceIndex);
+class FxLensFlaresManager  // the engine's: only this method draws
+{
+public:
+	void KickOffVisibilityQueries(const char *viewInfo, char *state);
+};
+
 // rb_postfx.cpp, rb_lighting.cpp, rb_sunshadow.cpp
 void RB_SetDeferredLightingConstants(char *state, const char *viewInfo);
 void RB_GpuCullLights(char *state, const char *viewInfo);

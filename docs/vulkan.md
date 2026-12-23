@@ -55,8 +55,9 @@ calls:
   `141DEDB30` depth-stencil, `141DEDE30` rasterizer, `141D4A500` sampler, `141DC5150` input layout), queries.
 - **Swap chain and device: 13 functions, 106 calls.** Start-up, resize, present, device loss, screenshots.
 - **Lifetime only: 40 functions, 180 calls,** which only `AddRef`, `Release` or query objects they hold.
-- **Worker threads.** Each worker records into its own deferred context: `FinishCommandList` in `141D4A2E0` and
-  `141D903F0`, `ExecuteCommandList` on the render thread in `141D4AA40`.
+- **Worker threads.** Each worker would record into its own deferred context: `FinishCommandList` in `141D4A2E0` and
+  `141D903F0`, `ExecuteCommandList` on the render thread in `141D4AA40`. On PC this is switched off and unfinished (see
+  "Worker threads don't record").
 
 What the scan can't see is in the tool's header: a call the decompiler wrote in a form it doesn't parse, and methods
 called on a resource held only in a local outside the renderer's range. Both show up as soon as a function is
@@ -379,11 +380,10 @@ exposure and the kept sun shadow map. What lights the scene from that, and its b
 **Not done or not checked:**
 - **The game doesn't use Vulkan yet,** and can't until every function on the boundary that it reaches has a version: a
   frame is either all Direct3D or all Vulkan.
-- **Six rebuilt functions have no Vulkan version yet:** the workers' (`R_DrawDepthCmd`, `R_DrawLitCmd`, `141DF13F0`, and `141D4AA40`, which
-  runs what they recorded) and the lens flares' two (`DrawMesh`, `KickOffVisibilityQueries`). `RB_ClearRenderTargetForMultiGpu` needs none: it
-  only does something with several GPUs.
-- The Vulkan functions record on one thread. The engine's workers each record into a context of their own, which
-  needs layouts, descriptor pools and command buffers per thread. A frame's descriptor pool also has a fixed size.
+- **Five rebuilt functions have no Vulkan version and need none:** the workers' four (`R_DrawDepthCmd`, `R_DrawLitCmd`, `141DF13F0`, and
+  `141D4AA40`, which runs what they recorded; see "Worker threads don't record") and `RB_ClearRenderTargetForMultiGpu`, which only does
+  something with several GPUs.
+- The Vulkan functions record on one thread, as the game does. A frame's descriptor pool has a fixed size.
 - **The immediate present mode** has not been used: the test driver's window doesn't offer it, only mailbox and FIFO.
 - **Frame pacing with V-Sync on.** With Direct3D the enhanced build waits for the display before it reads the mouse (P0018,
   docs/presentation.md). The Vulkan side of that isn't written, so V-Sync would have more delay than it needs.
@@ -401,10 +401,22 @@ exposure and the kept sun shadow map. What lights the scene from that, and its b
 - The Vulkan device has only run on the software driver, never on a GPU and never on Windows (the Win32 surface
   code in `vk_platform_win32.cpp` is compiled but has not run).
 - Not in `GfxDevice` yet: indirect dispatches, resolves between images, multisampled
-  targets, depth read while bound as the depth target, and recording on worker threads
-  (image layouts are tracked in one place, which only suits one recording thread).
+  targets, and depth read while bound as the depth target.
 - Shaders: converting them ahead of time and caching the result in the game's folder. The converter needs a GPU with the
   features listed in `CreateDevice` (`vk_device.cpp`); the device refuses to start without them.
+
+## Worker threads don't record
+
+The engine has the code for worker threads that record parts of a frame into command lists, and it looked like something the Vulkan
+version had to do too. The PC game never does it:
+
+- The setting for it, `r_cmdbuf_worker` ("Process command buffer in a separate thread", `149106640`), is registered as off. The code that
+  uses it (`141D717A0`, `141DCB3C0`, `141DE1E70`, `141DE2790`) only reads it, and nothing in the exe turns it on.
+- Nothing makes the contexts to record into. There is no `CreateDeferredContext` call on the game's device, and the workers' contexts are
+  only ever marked as not the immediate one (`141D4A4F0`); their Direct3D pointer stays null. Turning the setting on would use it (B0128).
+
+So one recording thread loses nothing against the original. Recording on several would be a new feature, for speed: a command pool,
+upload memory and descriptors per list, and the image layouts each list expects and leaves, joined when the lists are run.
 
 ## The work, in order
 
@@ -420,8 +432,7 @@ exposure and the kept sun shadow map. What lights the scene from that, and its b
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
    lacks for them. Done: 129, everything a draw goes through, everything that is made, the frame, the start, fullscreen, the end and the 2D.
    A frame with only 2D in it now reaches no function that still needs Direct3D, by following the calls from the render thread's
-   loop and from each of the 2D commands (calls through function pointers aren't seen that way). Next: the scenes, and the loader's switch to try the 2D in the game. Worker-thread recording here: one command buffer per deferred context, executed where
-   `ExecuteCommandList` is.
+   loop and from each of the 2D commands (calls through function pointers aren't seen that way). Next: the scenes, and the loader's switch to try the 2D in the game. 
 4. **Switch-over,** behind a setting until it matches: start-up makes the Vulkan device in place of the Direct3D
    one. First target is the main menu (2D, fonts, a handful of materials), then a map.
 5. **What Vulkan is for:** Reflex, the late latch on the GPU side, refresh rates and the menu options

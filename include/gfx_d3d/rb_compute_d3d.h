@@ -5,6 +5,7 @@
 #include "gfx_d3d/r_device.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/rb_compute.h"
+#include "universal/sys_critsect.h"
 
 struct Direct3DCompute
 {

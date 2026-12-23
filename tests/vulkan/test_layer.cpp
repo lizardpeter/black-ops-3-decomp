@@ -35,6 +35,7 @@
 #include "gfx_d3d/r_videomode_bodies.h"
 #include "win32/win_wndproc_bodies.h"
 #include "gfx_d3d/rb_backend_bodies.h"
+#include "effectscore/fx_lens_flares_manager.h"
 #include "gfx_d3d/rb_draw3d.h"
 #include "gfx_d3d/rb_lighting.h"
 #include "gfx_d3d/rb_postfx.h"
@@ -362,7 +363,7 @@ struct Redirect
 	X(sub_141DA7180) X(R_InitLightingTextures) X(R_InitLitFog) X(FxComputeRender_Init_Size) X(sub_141D46720) \
 	X(sub_141D45D40) X(RB_DrawOcclusionQuerySprite) X(R_CodeImage_Create) X(sub_141D6F310) X(sub_1414A86A0) X(sub_141363B90) X(sub_141364C90) \
 	X(RB_RenderVolumetricLights) X(RB_RenderDownsampledDepthForVolumetricsAfterOIT) X(RB_PrepareVolumetricLightingData) X(RB_ApplyVolumetricLights) \
-	X(sub_141D7EC90) X(sub_141D7EDA0) X(RB_StandardDrawCommands) X(RB_SetForwardLightingConstants) X(RB_SetDeferredLightingConstants) X(RB_GpuCullLights) \
+	X(sub_141D7EC90) X(sub_141D7EDA0) X(RB_StandardDrawCommands) X(RB_SetForwardLightingConstants) X(RB_SetDeferredLightingConstants) X(RB_GpuCullLights) X(DrawMesh) \
 	X(sub_141D62430) X(sub_141D6FB00) X(RB_SunShadowCacheUpdate)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
@@ -730,7 +731,9 @@ static void Both(const char *what, Call call)
 		if ((at & ~7u) == STATE_DEVICE || (at >= STATE_CONSTANT_DATA && at < STATE_CONSTANT_DATA + 12 * 8)
 			|| (at >= STATE_CONSTANT_BUFFER_CACHE && at < STATE_CONSTANT_BUFFER_CACHE + 12 * 8))
 			continue;
-		const u32 a = *(u32 *)(s_sides[0].state + at), b = *(u32 *)(s_sides[1].state + at);
+		const u32 binding = at - STATE_UAV_BINDINGS;  // a view's binding is a pointer, a byte and padding (left as it was on the stack)
+		const u32 used = binding >= 8 * 16 || binding % 16 < 8 ? ~0u : binding % 16 == 8 ? 0xFF : 0;
+		const u32 a = *(u32 *)(s_sides[0].state + at) & used, b = *(u32 *)(s_sides[1].state + at) & used;
 		CHECK(a == b, "%s: state +%04X is %08X, the original's %08X", what, at, b, a);
 		memcpy(s_sides[1].state + at, &a, 4);
 	}
@@ -776,6 +779,7 @@ void sub_141DE9BE0(char *state, int second, int decal)
 }
 
 static void Draw3DStateTest();  // layer_draw3d.h
+static void Flares(const char *material, const GfxMeshData *mesh, u32 seed);  // layer_flares.h
 static int StateTest(u64 seed)
 {
 	s_random = seed * 7919 + 1;
@@ -1193,6 +1197,7 @@ static int StateTest(u64 seed)
 		}
 		case 22:
 			Both("R_DrawQuadMesh", [&](char *s) { s[STATE_DRAW_METHOD_TYPE] = (char)(b % 3); R_DrawQuadMesh(s, materials[a % 4].bytes, &meshes[c % 3].mesh); return 0; });
+			Flares(materials[a % 4].bytes, &meshes[c % 3].mesh, b);
 			break;
 		case 23:
 			Both("R_DrawBatchedQuadMesh", [&](char *s) { s[STATE_DRAW_METHOD_TYPE] = (char)(b % 3); R_DrawBatchedQuadMesh(s, materials[a % 4].bytes, &meshes[c % 3].mesh, 2, 1); return 0; });
@@ -2560,6 +2565,7 @@ static void Pixel(u32 size, u32 x, u32 y, int r, int g, int b, int a, const char
 
 static void SceneTest(GfxContext *context);  // layer_scene.h
 static void BlurTest(GfxContext *context);   // layer_draw3d.h
+static void FlareTest(GfxContext *context);  // layer_flares.h
 static int DrawTest(const char *folder)
 {
 	s_folder = folder;
@@ -2975,6 +2981,7 @@ static int DrawTest(const char *folder)
 	Frame2DTest(context);
 	SceneTest(context);
 	BlurTest(context);
+	FlareTest(context);
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	return s_failures;
@@ -2985,6 +2992,7 @@ extern bool g_noVulkan;
 #include "layer_2d.h"
 #include "layer_scene.h"
 #include "layer_draw3d.h"
+#include "layer_flares.h"
 
 int main(int argc, char **argv)
 {

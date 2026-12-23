@@ -42,7 +42,8 @@ static u32 BoundHash()
 	hash = Mix(hash, &overlap, 1);
 	const VkRect2D &r = s_context->device.scissor;
 	const int *b = s_bound.scissor;
-	const int scissor[4] = {vulkan ? r.offset.x : b[0], vulkan ? r.offset.y : b[1], vulkan ? (int)r.extent.width : b[2] - b[0], vulkan ? (int)r.extent.height : b[3] - b[1]};
+	const auto Size = [](int from, int to) { return to > from ? to - from : 0; };  // one with nothing in it has no size on Vulkan
+	const int scissor[4] = {vulkan ? r.offset.x : b[0], vulkan ? r.offset.y : b[1], vulkan ? (int)r.extent.width : Size(b[0], b[2]), vulkan ? (int)r.extent.height : Size(b[1], b[3])};
 	return Mix(hash, scissor, sizeof(scissor));
 }
 static u32 s_steps[2][512], s_stepCount[2];
