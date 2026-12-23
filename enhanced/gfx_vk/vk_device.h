@@ -19,6 +19,7 @@ enum
 	GFXVK_LOADS = 4,                     // batches of resources' first contents on their way to the GPU
 	GFXVK_MAX_COLOR_TARGETS = 8,
 	GFXVK_MAX_SWAP_IMAGES = 8,
+	GFXVK_PRESENTS = 8,                  // the last ones, for GfxVk_WaitForDisplay
 	GFXVK_EXCLUSIVE_RETRY = 100,         // presents between two tries to get the monitor back
 };
 
@@ -174,6 +175,12 @@ struct GfxVkTimeline
 	volatile u64 reached;          // the count when last asked
 };
 
+struct GfxVkPresent
+{
+	u64 id;                        // counted up from 1 over all swap chains
+	u64 point;                     // the GPU has drawn it once it is past this
+};
+
 struct GfxVkSwapChain
 {
 	VkSurfaceKHR surface;
@@ -188,6 +195,8 @@ struct GfxVkSwapChain
 	bool controlsMonitor;          // the driver lets it
 	bool exclusive;                // and it has it
 	u32 presentsWithout;           // since that was last asked for
+	GfxVkPresent presents[GFXVK_PRESENTS];  // what this swap chain was given last, by id
+	volatile u64 presented;        // the last one's id, 0 before the first
 	u32 imageCount;
 	GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
 	VkSemaphore acquired[GFXVK_FRAMES];
@@ -213,6 +222,7 @@ struct GfxVkContext
 	VkPhysicalDeviceMemoryProperties memory;
 	VkPhysicalDeviceFeatures enabled;
 	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
+	bool presentWait;             // VK_KHR_present_wait: it says when a picture is on screen
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
 	VkFormat depth24Stencil8;     // the GPU's format for it: AMD's have no 24-bit depth, and use 32 bits
 	GfxVkFrame frames[GFXVK_FRAMES];
@@ -253,6 +263,11 @@ VkCommandBuffer GfxVk_SubmitPart();
 // tearing allowed.
 bool GfxVk_EndFrame(GfxVkImage *present = nullptr, bool vsync = false);
 bool GfxVk_LastPresented();          // whether that showed anything
+
+// Waits until no more than `ahead` pictures are on their way to the screen, so that a frame begun after it isn't drawn long before it
+// can be seen. With V-Sync that is when they are shown; without it, or on a driver that can't say, when the GPU has drawn them. From any
+// thread. False when it took longer than the timeout, in milliseconds; those pictures aren't waited for again.
+bool GfxVk_WaitForDisplay(u32 ahead, u32 timeout);
 
 // A point in the GPU's work: after everything recorded up to now. From any thread.
 u64 GfxVk_Point();

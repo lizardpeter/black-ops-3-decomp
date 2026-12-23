@@ -84,6 +84,8 @@ The swap chain's waitable object is kept. The wait follows ghosts-decomp's schem
 - frames that were never presented are never waited for;
 - a replaced swap chain closes the old object.
 
+With Vulkan the same function asks `GfxVk_WaitForDisplay` instead (docs/vulkan.md).
+
 **Where.** First in `IN_Frame`, the last thing before the mouse is sampled. That left keys pressed during the wait
 for the next frame, since the frame's event loop runs before the draw that samples the mouse. P0020 moved the wait
 to `sub_1413ED0D0`, just before that event loop: docs/input.md, "Keys after the frame wait".

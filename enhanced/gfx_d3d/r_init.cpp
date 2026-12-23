@@ -27,6 +27,7 @@
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_rendertarget.h"
 
+#include "../gfx_vk/vk_device.h"
 #include "r_flip.h"
 
 #define T7_SOURCE "gfx_d3d/r_init.cpp"
@@ -170,8 +171,16 @@ static DWORD R_WaitFrameLatencyObject(void *waitable, DWORD timeout)
 // latency 1 the wait for present p returns once present p-1 is on screen. Frames that weren't presented are never
 // waited for. A wait that times out leaves its signal unaccounted for: the next frame takes every pending signal
 // instead of counting. Once the swap chain is gone or replaced, the object is closed and nothing is waited for.
+// With Vulkan the same is asked of its swap chain: with latency 1, whether the picture before the last is on screen.
 void R_WaitForFrameLatency()
 {
+	if (gfxVk.device)
+	{
+		const int latency = T7ExeCall(Dvar_GetInt, r_maxFrameLatency);
+		if (latency > 0)
+			GfxVk_WaitForDisplay((unsigned int)latency, R_FrameLatencyTimeout());
+		return;
+	}
 	void *waitable = s_frameLatencyWaitable;
 	if (!waitable)
 		return;

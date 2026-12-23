@@ -393,21 +393,24 @@ from JPEG and PNG files, settings that wait for a restart of the renderer, glass
 - The Vulkan functions record on one thread, as the game does. A frame takes another descriptor pool when one is full, and the table of
   pipelines grows, so a scene with many draws loses none.
 - **The immediate present mode** has not been used: the test driver's window doesn't offer it, only mailbox and FIFO.
-- **Frame pacing with V-Sync on.** With Direct3D the enhanced build waits for the display before it reads the mouse (P0018,
-  docs/presentation.md). The Vulkan side of that isn't written, so V-Sync would have more delay than it needs.
+- **Frame pacing has not run on a real display.** As with Direct3D (P0018, docs/presentation.md), a frame waits before it reads the keys and the
+  mouse until no more than `r_maxFrameLatency` pictures are ahead of it (`GfxVk_WaitForDisplay`, from `R_WaitForFrameLatency`). With V-Sync
+  that is when they are on screen (`VK_KHR_present_wait`), without it, or on a driver that lacks that, when the GPU has drawn them. The
+  software driver lacks it, so the test answers in its place.
 - **Exclusive fullscreen has not run on a real driver.** The software driver doesn't have the extension, so the tests answer in its
   place (see "Exclusive fullscreen"). The monitor's gamma curve is not carried over; the original only ever made it straight.
 - **Depth on AMD.** Their GPUs have no 24-bit depth, so D24S8 becomes a 32-bit float there. A
   depth bias counts in steps of the format, so its strength could differ; not seen yet, because nothing has run on one.
 - **New resources are zeroed.** Direct3D's drivers do that; Vulkan leaves whatever was in the memory, and ours is used again.
   Compressed textures aren't (Vulkan can't clear them); the engine fills those at once.
-- Image layouts are kept per whole image, so reading one mip level while drawing into another reads as empty.
+- Image layouts are kept per whole image, so reading one mip level while drawing into another reads as empty. The game's render targets all
+  have one level, so it can't happen there.
 - A change of constants writes a whole descriptor set. Dynamic offsets would avoid that; it matters for speed only.
 - Hull and domain shaders are not converted, so tessellated draws are refused.
 - The Vulkan device has only run on the software driver, never on a GPU and never on Windows (the Win32 surface
   code in `vk_platform_win32.cpp` is compiled but has not run).
-- Not in `GfxDevice` yet: resolves between images, multisampled
-  targets, and depth read while bound as the depth target.
+- `GfxDevice` has no resolves, no multisampled targets and no reading of depth while it is the depth target. The game asks for none of
+  them: every target has one sample, and it never makes a read-only depth view.
 - Shaders: converting them ahead of time and caching the result in the game's folder. The converter needs a GPU with the
   features listed in `CreateDevice` (`vk_device.cpp`); the device refuses to start without them.
 

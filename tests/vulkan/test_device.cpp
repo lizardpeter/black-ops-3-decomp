@@ -8,6 +8,7 @@
 //               is bound at the draw, that a second frame builds no new pipeline, and that freed memory comes back.
 //   swapchain:  a window (a headless surface): frames sent in one piece or several are shown in it, its size and V-Sync
 //               change, and everything is torn down again. test_layer.cpp looks at what arrives.
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -368,6 +369,111 @@ static int Offscreen()
 	return s_failures;
 }
 
+// The software driver has no VK_KHR_present_wait. These stand in for one that does.
+static PFN_vkQueuePresentKHR s_queuePresent;
+static volatile u64 s_shownId;
+static VkResult VKAPI_PTR QueuePresent(VkQueue queue, const VkPresentInfoKHR *info)
+{
+	const VkPresentIdKHR *id = (const VkPresentIdKHR *)info->pNext;
+	VkPresentInfoKHR rest = *info;
+	rest.pNext = nullptr;
+	const VkResult result = s_queuePresent(queue, &rest);
+	if (gfxVk.presentWait)
+	{
+		CHECK(id && id->sType == VK_STRUCTURE_TYPE_PRESENT_ID_KHR && id->swapchainCount == 1 && id->pPresentIds[0] > s_shownId, "a present without its number");
+		s_shownId = id->pPresentIds[0];
+	}
+	else
+		CHECK(!id, "a number for a driver that doesn't take any");
+	return result;
+}
+static PFN_vkWaitSemaphores s_waitSemaphores;
+static u64 s_waitedId, s_waitedPoint;
+static u32 s_displayWaits, s_gpuWaits;
+static bool s_tooLate;
+static VkResult VKAPI_PTR WaitForPresent(VkDevice device, VkSwapchainKHR swapchain, uint64_t id, uint64_t timeout)
+{
+	CHECK(device == gfxVk.device && (timeout == 1000000000ull || timeout == 20000000ull) && swapchain == gfxVk.swap.swapchain, "the wait's timeout is %llu", (unsigned long long)timeout);
+	CHECK(id <= s_shownId, "waiting for %llu of %llu", (unsigned long long)id, (unsigned long long)s_shownId);
+	s_displayWaits++, s_waitedId = id;
+	return s_tooLate ? VK_TIMEOUT : VK_SUCCESS;
+}
+static VkResult VKAPI_PTR WaitSemaphores(VkDevice device, const VkSemaphoreWaitInfo *info, uint64_t timeout)
+{
+	if (timeout == 1000000000ull)  // a frame's own waits have no end
+		s_gpuWaits++, s_waitedPoint = info->pValues[0];
+	return s_waitSemaphores(device, info, timeout);
+}
+
+static void Frame(GfxVkImage *shown, bool vsync)
+{
+	static const float color[4] = {0.5f, 0.5f, 0.5f, 1};
+	GfxDevice device;
+	device.Begin(GfxVk_BeginFrame());
+	device.ClearColor(shown, color);
+	device.End();
+	CHECK(GfxVk_EndFrame(shown, vsync) && GfxVk_LastPresented(), "frame: %s", gfxVk.error);
+}
+
+static volatile bool s_waiting;
+static void *Waiter(void *)
+{
+	while (s_waiting)
+		GfxVk_WaitForDisplay(0, 20);
+	return nullptr;
+}
+
+// What a frame's start waits for (GfxVk_WaitForDisplay).
+static void DisplayWait(GfxVkImage *shown)
+{
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	s_waitSemaphores = vk.WaitSemaphores, vk.WaitSemaphores = WaitSemaphores;
+	s_queuePresent = vk.QueuePresentKHR, vk.QueuePresentKHR = QueuePresent;
+	CHECK(!gfxVk.presentWait, "the driver can say when a picture is shown after all: test with it");
+	gfxVk.presentWait = true;
+	vk.WaitForPresentKHR = WaitForPresent;
+	for (u32 vsync = 0; vsync < 2; vsync++)
+	{
+		Frame(&shown[0], vsync != 0);  // on a swap chain made for it
+		s_displayWaits = s_gpuWaits = 0;
+		CHECK(GfxVk_WaitForDisplay(1, 1000) && !s_displayWaits && !s_gpuWaits, "nothing before the first picture to wait for");
+		Frame(&shown[0], vsync != 0);
+		Frame(&shown[0], vsync != 0);
+		const u64 last = swap->presented;
+		for (u32 ahead = 0; ahead < 3; ahead++)
+		{
+			s_displayWaits = s_gpuWaits = 0;
+			CHECK(GfxVk_WaitForDisplay(ahead, 1000), "%u ahead: too long", ahead);
+			if (vsync)
+				CHECK(s_displayWaits == 1 && !s_gpuWaits && s_waitedId == last - ahead, "%u ahead: waited for %llu of %llu", ahead, (unsigned long long)s_waitedId, (unsigned long long)last);
+			else
+				CHECK(!s_displayWaits && s_gpuWaits == 1 && s_waitedPoint == swap->presents[(last - ahead) % GFXVK_PRESENTS].point
+					&& s_waitedPoint && (ahead || GfxVk_PointReached(s_waitedPoint)), "%u ahead: waited for %llu", ahead, (unsigned long long)s_waitedPoint);
+		}
+		s_displayWaits = s_gpuWaits = 0;
+		CHECK(GfxVk_WaitForDisplay(3, 1000) && GfxVk_WaitForDisplay(99, 1000) && !s_displayWaits && !s_gpuWaits, "more ahead than there are");
+	}
+	s_tooLate = true, s_displayWaits = 0;
+	CHECK(!GfxVk_WaitForDisplay(1, 1000) && s_displayWaits == 1, "a display that is too late");
+	s_tooLate = false;
+	CHECK(GfxVk_WaitForDisplay(0, 1000) && s_displayWaits == 1, "pictures given up on are waited for again");
+	Frame(&shown[0], true);
+	CHECK(GfxVk_WaitForDisplay(1, 1000) && s_displayWaits == 1 && GfxVk_WaitForDisplay(0, 1000) && s_displayWaits == 2, "the next picture is");
+	// the game thread waits while the render thread presents and changes the window
+	pthread_t thread;
+	s_waiting = true;
+	pthread_create(&thread, nullptr, Waiter, nullptr);
+	for (u32 i = 0; i < 40; i++)
+		Frame(&shown[i / 5 & 1], i / 10 & 1);
+	s_waiting = false;
+	pthread_join(thread, nullptr);
+	gfxVk.presentWait = false;  // a driver without it
+	Frame(&shown[0], true);
+	s_displayWaits = s_gpuWaits = 0;
+	CHECK(GfxVk_WaitForDisplay(0, 1000) && !s_displayWaits && s_gpuWaits == 1, "without the extension the GPU is waited for");
+	vk.WaitSemaphores = s_waitSemaphores, vk.QueuePresentKHR = s_queuePresent;
+}
+
 static int SwapChain()
 {
 	GfxVkInitParms parms = {};
@@ -411,6 +517,7 @@ static int SwapChain()
 				gfxVk.swap.extent.height);
 	}
 	CHECK(gfxVk.swap.presentMode == VK_PRESENT_MODE_FIFO_KHR, "V-Sync on did not pick FIFO");
+	DisplayWait(shown);
 	GfxVkImage_Destroy(&shown[0]);
 	GfxVkImage_Destroy(&shown[1]);
 	GfxVk_Shutdown();
