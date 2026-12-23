@@ -30,6 +30,7 @@ jobs:
             /include/
             /src/
             /enhanced/
+            /external/
             /tools/
             /runtime/
             /tests/
