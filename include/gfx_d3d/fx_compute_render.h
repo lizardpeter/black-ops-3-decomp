@@ -2,7 +2,6 @@
 // (effectscore/fx_compute_render.cpp) unless marked.
 #pragma once
 
-
 #include <stddef.h>
 
 #include "gfx_d3d/r_buffers.h"
