@@ -41,15 +41,20 @@ extern const stream_dest_info_t unk_142ECE690[];          // by MaterialStreamDe
 void Load_BuildVertexDecl(MaterialVertexDeclaration **mtlVertDecl);
 
 // A set of compute shaders. Names descriptive.
+struct ComputeShader
+{
+	void *shader;               // ID3D11ComputeShader
+	char unknown08[0x10];
+	unsigned int groupSize[3];  // +0x18
+	unsigned int argumentCount; // +0x24
+	const void *arguments;      // +0x28
+	char unknown30[8];
+};
+static_assert(sizeof(ComputeShader) == 0x38, "ComputeShader");
 struct ComputeShaderSetEntry
 {
-	char unknown00[8];
-	struct
-	{
-		char unknown00[8];
-		void *shader;  // +0x08 ID3D11ComputeShader
-		char unknown10[0x28];
-	} variants[8];     // +0x08
+	char unknown00[0x10];
+	ComputeShader variants[8];  // +0x10
 };
 struct ComputeShaderSet
 {

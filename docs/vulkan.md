@@ -32,10 +32,10 @@ back down. It can keep running from the exe unchanged.
 
 | | |
 | --- | ---: |
-| Functions that call Direct3D or DXGI | 189 |
-| Their code | 145,211 bytes |
-| Calls | 932: 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
-| Rebuilt and verified so far (`--progress`) | 147 functions (77.8%), 82,317 bytes (56.7%), 588 calls (63.1%) |
+| Functions that call Direct3D or DXGI | 179, and 10 the scan finds that turn out to be other things (`records/not_direct3d.tsv`) |
+| Their code | 144,118 bytes |
+| Calls | 907 (932 with those 10): 458 on a device context, 101 on the device, 16 on the swap chain, 357 on other objects (232 of them `Release`) |
+| Rebuilt and verified so far (`--progress`) | 159 functions (88.8%), 99,977 bytes (69.4%), 674 calls (74.3%) |
 
 The exe has 42,221 functions, 1,497 of them in the renderer's address range. So what has to be rebuilt before
 Vulkan can take over is a small share of the renderer, and it is listed function by function. By what each one
@@ -291,7 +291,7 @@ samplers, textures, buffers, typed buffers, counters, draws direct and indirect,
   run: the semaphore a present waits on was kept per frame, and the presentation engine can hold it until that
   image is acquired again. It is per swap chain image now.
 
-**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 118 of the engine's functions have a version that
+**The device-layer functions on Vulkan** (`enhanced/gfx_vk/layer_*.cpp`): 129 of the engine's functions have a version that
 calls the Vulkan device. They are the ones a draw goes through: textures, buffers, constants, samplers, render states,
 shaders and their arguments, vertex streams, render targets, clears, viewport and scissor, compute dispatch, meshes and
 four of the five draw functions (not the lens flares' queries), the loaders of shaders and vertex layouts, and everything in
@@ -303,7 +303,9 @@ made before the first frame. And the window from then on (`layer_window.cpp`): f
 window's messages, and the renderer's end. And the 2D that menus and the HUD are made of (`layer_backend.cpp`): every 2D command's
 triangles, text, the parts of a menu that go to a texture first, its masks, and the end of a frame. And the first of what only 3D
 scenes and films use: occlusion queries, draws with images of their own, streamed cube arrays, images the code makes, materials'
-constants and films' textures.
+constants and films' textures. And a 3D scene itself (`layer_draw3d.cpp`): the function that draws one from start to end, with its
+volumetric lights, and the first passes it needs (`layer_postfx.cpp`): finding which lights reach which part of the screen, the lights' constants, the
+exposure and the kept sun shadow map. What lights the scene from that, and its blurs, are still Direct3D's.
 - **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
   build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
   The loader is to install it at start-up when Vulkan is chosen. It doesn't yet.
@@ -351,6 +353,12 @@ constants and films' textures.
   frame being recorded, so any thread may do it. For that, a load no longer lets other threads see the layouts a texture passes
   through on the way. Tested with pictures sent from another thread while a frame is recorded; the decoder itself (Windows'
   Media Foundation) has not been run with it.
+- **A scene both ways.** The scene draw and the passes in it run against the original's code 48 times per seed, into an image and for
+  the screen; at each of their 30 or so steps, what is bound for compute, the samplers, the scissor and the engine's state must be the
+  same. Then the volumetric lights are drawn and blurred twice on Vulkan and read back, and so is a pass over a list of tiles.
+- **9 deliberate mistakes in the compute passes' calls to Vulkan**; the one left binds a buffer that is bound already. Of 35 in the bodies they share with the original's
+  version, the comparison with the exe finds 34; the other changes nothing. Its first round missed two: a case was added for
+  one, and the other showed that half the cases of a test were being left out (docs/verification.md).
 - **28 deliberate mistakes in queries, films, cubes and draws with their own images**; two are left: one changes nothing, the other is in
   code shared with the original's version, where the comparison with the exe catches it. The first round missed seven more, four
   of them only because of how the trial was run; the test was extended for the other three.
@@ -371,6 +379,9 @@ constants and films' textures.
 **Not done or not checked:**
 - **The game doesn't use Vulkan yet,** and can't until every function on the boundary that it reaches has a version: a
   frame is either all Direct3D or all Vulkan.
+- **Six rebuilt functions have no Vulkan version yet:** the workers' (`R_DrawDepthCmd`, `R_DrawLitCmd`, `141DF13F0`, and `141D4AA40`, which
+  runs what they recorded) and the lens flares' two (`DrawMesh`, `KickOffVisibilityQueries`). `RB_ClearRenderTargetForMultiGpu` needs none: it
+  only does something with several GPUs.
 - The Vulkan functions record on one thread. The engine's workers each record into a context of their own, which
   needs layouts, descriptor pools and command buffers per thread. A frame's descriptor pool also has a fixed size.
 - **The immediate present mode** has not been used: the test driver's window doesn't offer it, only mailbox and FIFO.
@@ -402,11 +413,12 @@ constants and films' textures.
    scissor, four of the five draw functions, the three state-object creators, all five draw functions, the code-constant and code-texture
    setters, the sampler and input-layout creators, the post effects' per-view set-up, the shader loaders, buffers and textures with
    their views. render targets and their clears. Done too: the render states' set-up, the workers' command lists, the queries, the start. The window procedure, mode changes,
-   shutdown, the 2D, films and occlusion queries too. Next: what 3D scenes reach: their draw loop, the compute passes, and the workers' recording. 42 functions to go. Names from the
+   shutdown, the 2D, films and occlusion queries too. The 3D scenes' draw loop, their volumetric lights and the workers' recording too. Next: the other compute passes: lighting,
+   subsurface blur, ambient occlusion and particles. 20 functions to go. Names from the
    PS4 builds as they are matched.
 2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. Done for the fastfiles we have. Left: the cache.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
-   lacks for them. Done: 118, everything a draw goes through, everything that is made, the frame, the start, fullscreen, the end and the 2D.
+   lacks for them. Done: 129, everything a draw goes through, everything that is made, the frame, the start, fullscreen, the end and the 2D.
    A frame with only 2D in it now reaches no function that still needs Direct3D, by following the calls from the render thread's
    loop and from each of the 2D commands (calls through function pointers aren't seen that way). Next: the scenes, and the loader's switch to try the 2D in the game. Worker-thread recording here: one command buffer per deferred context, executed where
    `ExecuteCommandList` is.

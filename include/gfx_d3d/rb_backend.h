@@ -6,7 +6,7 @@
 // scene count, +0xF6570 the scenes (viewInfo, 0xD5F60 bytes each).
 extern char *backEndData;                 // 1482808D0
 extern char gfxCmdBufSourceState[];       // 14A3240D0, the render thread's source state (gfx_d3d/r_state.h)
-extern int dword_1486BEEA0;               // 2 once the renderer is up (141DAD840); scenes draw through 141D4E220
+extern int dword_1486BEEA0;               // 2 once the renderer is up (141DAD840); scenes draw through RB_StandardDrawCommands
 extern unsigned short word_1486F0DA4;     // the render target 141DEECD0 starts each scene with
 
 enum
@@ -19,7 +19,6 @@ enum
 	VIEW_INFO_DRAW_PREVIOUS = 0xB24C8, // char: draw the scene before this one too
 };
 
-void sub_141D4E220(char *source, char *frontEnd, char *viewInfo);
 void sub_141DF1770(char *source, char *frontEnd, void *input);
 void RB_SetRenderTarget(char *state, unsigned short renderTarget);  // gfx_d3d/r_state.cpp: the render target to draw to
 void sub_141D46D30();

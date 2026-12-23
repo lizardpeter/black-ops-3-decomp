@@ -1,0 +1,11 @@
+build	va	what	evidence
+BlackOps3_MSStore	141D86830	Umbra::DebugRenderer's method	in the vtable of .?AVDebugRenderer@Umbra@@ (142F27C98); draws lines through Umbra's own interface
+BlackOps3_MSStore	141D86850	Umbra::DebugRenderer's method	in the vtable of .?AVDebugRenderer@Umbra@@ (142F27CA8)
+BlackOps3_MSStore	141DEEA50	std::function's destructor	std::function's _Tidy: calls the held object's _Delete_this (slot 4) with whether it is on the heap and clears the pointer at +0x38; the same 44 bytes in all three places
+BlackOps3_MSStore	141DEEB30	searches the state's texture slots, calling a std::function for each found	its virtual calls are the std::function's _Do_call (slot 2) and _Delete_this; what it calls is Direct3D's side of sub_141DEEA80, which is rebuilt
+BlackOps3_MSStore	141E0AD70	walks a tree of four children per node, calling a std::function for each	its virtual calls are the std::function's _Copy (slot 0), _Do_call (slot 2) and _Delete_this (slot 4); it throws std::_Xbad_function_call
+BlackOps3_MSStore	141E0AEA0	std::function's destructor	std::function's _Tidy: calls the held object's _Delete_this (slot 4) with whether it is on the heap and clears the pointer at +0x38; the same 44 bytes in all three places
+BlackOps3_MSStore	141E16710	std::function's destructor	std::function's _Tidy: calls the held object's _Delete_this (slot 4) with whether it is on the heap and clears the pointer at +0x38; the same 44 bytes in all three places
+BlackOps3_MSStore	141E1FE70	hks::Preprocessor::PreprocessorStateProxy's method	in the vtable of .?AVPreprocessorStateProxy@Preprocessor@hks@@ (142F31F50): Havok Script
+BlackOps3_MSStore	141E1FF30	hks::Preprocessor's method	in the vtable of .?AVPreprocessor@hks@@ (142F31B00): Havok Script
+BlackOps3_MSStore	141E1FFC0	hks::Preprocessor's method	in the vtable of .?AVPreprocessor@hks@@ (142F31B08): Havok Script

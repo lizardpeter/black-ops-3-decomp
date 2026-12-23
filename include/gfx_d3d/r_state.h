@@ -499,8 +499,7 @@ void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char dept
 void R_Set3D(char *state);  // 141DF1B10
 void R_SetupComputeShaderArgs(char *state);  // 141DE91B0
 
-// Used by sub_141D5E360 (gfx_d3d/rb_postfx.cpp).
-void sub_141D5E360(char *state, const char *viewInfo);
+// Used by RB_SetForwardLightingConstants (gfx_d3d/rb_postfx.cpp).
 void sub_141D5B530(char *lights, unsigned char force);  // uploads a view's light buffers
 void sub_14156DE70(char *state);                        // points code textures at effect images
 extern char *unk_1486C3960;   // +8: an image (code texture 7)

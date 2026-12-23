@@ -179,6 +179,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_CSSetShader = 69,                // 14158254B `call [rax+0x228]`
 	CTX_OMGetRenderTargets = 89,     // public
 	CTX_ClearState = 110,                       // 141DAD310 `call [rax+0x370]`
+	CTX_FinishCommandList = 114,     // 141D905CE `call [rax+0x390]`
 	CTX_Flush = 111,                 // 141DAD2A9 `call [rax+0x378]`
 };
 

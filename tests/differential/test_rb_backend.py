@@ -3,7 +3,7 @@
 sub_141D46D30: backEndData points at a fake frontend whose scene count, last scene index and scene array are set per
 case; the scenes' +0xB24C8 (draw the one before too) and +0x1430 (input block) are placed in a
 region the first setup maps. dword_1486BEEA0
-is 0 or 2 and word_1486F0DA4 random. 141D4E220, 141DF1770 and 141DEECD0 are faked and observed with their arguments,
+is 0 or 2 and word_1486F0DA4 random. RB_StandardDrawCommands, 141DF1770 and 141DEECD0 are faked and observed with their arguments,
 so which scenes are drawn, in which order and how are compared (141DEECD0's technique is a u16: only DX is
 the argument). Indexes include 0 (the scene before is at index -1)
 and 0x7FFFFFFF/0x80000000 around the signed wrap (with the sign bit set the loop reaches scenes 2^32
@@ -71,5 +71,5 @@ def inputs():
 
 
 CASES = [{"symbol": SYM, "ret": "void", "inputs": inputs(),
-          "fakes": {"sub_141D4E220": _record("4E220"), "sub_141DF1770": _record("F1770"),
+          "fakes": {"RB_StandardDrawCommands": _record("4E220"), "sub_141DF1770": _record("F1770"),
                     "?RB_SetRenderTarget@@YAXPEADG@Z": _record("EECD0", 0xFFFF)}}]

@@ -37,6 +37,7 @@ analysis/<build>/    GENERATED per build
 records/             AUTHORED small facts; the only input to the graph besides analysis/
   functions.tsv        status of each reconstructed function, per build
   names.tsv            identifications in builds without symbols: name, method, evidence, confidence
+  not_direct3d.tsv     what the Direct3D call scan finds that is something else, with the evidence
   bugs.tsv             everything worth fixing, for the enhanced build
 src/ include/        AUTHORED faithful reconstruction, mirroring the original source tree
 enhanced/            AUTHORED (once needed) overrides for the enhanced build, same layout as src/

@@ -6,6 +6,7 @@
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/rb_backend_bodies.h"
+#include "gfx_d3d/rb_draw3d.h"
 
 #define T7_SOURCE "gfx_d3d/rb_backend.cpp"
 #include <t7_static.h>
@@ -14,7 +15,7 @@ static void RB_DrawScene(char *frontEnd, char *viewInfo)
 {
 	if (dword_1486BEEA0)
 	{
-		sub_141D4E220(gfxCmdBufSourceState, frontEnd, viewInfo);
+		RB_StandardDrawCommands(gfxCmdBufSourceState, frontEnd, viewInfo);
 		return;
 	}
 	sub_141DF1770(gfxCmdBufSourceState, frontEnd, *(void **)(viewInfo + VIEW_INFO_INPUT));
@@ -23,7 +24,7 @@ static void RB_DrawScene(char *frontEnd, char *viewInfo)
 
 // 141D46D30  gfx_d3d/rb_backend.cpp
 // Draws the frame's last scene, and the one before it as well when the last asks for that (+0xB24C8): during play
-// through 141D4E220, before the renderer is up by setting up the source state and the first technique only.
+// through RB_StandardDrawCommands, before the renderer is up by setting up the source state and the first technique only.
 void sub_141D46D30()
 {
 	char *frontEnd = backEndData;

@@ -35,6 +35,10 @@
 #include "gfx_d3d/r_videomode_bodies.h"
 #include "win32/win_wndproc_bodies.h"
 #include "gfx_d3d/rb_backend_bodies.h"
+#include "gfx_d3d/rb_draw3d.h"
+#include "gfx_d3d/rb_lighting.h"
+#include "gfx_d3d/rb_postfx.h"
+#include "gfx_d3d/rb_sunshadow.h"
 #define private public  // the test compares what the device was told
 #include "layer.h"
 #include "gfx_format.h"
@@ -122,8 +126,9 @@ const dvar_t *r_vsync = (const dvar_t *)&s_vsync;
 // a dvar here is a pointer to its value
 int Dvar_GetInt(const dvar_t *dvar) { return dvar ? *(const int *)dvar : 0; }
 bool Dvar_GetBool(const dvar_t *dvar) { return Dvar_GetInt(dvar) != 0; }
-int NvAPI_D3D11_BeginUAVOverlap(void *) { return 0; }
-int NvAPI_D3D11_EndUAVOverlap(void *) { return 0; }
+static bool s_overlap;
+int NvAPI_D3D11_BeginUAVOverlap(void *) { return s_overlap = true, 0; }
+int NvAPI_D3D11_EndUAVOverlap(void *) { return s_overlap = false, 0; }
 const char *sub_141DA7680(int) { return ""; }
 void sub_141D6E5F0(void *, unsigned char) {}
 
@@ -355,7 +360,10 @@ struct Redirect
 	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0) X(sub_141DA9270) X(sub_141DAC020) X(sub_1423F3CE0) X(sub_141DAC790) X(sub_141DAD310) \
 	X(RB_EndTessSurface) X(sub_141D9C510) X(sub_141E0A690) X(sub_141D46E40) X(sub_141D469A0) X(RB_SetUIStencilState) X(sub_141D6F000) \
 	X(sub_141DA7180) X(R_InitLightingTextures) X(R_InitLitFog) X(FxComputeRender_Init_Size) X(sub_141D46720) \
-	X(sub_141D45D40) X(RB_DrawOcclusionQuerySprite) X(R_CodeImage_Create) X(sub_141D6F310) X(sub_1414A86A0) X(sub_141363B90) X(sub_141364C90)
+	X(sub_141D45D40) X(RB_DrawOcclusionQuerySprite) X(R_CodeImage_Create) X(sub_141D6F310) X(sub_1414A86A0) X(sub_141363B90) X(sub_141364C90) \
+	X(RB_RenderVolumetricLights) X(RB_RenderDownsampledDepthForVolumetricsAfterOIT) X(RB_PrepareVolumetricLightingData) X(RB_ApplyVolumetricLights) \
+	X(sub_141D7EC90) X(sub_141D7EDA0) X(RB_StandardDrawCommands) X(RB_SetForwardLightingConstants) X(RB_SetDeferredLightingConstants) X(RB_GpuCullLights) \
+	X(sub_141D62430) X(sub_141D6FB00) X(RB_SunShadowCacheUpdate)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -394,7 +402,7 @@ static void UseVulkan(bool vulkan)
 struct Bound
 {
 	void *views[GFXVK_STAGES][64], *constants[GFXVK_STAGES][16], *samplers[GFXVK_STAGES][16], *shaders[GFXVK_STAGES];
-	void *targets[8], *depth, *readWrite[8];
+	void *targets[8], *depth, *readWrite[8], *computeReadWrite[8];
 	u32 targetCount;
 	void *streams[16];
 	u32 strides[16], offsets[16];
@@ -498,6 +506,12 @@ static void SetPrimitives(const void *, u32 topology) { s_bound.topology = topol
 static void SetBlend(const void *, void *state, const float *, u32) { s_bound.blend = state; }
 static void SetDepthStencil(const void *, void *state, u32 reference) { s_bound.depthStencil = state, s_bound.stencilRef = reference; }
 static void SetRasterizer(const void *, void *state) { s_bound.rasterizer = state; }
+static void SetComputeReadWrite(const void *, u32 slot, u32 count, void *const *views, const u32 *counts)
+{
+	CHECK(!counts, "a compute shader's views with counters");
+	for (u32 i = 0; i < count; i++)
+		s_bound.computeReadWrite[slot + i] = views[i];
+}
 static void SetViewports(const void *, u32, const float *viewport) { memcpy(s_bound.viewport, viewport, sizeof(s_bound.viewport)); }
 static void SetScissors(const void *, u32, const int *rect) { memcpy(s_bound.scissor, rect, sizeof(s_bound.scissor)); }
 static const void *s_nullMethods[128];
@@ -520,7 +534,8 @@ static void MakeDirect3D()
 		{CTX_DSSetSamplers, (const void *)SetSamplers<GFXVK_DS>}, {CTX_CSSetSamplers, (const void *)SetSamplers<GFXVK_CS>},
 		{CTX_VSSetShader, (const void *)SetShaderObject<GFXVK_VS>}, {CTX_PSSetShader, (const void *)SetShaderObject<GFXVK_PS>},
 		{CTX_GSSetShader, (const void *)SetShaderObject<GFXVK_GS>}, {CTX_HSSetShader, (const void *)SetShaderObject<GFXVK_HS>},
-		{CTX_DSSetShader, (const void *)SetShaderObject<GFXVK_DS>},
+		{CTX_DSSetShader, (const void *)SetShaderObject<GFXVK_DS>}, {CTX_CSSetShader, (const void *)SetShaderObject<GFXVK_CS>},
+		{CTX_CSSetUnorderedAccessViews, (const void *)SetComputeReadWrite},
 		{CTX_OMSetRenderTargets, (const void *)SetTargetsOnly}, {CTX_OMSetRenderTargetsAndUnorderedAccessViews, (const void *)SetTargetsAndViews},
 		{CTX_IASetVertexBuffers, (const void *)SetVertexBuffers}, {CTX_IASetIndexBuffer, (const void *)SetIndices},
 		{CTX_IASetInputLayout, (const void *)SetLayout}, {CTX_IASetPrimitiveTopology, (const void *)SetPrimitives},
@@ -548,8 +563,7 @@ static void CompareBound(const char *what, const GfxContext *c)
 			CHECK(c->device.bindings[stage].samplers[slot] == (sampler ? sampler->sampler : VK_NULL_HANDLE), "%s: stage %u's s%u differs", what,
 				stage, slot);
 		}
-		if (stage != GFXVK_CS)
-			CHECK(c->device.shaders[stage] == (s_bound.shaders[stage] ? ((GfxShaderObject *)s_bound.shaders[stage])->shader : nullptr),
+		CHECK(c->device.shaders[stage] == (s_bound.shaders[stage] ? ((GfxShaderObject *)s_bound.shaders[stage])->shader : nullptr),
 				"%s: stage %u's shader is %p, the original's %p", what, stage, (void *)c->device.shaders[stage], s_bound.shaders[stage]);
 	}
 	for (u32 i = 0; i < 8; i++)
@@ -558,6 +572,7 @@ static void CompareBound(const char *what, const GfxContext *c)
 		CHECK(c->device.color[i].view == (s_bound.targets[i] ? ((GfxTargetObject *)s_bound.targets[i])->target.view : VK_NULL_HANDLE),
 			"%s: the device's colour target %u differs", what, i);
 		CHECK(c->readWriteViews[GFXVK_PS][i] == s_bound.readWrite[i], "%s: the pixel shader's u%u differs", what, i);
+		CHECK(c->readWriteViews[GFXVK_CS][i] == s_bound.computeReadWrite[i], "%s: the compute shader's u%u differs", what, i);
 	}
 	CHECK(c->depthTarget == s_bound.depth && c->device.colorCount == s_bound.targetCount, "%s: the depth target or target count differs", what);
 	for (u32 i = 0; i < GFXCTX_STREAMS; i++)
@@ -601,12 +616,12 @@ static GfxTextureObject *MakeTexture(VkFormat format, u32 size, u32 layers, VkIm
 	return texture;
 }
 
-static void *ViewOf(GfxTextureObject *texture)
+static void *ViewOf(GfxTextureObject *texture, VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT)
 {
 	return GfxViewObject_CreateImage(texture, texture->image.format,
 		texture->image.arrayLayers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D,
 		texture->image.aspect & VK_IMAGE_ASPECT_DEPTH_BIT ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0,
-		texture->image.arrayLayers);
+		texture->image.arrayLayers, usage);
 }
 
 // A render target of the engine's: colours of RGBA8, a depth of D32 when asked for, `slices` of each.
@@ -627,7 +642,7 @@ static void MakeTarget(GfxRenderTarget *target, u32 surfaces, u32 size, u32 colo
 		{
 			GfxTextureObject *texture = MakeTexture(VK_FORMAT_R8G8B8A8_UNORM, size >> s, slices, usage, nullptr);
 			parts->textures[RT_COLOR0 + i] = ViewOf(texture);
-			parts->rwTextures[RT_COLOR0 + i] = ViewOf(texture);
+			parts->rwTextures[RT_COLOR0 + i] = ViewOf(texture, VK_IMAGE_USAGE_STORAGE_BIT);
 			for (u32 slice = 0; slice < slices; slice++)
 				parts->colorViews[i + slice] = GfxTargetObject_Create(texture, texture->image.format, 0, slice, 1);
 			GfxObject_Release(texture);
@@ -760,6 +775,7 @@ void sub_141DE9BE0(char *state, int second, int decal)
 	R_SetupDrawMethodArgs(state, (u8)drawMethod[PIPELINE_ARGUMENT_COUNT], *(const MaterialShaderArgument *const *)(drawMethod + PIPELINE_ARGUMENTS));
 }
 
+static void Draw3DStateTest();  // layer_draw3d.h
 static int StateTest(u64 seed)
 {
 	s_random = seed * 7919 + 1;
@@ -1287,6 +1303,7 @@ static int StateTest(u64 seed)
 		}
 		}
 	}
+	Draw3DStateTest();
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	for (u32 op = 0; op < 30; op++)
@@ -2542,6 +2559,7 @@ static void Pixel(u32 size, u32 x, u32 y, int r, int g, int b, int a, const char
 }
 
 static void SceneTest(GfxContext *context);  // layer_scene.h
+static void BlurTest(GfxContext *context);   // layer_draw3d.h
 static int DrawTest(const char *folder)
 {
 	s_folder = folder;
@@ -2956,6 +2974,7 @@ static int DrawTest(const char *folder)
 	}
 	Frame2DTest(context);
 	SceneTest(context);
+	BlurTest(context);
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	return s_failures;
@@ -2965,6 +2984,7 @@ extern bool g_noVulkan;
 #include "layer_start.h"
 #include "layer_2d.h"
 #include "layer_scene.h"
+#include "layer_draw3d.h"
 
 int main(int argc, char **argv)
 {

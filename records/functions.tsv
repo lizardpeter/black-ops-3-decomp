@@ -254,3 +254,15 @@ BlackOps3_MSStore	141D6EEF0	matches	src/gfx_d3d/r_stream_wrapper.cpp
 BlackOps3_MSStore	141DB2310	matches	src/gfx_d3d/r_startup.cpp	
 BlackOps3_MSStore	141DB3C80	matches	src/gfx_d3d/r_startup.cpp	
 BlackOps3_MSStore	141DCA6D0	matches	src/gfx_d3d/r_startup.cpp	
+BlackOps3_MSStore	141D4BB60	matches	src/gfx_d3d/rb_draw3d.cpp	
+BlackOps3_MSStore	141D4C090	matches	src/gfx_d3d/rb_draw3d.cpp	
+BlackOps3_MSStore	141D4C3F0	matches	src/gfx_d3d/rb_draw3d.cpp	
+BlackOps3_MSStore	141D4CED0	matches	src/gfx_d3d/rb_draw3d.cpp	
+BlackOps3_MSStore	141D4E220	matches	src/gfx_d3d/rb_draw3d.cpp	
+BlackOps3_MSStore	141D62430	matches	src/gfx_d3d/rb_postfx.cpp	
+BlackOps3_MSStore	141D6FB00	matches	src/gfx_d3d/rb_sunshadow.cpp	
+BlackOps3_MSStore	141D6FBA0	matches	src/gfx_d3d/rb_sunshadow.cpp	
+BlackOps3_MSStore	141D4A2E0	matches	src/gfx_d3d/r_workercmds.cpp	
+BlackOps3_MSStore	141D903F0	matches	src/gfx_d3d/r_workercmds.cpp	
+BlackOps3_MSStore	141D5B6F0	matches	src/gfx_d3d/rb_lighting.cpp	
+BlackOps3_MSStore	141D5DE20	matches	src/gfx_d3d/rb_lighting.cpp	

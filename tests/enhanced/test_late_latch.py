@@ -241,7 +241,7 @@ class Frame:
             "sub_141DE3D80": render_scene,
             "sub_141DDC6C0": reprojection,
             AA_MODE: lambda mu: self.aa_mode,
-            "sub_141D4E220": draw,
+            "RB_StandardDrawCommands": draw,
             "_totals": totals,
         }
 

@@ -216,7 +216,9 @@ def main():
         failed += verdict != "pass"
         results.append([BUILD, f"{va:09X}", sym, used, verdict])
         tag = "ok  " if verdict == "pass" else ("UNTESTABLE" if verdict.startswith("untestable") else "FAIL")
-        print(f"{tag} {va:09X} {sym}  ({used} cases, {how})" + ("" if verdict == "pass" else f"\n     {verdict[:600]}"))
+        skipped = f", {len(case['inputs']) - used} more left out: the original faults on them" if (
+            how == "explicit" and verdict == "pass" and used < len(case["inputs"])) else ""
+        print(f"{tag} {va:09X} {sym}  ({used} cases, {how}{skipped})" + ("" if verdict == "pass" else f"\n     {verdict[:600]}"))
 
     out = OUT / "test-results.tsv"
     out.write_text("build\tva\tsymbol\tcases\tresult\n" +

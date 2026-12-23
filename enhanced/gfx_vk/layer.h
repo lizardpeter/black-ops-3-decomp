@@ -26,6 +26,8 @@
 #include "gfx_d3d/rb_query.h"
 #include "gfx_d3d/rb_shade.h"
 
+struct GfxShadowTileList;
+
 namespace gfxvk
 {
 // r_state.cpp
@@ -180,6 +182,21 @@ void sub_141DAC020();
 void sub_141DAC790();
 void sub_141DAD310();
 long long sub_1423F3CE0(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+// rb_draw3d.cpp
+void RB_RenderVolumetricLights(char *state, const char *data, const char *viewInfo, unsigned char mode);
+void RB_RenderDownsampledDepthForVolumetricsAfterOIT(char *state, char *data, const char *viewInfo);
+void RB_PrepareVolumetricLightingData(char *state, char *data, const char *viewInfo);
+void RB_ApplyVolumetricLights(char *state, char *data, const char *viewInfo);
+void RB_StandardDrawCommands(char *state, char *data, char *viewInfo);
+
+// rb_postfx.cpp, rb_lighting.cpp, rb_sunshadow.cpp
+void RB_SetDeferredLightingConstants(char *state, const char *viewInfo);
+void RB_GpuCullLights(char *state, const char *viewInfo);
+void RB_SetForwardLightingConstants(char *state, const char *viewInfo);
+void sub_141D62430(char *state, const char *viewInfo);
+void sub_141D6FB00(char *state, const GfxShadowTileList *tiles, unsigned int perElement);
+void RB_SunShadowCacheUpdate(char *state, char *data, void *unused, const char *viewInfo, int part);
 
 // ---- shared by these files ----------------------------------------------------------------------------------
 #define STATE_FIELD(state, offset) (*(void **)((state) + (offset)))

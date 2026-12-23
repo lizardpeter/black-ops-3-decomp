@@ -15,7 +15,8 @@ Reads the Ghidra pseudocode (analysis/<build>/pseudocode), finds every COM-shape
      renderer holds has that many methods. Recorded as typed by `slots`. (The deferred contexts are found this way.)
 
 Everything else in the renderer's range is kept as interface `unknown` with its slot, so nothing is silently dropped:
-most are IUnknown::Release on a resource or view.
+most are IUnknown::Release on a resource or view. Some are other libraries' objects or std::function: those shown to be are listed, with
+the evidence, in records/not_direct3d.tsv and left out of --progress.
 
 Writes (GENERATED) analysis/<build>/renderer/:
   d3d11_calls.tsv      one row per call (argc empty when the decompiler dropped the arguments): function, offset in its pseudocode, interface, slot, method, argc, how the
@@ -242,7 +243,8 @@ def seeds(build):
 def progress(build):
     """Prints how much of the boundary records/functions.tsv has at `matches` or better (nothing is written)."""
     out = os.path.join(ROOT, "analysis", build, "renderer", "d3d11_functions.tsv")
-    rows = list(csv.DictReader(open(out), delimiter="\t"))
+    other = {r["va"] for r in csv.DictReader(open(os.path.join(ROOT, "records", "not_direct3d.tsv")), delimiter="\t") if r["build"] == build}
+    rows = [r for r in csv.DictReader(open(out), delimiter="\t") if r["function"] not in other]
     size = {r["va"]: int(r["size"]) for r in csv.DictReader(
         open(os.path.join(ROOT, "analysis", build, "functions.tsv")), delimiter="\t")}
     done = {r["va"] for r in csv.DictReader(open(os.path.join(ROOT, "records", "functions.tsv")), delimiter="\t")

@@ -24,7 +24,8 @@ ENGINE = ["enhanced/gfx_d3d/r_shade.cpp", "enhanced/gfx_d3d/rb_shade.cpp", "enha
           "src/gfx_d3d/r_meshdata.cpp", "src/gfx_d3d/r_image.cpp", "src/gfx_d3d/r_buffers.cpp",
           "src/gfx_d3d/r_rendertarget_pc.cpp", "src/gfx_d3d/r_init.cpp", "src/gfx_d3d/r_cmdbuf.cpp", "src/gfx_d3d/r_fence.cpp",
           "src/gfx_d3d/r_startup.cpp", "src/gfx_d3d/rb_shade.cpp", "src/gfx_d3d/rb_backend.cpp", "src/gfx_d3d/r_fontcache.cpp",
-          "src/gfx_d3d/rb_query.cpp", "src/gfx_d3d/r_code_image.cpp", "src/database/db_load.cpp", "src/cinematic/cinematic_mp4.cpp",
+          "src/gfx_d3d/rb_query.cpp", "src/gfx_d3d/rb_draw3d.cpp", "src/gfx_d3d/rb_postfx.cpp", "src/gfx_d3d/rb_lighting.cpp",
+          "src/gfx_d3d/rb_sunshadow.cpp", "src/gfx_d3d/r_code_image.cpp", "src/database/db_load.cpp", "src/cinematic/cinematic_mp4.cpp",
           "src/gfx_d3d/r_videomode.cpp", "src/win32/win_wndproc.cpp"]
 
 
@@ -65,6 +66,18 @@ def shaders():
     empty = struct.pack("<II", 0, 8)
     out["layer_cs"] = asm.dxbc.container([("ISGN", empty), ("OSGN", empty),
                                           ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
+    # u0[pixel] = t0[pixel].yzxw, over groups of 8 by 8
+    names = __import__("dxbc").OPERANDS
+    thread = names[32]
+    words = [w for i in [[asm.OP["dcl_resource"] | 3 << 11 | 4 << 24, *reg("resource", 0, mask="xyzw"), 0x5555],
+                         [asm.OP["dcl_uav_typed"] | 3 << 11 | 4 << 24, *reg("uav", 0, mask="xyzw"), 0x5555],
+                         [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xy")[0]], [asm.OP["dcl_temps"] | 2 << 24, 2],
+                         [asm.OP["dcl_thread_group"] | 4 << 24, 8, 8, 1],
+                         ins("mov", r(0, mask="xy"), reg(thread, swizzle="xyyy")), ins("mov", r(0, mask="zw"), imm(0, 0, 0, 0)),
+                         ins("ld", r(1, mask="xyzw"), r(0), reg("resource", 0)),
+                         ins("store_uav_typed", reg("uav", 0, mask="xyzw"), reg(thread, swizzle="xyyy"), r(1, swizzle="yzxw")), ins("ret")] for w in i]
+    out["layer_blur_cs"] = asm.dxbc.container([("ISGN", empty), ("OSGN", empty),
+                                               ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
     for name, data in out.items():
         (OUT / f"{name}.dxbc").write_bytes(data)
 
@@ -94,7 +107,23 @@ def build():
     return exe
 
 
+# Vulkan versions the test calls by their own name instead of through the original's: the loaders and the device's start
+CALLED_DIRECTLY = {"Load_BuildVertexDecl", "sub_1414A6F20", "sub_1414A6FF0", "sub_1414A70C0", "sub_1414A7190", "sub_1414A7260", "sub_1414A7330",
+                   "sub_1414A7400", "sub_141D46220", "sub_141DAA790", "sub_141DAB1C0", "sub_141DAB250", "sub_141DAD0C0"}
+
+
+def check_ported():
+    """What layer.h names must be what test_layer.cpp redirects: a function left out would quietly run the original's code."""
+    header = (ROOT / "enhanced" / "gfx_vk" / "layer.h").read_text().split("\nnamespace gfxvk", 1)[1].split("// ---- shared by these files")[0]
+    named = set(re.findall(r"(?m)^\w[\w\*& ]*?[ \*](\w+)\(", header))
+    test = (HERE / "test_layer.cpp").read_text().split("#define PORTED(X)")[1].split("#define X(name)")[0]
+    missing = named - set(re.findall(r"X\((\w+)\)", test)) - CALLED_DIRECTLY
+    if missing:
+        sys.exit(f"test_layer.cpp's PORTED lacks {', '.join(sorted(missing))}")
+
+
 def main():
+    check_ported()
     exe = build()
     shaders()
     seeds = sys.argv[sys.argv.index("--seeds") + 1].split(",") if "--seeds" in sys.argv else ["1", "2", "3"]

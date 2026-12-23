@@ -24,7 +24,9 @@ absolute symbol. The DLL is linked at 0x180000000, clear of the exe at 0x1400000
 
 Same contract as BO1: the original and the reconstruction run in one Unicorn address space on identical
 inputs; return value, every pointer buffer and every global write must match exactly; inputs on which the
-original faults are skipped; too few usable inputs means untestable, never passed.
+original faults are skipped; too few usable inputs means untestable, never passed. For hand-written cases the
+runner says how many were left out that way: they usually mean the test sets something up wrongly, and can hide a real difference
+(one did in `R_DrawLitCmd`).
 
 The harness (`tests/differential/harness.py`) is ported to x64. What changed from BO1:
 

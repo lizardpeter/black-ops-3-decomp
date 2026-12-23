@@ -3,13 +3,14 @@
 // original (src/gfx_d3d/rb_backend.cpp).
 
 #include "gfx_d3d/rb_backend.h"
+#include "gfx_d3d/rb_draw3d.h"
 #include "r_late_latch.h"
 
 static void RB_DrawScene(char *frontEnd, char *viewInfo)
 {
 	if (dword_1486BEEA0)
 	{
-		sub_141D4E220(gfxCmdBufSourceState, frontEnd, viewInfo);
+		RB_StandardDrawCommands(gfxCmdBufSourceState, frontEnd, viewInfo);
 		return;
 	}
 	sub_141DF1770(gfxCmdBufSourceState, frontEnd, *(void **)(viewInfo + VIEW_INFO_INPUT));

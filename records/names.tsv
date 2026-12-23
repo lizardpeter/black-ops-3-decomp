@@ -1461,7 +1461,7 @@ BlackOps3_MSStore	141D47510	function		RB_RenderThread		behaviour	0.6	the render 
 BlackOps3_MSStore	141D4A500	function		sub_141D4A500	gfx_d3d/r_state_utils.cpp	behaviour	0	name unknown: (sampler state index): creates dx_samplerStates[index] on first use from the index's filter/address/comparison description (CreateSamplerState). Rebuilt: bits 0-2 filter and (with r_texFilterQuality) anisotropy, bit 4 linear mips, bits 5-10 U/V/W address (wrap, clamp, border, mirror), bit 11 white border, bits 3-4 mips allowed, comparison greater
 BlackOps3_MSStore	141D4A790	function		sub_141D4A790	gfx_d3d/r_state.cpp	behaviour	0	name unknown: (device, int rect[4], max depth, min depth): RSSetViewports(1, {x, y, w, h as float, min, max}); 14 callers
 BlackOps3_MSStore	141D4A9C0	function		sub_141D4A9C0	gfx_d3d/r_state.cpp	behaviour	0	name unknown: (state): when state+0x8104 is set (cleared) and 1486F0DA7 is nonzero, calls 141DEE880 and 141DEE310, clears +0x4100/+0x4108, unbinds the index buffer (IASetIndexBuffer(null, R16_UINT, 0)) and clears +0x1DD8
-BlackOps3_MSStore	141D4E220	function		sub_141D4E220	gfx_d3d/rb_backend.cpp	behaviour	0	name unknown: draws one scene on the render thread (source state, frontend data, viewInfo): uploads its dynamic buffers, sets the scene up (141DF1770) and draws its draw lists, some through jobs (141D4ACB0)
+BlackOps3_MSStore	141D4E220	function		RB_StandardDrawCommands	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape: draws one scene on the render thread (source state, frontend data, viewInfo): uploads its dynamic buffers, sets the scene up (141DF1770) and draws its draw lists, some through jobs (141D4ACB0)
 BlackOps3_MSStore	141D5A390	function		R_InitLitFog	gfx_d3d/rb_fog.cpp	PS4_Beta_Release symbols+match:string	0.85	matched to PS4_Beta_Release 000667F80 (R_InitLitFog, named by PS4_Beta_Release symbols) by string: 1 unique string(s): 'volumetricLightVolume'
 BlackOps3_MSStore	141D5E9B0	function		RB_CreateVisionLutCS	gfx_d3d/rb_postfx.cpp	PS4_Beta_Release symbols+match:caller	0.85	matched to PS4_Beta_Release 00066F390 (RB_CreateVisionLutCS, named by PS4_Beta_Release symbols) by caller: caller of MatrixMultiply44 with the same 2 matched callees and 0 matched callers
 BlackOps3_MSStore	141D634D0	function		sub_141D634D0	enhanced/gfx_d3d/r_late_latch.cpp	behaviour	0	name unknown: the anti-aliasing mode from an int dvar (1486BF4D0), 2 instead of 3-5 with split screen or several GPUs; 141DE3510 and 141DDC6C0 jitter the projection for 4 and 5 (141DDC5A0)
@@ -10286,14 +10286,14 @@ BlackOps3_Steam	157F00FF0	data		builtin_cg_destructibles		boiii-free symbols	0.9
 BlackOps3_Steam	1580DD7B0	data		gameWorldCurrent		boiii-free symbols	0.9	Ezz BOIII 5aa7fac src/client/game/symbols/db/xasset/world.hpp legacy-client address; in .data
 BlackOps3_Steam	1580E0E00	data		g_sb		boiii-free symbols	0.9	Ezz BOIII 5aa7fac src/client/game/symbols/snd/core.hpp legacy-client address; in .data
 BlackOps3_Steam	159C76D80	data		LuaUIElementFunctionListTail		boiii-free symbols	0.9	Ezz BOIII 5aa7fac src/client/game/symbols/lua/cod/ui/element.hpp legacy-client address; in .data
-BlackOps3_MSStore	141D5E360	function		sub_141D5E360	gfx_d3d/rb_postfx.cpp	behaviour	0	name unknown (a static of the post effects, inlined in the PS4 build; reached only through a pointer; just before RB_CreateVisionLutCS): (state, viewInfo): uploads the view's light buffers (141D5B530), R_SetConstantBuffer(state, 2, lights+8), sets code textures 3-7, 0x18, 0x35-0x39, 0x51-0x53, 0x57 and code buffers 1-5, 14, 20, then binds samplers 0xA9/0xA7 to slots 14/13 of CS, PS, DS, VS
+BlackOps3_MSStore	141D5E360	function		RB_SetForwardLightingConstants	gfx_d3d/rb_postfx.cpp	behaviour	0	PS4 function of this name, called from the same places (a static of the post effects, inlined in the PS4 build; reached only through a pointer; just before RB_CreateVisionLutCS): (state, viewInfo): uploads the view's light buffers (141D5B530), R_SetConstantBuffer(state, 2, lights+8), sets code textures 3-7, 0x18, 0x35-0x39, 0x51-0x53, 0x57 and code buffers 1-5, 14, 20, then binds samplers 0xA9/0xA7 to slots 14/13 of CS, PS, DS, VS
 BlackOps3_MSStore	141D5B530	function		sub_141D5B530	gfx_d3d/rb_postfx.cpp	behaviour	0	name unknown: (lights, force): unless already done for this frame (byte +0x820) or forced, uploads the view's light buffers with 141D7EC90, sizes from the light counts
 BlackOps3_MSStore	14156DE70	function		sub_14156DE70	gfx_d3d/rb_postfx.cpp	behaviour	0	name unknown: (state): points several code textures at effect images from 14FB996A0.. or the default image 1486EFA88
-BlackOps3_MSStore	1486C3960	data		unk_1486C3960	gfx_d3d/r_state.h	behaviour	0	name unknown: pointer whose +8 is the image sub_141D5E360 uses for code texture 7
-BlackOps3_MSStore	1486C3970	data		unk_1486C3970	gfx_d3d/r_state.h	behaviour	0	name unknown: an image sub_141D5E360 uses for code texture 0x57 when the view's scene target is not read as colour 0
-BlackOps3_MSStore	1486EFAD8	data		unk_1486EFAD8	gfx_d3d/r_state.h	behaviour	0	name unknown: image for code texture 0x38 (sub_141D5E360)
-BlackOps3_MSStore	1486EFAE0	data		unk_1486EFAE0	gfx_d3d/r_state.h	behaviour	0	name unknown: image for code texture 0x39 (sub_141D5E360)
-BlackOps3_MSStore	14A4FE0D0	data		unk_14A4FE0D0	gfx_d3d/r_state.h	behaviour	0	name unknown: per-frame tables of 0xB48 bytes, by the state's surface index: code texture 0x51 (sub_141D5E360)
+BlackOps3_MSStore	1486C3960	data		unk_1486C3960	gfx_d3d/r_state.h	behaviour	0	name unknown: pointer whose +8 is the image RB_SetForwardLightingConstants uses for code texture 7
+BlackOps3_MSStore	1486C3970	data		unk_1486C3970	gfx_d3d/r_state.h	behaviour	0	name unknown: an image RB_SetForwardLightingConstants uses for code texture 0x57 when the view's scene target is not read as colour 0
+BlackOps3_MSStore	1486EFAD8	data		unk_1486EFAD8	gfx_d3d/r_state.h	behaviour	0	name unknown: image for code texture 0x38 (RB_SetForwardLightingConstants)
+BlackOps3_MSStore	1486EFAE0	data		unk_1486EFAE0	gfx_d3d/r_state.h	behaviour	0	name unknown: image for code texture 0x39 (RB_SetForwardLightingConstants)
+BlackOps3_MSStore	14A4FE0D0	data		unk_14A4FE0D0	gfx_d3d/r_state.h	behaviour	0	name unknown: per-frame tables of 0xB48 bytes, by the state's surface index: code texture 0x51 (RB_SetForwardLightingConstants)
 BlackOps3_MSStore	14A4FE1E0	data		unk_14A4FE1E0	gfx_d3d/r_state.h	behaviour	0	name unknown: as 14A4FE0D0, for code texture 0x52
 BlackOps3_MSStore	14A4FE758	data		unk_14A4FE758	gfx_d3d/r_state.h	behaviour	0	name unknown: as 14A4FE0D0, for code texture 0x53
 BlackOps3_MSStore	15489DFD0	data		unk_15489DFD0	gfx_d3d/r_state.h	behaviour	0	name unknown: an image pool of 0x38-byte entries addressed by handle (low 14 bits index, next 4 a generation checked against entry +0); entry +0x20 a kind (3 and up: the object's own data at +0x60)
@@ -10872,3 +10872,87 @@ BlackOps3_MSStore	141D6EEF0	function		sub_141D6EEF0	gfx_d3d/r_stream_wrapper.cpp
 BlackOps3_MSStore	14238C5E0	function		sub_14238C5E0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
 BlackOps3_MSStore	14A956CA0	data		unk_14A956CA0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
 BlackOps3_MSStore	14AA50400	data		unk_14AA50400	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	141D4BB60	function		RB_RenderVolumetricLights	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape, called from the same places
+BlackOps3_MSStore	141D4C090	function		RB_RenderDownsampledDepthForVolumetricsAfterOIT	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape, called from the same places
+BlackOps3_MSStore	141D4C3F0	function		RB_PrepareVolumetricLightingData	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape, called from the same places
+BlackOps3_MSStore	141D4CED0	function		RB_ApplyVolumetricLights	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape, called from the same places
+BlackOps3_MSStore	14156C5B0	function		sub_14156C5B0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D45560	function		R_Resolve	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4A1A0	function		RB_DrawDepthPrepassCommandBuffer	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4A890	function		RB_EndSceneRendering	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4B0A0	function		sub_141D4B0A0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D4B470	function		R_DrawEmissiveFX	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4B8B0	function		RB_VolumetricLightSetConstants	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4D3C0	function		sub_141D4D3C0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D4D750	function		sub_141D4D750	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D4D950	function		RB_DrawCommandBuffer	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4DAB0	function		sub_141D4DAB0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D4DCA0	function		sub_141D4DCA0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D50930	function		sub_141D50930	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D517A0	function		RB_FullScreenFilter	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D5CA10	function		RB_DeferredLighting	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D5DE20	function		RB_GpuCullLights	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D66110	function		RB_PostFxChain	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D69720	function		RB_PostFxFromTable	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D6C570	function		RB_SSSBlur	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D6DD20	function		sub_141D6DD20	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D6DDB0	function		sub_141D6DDB0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D8FC40	function		R_DrawLit	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D902D0	function		R_DrawViewModelTrans	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D909A0	function		sub_141D909A0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D90AE0	function		sub_141D90AE0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141E0AAD0	function		R_GetClearColor	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	142EE41C0	data		unk_142EE41C0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	142EE41F0	data		unk_142EE41F0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF5A8	data		unk_1486BF5A8	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF758	data		unk_1486BF758	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF768	data		unk_1486BF768	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF780	data		unk_1486BF780	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF790	data		unk_1486BF790	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF7B0	data		unk_1486BF7B0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF7C8	data		unk_1486BF7C8	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF7D8	data		unk_1486BF7D8	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486BF850	data		unk_1486BF850	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486EFDC0	data		unk_1486EFDC0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486EFE70	data		unk_1486EFE70	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0B98	data		unk_1486F0B98	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BA0	data		unk_1486F0BA0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BA8	data		unk_1486F0BA8	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BB0	data		unk_1486F0BB0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BB8	data		unk_1486F0BB8	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BD8	data		unk_1486F0BD8	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BE0	data		unk_1486F0BE0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BE8	data		unk_1486F0BE8	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0BF0	data		unk_1486F0BF0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0C00	data		unk_1486F0C00	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0C08	data		unk_1486F0C08	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	1486F0C10	data		unk_1486F0C10	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	141D6CF10	function		R_DrawSpotShadowMap	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D6D750	function		R_DrawSpotShadowMap_Cached	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D90EE0	function		R_DrawSunShadowMap	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4B7A0	function		R_DrawFxShadowMap	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D6DB00	function		R_DrawViewmodelShadowMaps	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D8FB90	function		R_DrawGBuffer	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D90150	function		R_DrawOIT	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D8FE20	function		R_DrawSonar	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D90130	function		R_DrawTrans	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141DEF950	function		R_DrawCall	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D49E10	function		R_DepthPrepassCallback	gfx_d3d/r_workercmds.h	behaviour	0	PS4 function of this name, called from the same places in R_DrawDepthCmd or R_DrawLitCmd with the same arguments
+BlackOps3_MSStore	141D4A2E0	function		R_DrawDepthCmd	gfx_d3d/r_workercmds.cpp	behaviour	0	PS4 function of this name: the same ranges of command buffers, one lower
+BlackOps3_MSStore	141D903F0	function		R_DrawLitCmd	gfx_d3d/r_workercmds.cpp	behaviour	0	PS4 function of this name: the same split of a draw list between workers
+BlackOps3_MSStore	141D6FBA0	function		RB_SunShadowCacheUpdate	gfx_d3d/rb_sunshadow.cpp	behaviour	0	PS4 function of this name does the same to a kept sun shadow map (one call for all cascades there)
+BlackOps3_MSStore	141D6FB00	function		sub_141D6FB00	gfx_d3d/rb_sunshadow.cpp	behaviour	0	name unknown: (state, tile list, per element): uploads the list and dispatches one group per tile
+BlackOps3_MSStore	141D62430	function		sub_141D62430	gfx_d3d/rb_postfx.cpp	behaviour	0	name unknown: (state, view): the exposure pass, inside RB_PostFxChain on PS4
+BlackOps3_MSStore	140025E30	function		NvAPI_D3D_GetObjectHandleForResource	gfx_d3d/r_device.h	behaviour	0	NVIDIA's documented call of this shape in this place: (device, resource, handle out), then begin or end with the handle
+BlackOps3_MSStore	140026180	function		NvAPI_D3D_BeginResourceRendering	gfx_d3d/r_device.h	behaviour	0	NVIDIA's documented call of this shape in this place: (device, handle, flags) before a view shared between GPUs is written
+BlackOps3_MSStore	140026320	function		NvAPI_D3D_EndResourceRendering	gfx_d3d/r_device.h	behaviour	0	NVIDIA's documented call of this shape in this place: (device, handle, 0) after it
+BlackOps3_MSStore	141D70190	function		sub_141D70190	gfx_d3d/rb_sunshadow.h	behaviour	0	name unknown: used by gfx_d3d/rb_sunshadow.h
+BlackOps3_MSStore	1486F0B28	data		unk_1486F0B28	gfx_d3d/rb_sunshadow.h	behaviour	0	name unknown: used by gfx_d3d/rb_sunshadow.h
+BlackOps3_MSStore	1486F0B38	data		unk_1486F0B38	gfx_d3d/rb_sunshadow.h	behaviour	0	name unknown: used by gfx_d3d/rb_sunshadow.h
+BlackOps3_MSStore	1486F0B88	data		unk_1486F0B88	gfx_d3d/rb_sunshadow.h	behaviour	0	name unknown: used by gfx_d3d/rb_sunshadow.h
+BlackOps3_MSStore	1486F0AF8	data		unk_1486F0AF8	gfx_d3d/rb_postfx.h	behaviour	0	name unknown: used by gfx_d3d/rb_postfx.h
+BlackOps3_MSStore	141DF18A0	function		sub_141DF18A0	gfx_d3d/r_workercmds.h	behaviour	0	name unknown: used by gfx_d3d/r_workercmds.h
+BlackOps3_MSStore	141D5B6F0	function		RB_SetDeferredLightingConstants	gfx_d3d/rb_lighting.cpp	behaviour	0	PS4 function of this name binds the same things to the same slots, called from the same places
+BlackOps3_MSStore	1486F0AC8	data		unk_1486F0AC8	gfx_d3d/rb_lighting.h	behaviour	0	name unknown: a compute shader of RB_GpuCullLights
+BlackOps3_MSStore	1486F0AD0	data		unk_1486F0AD0	gfx_d3d/rb_lighting.h	behaviour	0	name unknown: a compute shader of RB_GpuCullLights
+BlackOps3_MSStore	1486F0AD8	data		unk_1486F0AD8	gfx_d3d/rb_lighting.h	behaviour	0	name unknown: a compute shader of RB_GpuCullLights

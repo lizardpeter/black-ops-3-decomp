@@ -73,7 +73,7 @@ by identity.
   taken (header not loaded, bytecode pointer not loaded, no bytecode, no length); constants variants equal to the
   device's, different, and 1. What Load_Stream is asked, each Create*Shader call, and the program header, the
   shader object and the loader globals afterwards are compared (the load area is in the image).
-- sub_141D5E360: every code texture, code buffer and sampler record starts random, so every store is compared;
+- RB_SetForwardLightingConstants: every code texture, code buffer and sampler record starts random, so every store is compared;
   the effect-image callee snapshots them, which checks what was set before it. Scene target the one drawn to or
   not, read as colour or as an image; image-pool kinds on both sides of 3; sampler records holding the fixed
   states or not, for each of the four stages. The pool handle's generation always matches (B0074).
@@ -1774,7 +1774,7 @@ def shader_loader_inputs(function, program_global, shader_global):
     return out
 
 
-# ---- sub_141D5E360: what the post effects read ------------------------------------------------------------
+# ---- RB_SetForwardLightingConstants: what the post effects read ------------------------------------------------------------
 SET_SAMPLERS = {"CS": 0x230, "PS": 0x50, "DS": 0x208, "VS": 0xD0}
 for _offset in SET_SAMPLERS.values():
     SIGS[(CTX, _offset)] = "iip"
@@ -2389,7 +2389,7 @@ CASES = [
      "fakes": read_buffer_fakes()},
     *({"symbol": "?sub_%s@@YAXXZ" % f, "ret": "void", "inputs": shader_loader_inputs(f, p, h)}
       for f, p, h in SHADER_LOADERS),
-    {"symbol": "?sub_141D5E360@@YAXPEADPEBD@Z", "ret": "void", "inputs": postfx_inputs(), "fakes": postfx_fakes()},
+    {"symbol": "?RB_SetForwardLightingConstants@@YAXPEADPEBD@Z", "ret": "void", "inputs": postfx_inputs(), "fakes": postfx_fakes()},
     {"symbol": "?Load_BuildVertexDecl@@YAXPEAPEAUMaterialVertexDeclaration@@@Z", "ret": "void",
      "inputs": build_vertex_decl_inputs()},
     {"symbol": "?sub_141D4A500@@YAXG@Z", "ret": "void", "inputs": sampler_state_inputs()},

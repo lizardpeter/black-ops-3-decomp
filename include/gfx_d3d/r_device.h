@@ -51,6 +51,9 @@ int sub_14002DBB0(void *gpu, void **adapter);  // the IDXGIAdapter of a GPU
 extern "C" int NvAPI_Stereo_CreateHandleFromIUnknown(void *device, void **stereoHandle);                            // 1400343F0
 extern "C" int NvAPI_D3D11_IsNvShaderExtnOpCodeSupported(void *device, unsigned int code, bool *supported);         // 14002EA50
 extern "C" int NvAPI_D3D11_SetNvShaderExtnSlot(void *device, unsigned int slot);                                    // 14002EBF0
+extern "C" int NvAPI_D3D_GetObjectHandleForResource(void *device, void *resource, void **handle);                   // 140025E30
+extern "C" int NvAPI_D3D_BeginResourceRendering(void *device, void *handle, unsigned int flags);                    // 140026180
+extern "C" int NvAPI_D3D_EndResourceRendering(void *device, void *handle, unsigned int flags);                      // 140026320
 // AMD's ADL (atiadlxx.dll): 1 is success
 int sub_140007E50();                                  // loads it
 int sub_140008080(char *versions);                    // 0x300 bytes: the driver's version as text

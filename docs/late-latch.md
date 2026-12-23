@@ -64,7 +64,7 @@ render thread's own work, all before the GPU starts. At a CPU-bound 300–500 fp
 
 All of this happens on the render thread, from the view parms at the start of each `viewInfo`:
 
-- **During play, scenes draw through `141D4E220`.** It is reached from `141D46D30` once `1486BEEA0` is 2, which
+- **During play, scenes draw through `141D4E220` (`RB_StandardDrawCommands`).** It is reached from `141D46D30` once `1486BEEA0` is 2, which
   `141DAD840` sets when the renderer starts; 0 is only the state before that. `141D4E220` draws the scene's draw
   lists (`viewInfo` +0x1428) itself and through job callbacks such as `141D4ACB0`. Every one of them takes the
   `viewInfo` from the render thread.
