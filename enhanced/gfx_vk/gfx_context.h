@@ -45,6 +45,10 @@ struct GfxContext : GfxObject
 	bool DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, int baseVertex, u32 firstInstance);
 	bool DrawIndexedIndirect(GfxBufferObject *arguments, u32 offset);
 	bool Dispatch(u32 x, u32 y, u32 z);
+	bool DispatchIndirect(GfxBufferObject *arguments, u32 offset);
+	// As ClearUnorderedAccessViewUint: the values as they are, for a view of integers. For others only nothing can be cleared to
+	// (0 is 0 in every format), and with a buffer's view of no format the first value goes everywhere.
+	bool ClearReadWriteView(GfxViewObject *view, const u32 *values);
 
 	GfxDevice device;
 	GfxTargetObject *targets[GFXVK_MAX_COLOR_TARGETS], *depthTarget;

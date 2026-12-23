@@ -1,6 +1,8 @@
 // gfx_d3d/r_workercmds.h (reconstructed): what the workers record. Names from the PS4 builds, their numbers this build's.
 #pragma once
 
+#include <stddef.h>
+
 struct GfxWorkerContext             // PS4: GfxCmdBuf
 {
 	void *context;                  // ID3D11DeviceContext
@@ -11,7 +13,9 @@ struct GfxWorkerData
 {
 	int cmdBufValid[84];
 	GfxWorkerContext cmdBuf[84];    // +0x150
+	unsigned long long cmdBufBatchGroup[84];  // +0x930 what records them: how much of it isn't done
 };
+static_assert(sizeof(GfxWorkerData) == 0xBD0, "GfxWorkerData");
 struct DrawDepthWorkerCmd
 {
 	void *data;

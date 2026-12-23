@@ -1,6 +1,7 @@
 // What a render state draws through (gfx_context.h).
 
 #include "gfx_context.h"
+#include "gfx_format.h"
 
 #include <string.h>
 
@@ -241,4 +242,40 @@ bool GfxContext::Dispatch(u32 x, u32 y, u32 z)
 {
 	PrepareBuffers(GFXVK_CS, 1);
 	return device.Dispatch(x, y, z);
+}
+
+bool GfxContext::DispatchIndirect(GfxBufferObject *arguments, u32 offset)
+{
+	if (!arguments)
+		return false;
+	PrepareBuffers(GFXVK_CS, 1);
+	return device.DispatchIndirect(GfxBufferObject_Use(arguments)->buffer, offset);
+}
+
+bool GfxContext::ClearReadWriteView(GfxViewObject *view, const u32 *values)
+{
+	if (!view)
+		return false;
+	const bool zero = !(values[0] | values[1] | values[2] | values[3]);
+	const GfxVkView *of = GfxViewObject_Use(view);
+	if (of->buffer)
+	{
+		const bool words = view->texels == VK_FORMAT_UNDEFINED || view->texels == VK_FORMAT_R32_UINT || view->texels == VK_FORMAT_R32_SINT;
+		if (!zero && !words)
+		{
+			GfxVk_SetError("clearing a buffer of small or several values to other than 0", 0);
+			return false;
+		}
+		device.ClearUnordered(of->buffer, of->offset, of->range, values[0]);
+		return true;
+	}
+	if (!zero && (!GfxVkFormat_IsInteger(view->format) || view->format != of->image->format))
+	{
+		GfxVk_SetError("clearing an image that isn't of integers to integers other than 0", 0);
+		return false;
+	}
+	VkClearColorValue value;
+	memcpy(value.uint32, values, sizeof(value.uint32));
+	device.ClearUnordered(of->image, &view->range, &value);
+	return true;
 }

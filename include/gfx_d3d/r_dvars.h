@@ -4,6 +4,8 @@
 struct dvar_t;
 
 extern const dvar_t *dvar_EBC13010;
+extern const dvar_t *r_bloomUseLutALT;
+extern const dvar_t *vc_LUT;             // which of the world's colour tables to use, from 1; negative: with nothing else
 extern const dvar_t *r_backBufferCount;  // registered by 141D91120
 extern const dvar_t *r_cmdlistChain;
 extern const dvar_t *r_convergence;      // registered by 141D91120 (3D Vision)

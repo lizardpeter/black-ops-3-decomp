@@ -174,6 +174,18 @@ def _atan2(single):
     return run
 
 
+def _powf(mu):
+    """powf(x in xmm0, y in xmm1), as _atan2."""
+    x, y = (struct.unpack("<f", struct.pack("<I", mu.reg_read(r) & 0xFFFFFFFF))[0] for r in XMM_REGS[:2])
+    try:
+        value = struct.unpack("<f", struct.pack("<f", math.pow(x, y)))[0]
+    except ValueError:
+        value = float("nan")
+    except OverflowError:
+        value = float("inf")
+    _ret_float(mu, value)
+
+
 def _unary(fn, single):
     """A one-argument CRT math routine (tan, sin, ...): Python's libm result, not necessarily bit-exact with the
     CRT, but both runs reach the same stub, so callers are compared on real values."""
@@ -193,7 +205,7 @@ CRT_IMPORTS = {
     "floor": _rounding(math.floor, False), "floorf": _rounding(math.floor, True),
     "ceil": _rounding(math.ceil, False), "ceilf": _rounding(math.ceil, True),
     "sqrt": _sqrt(False), "sqrtf": _sqrt(True),
-    "atan2": _atan2(False), "atan2f": _atan2(True),
+    "atan2": _atan2(False), "atan2f": _atan2(True), "powf": _powf,
     **{name + suffix: _unary(getattr(math, name), suffix == "f")
        for name in ("tan", "sin", "cos", "atan", "asin", "acos", "exp", "log") for suffix in ("", "f")},
 }

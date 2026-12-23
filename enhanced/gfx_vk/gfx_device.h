@@ -207,6 +207,10 @@ public:
 	// Arguments as Direct3D's and Vulkan's agree: index count, instance count, first index, vertex offset, first instance.
 	bool DrawIndexedIndirect(VkBuffer arguments, VkDeviceSize offset);
 	bool Dispatch(u32 x, u32 y, u32 z);
+	bool DispatchIndirect(VkBuffer arguments, VkDeviceSize offset);  // three counts of groups, as both APIs have them
+	// What a shader could write, set to a value without one, in order with the shaders around it.
+	void ClearUnordered(GfxVkImage *image, const VkImageSubresourceRange *range, const VkClearColorValue *value);
+	void ClearUnordered(GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize size, u32 value);
 	void CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer);
 	void CopyImage(GfxVkImage *to, GfxVkImage *from);  // all of it, to one of the same shape
 	void CopyLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);  // of the first slice
@@ -226,6 +230,9 @@ private:
 	void EndRendering();
 	void WaitForWrites();
 	bool PrepareIndexed();
+	bool PrepareDispatch();
+	void WaitForAllWrites();
+	void WaitForTransfer();
 	void ClearView(const GfxVkTarget *target, VkImageAspectFlags aspects, const VkClearValue *value);
 	bool PrepareImages(u32 firstStage, u32 stageCount);
 	bool BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint, VkPipelineLayout layout);

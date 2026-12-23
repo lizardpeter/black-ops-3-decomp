@@ -31,6 +31,16 @@ struct VulkanCompute
 		if (GfxContext *context = Context(state))
 			context->Dispatch(x, y, z);
 	}
+	static void DispatchIndirect(char *state, void *arguments, unsigned int offset)
+	{
+		if (GfxContext *context = Context(state))
+			context->DispatchIndirect(GfxObject_As<GfxBufferObject>(arguments), offset);
+	}
+	static void ClearReadWriteView(void *view, const unsigned int *values)
+	{
+		if (GfxContext *context = GfxObject_As<GfxContext>(dx_context))
+			context->ClearReadWriteView(GfxObject_As<GfxViewObject>(view), values);
+	}
 	static void SetBufferView(char *state, unsigned int slot, void *const *view)
 	{
 		if (GfxContext *context = Context(state))

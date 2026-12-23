@@ -138,7 +138,7 @@ bool R_GetClearColor(float *color) { return color[0] = color[1] = color[2] = col
 void sub_141D909A0(char *state, unsigned char notJittered, float time) { STEP("909A0", notJittered, (unsigned long long)time); }
 void sub_141D90AE0(char *state, unsigned char notJittered) { STEP("90AE0", notJittered); }
 void RB_DrawDepthPrepassCommandBuffer(char *state, const char *, int when) { STEP("4A1A0", (unsigned)when); }
-void RB_DeferredLighting(char *state, char *, const char *) { STEP("5CA10"); }
+static void NoteLighting(char *state, char *, const char *) { STEP("5CA10"); }
 void RB_SSSBlur(char *state, char *, const char *) { STEP("6C570"); }
 void sub_14156C5B0(char *state, const char *) { STEP("6C5B0"); }
 void sub_141D4DCA0(char *state, char *data, const char *view)
@@ -315,6 +315,7 @@ static void Draw3DStateTest()
 				*(u32 *)(state + STATE_TARGET_SURFACE) = run % 2;
 				Replace(::sub_141D457F0, NoteCopy);
 				Replace(::RB_EndTessSurface, NoteEndTess);
+				Replace(::RB_DeferredLighting, NoteLighting);
 				call(state);
 				memcpy(kept[side++], view, sizeof(before));
 				return 0;

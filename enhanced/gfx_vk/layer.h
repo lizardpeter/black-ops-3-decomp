@@ -201,6 +201,10 @@ public:
 // rb_postfx.cpp, rb_lighting.cpp, rb_sunshadow.cpp
 void RB_SetDeferredLightingConstants(char *state, const char *viewInfo);
 void RB_GpuCullLights(char *state, const char *viewInfo);
+void RB_SetTexturesForDeferred(char *state, const char *viewInfo, unsigned short gbufferRenderTarget);
+void sub_141D5BF40(char *state, const char *data, const char *viewInfo, unsigned short gbufferRenderTarget);
+void RB_DeferredLighting(char *state, char *data, const char *viewInfo);
+void RB_CreateVisionLutCS(char *state, const char *viewInfo);
 void RB_SetForwardLightingConstants(char *state, const char *viewInfo);
 void sub_141D62430(char *state, const char *viewInfo);
 void sub_141D6FB00(char *state, const GfxShadowTileList *tiles, unsigned int perElement);

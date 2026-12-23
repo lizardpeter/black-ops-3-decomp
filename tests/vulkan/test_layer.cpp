@@ -364,7 +364,8 @@ struct Redirect
 	X(sub_141D45D40) X(RB_DrawOcclusionQuerySprite) X(R_CodeImage_Create) X(sub_141D6F310) X(sub_1414A86A0) X(sub_141363B90) X(sub_141364C90) \
 	X(RB_RenderVolumetricLights) X(RB_RenderDownsampledDepthForVolumetricsAfterOIT) X(RB_PrepareVolumetricLightingData) X(RB_ApplyVolumetricLights) \
 	X(sub_141D7EC90) X(sub_141D7EDA0) X(RB_StandardDrawCommands) X(RB_SetForwardLightingConstants) X(RB_SetDeferredLightingConstants) X(RB_GpuCullLights) X(DrawMesh) \
-	X(sub_141D62430) X(sub_141D6FB00) X(RB_SunShadowCacheUpdate)
+	X(sub_141D62430) X(sub_141D6FB00) X(RB_SunShadowCacheUpdate) \
+	X(RB_SetTexturesForDeferred) X(sub_141D5BF40) X(RB_DeferredLighting) X(RB_CreateVisionLutCS)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -780,6 +781,7 @@ void sub_141DE9BE0(char *state, int second, int decal)
 
 static void Draw3DStateTest();  // layer_draw3d.h
 static void Flares(const char *material, const GfxMeshData *mesh, u32 seed);  // layer_flares.h
+static void LightingStateTest();  // layer_lighting.h
 static int StateTest(u64 seed)
 {
 	s_random = seed * 7919 + 1;
@@ -1309,6 +1311,7 @@ static int StateTest(u64 seed)
 		}
 	}
 	Draw3DStateTest();
+	LightingStateTest();
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	for (u32 op = 0; op < 30; op++)
@@ -2566,6 +2569,7 @@ static void Pixel(u32 size, u32 x, u32 y, int r, int g, int b, int a, const char
 static void SceneTest(GfxContext *context);  // layer_scene.h
 static void BlurTest(GfxContext *context);   // layer_draw3d.h
 static void FlareTest(GfxContext *context);  // layer_flares.h
+static void LightingTest(GfxContext *context);  // layer_lighting.h
 static int DrawTest(const char *folder)
 {
 	s_folder = folder;
@@ -2982,6 +2986,7 @@ static int DrawTest(const char *folder)
 	SceneTest(context);
 	BlurTest(context);
 	FlareTest(context);
+	LightingTest(context);
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	return s_failures;
@@ -2993,6 +2998,7 @@ extern bool g_noVulkan;
 #include "layer_scene.h"
 #include "layer_draw3d.h"
 #include "layer_flares.h"
+#include "layer_lighting.h"
 
 int main(int argc, char **argv)
 {

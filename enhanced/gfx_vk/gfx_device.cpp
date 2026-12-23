@@ -483,14 +483,19 @@ void GfxDevice::SetUnordered(GfxVkStage stage, u32 slot, const GfxVkView *view)
 	imagesDirty = true;
 }
 
-void GfxDevice::SetCounter(GfxVkBuffer *counter, u32 value)
+// Before a write by the GPU's transfers, which don't overlap with shaders whatever SetOverlap says
+void GfxDevice::WaitForAllWrites()
 {
 	EndRendering();
-	shaderWrites = true;  // the shaders before may still be counting
+	shaderWrites = true;  // the shaders before may still be counting, or reading
 	const bool wasOverlap = overlap;
 	overlap = false;
 	WaitForWrites();
-	vk.CmdFillBuffer(cmd, counter->buffer, 0, 4, value);
+	overlap = wasOverlap;
+}
+
+void GfxDevice::WaitForTransfer()
+{
 	VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
 	barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
 	barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
@@ -500,7 +505,28 @@ void GfxDevice::SetCounter(GfxVkBuffer *counter, u32 value)
 	dependency.memoryBarrierCount = 1;
 	dependency.pMemoryBarriers = &barrier;
 	vk.CmdPipelineBarrier2(cmd, &dependency);
-	overlap = wasOverlap;
+}
+
+void GfxDevice::SetCounter(GfxVkBuffer *counter, u32 value)
+{
+	WaitForAllWrites();
+	vk.CmdFillBuffer(cmd, counter->buffer, 0, 4, value);
+	WaitForTransfer();
+}
+
+void GfxDevice::ClearUnordered(GfxVkImage *image, const VkImageSubresourceRange *range, const VkClearColorValue *value)
+{
+	WaitForAllWrites();
+	GfxVkImage_Transition(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	vk.CmdClearColorImage(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, value, 1, range);
+	imagesDirty = true;  // its next use moves it to another layout, which waits for this
+}
+
+void GfxDevice::ClearUnordered(GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize size, u32 value)
+{
+	WaitForAllWrites();
+	vk.CmdFillBuffer(cmd, buffer->buffer, offset, size, value);
+	WaitForTransfer();
 }
 
 static bool IsTarget(const GfxVkImage *image, const GfxVkTarget *color, u32 colorCount, const GfxVkTarget *depth)
@@ -811,7 +837,7 @@ bool GfxDevice::DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, i
 
 // Compute runs outside the render pass. Direct3D's driver ordered a dispatch against the draws around it; here the
 // pass is ended, and the images the shader reads or writes are moved to the layouts it uses them in.
-bool GfxDevice::Dispatch(u32 x, u32 y, u32 z)
+bool GfxDevice::PrepareDispatch()
 {
 	const GfxVkShader *shader = shaders[GFXVK_CS];
 	if (!shader)
@@ -828,9 +854,25 @@ bool GfxDevice::Dispatch(u32 x, u32 y, u32 z)
 	bindings[GFXVK_CS].dirty = true;
 	if (!BindDescriptors(GFXVK_CS, 1, VK_PIPELINE_BIND_POINT_COMPUTE, shader->computeLayout))
 		return false;
-	vk.CmdDispatch(cmd, x, y, z);
 	shaderWrites |= shader->writes;
 	dispatchCount++;
+	return true;
+}
+
+bool GfxDevice::Dispatch(u32 x, u32 y, u32 z)
+{
+	if (!PrepareDispatch())
+		return false;
+	vk.CmdDispatch(cmd, x, y, z);
+	return true;
+}
+
+// The counts are often what a shader just wrote: the barrier before (WaitForWrites) covers reading them too.
+bool GfxDevice::DispatchIndirect(VkBuffer arguments, VkDeviceSize offset)
+{
+	if (!PrepareDispatch())
+		return false;
+	vk.CmdDispatchIndirect(cmd, arguments, offset);
 	return true;
 }
 

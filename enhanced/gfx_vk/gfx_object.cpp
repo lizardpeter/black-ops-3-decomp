@@ -366,6 +366,8 @@ GfxViewObject *GfxViewObject_CreateImage(GfxTextureObject *texture, VkFormat for
 	view->resource = texture;
 	GfxObject_AddRef(texture);
 	view->view.image = &texture->image;
+	view->range = {aspect, firstMip, mipCount, firstLayer, layerCount};
+	view->format = format;
 	view->view.imageView = ImageView(&texture->image, format, type, aspect, firstMip, mipCount, firstLayer, layerCount,
 		usage, components);
 	if (!view->view.imageView)

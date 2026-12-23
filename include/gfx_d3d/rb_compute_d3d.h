@@ -54,6 +54,14 @@ struct Direct3DCompute
 	{
 		ComCall<void>(Context(state), CTX_Dispatch, x, y, z);
 	}
+	static void DispatchIndirect(char *state, void *arguments, unsigned int offset)
+	{
+		ComCall<void>(Context(state), CTX_DispatchIndirect, arguments, offset);
+	}
+	static void ClearReadWriteView(void *view, const unsigned int *values)
+	{
+		ComCall<void>(dx_context, CTX_ClearUnorderedAccessViewUint, view, values);
+	}
 	// NVIDIA's cards working together: what one writes is copied to the others when it is done, and only then
 	template <typename Do>
 	static void WithHandle(void *view, Do run)

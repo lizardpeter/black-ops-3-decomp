@@ -90,6 +90,8 @@ struct GfxViewObject : GfxObject
 	VkFormat texels;               // a buffer view's texel format, or VK_FORMAT_UNDEFINED
 	u32 moves;                     // the buffer's when `view` was made
 	GfxVkBuffer counter;           // hidden counter of a read-write view, when it has one
+	VkImageSubresourceRange range; // an image view's part of the image, and its format
+	VkFormat format;
 };
 GfxViewObject *GfxViewObject_CreateImage(GfxTextureObject *texture, VkFormat format, VkImageViewType type,
 	VkImageAspectFlags aspect, u32 firstMip, u32 mipCount, u32 firstLayer, u32 layerCount,

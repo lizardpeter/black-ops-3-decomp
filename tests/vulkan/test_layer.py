@@ -78,6 +78,23 @@ def shaders():
                          ins("store_uav_typed", reg("uav", 0, mask="xyzw"), reg(thread, swizzle="xyyy"), r(1, swizzle="yzxw")), ins("ret")] for w in i]
     out["layer_blur_cs"] = asm.dxbc.container([("ISGN", empty), ("OSGN", empty),
                                                ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
+    # for the lighting and the colour table (layer_lighting.h): each writes where it runs
+    def compute(name, *body):
+        words = [w for i in [*body, ins("ret")] for w in i]
+        out[name] = asm.dxbc.container([("ISGN", empty), ("OSGN", empty), ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
+    typed = lambda dimension: [asm.OP["dcl_uav_typed"] | dimension << 11 | 4 << 24, *reg("uav", 0, mask="xyzw"), 0x5555]  # noqa: E731
+    temps, groups = (lambda n: [asm.OP["dcl_temps"] | 2 << 24, n]), (lambda *n: [asm.OP["dcl_thread_group"] | 4 << 24, *n])
+    # u5: counts of groups for DispatchIndirect: 1 1 1 as the fourth, 2 1 1 as the sixth
+    compute("layer_args_cs", [asm.OP["dcl_uav_raw"] | 3 << 24, *reg("uav", 5, mask="xyzw")], groups(1, 1, 1),
+            ins("store_raw", reg("uav", 5, mask="xyz"), imm(36), imm(1, 1, 1, 0)), ins("store_raw", reg("uav", 5, mask="xyz"), imm(60), imm(2, 1, 1, 0)))
+    # u0[pixel + 32] = green
+    compute("layer_tile_cs", typed(3), [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xy")[0]], temps(1), groups(8, 8, 1),
+            ins("iadd", r(0, mask="xy"), reg(thread, swizzle="xyyy"), imm(32, 32, 0, 0)),
+            ins("store_uav_typed", reg("uav", 0, mask="xyzw"), r(0, swizzle="xyyy"), imm(0.0, 1.0, 0.0, 1.0)))
+    # u0[texel] = its place / 31, in a texture with depth
+    compute("layer_lut_cs", typed(5), [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xyz")[0]], temps(1), groups(8, 8, 8),
+            ins("utof", r(0, mask="xyz"), reg(thread, swizzle="xyzz")), ins("mul", r(0, mask="xyz"), r(0), imm(1 / 31, 1 / 31, 1 / 31, 0.0)),
+            ins("mov", r(0, mask="w"), imm(1.0)), ins("store_uav_typed", reg("uav", 0, mask="xyzw"), reg(thread, swizzle="xyzz"), r(0)))
     for name, data in out.items():
         (OUT / f"{name}.dxbc").write_bytes(data)
 

@@ -17,6 +17,7 @@ double sqrt(double);
 float sinf(float);
 float cosf(float);
 float acosf(float);
+float powf(float, float);
 float atanf(float);
 float atan2f(float, float);
 float tanf(float);

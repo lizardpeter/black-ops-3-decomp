@@ -11,6 +11,8 @@
 //   static void BeginOverlap(char *state), EndOverlap(char *state);                      what is run between them needn't wait
 //   static void SetScissor(char *state, const int *rect);                                x, y, width, height
 //   static void Dispatch(char *state, unsigned int x, unsigned int y, unsigned int z);   groups
+//   static void DispatchIndirect(char *state, void *arguments, unsigned int offset);     the groups are in the buffer (not a GfxBuffer)
+//   static void ClearReadWriteView(void *view, const unsigned int *values);              on the game's own context
 //   static void BeginShared(void *view), EndShared(void *view);                          what it is of is one for all the GPUs
 //   static void FinishRecording(void *context, void **commandList);                      of a worker
 #pragma once

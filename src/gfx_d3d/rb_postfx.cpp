@@ -29,3 +29,11 @@ void sub_141D62430(char *state, const char *viewInfo)
 {
 	postfx::AdaptExposure<Direct3DCompute>(state, viewInfo);
 }
+
+// 141D5E9B0  gfx_d3d/rb_postfx.cpp
+// Works out a scene's colour grading as a table of 32 x 32 x 32 colours, in a compute shader: from the view's film settings, its
+// "active vision" layers, and up to four of the world's own tables mixed.
+void RB_CreateVisionLutCS(char *state, const char *viewInfo)
+{
+	postfx::CreateVisionLut<Direct3DCompute>(state, viewInfo);
+}

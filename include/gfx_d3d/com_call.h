@@ -158,12 +158,14 @@ enum D3D11ContextSlot : unsigned int
 	CTX_OMSetDepthStencilState = 36, // 141D45268 `call [rax+0x120]`
 	CTX_DrawIndexedInstancedIndirect = 39,  // 141D45C99 `call [r9+0x138]`
 	CTX_Dispatch = 41,               // 141DED7E3 `jmp [r10+0x148]`
+	CTX_DispatchIndirect = 42,       // 141D5DA68 `call [rax+0x150]`
 	CTX_RSSetState = 43,             // 141D4528D `call [rax+0x158]`
 	CTX_RSSetViewports = 44,         // 141D4A7F3 `call [rax+0x160]`
 	CTX_RSSetScissorRects = 45,      // 141DEE4BD `call [rax+0x168]`
 	CTX_CopySubresourceRegion = 46,  // 141DA5BAC `call r10` ([rax+0x170])
 	CTX_CopyResource = 47,           // 141D458D7 `call [rax+0x178]`
 	CTX_ClearRenderTargetView = 50,  // 141DEF5F3 `call [rax+0x190]`
+	CTX_ClearUnorderedAccessViewUint = 51,  // 141D5CB6C `call [rax+0x198]`
 	CTX_ClearDepthStencilView = 53,  // 141DEF922 `call [rax+0x1a8]`
 	CTX_ExecuteCommandList = 58,     // 141D4AAF3 `call [rax+0x1d0]`
 	CTX_HSSetShader = 60,            // 141DE9AE0 `call [rax+0x1e0]`
