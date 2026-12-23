@@ -237,6 +237,8 @@ struct GfxVkContext
 	GfxVkSwapChain swap;
 	VkSampler nullSampler;         // for an empty sampler slot: samplers have no null descriptor
 	VkDescriptorSetLayout emptySetLayout;
+	VkPipelineCache pipelineCache;  // the driver's compiled pipelines (disk_cache.h), or null
+	volatile u32 pipelinesMade;   // so far, of every kind
 	char error[256];              // why the last call that failed did
 };
 

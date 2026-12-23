@@ -8,6 +8,7 @@ The engine files are compiled for this machine from src/ and enhanced/gfx_d3d; t
 build's own (tools/recon/include) with Windows' 32-bit `long` written as int and its 16-bit wchar_t as char16_t.
 """
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -161,8 +162,10 @@ def main():
     exe = build()
     shaders()
     seeds = sys.argv[sys.argv.index("--seeds") + 1].split(",") if "--seeds" in sys.argv else ["1", "2", "3"]
-    runs = [("state", s) for s in seeds] + [("create", s) for s in seeds] + [("present", seeds[0])] + [("start", n) for n in "012"] + [("draw", str(OUT))]
+    runs = [("state", s) for s in seeds] + [("create", s) for s in seeds] + [("present", seeds[0])] + [("start", n) for n in "012"] + [("draw", str(OUT))] * 2
     failed = False
+    shutil.rmtree(OUT / "cache", ignore_errors=True)
+    drawn = []
     for mode, argument in runs:
         if any(a in ("state", "create", "present", "start", "draw") for a in sys.argv[1:]) and mode not in sys.argv[1:]:
             continue
@@ -171,6 +174,11 @@ def main():
         lines = (result.stdout + result.stderr).splitlines()
         messages = [line for line in lines if "VUID" in line or "SYNC-HAZARD" in line or "Validation Error" in line or "Validation Warning" in line]
         ok = result.returncode == 0 and not messages
+        if mode == "draw":  # first with converted shaders, then with the same ones from the disk
+            drawn += [tuple(map(int, m.groups())) for line in lines if (m := re.match(r"cache: (\d+) loaded, (\d+) written, (\d+) dropped", line))]
+            if drawn and drawn[-1] != ((0, drawn[0][1], 0) if len(drawn) == 1 else (drawn[0][1], 0, 0)) or not drawn or not drawn[0][1]:
+                ok = False
+                lines = [f"the shaders from the disk: {drawn}"]
         failed |= not ok
         print(f"{'ok  ' if ok else 'FAIL'} {mode} {argument if mode != 'draw' else ''}")
         if not ok:

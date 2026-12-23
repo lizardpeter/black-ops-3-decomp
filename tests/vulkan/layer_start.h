@@ -764,7 +764,10 @@ static int StartTest(u64 number)
 	SetNow(s_unk_1486BF0E0, 1), SetNow(s_in_mouse, 1);
 	unk_158835227 = c.lowest;
 	dx_gpuCount = 7, dx_nvapiInitialized = dx_stereoActivated = true;
+	static char cacheFolder[] = "/tmp/t7-layer-start-XXXXXX";
+	g_cacheFolder = mkdtemp(cacheFolder);
 	CHECK(!Ends(gfxvk::sub_141DAA790), "%s", s_log);
+	CHECK(gfxVk.pipelineCache, "the start opens the cache");
 	CHECK(!strcmp(s_log, c.settings), "the settings: %s", s_log);
 	CHECK(Value(s_unk_1486BEFB8) == !c.lowest, "whether settings were chosen");
 	char listed[1024] = "";
@@ -831,7 +834,18 @@ static int StartTest(u64 number)
 		FullscreenTest();
 	else if (number % 3 == 1)
 		MonitorsTest();
+	char *code = (char *)calloc(1, 100);
+	const GfxVkShaderKey key = GfxVkDiskCache_Key(code, 100);
+	DxbcShader shader = {};
+	shader.wordCount = 6;
+	shader.spirv = (u32 *)GfxVkPlatform_Alloc(24);
+	shader.spirv[5] = 1 << 16;
+	GfxVkDiskCache_KeepShader(&key, &shader);
 	EndTest();
+	CHECK(GfxVkDiskCache_Counts().shadersWritten == 1, "the end writes what is left to write");
+	char path[64];
+	sprintf(path, "%s/vulkan_shaders.bin", cacheFolder);
+	CHECK(!unlink(path) && !rmdir(cacheFolder), "the cache's files");
 	return s_failures;
 }
 

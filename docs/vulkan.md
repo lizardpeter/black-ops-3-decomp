@@ -113,7 +113,19 @@ the exe. As decided:
 2. **Then,** shaders are decompiled to readable source one at a time, each replacing its converted version, the
    way functions are swapped in.
 
-The converter for step 1 exists and is checked (below). Nothing calls it in the game yet, and the cache isn't written.
+The converter for step 1 exists and is checked (below). The game calls it for shaders it hasn't seen; the rest come from the cache:
+
+**What is kept on disk** (`enhanced/gfx_vk/disk_cache.cpp`), in `cache` in the game's folder. Deleting it is always safe.
+- `vulkan_shaders.bin`: the converted shaders, in one file that only grows. A shader is found by its own hash and a checksum of its bytes. The
+  converter's version is part of every checksum, so raising `DXBC_CONVERTER_VERSION` makes all of them again; `test_convert.py` fails when the
+  converter's output changes without that. Packed (`spirv_pack.cpp`), the 1,832 shaders we have take 25.5 MB instead of 269.5.
+- `vulkan_pipelines.bin`: the driver's own compiled pipelines, used only by the same GPU and driver version. Saved at most once a minute,
+  when none is being made, and at the end; written under another name and then renamed.
+- Whatever is damaged, cut off or from another version is made again. A second copy of the game reads the shaders and writes none.
+- The thread that loads a fastfile only looks up and reads; a low-priority thread packs and writes.
+
+In the game under Wine, a start used 1,229 shaders: about 2 s to convert, 0.4 s from the cache. Making the driver's shaders and compute
+pipelines took it 25 to 46 s, which the pipeline cache is for, but the software driver has nothing to save: that gain isn't measured.
 
 ### Exclusive fullscreen
 
@@ -411,7 +423,7 @@ from JPEG and PNG files, settings that wait for a restart of the renderer, glass
   code in `vk_platform_win32.cpp` is compiled but has not run).
 - `GfxDevice` has no resolves, no multisampled targets and no reading of depth while it is the depth target. The game asks for none of
   them: every target has one sample, and it never makes a read-only depth view.
-- Shaders: converting them ahead of time and caching the result in the game's folder. The converter needs a GPU with the
+- The converter needs a GPU with the
   features listed in `CreateDevice` (`vk_device.cpp`); the device refuses to start without them.
 
 ## In the game
@@ -455,7 +467,7 @@ upload memory and descriptors per list, and the image layouts each list expects 
    their views. render targets and their clears. Done too: the render states' set-up, the workers' command lists, the queries, the start. The window procedure, mode changes,
    shutdown, the 2D, films and occlusion queries too. The 3D scenes' draw loop, their volumetric lights and the workers' recording too. The lighting, anti-aliasing, particles, transparency and
    captures as well. **Done:** 177 of the 179; the other two only release objects.
-2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. Done for the fastfiles we have. Left: the cache.
+2. **Shaders out of the fastfiles,** then the DXBC to SPIR-V converter. **Done** for the fastfiles we have, and the cache.
 3. **The enhanced versions of the device-layer functions,** each calling `GfxDevice`, and what `GfxDevice` still
    lacks for them. **Done:** 149, everything a draw goes through, everything that is made, the frame, the start, fullscreen, the end and the 2D.
    A frame with only 2D in it now reaches no function that still needs Direct3D, by following the calls from the render thread's

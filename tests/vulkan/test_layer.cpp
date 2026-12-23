@@ -439,6 +439,20 @@ static void VKAPI_PTR FillBuffer(VkCommandBuffer cmd, VkBuffer buffer, VkDeviceS
 	s_countsFilled.Add(value);
 	s_fillBuffer(cmd, buffer, offset, size, value);
 }
+static PFN_vkCreateComputePipelines s_createCompute;
+static PFN_vkCreateGraphicsPipelines s_createGraphics;
+static VkResult VKAPI_PTR CreateCompute(VkDevice device, VkPipelineCache cache, u32 count, const VkComputePipelineCreateInfo *infos,
+	const VkAllocationCallbacks *allocator, VkPipeline *pipelines)
+{
+	CHECK(cache && cache == gfxVk.pipelineCache, "a compute pipeline made without the cache");
+	return s_createCompute(device, cache, count, infos, allocator, pipelines);
+}
+static VkResult VKAPI_PTR CreateGraphics(VkDevice device, VkPipelineCache cache, u32 count, const VkGraphicsPipelineCreateInfo *infos,
+	const VkAllocationCallbacks *allocator, VkPipeline *pipelines)
+{
+	CHECK(cache && cache == gfxVk.pipelineCache, "a pipeline made without the cache");
+	return s_createGraphics(device, cache, count, infos, allocator, pipelines);
+}
 static void VKAPI_PTR PipelineBarrier(VkCommandBuffer cmd, const VkDependencyInfo *dependency)
 {
 	s_memoryBarriers += dependency->memoryBarrierCount;
@@ -3009,6 +3023,8 @@ static int DrawTest(const char *folder)
 }
 
 extern bool g_noVulkan;
+extern const char *g_cacheFolder;
+#include "disk_cache.h"
 #include "layer_start.h"
 #include "layer_2d.h"
 #include "layer_scene.h"
@@ -3042,9 +3058,22 @@ int main(int argc, char **argv)
 	vk.CmdFillBuffer = FillBuffer;
 	s_pipelineBarrier = vk.CmdPipelineBarrier2;
 	vk.CmdPipelineBarrier2 = PipelineBarrier;
+	s_createCompute = vk.CreateComputePipelines;
+	vk.CreateComputePipelines = CreateCompute;
+	s_createGraphics = vk.CreateGraphicsPipelines;
+	vk.CreateGraphicsPipelines = CreateGraphics;
+	// test_layer.py runs the drawing twice: the second time with the shaders the first one left
+	char folder[1024];
+	snprintf(folder, sizeof(folder), "%s/cache", argv[2]);
+	if (!strcmp(argv[1], "draw"))
+		g_cacheFolder = folder;
+	GfxVkDiskCache_Open();
 	const int failures = !strcmp(argv[1], "state") ? StateTest(strtoull(argv[2], nullptr, 0))
 		: !strcmp(argv[1], "create") ? CreateTest(strtoull(argv[2], nullptr, 0))
 		: !strcmp(argv[1], "present") ? PresentTest(strtoull(argv[2], nullptr, 0)) : DrawTest(argv[2]);
+	GfxVkDiskCache_Close();
+	const GfxVkDiskCacheCounts counts = GfxVkDiskCache_Counts();
+	printf("cache: %u loaded, %u written, %u dropped, %u pipelines\n", counts.shadersLoaded, counts.shadersWritten, counts.shadersDropped, gfxVk.pipelinesMade);
 	printf("%s %s: %s\n", argv[1], argv[2], failures ? "FAILED" : "ok");
 	fflush(stdout);
 	_exit(failures ? 1 : 0);  // what the engine keeps for good is not freed

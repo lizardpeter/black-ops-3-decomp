@@ -96,28 +96,27 @@ it. The game's 58 entries and values stay where the exe has them. So far there a
 `Key = "value" // domain`. The renderer's dvars are registered before the profile loads (the 21st and 27th calls of
 the startup function), so both are applied from the file at start-up. Reflex will be one more entry.
 
-### 2. Running a Lua chunk of the enhanced build's own (to do)
+### 2. Putting it on the page (P0090, done)
 
-Once the UI is up, the plan is to compile a chunk with `hksi_hksL_loadbuffer` on the primary VM and run it with
-`hksi_lua_pcall`, as BOIII does from its `UI_CoD_Init` hook. The chunk *wraps* the game's
-`DataSources.OptionGraphicsVideo` list function rather than replacing it. It calls the original and inserts a
-checkbox after V-Sync, so the game's own items, order and behaviour stay as they are:
+The page's list is `DataSources.OptionGraphicsVideo`, made by `DataSourceHelpers.ListSetup("PC.OptionGraphicsVideo", listFunction, true)`; the
+Store build's own script says so. The UI's Lua VM is in Havok Script's secure bytecode mode and refuses source text, so a chunk of our own
+is not possible. The items are made with its C API instead (`enhanced/ui/enhanced_options.cpp`).
 
-```lua
-local original = DataSources.OptionGraphicsVideo.prepare  -- ListSetup's list function (name to be confirmed)
--- ... returns the original list with {label = "Late Latch", description = "...",
---     profileVarName = "r_lateLatch", widgetType = "checkbox"} inserted after r_vsync
-```
+`sub_14202B490`, which sets up the scoreboard's models, is called by `UI_CoD_Init` after the data sources are loaded and before the
+menus. The enhanced version then replaces `ListSetup` with a function that, for this page only, passes on a list function of ours. That one
+calls the game's and inserts our items. Each is added in a protected call of its own: when a script isn't as expected, the page shows
+the game's list.
 
-Because the enhanced settings are now hardware-profile settings, the page's own `GetHardwareProfileValueAsString` and
-`SetHardwareProfileValue` read and store them, and `SaveHardwareProfile` writes them.
+Two items so far: a "Late Latch" checkbox below "Sync Every Frame" and a "Field of View Scale" slider below "Field of View". The page shows 14
+rows, and all are used now. "Reset To Default" resets our settings too (P0091). The labels are English only.
 
-### 3. Where to run it (to do)
+A new setting needs an entry in `s_enhancedProfileSettings` (`enhanced/universal/hardware_profile.cpp`) and one in `kVideoItems`.
 
-`UI_CoD_Init` is too large to replace just to add a call after it. The better hook is a small function on the path
-that loads Lua files, run once the options scripts are loaded. That function still has to be found
-(`Lua_CoD_GetRawFile`-like, under hks `require`).
+Checked in the game (Wine, Vulkan): the items show, their values are applied, saved in `config.ini`, loaded at the next start and reset. Not
+checked: Windows, Direct3D, and the menu that opens during a match.
 
-Still to find: the Store build's own options scripts. They are in the fastfiles, and BOIII's copy is the Steam
-build's, so they need reading to confirm the data source's name, its `ListSetup` field and the checkbox properties
-before the chunk is written.
+### 3. A choice of renderer (to do)
+
+The loader picks Vulkan from `+vulkan` on the command line, before the game reads `config.ini`. To choose it in the menu it would have to
+read a setting from that file itself, `+vulkan` still winning, and go back to Direct3D when Vulkan doesn't start. The page needs a 15th
+row or another tab for it.

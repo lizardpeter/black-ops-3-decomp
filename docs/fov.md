@@ -75,7 +75,7 @@ Weapon zooms go through the same lens and are narrowed the same way, but those a
   (horizontal at 4:3) after the aim-down-sights blend, so hip fire and the aimed view widen alike, which is what keeps
   aiming from zooming in hard at a wide FOV. Scripted cameras and the minimap lens ignore it. The game's own
   `cg_fovScale` (default 1.0, 0.2–2) can't be used: nothing in the exe reads it, and 14095AE50 resets it to 1.0 or 0.75
-  as part of a mode preset. Not in the menu or `config.ini` yet (docs/menus.md); set it in the console for now.
+  as part of a mode preset. It is in the graphics options and saved in `config.ini` (P0090, docs/menus.md).
 
   With the defaults (FOV 80, scale 1.6) hip fire is 103.0° at 4:3. BO2's `cg_fov` 65 × 1.6 is 104°: that is BO3's FOV
   at 80.24, since BO3's FOV is the horizontal FOV at 16:9 and 80.24 at 16:9 is 65 at 4:3.

@@ -95,8 +95,9 @@ GfxVkShader *GfxVkShader_Create(GfxVkStage stage, const u32 *spirv, u32 wordCoun
 			info.stage.module = shader->module;
 			info.stage.pName = "main";
 			info.layout = shader->computeLayout;
-			result = vk.CreateComputePipelines(gfxVk.device, VK_NULL_HANDLE, 1, &info, nullptr,
+			result = vk.CreateComputePipelines(gfxVk.device, gfxVk.pipelineCache, 1, &info, nullptr,
 				&shader->computePipeline);
+			__atomic_add_fetch(&gfxVk.pipelinesMade, 1, __ATOMIC_RELAXED);
 		}
 	}
 	if (result != VK_SUCCESS)
@@ -288,7 +289,8 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 	info.pColorBlendState = &colorBlend;
 	info.pDynamicState = &dynamic;
 	info.layout = entry->layout;
-	result = vk.CreateGraphicsPipelines(gfxVk.device, VK_NULL_HANDLE, 1, &info, nullptr, &entry->pipeline);
+	result = vk.CreateGraphicsPipelines(gfxVk.device, gfxVk.pipelineCache, 1, &info, nullptr, &entry->pipeline);
+	__atomic_add_fetch(&gfxVk.pipelinesMade, 1, __ATOMIC_RELAXED);
 	if (result != VK_SUCCESS)
 	{
 		GfxVk_SetError("vkCreateGraphicsPipelines", result);

@@ -3,13 +3,19 @@
 Vulkan leaves it open, and with every kind of flow: small compute shaders put together here, converted, checked with
 spirv-val, and run on this machine's Vulkan driver under the validation layer. No game files needed.
 
-    python3 tests/vulkan/test_convert.py [-k name]
+    python3 tests/vulkan/test_convert.py [-k name] [--record]
+
+Last, what comes out for these shaders (and for the game's, where .work/shaders has them) is compared with
+tests/vulkan/converter_version.tsv: players' disks hold shaders converted earlier (enhanced/gfx_vk/disk_cache.h), so when the
+output changes, DXBC_CONVERTER_VERSION in dxbc_convert.h must be raised, and then `--record` notes the new output.
 
 tests/vulkan/compare.py checks the converter on the game's own shaders. Inputs come from the constant buffer so that no
 compiler works the answer out in advance.
 """
+import hashlib
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -508,15 +514,51 @@ def build():
     OUT.mkdir(parents=True, exist_ok=True)
     gfx = ROOT / "enhanced" / "gfx_vk"
     common = ["clang++", "-std=c++17", "-O1", "-g", "-Wall", "-Werror", "-fno-exceptions", f"-I{ROOT / 'include'}", f"-I{gfx}",
-              gfx / "dxbc_convert.cpp", gfx / "vk_api.cpp", HERE / "platform_host.cpp"]
+              gfx / "dxbc_convert.cpp", gfx / "spirv_pack.cpp", gfx / "vk_api.cpp", HERE / "platform_host.cpp"]
     device = [gfx / n for n in ("vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp")]
     subprocess.run([*common, HERE / "convert_shaders.cpp", "-ldl", "-o", OUT / "convert_shaders"], check=True)
     subprocess.run([*common, *device, HERE / "run_converted.cpp", "-ldl", "-o", OUT / "run_converted"], check=True)
 
 
+def converter_sums(names):
+    """{which shaders: (converter version, how many, sum of their names, sum of what comes out)}"""
+    sums = {}
+    for what, folder, listed in (("tests", OUT, names), ("game", ROOT / ".work" / "shaders", None)):
+        listed = sorted(listed if listed is not None else (p.stem for p in folder.glob("*.dxbc")))
+        if not listed:
+            continue
+        text = "".join(f"{n}\n" for n in listed)
+        (OUT / "version.txt").write_text(text)
+        out = subprocess.run([OUT / "convert_shaders", folder, "-", OUT / "version.txt"], capture_output=True, text=True)
+        found = re.search(r"version (\d+) sum ([0-9a-f]{16})", out.stdout)
+        if out.returncode or not found:
+            raise AssertionError(out.stdout + out.stderr)
+        sums[what] = (found[1], str(len(listed)), hashlib.sha256(text.encode()).hexdigest()[:16], found[2])
+    return sums
+
+
+def check_converter_version(names, record):
+    path = HERE / "converter_version.tsv"
+    known = {}
+    if path.exists():
+        known = {row[0]: tuple(row[1:]) for row in (line.split("\t") for line in path.read_text().splitlines()[1:])}
+    now = converter_sums(names)
+    changed = [what for what, row in now.items() if what in known and known[what][1:3] == row[1:3] and known[what][3] != row[3]]
+    raised = all(int(now[what][0]) > int(known[what][0]) for what in changed)
+    if changed and not raised:
+        raise AssertionError(f"other SPIR-V for the {' and '.join(changed)} shaders: raise DXBC_CONVERTER_VERSION (dxbc_convert.h), "
+                             "or players keep the old, then run this with --record")
+    if record:
+        rows = {**known, **now}
+        path.write_text("shaders\tversion\tcount\tnames\toutput\n" + "".join("\t".join((w, *r)) + "\n" for w, r in rows.items()))
+    elif {what: row for what, row in known.items() if what in now} != now:
+        raise AssertionError("converter_version.tsv is of another version or of other shaders: run this with --record")
+
+
 def main():
     only = sys.argv[sys.argv.index("-k") + 1] if "-k" in sys.argv else ""
     build()
+    made = {p: p.stat().st_mtime_ns for p in OUT.glob("*.dxbc")}
     failed = 0
     for name, test in list(globals().items()):
         if not name.startswith("test_") or only not in name:
@@ -527,6 +569,15 @@ def main():
         except (AssertionError, subprocess.SubprocessError) as e:
             failed += 1
             print(f"FAIL {name}: {e}")
+    if not only and not failed:
+        # what the tests above wrote just now, without the ones that are to be refused
+        names = [p.stem for p in OUT.glob("*.dxbc") if p.stat().st_mtime_ns != made.get(p) and not p.stem.startswith("bad_")]
+        try:
+            check_converter_version(names, "--record" in sys.argv)
+            print("ok   the converter's version")
+        except AssertionError as e:
+            failed += 1
+            print(f"FAIL the converter's version: {e}")
     sys.exit(1 if failed else 0)
 
 

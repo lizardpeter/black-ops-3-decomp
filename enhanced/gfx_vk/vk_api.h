@@ -35,6 +35,7 @@
 	X(CreateDescriptorPool) X(DestroyDescriptorPool) X(ResetDescriptorPool) X(AllocateDescriptorSets) \
 	X(UpdateDescriptorSets) \
 	X(CreateGraphicsPipelines) X(CreateComputePipelines) X(DestroyPipeline) \
+	X(CreatePipelineCache) X(DestroyPipelineCache) X(GetPipelineCacheData) \
 	X(CreateCommandPool) X(DestroyCommandPool) X(ResetCommandPool) X(AllocateCommandBuffers) \
 	X(BeginCommandBuffer) X(EndCommandBuffer) X(CmdExecuteCommands) \
 	X(CreateSemaphore) X(DestroySemaphore) X(GetSemaphoreCounterValue) X(WaitSemaphores) \

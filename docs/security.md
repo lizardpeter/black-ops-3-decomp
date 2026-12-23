@@ -29,6 +29,8 @@ match yet (the offline run still stops at startup on two missing sound banks).
 | P0067 | B0090 | a completed stats transfer decompressing past its 0x25800-byte copy | a connected client sending `stats` |
 | P0068 | B0098 | a game-state item list writing past its 32-entry per-client table and entries | a host (its clients) |
 | P0072, P0075 | B0094 | unsolicited LAN server-list replies accepted outside a refresh, and one sender filling the list (window and per-sender bound, no wire nonce) | a LAN peer |
+| P0078 | B0136 | a "BO3-UGC " model file whose counts and sizes don't match its length read past its end; both renderers check it | a file someone hands the player |
+| P0079 | B0137 | a wider JPEG written past an image slot used before for a smaller one; both renderers decode into memory of its own size | whoever makes the thumbnail |
 
 Also in the enhanced build: official-server traffic cut (P0004, P0005), bounded string handling in reconstructed
 code (P0024, P0026), no-key socket binds kept on localhost (P0027), authenticated peer replay state kept (P0028).

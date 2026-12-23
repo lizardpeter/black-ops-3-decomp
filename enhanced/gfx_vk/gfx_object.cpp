@@ -4,6 +4,7 @@
 
 #include <string.h>
 
+#include "disk_cache.h"
 #include "dxbc_convert.h"
 #include "gfx_context.h"
 #include "gfx_format.h"
@@ -528,7 +529,9 @@ static volatile char s_shaderLock;
 static GfxShaderObject *MakeShader(GfxVkStage stage, const void *bytecode, u32 length)
 {
 	DxbcShader converted;
-	if (!Dxbc_Convert(bytecode, length, &converted))
+	const GfxVkShaderKey key = GfxVkDiskCache_Key(bytecode, length);
+	const bool kept = GfxVkDiskCache_LoadShader(&key, &converted);
+	if (!kept && !Dxbc_Convert(bytecode, length, &converted))
 	{
 		GfxVk_SetError(converted.error, (int)converted.errorDetail);
 		return nullptr;
@@ -538,7 +541,10 @@ static GfxShaderObject *MakeShader(GfxVkStage stage, const void *bytecode, u32 l
 		shader = GfxVkShader_Create(stage, converted.spirv, converted.wordCount, converted.bindings, converted.bindingCount, 0);
 	else
 		GfxVk_SetError("a shader for another stage", (int)converted.stage);
-	GfxVkPlatform_Free(converted.spirv);
+	if (shader && !kept)
+		GfxVkDiskCache_KeepShader(&key, &converted);  // takes the words
+	else
+		GfxVkPlatform_Free(converted.spirv);
 	GfxShaderObject *object = shader ? NewObject<GfxShaderObject>() : nullptr;
 	if (object)
 		object->shader = shader;

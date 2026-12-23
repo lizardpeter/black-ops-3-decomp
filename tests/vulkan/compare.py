@@ -41,7 +41,7 @@ def validate(names):
     """Converts shaders as they are, of every stage, and checks each result with spirv-val."""
     gfx, exe, listing = ROOT / "enhanced" / "gfx_vk", OUT / "convert_shaders", OUT / "all.txt"
     subprocess.run(["clang++", "-std=c++17", "-O2", "-Wall", "-Werror", "-fno-exceptions", f"-I{ROOT / 'include'}", f"-I{gfx}",
-                    gfx / "dxbc_convert.cpp", gfx / "vk_api.cpp", HERE / "platform_host.cpp", HERE / "convert_shaders.cpp",
+                    gfx / "dxbc_convert.cpp", gfx / "spirv_pack.cpp", gfx / "vk_api.cpp", HERE / "platform_host.cpp", HERE / "convert_shaders.cpp",
                     "-ldl", "-o", exe], check=True)
     listing.write_text("".join(f"{name}\n" for name in names))
     converted = subprocess.run([exe, SHADERS, OUT, listing], capture_output=True, text=True)
