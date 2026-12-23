@@ -250,12 +250,14 @@ void GfxDevice::WaitForWrites()
 	shaderWrites = false;
 }
 
-void GfxDevice::SetOverlap(bool overlapping)
+bool GfxDevice::SetOverlap(bool overlapping)
 {
+	const bool was = overlap;
 	// what came before the overlapping work is still waited for
 	if (overlapping && !overlap)
 		WaitForWrites();
 	overlap = overlapping;
+	return was;
 }
 
 // ---- state -------------------------------------------------------------------------------------------------

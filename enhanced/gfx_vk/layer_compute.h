@@ -9,10 +9,10 @@ namespace gfxvk
 {
 struct VulkanCompute
 {
-	static void SetReadWriteView(char *state, unsigned int slot, void *const *view)
+	static void SetReadWriteView(char *state, unsigned int slot, void *const *view, const unsigned int *initialCount = nullptr)
 	{
 		if (GfxContext *context = Context(state))
-			context->SetReadWriteView(GFXVK_CS, slot, view ? GfxObject_As<GfxViewObject>(*view) : nullptr, ~0u);
+			context->SetReadWriteView(GFXVK_CS, slot, view ? GfxObject_As<GfxViewObject>(*view) : nullptr, initialCount ? *initialCount : ~0u);
 	}
 	static void SetShader(char *state, void *shader)
 	{
@@ -41,6 +41,7 @@ struct VulkanCompute
 		if (GfxContext *context = GfxObject_As<GfxContext>(dx_context))
 			context->ClearReadWriteView(GfxObject_As<GfxViewObject>(view), values);
 	}
+	static void Unmap(char *, void *) {}  // a mapped buffer stays so
 	static void SetBufferView(char *state, unsigned int slot, void *const *view)
 	{
 		if (GfxContext *context = Context(state))

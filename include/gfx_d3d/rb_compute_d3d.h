@@ -10,10 +10,10 @@
 struct Direct3DCompute
 {
 	static void *Context(char *state) { return *(void **)(state + STATE_DEVICE); }
-	static void SetReadWriteView(char *state, unsigned int slot, void *const *view)
+	static void SetReadWriteView(char *state, unsigned int slot, void *const *view, const unsigned int *initialCount = nullptr)
 	{
 		void *const none = nullptr;
-		ComCall<void>(Context(state), CTX_CSSetUnorderedAccessViews, slot, 1u, view ? view : &none, (const unsigned int *)nullptr);
+		ComCall<void>(Context(state), CTX_CSSetUnorderedAccessViews, slot, 1u, view ? view : &none, initialCount);
 	}
 	static void SetShader(char *state, void *shader)
 	{
@@ -61,6 +61,14 @@ struct Direct3DCompute
 	static void ClearReadWriteView(void *view, const unsigned int *values)
 	{
 		ComCall<void>(dx_context, CTX_ClearUnorderedAccessViewUint, view, values);
+	}
+	static void Unmap(char *state, void *buffer)
+	{
+		void *context = Context(state);
+		ScopedCriticalSection lock;
+		ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, context != dx_context ? SCOPED_CRITSECT_DISABLED : SCOPED_CRITSECT_NORMAL);
+		ComCall<void>(context, CTX_Unmap, buffer, 0u);
+		ScopedCriticalSection_Destruct(&lock);
 	}
 	// NVIDIA's cards working together: what one writes is copied to the others when it is done, and only then
 	template <typename Do>

@@ -270,3 +270,9 @@ BlackOps3_MSStore	141D5BA00	matches	src/gfx_d3d/rb_lighting.cpp
 BlackOps3_MSStore	141D5BF40	matches	src/gfx_d3d/rb_lighting.cpp	
 BlackOps3_MSStore	141D5CA10	matches	src/gfx_d3d/rb_lighting.cpp	
 BlackOps3_MSStore	141D5E9B0	matches	src/gfx_d3d/rb_postfx.cpp	
+BlackOps3_MSStore	141D64900	matches	src/gfx_d3d/rb_antialias.cpp	
+BlackOps3_MSStore	141D636C0	matches	src/gfx_d3d/rb_antialias.cpp	
+BlackOps3_MSStore	141D63D80	matches	src/gfx_d3d/rb_antialias.cpp	
+BlackOps3_MSStore	14156C5B0	matches	src/effectscore/fx_compute_render.cpp	
+BlackOps3_MSStore	14156CD10	matches	src/effectscore/fx_compute_render.cpp	
+BlackOps3_MSStore	141DC80B0	matches	src/gfx_d3d/r_oit.cpp	

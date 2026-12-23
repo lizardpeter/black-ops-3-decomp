@@ -10757,13 +10757,13 @@ BlackOps3_MSStore	1486C3958	data		unk_1486C3958	gfx_d3d/r_videomode.h	behaviour	
 BlackOps3_MSStore	149059E0C	data		unk_149059E0C	win32/win_wndproc.h	behaviour	0	name unknown: which one
 BlackOps3_MSStore	149BBCB98	data		unk_149BBCB98	win32/win_wndproc.h	behaviour	0	name unknown: a size the window can have without r_mode following
 BlackOps3_MSStore	149BBCB9C	data		unk_149BBCB9C	win32/win_wndproc.h	behaviour	0	name unknown: used by win32/win_wndproc.h
-BlackOps3_MSStore	14A29BA38	data		unk_14A29BA38	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	14A322628	data		unk_14A322628	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	14A3227A0	data		unk_14A3227A0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	14A3227C8	data		unk_14A3227C8	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	14A3227F0	data		unk_14A3227F0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	14A322818	data		unk_14A322818	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	14A322840	data		unk_14A322840	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	14A29BA38	data		g_fxaaWorkQueueHBuffer	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.9	the same slot in RB_FxFXAA as in the PS4 one
+BlackOps3_MSStore	14A322628	data		g_smaaMorphologicalWorkQueueHBuffer	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.9	the same slot in the SMAA passes as in PS4_Beta_Release RB_FxSMAA_CS
+BlackOps3_MSStore	14A3227A0	data		g_smaaFilmicWorkQueueBuffer	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.9	the same slot in the SMAA passes as in PS4_Beta_Release RB_FxSMAA_CS
+BlackOps3_MSStore	14A3227C8	data		g_smaaIndirectBuffer	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.9	the same slot in the SMAA passes as in PS4_Beta_Release RB_FxSMAA_CS
+BlackOps3_MSStore	14A3227F0	data		g_smaaMorphologicalWorkQueueVBuffer	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.9	the same slot in the SMAA passes as in PS4_Beta_Release RB_FxSMAA_CS
+BlackOps3_MSStore	14A322818	data		g_fxaaWorkQueueVBuffer	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.9	the same slot in RB_FxFXAA as in the PS4 one
+BlackOps3_MSStore	14A322840	data		g_fxaaIndirectBuffer	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.9	the same slot in RB_FxFXAA as in the PS4 one
 BlackOps3_MSStore	14A5086B8	data		unk_14A5086B8	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
 BlackOps3_MSStore	14A8604D8	data		unk_14A8604D8	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
 BlackOps3_MSStore	14A860578	data		unk_14A860578	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
@@ -10876,7 +10876,7 @@ BlackOps3_MSStore	141D4BB60	function		RB_RenderVolumetricLights	gfx_d3d/rb_draw3
 BlackOps3_MSStore	141D4C090	function		RB_RenderDownsampledDepthForVolumetricsAfterOIT	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape, called from the same places
 BlackOps3_MSStore	141D4C3F0	function		RB_PrepareVolumetricLightingData	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape, called from the same places
 BlackOps3_MSStore	141D4CED0	function		RB_ApplyVolumetricLights	gfx_d3d/rb_draw3d.cpp	behaviour	0	PS4 function of this name and shape, called from the same places
-BlackOps3_MSStore	14156C5B0	function		sub_14156C5B0	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_draw3d_bodies.h
+BlackOps3_MSStore	14156C5B0	function		FxComputeRender_DispatchLmapGen	effectscore/fx_compute_render.cpp	behaviour+PS4 name	0.9	PS4_Beta_Ship 00082B1E0 of this name: (state, viewInfo), called from the same place, waits for the same two worker commands (fx_draw, fx_draw_shadowing), then runs the shader loaded as fx_compute_sprite_light_lmap
 BlackOps3_MSStore	141D45560	function		R_Resolve	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
 BlackOps3_MSStore	141D4A1A0	function		RB_DrawDepthPrepassCommandBuffer	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
 BlackOps3_MSStore	141D4A890	function		RB_EndSceneRendering	gfx_d3d/rb_draw3d_bodies.h	behaviour	0	PS4 function of this name, called from the same places in RB_StandardDrawCommands or R_DrawLitCmd with the same arguments
@@ -10983,3 +10983,53 @@ BlackOps3_MSStore	1486F0AF0	data		unk_1486F0AF0	gfx_d3d/rb_postfx.h	behaviour	0	
 BlackOps3_MSStore	1486F0260	data		unk_1486F0260	gfx_d3d/rb_postfx.h	behaviour	0	name unknown: a material; rgp.createLut2dv in the PS4 build's RB_CreateVisionLutCS
 BlackOps3_MSStore	1486BEED8	data		vc_LUT	gfx_d3d/r_dvars.cpp	dvar hash	0.9	dvar_t*, registered as an int with hash 0x41E169AE; hash matches the dvar name in the PS4 build, whose RB_CreateVisionLutCS reads it in the same place
 BlackOps3_MSStore	1486BEEF0	data		r_bloomUseLutALT	gfx_d3d/r_dvars.cpp	dvar hash	0.9	dvar_t*, registered as a bool with hash 0xBAF9B952; hash matches the dvar name in the PS4 build, whose RB_CreateVisionLutCS reads it in the same place
+BlackOps3_MSStore	141D64900	function		RB_FxFXAA	gfx_d3d/rb_antialias.cpp	behaviour+PS4 name	0.9	PS4_Beta_Release 000675380 RB_FxFXAA: the same steps in the same order with the same slots and constants; the shaders it sets are loaded by the names fxaa_hemi_aa_* (table at 142ECE4C8)
+BlackOps3_MSStore	141D636C0	function		sub_141D636C0	gfx_d3d/rb_antialias.cpp	behaviour	0	name unknown: the first half of PS4_Beta_Release RB_FxSMAA_CS (000673890): smaa_pass1, the work queue resolve and smaa_pass2; always returns 1
+BlackOps3_MSStore	141D63D80	function		sub_141D63D80	gfx_d3d/rb_antialias.cpp	behaviour	0	name unknown: the second half of PS4_Beta_Release RB_FxSMAA_CS (000673890): smaa_pass3 and smaa_pass4
+BlackOps3_MSStore	14156CD10	function		FxComputeRender_Dispatch	effectscore/fx_compute_render.cpp	behaviour+PS4 name	0.9	PS4_Beta_Ship 00082C000 of this name: (state, viewInfo), called only by R_OIT_Apply, waits for the same three worker commands, runs the fx_compute_sprite_* shaders
+BlackOps3_MSStore	141DC80B0	function		R_OIT_Apply	gfx_d3d/r_oit.cpp	behaviour+PS4 name	0.9	PS4_Beta_Ship 000AEA3A0 of this name: begins the view, picks the shader (loaded as oit_apply_ship or oit_apply_shadow) by the same dvars, calls FxComputeRender_Dispatch, dispatches
+BlackOps3_MSStore	141D5E930	function		RB_FxLinearPingPong	gfx_d3d/rb_postfx.cpp	behaviour+PS4 name	0.8	PS4_Beta_Ship 000A75EF0 of this name: (viewInfo, render target): swaps the linear source and destination targets, or makes the given one the destination
+BlackOps3_MSStore	141DF2D80	function		sub_141DF2D80	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: (image, parts, bits): sets the bits of a streamed image's parts in use; called where the PS4 RB_FxSMAA_CS calls R_StreamTouchImage(image, R_STREAM_MIP3)
+BlackOps3_MSStore	1423A4BC0	function		Dvar_GetUnsignedInt	gfx_d3d/fx_compute_render.h	behaviour+PS4 name	0.7	(dvar): the value as an unsigned int; R_OIT_Apply and FxComputeRender_Dispatch call it where the PS4 ones call Dvar_GetUnsignedInt
+BlackOps3_MSStore	1430FB340	data		fx_drawWorkerCmd	gfx_d3d/fx_compute_render.h	behaviour+PS4 name	0.8	pointer to the worker command whose name string is "fx_draw"; the PS4 build's symbol for it
+BlackOps3_MSStore	1430FB370	data		fx_draw_shadowingWorkerCmd	gfx_d3d/fx_compute_render.h	behaviour+PS4 name	0.8	pointer to the worker command whose name string is "fx_draw_shadowing"; the PS4 build's symbol for it
+BlackOps3_MSStore	1430F8500	data		fx_compute_render_sortWorkerCmd	gfx_d3d/fx_compute_render.h	behaviour+PS4 name	0.8	pointer to the worker command whose name string is "fx_compute_render_sort"; the PS4 build's symbol for it
+BlackOps3_MSStore	1486BEEC8	data		r_fxaaContrastThreshold	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.8	read where the PS4 RB_FxFXAA reads the dvar of this name
+BlackOps3_MSStore	1486BEEE0	data		r_fxaaSubpixelRemoval	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.8	read where the PS4 RB_FxFXAA reads the dvar of this name
+BlackOps3_MSStore	1486BEEB0	data		r_fxaaDebug	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.8	read where the PS4 RB_FxFXAA reads the dvar of this name
+BlackOps3_MSStore	1486BEED0	data		r_smaaQuincunx	gfx_d3d/rb_antialias.h	behaviour+PS4 name	0.8	read where the PS4 RB_FxSMAA_CS reads the dvar of this name
+BlackOps3_MSStore	147D479A0	data		fx_compute_sprites_debug_draw	gfx_d3d/fx_compute_render.h	behaviour+PS4 name	0.8	read where the PS4 R_OIT_Apply reads the dvar of this name
+BlackOps3_MSStore	147D479A8	data		fx_compute_sprites_show_lmap	gfx_d3d/fx_compute_render.h	behaviour+PS4 name	0.8	read where the PS4 R_OIT_Apply reads the dvar of this name
+BlackOps3_MSStore	147D479B0	data		fx_compute_sprites_shadow	gfx_d3d/fx_compute_render.h	behaviour+PS4 name	0.8	read where the PS4 R_OIT_Apply reads the dvar of this name
+BlackOps3_MSStore	1486BF7A0	data		r_fx_backlighting_amount	gfx_d3d/r_oit.h	behaviour+PS4 name	0.8	read where the PS4 R_OIT_Apply reads the dvar of this name
+BlackOps3_MSStore	1486BF190	data		unk_1486BF190	gfx_d3d/r_oit.h	behaviour	0	name unknown: an int dvar: not 0 takes R_OIT_Apply's other pair of shaders
+BlackOps3_MSStore	1486EFEF8	data		unk_1486EFEF8	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "fxaa_hemi_aa_pass1_compute"
+BlackOps3_MSStore	1486EFF00	data		unk_1486EFF00	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "fxaa_hemi_aa_resolve_work_queue_compute"
+BlackOps3_MSStore	1486EFF08	data		unk_1486EFF08	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "fxaa_hemi_aa_pass2h_compute"
+BlackOps3_MSStore	1486EFF10	data		unk_1486EFF10	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "fxaa_hemi_aa_pass2v_compute"
+BlackOps3_MSStore	1486EFF18	data		unk_1486EFF18	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "fxaa_hemi_aa_pass2h_debug_compute"
+BlackOps3_MSStore	1486EFF20	data		unk_1486EFF20	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "fxaa_hemi_aa_pass2v_debug_compute"
+BlackOps3_MSStore	1486EFD38	data		unk_1486EFD38	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "smaa_pass1_compute_hq"
+BlackOps3_MSStore	1486EFD40	data		unk_1486EFD40	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "smaa_pass2v_compute"
+BlackOps3_MSStore	1486EFD48	data		unk_1486EFD48	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "smaa_pass2h_compute"
+BlackOps3_MSStore	1486EFD50	data		unk_1486EFD50	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "smaa_pass4_compute"
+BlackOps3_MSStore	1486EFD58	data		unk_1486EFD58	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "smaa_resolve_morphological_work_queue_compute"
+BlackOps3_MSStore	1486EFD60	data		unk_1486EFD60	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "smaa_resolve_filmic_work_queue_compute"
+BlackOps3_MSStore	1486EFD10	data		unk_1486EFD10	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "$smaa_pass3"
+BlackOps3_MSStore	1486EFD18	data		unk_1486EFD18	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "$smaa_pass4"
+BlackOps3_MSStore	1486EFD28	data		unk_1486EFD28	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "smaa_pass3_work_queue_hq"
+BlackOps3_MSStore	1486EFB20	data		unk_1486EFB20	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: loaded as "$smaa_tex"
+BlackOps3_MSStore	1486F0B40	data		unk_1486F0B40	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: the compute shader loaded as "fx_compute_sprite_cull"
+BlackOps3_MSStore	1486F0B48	data		unk_1486F0B48	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: the compute shader loaded as "fx_compute_sprite_cull_down"
+BlackOps3_MSStore	1486F0B50	data		unk_1486F0B50	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: the compute shader loaded as "fx_compute_sprite_cull_clear"
+BlackOps3_MSStore	1486F0B60	data		unk_1486F0B60	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: the compute shader loaded as "fx_compute_sprite_light"
+BlackOps3_MSStore	1486F0B68	data		unk_1486F0B68	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: the compute shader loaded as "fx_compute_sprite_light_shadow"
+BlackOps3_MSStore	1486F0B70	data		unk_1486F0B70	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: the compute shader loaded as "fx_compute_sprite_light_lmap"
+BlackOps3_MSStore	1486F0428	data		unk_1486F0428	gfx_d3d/r_oit.h	behaviour	0	name unknown: a compute shader of R_OIT_Apply, loaded as "oit_apply_ship"
+BlackOps3_MSStore	1486F0430	data		unk_1486F0430	gfx_d3d/r_oit.h	behaviour	0	name unknown: a compute shader of R_OIT_Apply, the entry after the one loaded as "oit_apply_ship"
+BlackOps3_MSStore	1486F0438	data		unk_1486F0438	gfx_d3d/r_oit.h	behaviour	0	name unknown: a compute shader of R_OIT_Apply, loaded as "oit_apply_shadow"
+BlackOps3_MSStore	1486F0440	data		unk_1486F0440	gfx_d3d/r_oit.h	behaviour	0	name unknown: a compute shader of R_OIT_Apply, the entry after the one loaded as "oit_apply_shadow"
+BlackOps3_MSStore	148B56C00	data		unk_148B56C00	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: 0x6000 bytes per frame in flight: bits of streamed image parts used (141DF2D80 sets them)
+BlackOps3_MSStore	148C0EF84	data		unk_148C0EF84	gfx_d3d/rb_antialias.h	behaviour	0	name unknown: which entry of 148B56C00 is written (PS4: streamFrontendGlob.imageBufferIndex)
+BlackOps3_MSStore	14A025C60	data		unk_14A025C60	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: six frames of particles for compute shaders, 0x4A0A8 bytes each; 14A06DC60 is the first one's buffers
+BlackOps3_MSStore	149F95B40	data		unk_149F95B40	gfx_d3d/fx_compute_render.h	behaviour	0	name unknown: six frames of what light maps of particles are wanted, 0x18030 bytes each; 149FADB40 is the first one's buffer

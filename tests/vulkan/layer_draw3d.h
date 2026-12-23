@@ -9,6 +9,7 @@
 
 // ---- the rest of the engine: each call is noted with what is bound at it ---------------------------------------------
 static bool s_blurring;                // the second test
+static bool s_anyOverlap;              // whether work may overlap isn't compared (layer_effects.h)
 static u32 Mix(u32 hash, const void *data, size_t size)
 {
 	for (size_t i = 0; i < size; i++)
@@ -38,7 +39,7 @@ static u32 BoundHash()
 	const GfxShaderObject *shader = (const GfxShaderObject *)s_bound.shaders[GFXVK_CS];
 	const GfxVkShader *made = vulkan ? s_context->device.shaders[GFXVK_CS] : shader ? shader->shader : nullptr;
 	hash = Mix(hash, &made, 8);
-	const bool overlap = vulkan ? s_context->device.overlap : s_overlap;
+	const bool overlap = s_anyOverlap ? false : vulkan ? s_context->device.overlap : s_overlap;
 	hash = Mix(hash, &overlap, 1);
 	const VkRect2D &r = s_context->device.scissor;
 	const int *b = s_bound.scissor;
@@ -140,7 +141,7 @@ void sub_141D90AE0(char *state, unsigned char notJittered) { STEP("90AE0", notJi
 void RB_DrawDepthPrepassCommandBuffer(char *state, const char *, int when) { STEP("4A1A0", (unsigned)when); }
 static void NoteLighting(char *state, char *, const char *) { STEP("5CA10"); }
 void RB_SSSBlur(char *state, char *, const char *) { STEP("6C570"); }
-void sub_14156C5B0(char *state, const char *) { STEP("6C5B0"); }
+static void NoteLightMaps(char *state, const char *) { STEP("6C5B0"); }  // layer_effects.h has the real one
 void sub_141D4DCA0(char *state, char *data, const char *view)
 {
 	STEP("4DCA0");
@@ -316,6 +317,7 @@ static void Draw3DStateTest()
 				Replace(::sub_141D457F0, NoteCopy);
 				Replace(::RB_EndTessSurface, NoteEndTess);
 				Replace(::RB_DeferredLighting, NoteLighting);
+				Replace(::FxComputeRender_DispatchLmapGen, NoteLightMaps);
 				call(state);
 				memcpy(kept[side++], view, sizeof(before));
 				return 0;

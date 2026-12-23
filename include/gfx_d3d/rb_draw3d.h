@@ -23,7 +23,7 @@ void sub_141D90AE0(char *state, unsigned char notJittered);
 void RB_DrawDepthPrepassCommandBuffer(char *state, const char *viewInfo, int when);
 void RB_DeferredLighting(char *state, char *data, const char *viewInfo);
 void RB_SSSBlur(char *state, char *data, const char *viewInfo);
-void sub_14156C5B0(char *state, const char *viewInfo);
+void FxComputeRender_DispatchLmapGen(char *state, const char *viewInfo);
 void sub_141D4DCA0(char *state, char *data, const char *viewInfo);
 void sub_141D4D3C0(char *state, char *data, const char *viewInfo);
 void RB_PostFxFromTable(char *state, const char *viewInfo, int when);

@@ -210,6 +210,14 @@ void sub_141D62430(char *state, const char *viewInfo);
 void sub_141D6FB00(char *state, const GfxShadowTileList *tiles, unsigned int perElement);
 void RB_SunShadowCacheUpdate(char *state, char *data, void *unused, const char *viewInfo, int part);
 
+// rb_antialias.cpp, fx_compute_render.cpp, r_oit.cpp
+void RB_FxFXAA(char *state, const char *viewInfo);
+bool sub_141D636C0(char *state, const char *viewInfo);
+void sub_141D63D80(char *state, char *viewInfo);
+void FxComputeRender_DispatchLmapGen(char *state, const char *viewInfo);
+void FxComputeRender_Dispatch(char *state, const char *viewInfo);
+void R_OIT_Apply(char *state, const char *viewInfo);
+
 // ---- shared by these files ----------------------------------------------------------------------------------
 #define STATE_FIELD(state, offset) (*(void **)((state) + (offset)))
 

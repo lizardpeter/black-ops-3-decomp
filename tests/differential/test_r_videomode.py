@@ -147,8 +147,8 @@ def mode_inputs():
 
 
 # ---- the end --------------------------------------------------------------------------------------------------
-RELEASED = ["unk_14A5086B8", "unk_14A860618", "unk_14A8604D8", "unk_14A860578", "unk_14A29BA38", "unk_14A322818", "unk_14A322840", "unk_14A3227A0",
-            "unk_14A322628", "unk_14A3227F0", "unk_14A3227C8", "unk_14A32C240", "unk_14A32C210"]
+RELEASED = ["unk_14A5086B8", "unk_14A860618", "unk_14A8604D8", "unk_14A860578", "g_fxaaWorkQueueHBuffer", "g_fxaaWorkQueueVBuffer", "g_fxaaIndirectBuffer", "g_smaaFilmicWorkQueueBuffer",
+            "g_smaaMorphologicalWorkQueueHBuffer", "g_smaaMorphologicalWorkQueueVBuffer", "g_smaaIndirectBuffer", "unk_14A32C240", "unk_14A32C210"]
 FORGOTTEN = ["unk_15467D0A8", "unk_15467D0A0", "unk_1546790C0", "unk_1546790B0", "unk_14FEB3A20", "unk_14FEB3B40", "unk_14FEB3A18", "unk_14FEB3A28",
              "unk_14FEB3B38", "unk_14FEB3A10", "unk_150042D58"]
 

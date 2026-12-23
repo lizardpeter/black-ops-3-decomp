@@ -21,7 +21,6 @@ static char s_lutImages[2][IMAGE_SIZE], s_lutMaterials[2][0x300], s_world[0x1BB0
 char *unk_1486EFDA0 = s_world;
 const char *unk_1486F0260 = s_lutMaterials[0];
 void colorTempMatrix(float *matrix, float temperature) { memset(matrix, 0, 64), matrix[0] = temperature; }
-void jqFlush(unsigned long long *, unsigned long long) { CHECK(false, "nothing is recorded in these tests"); }
 void RB_SpotShadowMaps_Static(char *state, char *, const char *) { STEP("6D1C0"); }
 void sub_141D5C6B0(char *state, char *, const char *) { STEP("5C6B0"); }
 void RB_SSAO(char *state, char *, const char *) { STEP("6DE80"); }

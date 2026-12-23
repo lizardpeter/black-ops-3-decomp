@@ -190,7 +190,7 @@ public:
 	void SetCounter(GfxVkBuffer *counter, u32 value);
 	// While set, dispatches and draws that write the same resources are not made to wait for each other (the engine
 	// says when that is safe: 141DC7F90, 141DC8040).
-	void SetOverlap(bool overlapping);
+	bool SetOverlap(bool overlapping);  // returns what it was
 	void SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view);
 	void SetBuffer(GfxVkStage stage, u32 slot, GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize range);
 	// The same slots for a buffer the shader declares with a texel format.

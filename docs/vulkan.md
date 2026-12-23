@@ -308,7 +308,8 @@ constants and films' textures. And a 3D scene itself (`layer_draw3d.cpp`): the f
 volumetric lights, and the first passes it needs (`layer_postfx.cpp`): finding which lights reach which part of the screen, the lights' constants, the
 exposure and the kept sun shadow map. And what lights the scene from that (`layer_lighting.cpp`): sorting the screen's tiles by what is in
 them, the lighting itself, which starts as many groups as a shader counted (`GfxContext::DispatchIndirect`), and the table that grades
-the colours. And the lens flares' visibility queries (`layer_flares.cpp`).
+the colours. And what comes after it (`layer_effects.cpp`): both kinds of anti-aliasing, the particles that compute shaders draw, and
+order-independent transparency; those particles' passes wait for each other here, unlike the original (B0133, B0134). And the lens flares' visibility queries (`layer_flares.cpp`).
 - **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
   build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
   Start the game with `+vulkan` and the loader (`runtime/loader`) writes that table first, then `t7_redirects` without the

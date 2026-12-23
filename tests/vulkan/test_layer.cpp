@@ -36,6 +36,9 @@
 #include "win32/win_wndproc_bodies.h"
 #include "gfx_d3d/rb_backend_bodies.h"
 #include "effectscore/fx_lens_flares_manager.h"
+#include "gfx_d3d/fx_compute_render.h"
+#include "gfx_d3d/r_oit.h"
+#include "gfx_d3d/rb_antialias.h"
 #include "gfx_d3d/rb_draw3d.h"
 #include "gfx_d3d/rb_lighting.h"
 #include "gfx_d3d/rb_postfx.h"
@@ -365,7 +368,8 @@ struct Redirect
 	X(RB_RenderVolumetricLights) X(RB_RenderDownsampledDepthForVolumetricsAfterOIT) X(RB_PrepareVolumetricLightingData) X(RB_ApplyVolumetricLights) \
 	X(sub_141D7EC90) X(sub_141D7EDA0) X(RB_StandardDrawCommands) X(RB_SetForwardLightingConstants) X(RB_SetDeferredLightingConstants) X(RB_GpuCullLights) X(DrawMesh) \
 	X(sub_141D62430) X(sub_141D6FB00) X(RB_SunShadowCacheUpdate) \
-	X(RB_SetTexturesForDeferred) X(sub_141D5BF40) X(RB_DeferredLighting) X(RB_CreateVisionLutCS)
+	X(RB_SetTexturesForDeferred) X(sub_141D5BF40) X(RB_DeferredLighting) X(RB_CreateVisionLutCS) \
+	X(RB_FxFXAA) X(sub_141D636C0) X(sub_141D63D80) X(FxComputeRender_DispatchLmapGen) X(FxComputeRender_Dispatch) X(R_OIT_Apply)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -510,7 +514,9 @@ static void SetDepthStencil(const void *, void *state, u32 reference) { s_bound.
 static void SetRasterizer(const void *, void *state) { s_bound.rasterizer = state; }
 static void SetComputeReadWrite(const void *, u32 slot, u32 count, void *const *views, const u32 *counts)
 {
-	CHECK(!counts, "a compute shader's views with counters");
+	for (u32 i = 0; counts && i < count; i++)
+		if (views[i] && ((GfxViewObject *)views[i])->view.counter && counts[i] != ~0u)
+			s_countsSet.Add(counts[i]);
 	for (u32 i = 0; i < count; i++)
 		s_bound.computeReadWrite[slot + i] = views[i];
 }
@@ -782,6 +788,7 @@ void sub_141DE9BE0(char *state, int second, int decal)
 static void Draw3DStateTest();  // layer_draw3d.h
 static void Flares(const char *material, const GfxMeshData *mesh, u32 seed);  // layer_flares.h
 static void LightingStateTest();  // layer_lighting.h
+static void EffectsStateTest(); // layer_effects.h
 static int StateTest(u64 seed)
 {
 	s_random = seed * 7919 + 1;
@@ -1312,6 +1319,7 @@ static int StateTest(u64 seed)
 	}
 	Draw3DStateTest();
 	LightingStateTest();
+	EffectsStateTest();
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	for (u32 op = 0; op < 30; op++)
@@ -2570,6 +2578,7 @@ static void SceneTest(GfxContext *context);  // layer_scene.h
 static void BlurTest(GfxContext *context);   // layer_draw3d.h
 static void FlareTest(GfxContext *context);  // layer_flares.h
 static void LightingTest(GfxContext *context);  // layer_lighting.h
+static void FXAATest(GfxContext *context);   // layer_effects.h
 static int DrawTest(const char *folder)
 {
 	s_folder = folder;
@@ -2987,6 +2996,7 @@ static int DrawTest(const char *folder)
 	BlurTest(context);
 	FlareTest(context);
 	LightingTest(context);
+	FXAATest(context);
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	return s_failures;
@@ -2999,6 +3009,7 @@ extern bool g_noVulkan;
 #include "layer_draw3d.h"
 #include "layer_flares.h"
 #include "layer_lighting.h"
+#include "layer_effects.h"
 
 int main(int argc, char **argv)
 {

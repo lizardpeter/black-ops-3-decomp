@@ -4,7 +4,9 @@
 // A pass's body is a template over the calls it makes to the device: Direct3DCompute (rb_compute_d3d.h) or VulkanCompute
 // (enhanced/gfx_vk/layer_compute.h).
 //
-//   static void SetReadWriteView(char *state, unsigned int slot, void *const *view);     null: nothing
+//   static void SetReadWriteView(char *state, unsigned int slot, void *const *view, const unsigned int *initialCount = nullptr);
+//                                                                                        null: nothing; and its counter as it is
+//   static void Unmap(char *state, void *buffer);                                        of 141D7EDA0
 //   static void SetShader(char *state, void *shader);
 //   static void SetSampler(char *state, MaterialShaderType type, unsigned int slot, unsigned short samplerState);
 //   static void SetBufferView(char *state, unsigned int slot, void *const *view);        to read, whatever the state says is there

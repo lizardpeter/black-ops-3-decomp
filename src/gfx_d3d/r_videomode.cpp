@@ -101,18 +101,18 @@ void sub_141DA8620()
 		unk_14FEB3A30.texture = nullptr;
 	}
 	ReleaseView(&unk_14FE33198);
-	R_ReleaseGfxBuffer(&unk_14A29BA38);
+	R_ReleaseGfxBuffer(&g_fxaaWorkQueueHBuffer);
 	unk_14FEB3A20 = nullptr;
-	R_ReleaseGfxBuffer(&unk_14A322818);
+	R_ReleaseGfxBuffer(&g_fxaaWorkQueueVBuffer);
 	unk_14FEB3B40 = nullptr;
-	R_ReleaseGfxBuffer(&unk_14A322840);
+	R_ReleaseGfxBuffer(&g_fxaaIndirectBuffer);
 	unk_14FEB3A18 = nullptr;
-	R_ReleaseGfxBuffer(&unk_14A3227A0);
-	R_ReleaseGfxBuffer(&unk_14A322628);
-	R_ReleaseGfxBuffer(&unk_14A3227F0);
+	R_ReleaseGfxBuffer(&g_smaaFilmicWorkQueueBuffer);
+	R_ReleaseGfxBuffer(&g_smaaMorphologicalWorkQueueHBuffer);
+	R_ReleaseGfxBuffer(&g_smaaMorphologicalWorkQueueVBuffer);
 	unk_14FEB3A28 = nullptr;
 	unk_14FEB3B38 = nullptr;
-	R_ReleaseGfxBuffer(&unk_14A3227C8);
+	R_ReleaseGfxBuffer(&g_smaaIndirectBuffer);
 	unk_14FEB3A10 = nullptr;
 	ReleaseView(&gfxBuf_dynamicVertexBuffer.buffer);
 	ReleaseView(&unk_14A32C1E0.buffer);

@@ -278,7 +278,7 @@ SCENE_FAKES = {
     "sub_141DEE880": on_state("sub_141DEE880"), "sub_141DEE310": on_state("sub_141DEE310"),
     "sub_141D4D750": on_state("sub_141D4D750", "q", "q"), "RB_GpuCullLights": on_state("RB_GpuCullLights", "q"), "sub_141D909A0": view_time("sub_141D909A0", True),
     "sub_141D90AE0": view_time("sub_141D90AE0", False), "RB_DrawDepthPrepassCommandBuffer": on_state("RB_DrawDepthPrepassCommandBuffer", "q", "i"), "RB_DeferredLighting": on_state("RB_DeferredLighting", "q", "q"),
-    "RB_SSSBlur": on_state("RB_SSSBlur", "q", "q"), "sub_14156C5B0": on_state("sub_14156C5B0", "q"), "sub_141D4DCA0": on_state("sub_141D4DCA0", "q", "q"),
+    "RB_SSSBlur": on_state("RB_SSSBlur", "q", "q"), "FxComputeRender_DispatchLmapGen": on_state("FxComputeRender_DispatchLmapGen", "q"), "sub_141D4DCA0": on_state("sub_141D4DCA0", "q", "q"),
     "sub_141D4D3C0": on_state("sub_141D4D3C0", "q", "q"), "RB_PostFxFromTable": on_state("RB_PostFxFromTable", "q", "i"), "sub_141D4B0A0": on_state("sub_141D4B0A0", "q"),
     "RB_EndSceneRendering": on_state("RB_EndSceneRendering", "q", "q"), "RB_PostFxChain": moves_rect, "sub_141D4DAB0": on_state("sub_141D4DAB0", "q", "h"),
     "sub_141D6DD20": on_state("sub_141D6DD20", "q", returns=lambda mu: 0xABCD0029), "sub_141D6DDB0": on_state("sub_141D6DDB0", "q", returns=resolved_buffer),

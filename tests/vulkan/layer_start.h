@@ -651,7 +651,7 @@ void *unk_143B131F0[1], *unk_1486C3958, *unk_15467D0A8, *unk_15467D0A0, *unk_154
 void *unk_14FEB3A28, *unk_14FEB3B38, *unk_14FEB3A10, *unk_1486F0E58, *unk_1486F0E60, *unk_1486F0E70;
 int unk_143B13244;
 bool unk_14FEB3B6F;
-GfxBuffer unk_14A5086B8, unk_14A860618, unk_14A8604D8, unk_14A860578, unk_14A29BA38, unk_14A322818, unk_14A322840, unk_14A3227A0, unk_14A322628, unk_14A3227F0, unk_14A3227C8;
+GfxBuffer unk_14A5086B8, unk_14A860618, unk_14A8604D8, unk_14A860578, g_fxaaWorkQueueHBuffer, g_fxaaWorkQueueVBuffer, g_fxaaIndirectBuffer, g_smaaFilmicWorkQueueBuffer, g_smaaMorphologicalWorkQueueHBuffer, g_smaaMorphologicalWorkQueueVBuffer, g_smaaIndirectBuffer;
 char unk_14FD313D0[16];
 unsigned int unk_1486C3938;
 void sub_141DAD010(bool *running) { *running = false; }

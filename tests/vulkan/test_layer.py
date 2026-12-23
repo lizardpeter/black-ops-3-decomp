@@ -25,7 +25,7 @@ ENGINE = ["enhanced/gfx_d3d/r_shade.cpp", "enhanced/gfx_d3d/rb_shade.cpp", "enha
           "src/gfx_d3d/r_rendertarget_pc.cpp", "src/gfx_d3d/r_init.cpp", "src/gfx_d3d/r_cmdbuf.cpp", "src/gfx_d3d/r_fence.cpp",
           "src/gfx_d3d/r_startup.cpp", "src/gfx_d3d/rb_shade.cpp", "src/gfx_d3d/rb_backend.cpp", "src/gfx_d3d/r_fontcache.cpp",
           "src/gfx_d3d/rb_query.cpp", "src/gfx_d3d/rb_draw3d.cpp", "src/effectscore/fx_lens_flares_manager.cpp", "src/gfx_d3d/rb_postfx.cpp", "src/gfx_d3d/rb_lighting.cpp",
-          "src/gfx_d3d/rb_sunshadow.cpp", "src/gfx_d3d/r_code_image.cpp", "src/database/db_load.cpp", "src/cinematic/cinematic_mp4.cpp",
+          "src/gfx_d3d/rb_sunshadow.cpp", "src/gfx_d3d/rb_antialias.cpp", "src/effectscore/fx_compute_render.cpp", "src/gfx_d3d/r_oit.cpp", "src/gfx_d3d/r_code_image.cpp", "src/database/db_load.cpp", "src/cinematic/cinematic_mp4.cpp",
           "src/gfx_d3d/r_videomode.cpp", "src/win32/win_wndproc.cpp"]
 
 
@@ -66,33 +66,48 @@ def shaders():
     empty = struct.pack("<II", 0, 8)
     out["layer_cs"] = asm.dxbc.container([("ISGN", empty), ("OSGN", empty),
                                           ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
-    # u0[pixel] = t0[pixel].yzxw, over groups of 8 by 8
+    # u0[pixel] = t0[pixel].yzxw, over groups of 8 by 8; and the other way round
     names = __import__("dxbc").OPERANDS
     thread = names[32]
-    words = [w for i in [[asm.OP["dcl_resource"] | 3 << 11 | 4 << 24, *reg("resource", 0, mask="xyzw"), 0x5555],
+    compute = lambda words: asm.dxbc.container([("ISGN", empty), ("OSGN", empty),  # noqa: E731
+                                                ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
+    for name, order in (("layer_blur_cs", "yzxw"), ("layer_blur_back_cs", "zxyw")):
+        out[name] = compute([w for i in [[asm.OP["dcl_resource"] | 3 << 11 | 4 << 24, *reg("resource", 0, mask="xyzw"), 0x5555],
                          [asm.OP["dcl_uav_typed"] | 3 << 11 | 4 << 24, *reg("uav", 0, mask="xyzw"), 0x5555],
                          [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xy")[0]], [asm.OP["dcl_temps"] | 2 << 24, 2],
                          [asm.OP["dcl_thread_group"] | 4 << 24, 8, 8, 1],
                          ins("mov", r(0, mask="xy"), reg(thread, swizzle="xyyy")), ins("mov", r(0, mask="zw"), imm(0, 0, 0, 0)),
                          ins("ld", r(1, mask="xyzw"), r(0), reg("resource", 0)),
-                         ins("store_uav_typed", reg("uav", 0, mask="xyzw"), reg(thread, swizzle="xyyy"), r(1, swizzle="yzxw")), ins("ret")] for w in i]
-    out["layer_blur_cs"] = asm.dxbc.container([("ISGN", empty), ("OSGN", empty),
-                                               ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
+                         ins("store_uav_typed", reg("uav", 0, mask="xyzw"), reg(thread, swizzle="xyyy"), r(1, swizzle=order)), ins("ret")] for w in i])
+    # one more in the counter of u0 and of u1 for each group
+    queues = [[asm.OP["dcl_uav_structured"] | 1 << 23 | 4 << 24, *reg("uav", n, mask="xyzw"), 4] for n in (0, 1)]
+    one = [asm.OP["dcl_thread_group"] | 4 << 24, 1, 1, 1]
+    out["layer_count_cs"] = compute([w for i in [*queues, [asm.OP["dcl_temps"] | 2 << 24, 1], one,
+                         ins("imm_atomic_alloc", r(0, mask="x"), reg("uav", 0, mask="xyzw")),
+                         ins("imm_atomic_alloc", r(0, mask="x"), reg("uav", 1, mask="xyzw")), ins("ret")] for w in i])
+    # u2: an eighth of the first counter by 1, and a sixteenth of the second by 2
+    put = lambda at, value: ins("store_uav_typed", reg("uav", 2, mask="xyzw"), imm(at, 0, 0, 0), value)  # noqa: E731
+    out["layer_arguments_cs"] = compute([w for i in [*queues, [asm.OP["dcl_uav_typed"] | 1 << 11 | 4 << 24, *reg("uav", 2, mask="xyzw"), 0x4444],
+                         [asm.OP["dcl_temps"] | 2 << 24, 1], one,
+                         ins("imm_atomic_alloc", r(0, mask="x"), reg("uav", 0, mask="xyzw")), ins("ushr", r(0, mask="xyzw"), r(0, swizzle="x"), imm(3, 3, 3, 3)),
+                         put(0, r(0)), put(1, imm(1, 1, 1, 1)), put(2, imm(1, 1, 1, 1)),
+                         ins("imm_atomic_alloc", r(0, mask="x"), reg("uav", 1, mask="xyzw")), ins("ushr", r(0, mask="xyzw"), r(0, swizzle="x"), imm(4, 4, 4, 4)),
+                         put(3, r(0)), put(4, imm(2, 2, 2, 2)), put(5, imm(1, 1, 1, 1)), ins("ret")] for w in i])
     # for the lighting and the colour table (layer_lighting.h): each writes where it runs
-    def compute(name, *body):
+    def make(name, *body):
         words = [w for i in [*body, ins("ret")] for w in i]
         out[name] = asm.dxbc.container([("ISGN", empty), ("OSGN", empty), ("SHEX", struct.pack(f"<{len(words) + 2}I", 0x50050, len(words) + 2, *words))])
     typed = lambda dimension: [asm.OP["dcl_uav_typed"] | dimension << 11 | 4 << 24, *reg("uav", 0, mask="xyzw"), 0x5555]  # noqa: E731
     temps, groups = (lambda n: [asm.OP["dcl_temps"] | 2 << 24, n]), (lambda *n: [asm.OP["dcl_thread_group"] | 4 << 24, *n])
     # u5: counts of groups for DispatchIndirect: 1 1 1 as the fourth, 2 1 1 as the sixth
-    compute("layer_args_cs", [asm.OP["dcl_uav_raw"] | 3 << 24, *reg("uav", 5, mask="xyzw")], groups(1, 1, 1),
+    make("layer_args_cs", [asm.OP["dcl_uav_raw"] | 3 << 24, *reg("uav", 5, mask="xyzw")], groups(1, 1, 1),
             ins("store_raw", reg("uav", 5, mask="xyz"), imm(36), imm(1, 1, 1, 0)), ins("store_raw", reg("uav", 5, mask="xyz"), imm(60), imm(2, 1, 1, 0)))
     # u0[pixel + 32] = green
-    compute("layer_tile_cs", typed(3), [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xy")[0]], temps(1), groups(8, 8, 1),
+    make("layer_tile_cs", typed(3), [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xy")[0]], temps(1), groups(8, 8, 1),
             ins("iadd", r(0, mask="xy"), reg(thread, swizzle="xyyy"), imm(32, 32, 0, 0)),
             ins("store_uav_typed", reg("uav", 0, mask="xyzw"), r(0, swizzle="xyyy"), imm(0.0, 1.0, 0.0, 1.0)))
     # u0[texel] = its place / 31, in a texture with depth
-    compute("layer_lut_cs", typed(5), [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xyz")[0]], temps(1), groups(8, 8, 8),
+    make("layer_lut_cs", typed(5), [asm.OP["dcl_input"] | 2 << 24, reg(thread, mask="xyz")[0]], temps(1), groups(8, 8, 8),
             ins("utof", r(0, mask="xyz"), reg(thread, swizzle="xyzz")), ins("mul", r(0, mask="xyz"), r(0), imm(1 / 31, 1 / 31, 1 / 31, 0.0)),
             ins("mov", r(0, mask="w"), imm(1.0)), ins("store_uav_typed", reg("uav", 0, mask="xyzw"), reg(thread, swizzle="xyzz"), r(0)))
     for name, data in out.items():

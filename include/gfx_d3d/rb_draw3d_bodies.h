@@ -577,7 +577,7 @@ inline void StandardDrawCommands(char *state, char *data, char *viewInfo)
 		sub_141DF1770(state, data, View<void *>(viewInfo, VI_INPUT));
 		BeginView(state, viewInfo);
 		SetViewRect(state, viewInfo);
-		sub_14156C5B0(state, viewInfo);
+		FxComputeRender_DispatchLmapGen(state, viewInfo);
 		RB_SetRenderTarget(state, View<unsigned short>(viewInfo, VI_SCENE_TARGET));
 	}
 	if (!View<char>(viewInfo, VI_TRANSPARENT_FIRST))
