@@ -88,6 +88,22 @@ void Image_CreateCubeTextureArray(GfxImage *image, unsigned int size, unsigned i
 void sub_141DA6290(GfxImage *image);
 bool sub_141DA60E0(GfxImage *image, const GfxImage *from);
 void sub_141D6F000(GfxImage *image, int step, void *view, void *newLevel);
+// A cube array whose texture comes and goes with its pixels
+struct GfxStreamedPixels
+{
+	char unknown00[0x38];
+	unsigned char *pixels;
+};
+struct GfxStreamedCubes
+{
+	const GfxStreamedPixels *data;
+	GfxImage *image;
+};
+void sub_141D6F310(const GfxStreamedCubes *streamed, unsigned char loaded);
+int sub_141DA6E80(const GfxImage *image, unsigned int level, int face);  // where in the pixels one is
+// A row's bytes; and what a format is stored in blocks of
+int sub_141DA6D40(int width, unsigned int unused, int format, unsigned int *blockWidth, unsigned int *blockHeight);
+extern const struct dvar_t *unk_1486BF5C8;                               // the first mip level streamed cubes are loaded from
 void sub_141DA7180(void *unused, GfxImage *image, int x, int y, int firstSlice, GfxImage *from, int firstLevel, int unused1,
                    int unused2, int unused3, int width, int height, int sliceCount, int levelCount);
 extern char unk_144F55D60[0xC60000];  // memory whose addresses stand in for textures that are not the image's to release

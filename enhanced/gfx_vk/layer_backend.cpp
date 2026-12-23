@@ -1,9 +1,10 @@
-// The 2D part of a frame and its end, on Vulkan: functions of rb_backend.cpp (layer.h). Their bodies are the original's
-// (gfx_d3d/rb_backend_bodies.h).
+// The 2D part of a frame and its end, on Vulkan: functions of rb_backend.cpp and rb_query.cpp (layer.h). Their bodies are the original's
+// (gfx_d3d/rb_backend_bodies.h, rb_query_bodies.h).
 
 #include "layer.h"
 
 #include "gfx_d3d/rb_backend_bodies.h"
+#include "gfx_d3d/rb_query_bodies.h"
 
 namespace gfxvk
 {
@@ -53,5 +54,22 @@ void sub_141D469A0(void *, unsigned int flags, void *)
 bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef)
 {
 	return backend::SetUIStencilState<VulkanBackend>(state, write, stencilRef);
+}
+
+// ---- rb_query.cpp ----------------------------------------------------------------------------------------------
+struct VulkanQuery
+{
+	static void BeginQuery(void *query)
+	{
+		GfxQueryObject *object = GfxObject_As<GfxQueryObject>(query);
+		GfxContext *context = GfxObject_As<GfxContext>(dx_context);
+		if (object && object->pool && context)
+			context->device.BeginOcclusion(object->pool);
+	}
+};
+
+void RB_DrawOcclusionQuerySprite(char *state, OcclusionQuery *occlusionQuery)
+{
+	query::DrawSprite<VulkanQuery>(state, occlusionQuery);
 }
 }

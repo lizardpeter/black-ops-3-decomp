@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+#include "gfx_d3d/r_drawcall_bodies.h"
 #include "universal/dvar.h"
 
 extern const dvar_t *unk_1486BF690;
@@ -777,5 +778,11 @@ int sub_141D45910(char *state, const GfxDrawCallList *list, unsigned int index)
 		}
 	}
 	return drawn;
+}
+
+// The original's body, whose one call to the device is R_SetShaderTexture.
+int sub_141D45D40(char *state, GfxDrawCallList *list, unsigned int index)
+{
+	return drawcall::Run(state, list, index);
 }
 }

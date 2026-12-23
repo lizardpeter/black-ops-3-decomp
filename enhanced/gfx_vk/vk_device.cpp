@@ -304,6 +304,8 @@ static void DestroyRetired(GfxVkFrame *frame)
 			vk.DestroyBuffer(gfxVk.device, item->buffer, nullptr);
 		if (item->image)
 			vk.DestroyImage(gfxVk.device, item->image, nullptr);
+		if (item->queries)
+			vk.DestroyQueryPool(gfxVk.device, item->queries, nullptr);
 		GfxVkMemory_Free(&item->allocation);
 	}
 	frame->retiredCount = 0;
@@ -317,6 +319,15 @@ void GfxVkViews_Destroy(VkImageView imageView, VkBufferView bufferView)
 	GfxVkRetired item = {};
 	item.view = imageView;
 	item.bufferView = bufferView;
+	Retire(&item);
+}
+
+void GfxVkQueries_Destroy(VkQueryPool queries)
+{
+	if (!queries)
+		return;
+	GfxVkRetired item = {};
+	item.queries = queries;
 	Retire(&item);
 }
 
@@ -648,6 +659,14 @@ bool GfxVkBuffer_Load(GfxVkBuffer *buffer, const void *data, VkDeviceSize size)
 }
 
 // Under the load lock. Compressed formats have no clear; the engine gives those their pixels or copies them in.
+// A load may be for a texture that another thread is recording draws with. What it passes through on the way is kept in a copy, so
+// that the other thread only ever finds it readable.
+static void SettleLayout(GfxVkImage *image, const GfxVkImage *loaded)
+{
+	if (image->layout != loaded->layout)
+		image->layout = loaded->layout;
+}
+
 static void ClearNew(VkCommandBuffer cmd, GfxVkImage *image)
 {
 	const VkImageSubresourceRange whole = {image->aspect, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
@@ -666,49 +685,57 @@ static void ClearNew(VkCommandBuffer cmd, GfxVkImage *image)
 	GfxVkImage_Transition(cmd, image, GfxVkImage_ReadLayout(image));
 }
 
-bool GfxVkImage_LoadLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count, u32 toSlice)
+bool GfxVkImage_LoadLevels(GfxVkImage *toImage, u32 toLevel, GfxVkImage *fromImage, u32 fromLevel, u32 count, u32 toSlice)
 {
 	Lock(&s_loadLock);
 	const bool ok = OpenLoad();
 	if (ok)
 	{
 		VkCommandBuffer cmd = s_loads[s_load].cmd;
+		GfxVkImage toNow = *toImage, fromNow = *fromImage, *to = &toNow, *from = &fromNow;
 		GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 		GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 		GfxVkImage_RecordLevels(cmd, to, toLevel, from, fromLevel, count, 1, toSlice);
 		GfxVkImage_Transition(cmd, from, GfxVkImage_ReadLayout(from));
 		GfxVkImage_Transition(cmd, to, GfxVkImage_ReadLayout(to));
+		SettleLayout(fromImage, from);
+		SettleLayout(toImage, to);
 	}
 	Unlock(&s_loadLock);
 	return ok;
 }
 
-bool GfxVkImage_LoadParts(GfxVkImage *to, GfxVkImage *from, u32 count, const VkImageCopy *parts)
+bool GfxVkImage_LoadParts(GfxVkImage *toImage, GfxVkImage *fromImage, u32 count, const VkImageCopy *parts)
 {
 	Lock(&s_loadLock);
 	const bool ok = OpenLoad();
 	if (ok)
 	{
 		VkCommandBuffer cmd = s_loads[s_load].cmd;
+		GfxVkImage toNow = *toImage, fromNow = *fromImage, *to = &toNow, *from = &fromNow;
 		GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 		GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 		vk.CmdCopyImage(cmd, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 			count, parts);
 		GfxVkImage_Transition(cmd, from, GfxVkImage_ReadLayout(from));
 		GfxVkImage_Transition(cmd, to, GfxVkImage_ReadLayout(to));
+		SettleLayout(fromImage, from);
+		SettleLayout(toImage, to);
 	}
 	Unlock(&s_loadLock);
 	return ok;
 }
 
-bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels)
+bool GfxVkImage_Load(GfxVkImage *loaded, const GfxVkPixels *pixels)
 {
+	GfxVkImage now = *loaded, *image = &now;
 	if (!pixels)
 	{
 		Lock(&s_loadLock);
 		const bool opened = OpenLoad();
 		if (opened)
 			ClearNew(s_loads[s_load].cmd, image);
+		SettleLayout(loaded, image);
 		Unlock(&s_loadLock);
 		return opened;
 	}
@@ -756,6 +783,7 @@ bool GfxVkImage_Load(GfxVkImage *image, const GfxVkPixels *pixels)
 			}
 		}
 		GfxVkImage_Transition(batch->cmd, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+		SettleLayout(loaded, image);
 		if (batch->total > LOAD_BATCH_BYTES)
 			ok = SubmitLoads();
 	}
@@ -901,7 +929,7 @@ static bool CreateDevice(bool withSwapChain)
 	if (!has13.shaderDemoteToHelperInvocation || !has11.shaderDrawParameters ||
 		!has.features.shaderStorageImageWriteWithoutFormat || !has.features.shaderStorageImageReadWithoutFormat ||
 		!has.features.fragmentStoresAndAtomics || !has.features.imageCubeArray || !has.features.robustBufferAccess ||
-		!hasRobust.robustBufferAccess2 || !hasRobust.robustImageAccess2 || !hasRobust.nullDescriptor)
+		!has.features.occlusionQueryPrecise || !hasRobust.robustBufferAccess2 || !hasRobust.robustImageAccess2 || !hasRobust.nullDescriptor)
 		return Fail("the GPU lacks something the game's shaders need");
 
 	// What the game's shaders and passes use (analysis/<build>/renderer): each is enabled where the GPU has it.

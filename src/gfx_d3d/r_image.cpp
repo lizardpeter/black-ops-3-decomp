@@ -5,6 +5,7 @@
 
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
+#include "gfx_d3d/r_image_bodies.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_rendertarget.h"
 #include "gfx_d3d/r_resource_desc.h"
@@ -648,4 +649,52 @@ void sub_141D6F000(GfxImage *image, int step, void *view, void *newLevel)
 		sub_141DA5310(old, 1);
 	if (newLevel)
 		ComCall<unsigned long>(newLevel, UNK_Release);
+}
+
+// 141D6F310  gfx_d3d/r_image.cpp (file unknown)
+// Makes the texture of a cube array from its pixels, which hold every face of a level before the next level, leaving out the
+// largest levels when a dvar says so; or, when they have gone, only lets go of the one there was. Nothing checks that the
+// levels fit the table (B0111).
+void sub_141D6F310(const GfxStreamedCubes *streamed, unsigned char loaded)
+{
+	GfxImage *image = streamed->image;
+	void *old = image->texture;
+	image->texture = nullptr;
+	if (loaded)
+	{
+		D3D11_SUBRESOURCE_DATA init[IMAGE_MAX_SUBRESOURCES];
+		const int first = cubes::FirstLevel(image);
+		cubes::Describe(image, first, init);
+		const int format = image->format;
+		const unsigned int cubeCount = image->depth;
+		D3D11_TEXTURE2D_DESC desc;
+		desc.Width = cubes::LevelSize(image, first);
+		desc.Height = desc.Width;
+		desc.MipLevels = (unsigned int)(image->levelCount - first);
+		desc.ArraySize = cubeCount * 6;
+		desc.Format = (unsigned int)(format == DXGI_FORMAT_D16_UNORM ? (int)DXGI_FORMAT_R16_TYPELESS : format);
+		desc.SampleCount = 1;
+		desc.SampleQuality = 0;
+		desc.Usage = D3D11_USAGE_DEFAULT;
+		desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags = 0;
+		desc.MiscFlags = D3D11_RESOURCE_MISC_TEXTURECUBE;
+		void *texture;
+		R_CreateTexture2DEx(&desc, init, &texture, 1);
+		D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc;
+		viewDesc.Format = (unsigned int)(format == DXGI_FORMAT_D16_UNORM ? (int)DXGI_FORMAT_R16_UNORM : format);
+		viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURECUBEARRAY;
+		viewDesc.TextureCubeArray.MostDetailedMip = 0;
+		viewDesc.TextureCubeArray.MipLevels = 0xFFFFFFFF;
+		viewDesc.TextureCubeArray.First2DArrayFace = 0;
+		viewDesc.TextureCubeArray.NumCubes = cubeCount;
+		ComCall<int>(dx_device, DEV_CreateShaderResourceView, texture, &viewDesc, &image->texture);
+		sub_141DD3220(image->texture, &desc, MEMORY_TEXTURES);
+		ComCall<unsigned long>(texture, UNK_Release);
+	}
+	if (old)
+	{
+		sub_141DD3730(old, MEMORY_TEXTURES);
+		ComCall<unsigned long>(old, UNK_Release);
+	}
 }

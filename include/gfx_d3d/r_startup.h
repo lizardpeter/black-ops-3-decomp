@@ -1,6 +1,7 @@
 // gfx_d3d/r_startup.h (reconstructed): the renderer's start, and what else that touches. File name descriptive.
 #pragma once
 
+#include "gfx_d3d/rb_query.h"
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_resource_desc.h"
 
@@ -28,7 +29,6 @@ enum
 	GLYPH_TEXTURE_SIZE = 0x800,
 	GLYPHS_CHANGED_MAX = 64,           // with one more, the whole texture becomes the only one (141D9C930)
 	SYS_THREAD_VIDEO = 0xF,
-	CORONA_COUNT = 40,
 	INPUT_CODE_IMAGES = 0xD50,         // in the render thread's input: STATE_CODE_IMAGES and the rest, less STATE_INPUT
 	INPUT_CODE_TEXTURES = 0x1078,
 	INPUT_CODE_IMAGE_TARGETS = 0x13A0,
@@ -51,16 +51,6 @@ void *sub_141D9C860(GfxGlyphMemory *memory, long oldSize, long newSize, void *bl
 int sub_142924D60(GfxGlyphMemory *memory, void **library);  // FT_New_Library
 void sub_142929A50(void *library);                          // FT_Add_Default_Modules
 void sub_141D9CA40();                                       // forgets every glyph
-
-// A light's corona: how much of it shows, by the pixels that passed the depth test two frames ago (141D6AC00)
-struct GfxCorona
-{
-	char unknown00[0x20];
-	unsigned char asked[2];  // +0x20: the query has been ended
-	void *queries[2];        // +0x28 ID3D11Query: occlusion
-};
-static_assert(sizeof(GfxCorona) == 0x38, "GfxCorona");
-extern GfxCorona unk_1484B08C0[CORONA_COUNT];
 
 extern GfxImage unk_14FEB3A30;         // "colorLUT3DLinear", and its read-write view
 extern void *unk_14FE33198;

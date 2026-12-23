@@ -233,4 +233,17 @@ void sub_1414A7400()
 	if (LoadProgram(unk_147C78CE0))
 		LoadShader(unk_147C78CE0, (void **)unk_147C78D80, (unsigned char)unk_147C78D80[0x30], GFXVK_CS);
 }
+
+void sub_1414A86A0()
+{
+	if (!Load_Stream(false, unk_147C78A80, 0x38))
+		return;
+	unk_147C79198 = &unk_147C78A80->data;
+	sub_1414A8580();
+	MaterialStaticConstants *constants = unk_147C78B40;
+	const int size = unk_147C78A80->size;
+	constants->data = unk_147C78A80->data;
+	constants->size = size;
+	constants->buffer = size > 0 ? GfxBufferObject_Create(((u32)size + 15) & ~15u, false, constants->data) : nullptr;
+}
 }

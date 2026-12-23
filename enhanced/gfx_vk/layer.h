@@ -13,7 +13,9 @@
 #include "gfx_context.h"
 #include "vk_platform.h"
 
+#include "cinematic/cinematic_mp4.h"
 #include "gfx_d3d/r_buffers.h"
+#include "gfx_d3d/r_code_image.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_init.h"
@@ -21,6 +23,7 @@
 #include "gfx_d3d/r_meshdata.h"
 #include "gfx_d3d/r_rendertarget.h"
 #include "gfx_d3d/r_state.h"
+#include "gfx_d3d/rb_query.h"
 #include "gfx_d3d/rb_shade.h"
 
 namespace gfxvk
@@ -49,6 +52,7 @@ void RB_SetRenderTargetCombo(char *state, const char *group);
 void R_SetPixelShaderUAVs(char *state, unsigned int startSlot, unsigned int count, const char *bindings,
 	const unsigned int *initialCounts);
 int sub_141D45910(char *state, const GfxDrawCallList *list, unsigned int index);
+int sub_141D45D40(char *state, GfxDrawCallList *list, unsigned int index);
 void *R_HW_CreateBlendState(const GfxStateMap *stateMap);
 void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap);
 void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char depthClip);
@@ -97,6 +101,7 @@ void sub_1414A7190();
 void sub_1414A7260();
 void sub_1414A7330();
 void sub_1414A7400();
+void sub_1414A86A0();
 void R_CreateGfxBuffer(GfxBuffer *buffer, unsigned int flags, const void *data, int stride, int count, bool readWrite,
 	bool shaderRead);
 void R_CreateRWTexture(GfxImage *image, GfxRWTexture *rwTexture, unsigned int width, unsigned int height, unsigned int depth,
@@ -119,10 +124,16 @@ void Image_CreateCubeTextureArray(GfxImage *image, unsigned int size, unsigned i
 	unsigned int flags, int format, const D3D11_SUBRESOURCE_DATA *init);
 void sub_141DA6290(GfxImage *image);
 void sub_141D6F000(GfxImage *image, int step, void *view, void *newLevel);
+void sub_141D6F310(const GfxStreamedCubes *streamed, unsigned char loaded);
 void sub_141DA7180(void *unused, GfxImage *image, int x, int y, int firstSlice, GfxImage *from, int firstLevel, int unused1, int unused2,
 	int unused3, int width, int height, int sliceCount, int levelCount);
 void sub_141D9C510();
 void sub_141DEBAB0(void **view, const void *pixels, int width, int height, int rowPitch, int format);
+
+// r_code_image.cpp, cinematic_mp4.cpp: images the code makes, and films'
+GfxCodeImage *R_CodeImage_Create(unsigned int width, unsigned int height, int format, unsigned int flags, const char *name);
+void sub_141363B90(Mp4Image *image, unsigned int width, unsigned int height, int format, int usage);
+void sub_141364C90(const Mp4Image *staging, Mp4Image *image, const char *pixels, size_t rowBytes, unsigned long long rows);
 
 // r_rendertarget_pc.cpp
 void sub_141DD2200(GfxRenderTarget *target, unsigned char part, unsigned int resolution);
@@ -147,6 +158,7 @@ void sub_141E0A690(char *state, const char *commands, const char *parts, int whi
 void sub_141D46E40();
 void sub_141D469A0(void *unused, unsigned int flags, void *unused2);
 bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef);
+void RB_DrawOcclusionQuerySprite(char *state, OcclusionQuery *occlusionQuery);  // rb_query.cpp
 
 // r_device.cpp, r_startup.cpp, r_init.cpp: the start
 void sub_141DAA790();

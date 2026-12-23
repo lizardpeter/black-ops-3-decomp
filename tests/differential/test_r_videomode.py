@@ -174,7 +174,7 @@ def release_inputs():
             m.install(w.m)
             objects(w, m, s, chance, at("dx_backBuffer", 0) + at("unk_1486F0F18", *range(0, 64, 8)) + at("unk_14FE33198", 0) + at("gfxBuf_dynamicVertexBuffer", 16)
                     + at("unk_14A32C1E0", 8) + at("unk_14A32C238", 0) + at("unk_150446E80", 0) + at("unk_14FEB3A30", 0xA8)
-                    + at("unk_1484B08C0", *[c * 0x38 + 0x28 + q * 8 for c in range(40) for q in range(2)]))
+                    + at("occlusionQueryArray", *[c * 0x38 + 0x28 + q * 8 for c in range(40) for q in range(2)]))
             groups = i % 4
             w.u32(syms.va("unk_1486C3938"), groups)
             objects(w, m, s, 0.3, at("unk_14FD313D0", *[g * 0xF08 + k * 0x780 + row * 0x78 + v * 8 for g in range(groups + 1) for k in range(2) for row in range(16) for v in range(10)][:max(1, groups) * 320]))

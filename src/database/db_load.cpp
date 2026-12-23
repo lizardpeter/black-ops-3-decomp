@@ -7,6 +7,8 @@
 
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_dx.h"
+#include "gfx_d3d/r_init.h"
+#include "gfx_d3d/r_resource_desc.h"
 
 // Reads a shader program's header, then its bytecode from the stream into the stream's current position.
 // False when the header is not loaded now.
@@ -99,4 +101,24 @@ void sub_1414A7400()
 	if (MakeDeviceShader(*(const unsigned char *)(method + 0x30), unk_147C78CE0))
 		ComCall<int>(dx_device, DEV_CreateComputeShader, unk_147C78CE0->bytecode,
 			(unsigned long long)unk_147C78CE0->length, nullptr, (void **)method);
+}
+
+// 1414A86A0  database/db_load.cpp
+// Loads a material's constants, and makes the constant buffer its draws bind.
+void sub_1414A86A0()
+{
+	if (!Load_Stream(false, unk_147C78A80, 0x38))
+		return;
+	unk_147C79198 = &unk_147C78A80->data;
+	sub_1414A8580();
+	MaterialStaticConstants *constants = unk_147C78B40;
+	const void *data = unk_147C78A80->data;
+	const int size = unk_147C78A80->size;
+	const D3D11_BUFFER_DESC desc = {((unsigned int)size + 15) & ~15u, D3D11_USAGE_IMMUTABLE, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
+	const D3D11_SUBRESOURCE_DATA init = {data, 0, 0};
+	void *buffer;
+	ComCall<int>(dx_device, DEV_CreateBuffer, &desc, &init, &buffer);
+	constants->data = data;
+	constants->size = size;
+	constants->buffer = buffer;
 }

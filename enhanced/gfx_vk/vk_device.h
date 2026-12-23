@@ -102,6 +102,7 @@ void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout
 void GfxVkImage_RecordLevels(VkCommandBuffer cmd, GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count,
 	u32 sliceCount = 1, u32 toSlice = 0);
 VkSampler GfxVkSampler_Create(const VkSamplerCreateInfo *info);
+void GfxVkQueries_Destroy(VkQueryPool queries);                                // deferred likewise
 void GfxVkViews_Destroy(VkImageView imageView, VkBufferView bufferView);  // deferred likewise; either may be null
 
 // A new resource's first contents. From any thread, at any time, in a frame or not: the copies go to the GPU in batches of
@@ -142,6 +143,7 @@ struct GfxVkRetired
 	VkImage image;
 	VkImageView view;
 	VkBufferView bufferView;
+	VkQueryPool queries;
 	GfxVkAllocation allocation;
 };
 

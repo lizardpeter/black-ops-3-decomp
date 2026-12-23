@@ -144,10 +144,10 @@ void sub_141DA8620()
 	}
 	ScopedCriticalSection lock;
 	ScopedCriticalSection_Construct(&lock, 2, SCOPED_CRITSECT_NORMAL);
-	for (int i = 0; i < CORONA_COUNT; i++)
+	for (int i = 0; i < OCCLUSION_QUERY_COUNT; i++)
 	{
 		for (int j = 0; j < 2; j++)
-			ReleaseView(&unk_1484B08C0[i].queries[j]);
+			ReleaseView(&occlusionQueryArray[i].query[j]);
 	}
 	ScopedCriticalSection_Destruct(&lock);
 	ReleaseView(&unk_150446E80);

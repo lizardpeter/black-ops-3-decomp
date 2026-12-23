@@ -10645,7 +10645,7 @@ BlackOps3_MSStore	14311AACC	data		unk_14311AACC	gfx_d3d/r_device.cpp	behaviour	0
 BlackOps3_MSStore	143B10F80	data		unk_143B10F80	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: the video decoder's state
 BlackOps3_MSStore	147C8D6E0	data		unk_147C8D6E0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
 BlackOps3_MSStore	147C8D700	data		unk_147C8D700	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: "computeSpriteLightmap", and their read-write views
-BlackOps3_MSStore	1484B08C0	data		unk_1484B08C0	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_startup.cpp
+BlackOps3_MSStore	1484B08C0	data		occlusionQueryArray	gfx_d3d/rb_query.h	behaviour	0.95	the forty OcclusionQuery structures RB_DrawOcclusionQuerySprite (141D6AC00) works on; the PS4 builds' array has the same count, fields and use
 BlackOps3_MSStore	1484B2B00	data		unk_1484B2B00	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: 0x8000 nodes of 0x40 bytes, each pointing to the next, and after them the first free
 BlackOps3_MSStore	1486BEF90	data		unk_1486BEF90	gfx_d3d/r_device.cpp	behaviour	0	name unknown: int: AMD's
 BlackOps3_MSStore	1486BEFB8	data		unk_1486BEFB8	gfx_d3d/r_device.cpp	behaviour	0	name unknown: bool: the settings have been chosen for this card
@@ -10736,9 +10736,9 @@ BlackOps3_MSStore	141DA8620	function		sub_141DA8620	gfx_d3d/r_videomode.cpp	beha
 BlackOps3_MSStore	141DAC790	function		sub_141DAC790	gfx_d3d/r_videomode.cpp	behaviour	0	name unknown: the video mode check: once a frame, applies latched video settings
 BlackOps3_MSStore	141DAD010	function		sub_141DAD010	gfx_d3d/r_videomode.h	behaviour	0	name unknown: waits for the render thread, the first time
 BlackOps3_MSStore	141DAD310	function		sub_141DAD310	gfx_d3d/r_videomode.cpp	behaviour	0	name unknown: the renderer's end
-BlackOps3_MSStore	141DB2310	function		sub_141DB2310	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	141DB3C80	function		sub_141DB3C80	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
-BlackOps3_MSStore	141DCA6D0	function		sub_141DCA6D0	gfx_d3d/r_videomode.h	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	141DB2310	function		sub_141DB2310	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	141DB3C80	function		sub_141DB3C80	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
+BlackOps3_MSStore	141DCA6D0	function		sub_141DCA6D0	gfx_d3d/r_startup.cpp	behaviour	0	name unknown: used by gfx_d3d/r_videomode.h
 BlackOps3_MSStore	142219A10	function		sub_142219A10	win32/win_wndproc.h	behaviour	0	name unknown: quits at once
 BlackOps3_MSStore	1423BD2E0	function		sub_1423BD2E0	win32/win_wndproc.h	behaviour	0	name unknown: which mouse buttons are down
 BlackOps3_MSStore	1423BDAE0	function		sub_1423BDAE0	win32/win_wndproc.h	behaviour	0	name unknown: the mouse is let go of, or taken again
@@ -10836,3 +10836,39 @@ BlackOps3_MSStore	14FD0447C	data		unk_14FD0447C	gfx_d3d/r_startup_bodies.h	behav
 BlackOps3_MSStore	14FEB3190	data		unk_14FEB3190	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
 BlackOps3_MSStore	1486BF7A8	data		unk_1486BF7A8	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
 BlackOps3_MSStore	14FB97CE0	data		unk_14FB97CE0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	141D6AC00	function		RB_DrawOcclusionQuerySprite	gfx_d3d/rb_query.cpp	behaviour	0.95	the PS4 builds have the same steps on the same structure (OcclusionQuery): isValidPos, a 16 by 16 sprite at the position with its depth bias, the query of this parity read, issued, lastVisibility, error
+BlackOps3_MSStore	141D6BA10	function		sub_141D6BA10	gfx_d3d/rb_query_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_query_bodies.h
+BlackOps3_MSStore	141D45470	function		sub_141D45470	gfx_d3d/rb_query_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_query_bodies.h
+BlackOps3_MSStore	141D6A6F0	function		sub_141D6A6F0	gfx_d3d/rb_query_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_query_bodies.h
+BlackOps3_MSStore	1486EFB48	data		unk_1486EFB48	gfx_d3d/rb_query_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_query_bodies.h
+BlackOps3_MSStore	1486F0DA0	data		unk_1486F0DA0	gfx_d3d/rb_query_bodies.h	behaviour	0	name unknown: used by gfx_d3d/rb_query_bodies.h
+BlackOps3_MSStore	142380730	function		sub_142380730	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	141D7FEE0	function		sub_141D7FEE0	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	141D7FDE0	function		sub_141D7FDE0	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	14FD0447B	data		unk_14FD0447B	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	1599B2668	data		unk_1599B2668	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	1599AE1D8	data		unk_1599AE1D8	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	15A3ADDCC	data		unk_15A3ADDCC	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	15A3ADDC8	data		unk_15A3ADDC8	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	15A3ADDD0	data		unk_15A3ADDD0	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	15A3ADDD4	data		unk_15A3ADDD4	gfx_d3d/r_code_image_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_code_image_bodies.h
+BlackOps3_MSStore	141D6F310	function		sub_141D6F310	gfx_d3d/r_image.cpp	behaviour	0	name unknown: used by gfx_d3d/r_image.cpp
+BlackOps3_MSStore	141DA6E80	function		sub_141DA6E80	gfx_d3d/r_image.cpp	behaviour	0	name unknown: used by gfx_d3d/r_image.cpp
+BlackOps3_MSStore	141DA6D40	function		sub_141DA6D40	gfx_d3d/r_image.cpp	behaviour	0	name unknown: used by gfx_d3d/r_image.cpp
+BlackOps3_MSStore	1486BF5C8	data		unk_1486BF5C8	gfx_d3d/r_image.h	behaviour	0	name unknown: used by gfx_d3d/r_image.h
+BlackOps3_MSStore	141D45D40	function		sub_141D45D40	gfx_d3d/r_state.cpp	behaviour	0	name unknown: used by gfx_d3d/r_state.cpp
+BlackOps3_MSStore	141DE9BE0	function		sub_141DE9BE0	gfx_d3d/r_state.cpp	behaviour	0	name unknown: used by gfx_d3d/r_state.cpp
+BlackOps3_MSStore	1486C3A80	data		unk_1486C3A80	gfx_d3d/r_state.h	behaviour	0	name unknown: used by gfx_d3d/r_state.h
+BlackOps3_MSStore	1414A86A0	function		sub_1414A86A0	database/db_load.cpp	behaviour	0	name unknown: used by database/db_load.cpp
+BlackOps3_MSStore	1414A8580	function		sub_1414A8580	database/db_load.cpp	behaviour	0	name unknown: used by database/db_load.cpp
+BlackOps3_MSStore	147C78A80	data		unk_147C78A80	database/db_load.h	behaviour	0	name unknown: used by database/db_load.h
+BlackOps3_MSStore	147C79198	data		unk_147C79198	database/db_load.h	behaviour	0	name unknown: used by database/db_load.h
+BlackOps3_MSStore	147C78B40	data		unk_147C78B40	database/db_load.h	behaviour	0	name unknown: used by database/db_load.h
+BlackOps3_MSStore	141363B90	function		sub_141363B90	cinematic/cinematic_mp4.cpp	behaviour	0	name unknown: used by cinematic/cinematic_mp4.cpp
+BlackOps3_MSStore	141364C90	function		sub_141364C90	cinematic/cinematic_mp4.cpp	behaviour	0	name unknown: used by cinematic/cinematic_mp4.cpp
+BlackOps3_MSStore	141E05600	function		sub_141E05600	gfx_d3d/r_stream_wrapper.cpp	behaviour	0	name unknown: used by gfx_d3d/r_stream_wrapper.cpp
+BlackOps3_MSStore	141E05800	function		sub_141E05800	gfx_d3d/r_stream_wrapper.cpp	behaviour	0	name unknown: used by gfx_d3d/r_stream_wrapper.cpp
+BlackOps3_MSStore	141D6EEF0	function		sub_141D6EEF0	gfx_d3d/r_stream_wrapper.cpp	behaviour	0	name unknown: used by gfx_d3d/r_stream_wrapper.cpp
+BlackOps3_MSStore	14238C5E0	function		sub_14238C5E0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14A956CA0	data		unk_14A956CA0	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h
+BlackOps3_MSStore	14AA50400	data		unk_14AA50400	gfx_d3d/r_startup_bodies.h	behaviour	0	name unknown: used by gfx_d3d/r_startup_bodies.h

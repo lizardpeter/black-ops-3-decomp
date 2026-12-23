@@ -211,6 +211,9 @@ public:
 	void CopyImage(GfxVkImage *to, GfxVkImage *from);  // all of it, to one of the same shape
 	void CopyLevels(GfxVkImage *to, u32 toLevel, GfxVkImage *from, u32 fromLevel, u32 count);  // of the first slice
 	void WriteImage(GfxVkImage *to, VkBuffer from, u32 count, const VkBufferImageCopy *parts);  // parts that don't overlap
+	// Counts the pixels of draws from here on that pass the depth test. One at a time; ends with the commands at the latest.
+	void BeginOcclusion(VkQueryPool query);
+	void EndOcclusion();
 	// For commands recorded beside the device's own: ends the pass in progress first (the next draw resumes it).
 	void EndPass() { EndRendering(); }
 	VkCommandBuffer Commands() const { return cmd; }
@@ -230,6 +233,7 @@ private:
 
 	VkCommandBuffer cmd;
 	bool rendering;
+	VkQueryPool occlusion;         // being counted, or null
 	u32 colorCount;
 	GfxVkTarget color[GFXVK_MAX_COLOR_TARGETS];
 	GfxVkTarget depth;             // no image: none

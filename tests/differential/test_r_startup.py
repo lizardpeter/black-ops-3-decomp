@@ -232,7 +232,7 @@ def resources_inputs():
             w.write(syms.va("unk_143B1F343"), bytes([plain]))
             w.u64(syms.va("unk_14FEB3A30") + 0xA8, m.new(VIEW) if there else 0)
             w.u64(syms.va("unk_14FE33198"), m.new(VIEW) if there else 0)
-            dirty(("unk_148C14060", 0x158), ("unk_1484B08C0", 40 * 0x38), ("unk_1484B2B00", 0x40), ("gfxBuf_dynamicVertexBuffer", 0x18),
+            dirty(("unk_148C14060", 0x158), ("occlusionQueryArray", 40 * 0x38), ("unk_1484B2B00", 0x40), ("gfxBuf_dynamicVertexBuffer", 0x18),
                   ("unk_14A32C1E0", 0x10), ("unk_150446E7B", 1), ("unk_1548A2C88", 8))(w)
             for i, n in enumerate(("vidConfig_sceneWidth", "vidConfig_sceneHeight", "vidConfig_displayWidth", "vidConfig_displayHeight")):
                 w.u32(syms.va(n), 100 + i)

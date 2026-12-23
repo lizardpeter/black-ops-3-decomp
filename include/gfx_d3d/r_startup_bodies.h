@@ -102,6 +102,9 @@ extern char unk_1546790E0[4][0xFF0];
 extern char unk_15467D130[4][0x1960];
 extern GfxSmallConstants unk_14A322870[30];
 extern GfxMeshData unk_148704980;      // the quad things are drawn with
+extern long long unk_14A956CA0;        // only 141DCA6D0 is known to touch these two
+extern long long unk_14AA50400;
+void sub_14238C5E0(void *memory);      // gives back what Z_VirtualReserve took
 void R_BeginFrame();                   // 141DCB3C0
 
 extern void *unk_1486C3968;            // a staging buffer the CPU reads

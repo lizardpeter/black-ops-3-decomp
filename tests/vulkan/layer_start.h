@@ -278,7 +278,7 @@ void Sys_CreateThread(void *function, int index)
 	X(void *, unk_150042D58, ) X(char *, unk_1430FA790, ) X(char, unk_1484B2B00, [0x200080]) X(char, unk_148A65B00, [0xC0100]) \
 	X(char, unk_148B4AC00, [0x6000]) X(char, unk_148BEBF80, [0x23000]) X(char, unk_148C14060, [0x160]) X(bool, unk_150446E7B, ) \
 	X(GfxIndexBufferState, unk_14A32C1E0, ) X(GfxImage, unk_150446D60, ) X(void *, unk_150446E68, ) X(void *, unk_150446E70, ) \
-	X(GfxImage *, unk_1486EFAE8, ) X(GfxGlyphMemory, unk_15065F490, ) X(GfxCorona, unk_1484B08C0, [CORONA_COUNT]) X(GfxImage, unk_14FEB3A30, ) \
+	X(GfxImage *, unk_1486EFAE8, ) X(GfxGlyphMemory, unk_15065F490, ) X(OcclusionQuery, occlusionQueryArray, [OCCLUSION_QUERY_COUNT]) X(GfxImage, unk_14FEB3A30, ) \
 	X(void *, unk_14FE33198, ) X(void *, unk_1548A2C88, ) X(char, unk_143B10F80, [0x2300]) X(bool, unk_14F2B48B6, ) X(float, unk_14A333F7C, )
 #define X(type, name, count) alignas(16) type name count;
 GLOBALS(X)
@@ -327,7 +327,7 @@ static char *RunStart(int side, const GfxWindowParms *parms, u64 *hash)
 	size_t total = 0;
 	for (const Region &r : s_regions)
 		total += r.size, memset(r.at, 0, r.size);
-	memset(unk_1484B08C0, 0xCC, sizeof(unk_1484B08C0));  // what the start sets to 0
+	memset(occlusionQueryArray, 0xCC, sizeof(occlusionQueryArray));  // what the start sets to 0
 	unk_1486F0F58 = 5;
 	memset(gfxCmdBufSourceState, 0, STATE_ROOM);
 	munmap(s_memory, MEMORY_ROOM);
@@ -658,9 +658,8 @@ void sub_141DAD010(bool *running) { *running = false; }
 void sub_141364230(void *) {}
 void sub_1414E0180() { Log("map;"); }
 void sub_14156BF50(bool) {}
-void sub_141DB3C80() {}
-void sub_141DB2310() {}
-void sub_141DCA6D0() {}
+long long unk_14A956CA0, unk_14AA50400;
+void sub_14238C5E0(void *) { Log("memory;"); }
 extern "C" int MFShutdown() { return 0; }
 int sub_142923280(void *) { return 0; }
 extern "C" int NvAPI_Stereo_DestroyHandle(void *) { return 0; }
@@ -677,9 +676,23 @@ static void EndTest()
 	sub_141D4A500(SAMPLER_STATE_DEFAULT);
 	// things nobody releases, of the kinds the start doesn't leave
 	GfxVkBlendState blend = {};
-	CHECK(GfxBlendObject_Get(&blend) && GfxViewObject_CreateBuffer(GfxBufferObject_Create(64, false, nullptr), VK_FORMAT_UNDEFINED, 0, 64, true), "%s", gfxVk.error);
+	CHECK(GfxBlendObject_Get(&blend) && GfxViewObject_CreateBuffer(GfxBufferObject_Create(64, false, nullptr), VK_FORMAT_UNDEFINED, 0, 64, true)
+		&& GfxQueryObject_Create(true), "%s", gfxVk.error);
+	// what the start made, which the end is to let go of
+	void **const made[] = {&unk_148704FD8, &unk_14A8607D0[2].buffer, &unk_14A8607D0[2].view, &unk_14A860870[3].buffer, &unk_14A508640[1].buffer, &unk_148704FE0[0].ib,
+		&unk_1487053D0[5].vb.buffer, &unk_1487049B8[23].ib, &unk_148704EF8[2].vb.buffer, &unk_148705520[5], &unk_148704980.vb.buffer, &unk_14A860460[2].view,
+		&unk_14A322870[29].buffer.buffer, &unk_1486C3968, (void **)(unk_14A503FA0 + 3 * 0x11A0 + 0x8), (void **)(unk_14A503FA0 + 0x938),
+		(void **)(unk_14A503FA0 + 0x11A0 + 0x1118), (void **)(unk_14B21EE80 + 3 * 0x21F0 + 0x30 + 2 * 0xB40 + 0x440 + 31 * 0x38), (void **)(unk_1486C3970 + IMAGE_TEXTURE)};
+	for (void **object : made)
+		CHECK(*object, "object %d isn't there before the end", (int)(&object - made));
 	s_log[0] = 0;
 	::sub_141DAD310();
+	for (void **object : made)
+		CHECK(!*object, "an object is still there after the end");
+	u32 memories = 0;
+	for (const char *at = s_log; (at = strstr(at, "memory;")); at++)
+		memories++;
+	CHECK(memories == 24, "%u meshes' vertices given back", memories);
 	const char *restore = strstr(s_log, "restore "), *closed = strstr(s_log, "window destroyed, surface 0;");
 	CHECK((restore != nullptr) == changed && closed && (!restore || restore < closed), "the end: %s", s_log);
 	CHECK(!dx_device && !dx_context && !dx_swapChain && !dx_windowHwnd && !gfxVk.device && !gfxVk.instance && !s_holder, "something is left");

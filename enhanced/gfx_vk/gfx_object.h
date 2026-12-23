@@ -147,13 +147,15 @@ struct GfxRasterizerObject : GfxObject
 	const GfxVkRasterizerState *state;
 };
 
-// A point in the GPU's work, for the CPU to ask whether it has been passed (Direct3D's event queries).
+// A point in the GPU's work, for the CPU to ask whether it has been passed (Direct3D's event queries); and, for an occlusion
+// query, how many pixels drawn between its beginning and there passed the depth test.
 struct GfxQueryObject : GfxObject
 {
 	enum { Kind = GFXOBJ_QUERY };
+	VkQueryPool pool;              // of one; null for an event
 	volatile u64 point;            // GfxVk_Point when it was last ended, 0 before
 };
-GfxQueryObject *GfxQueryObject_Create();
+GfxQueryObject *GfxQueryObject_Create(bool occlusion = false);
 
 // What dx_swapChain points at: the engine asks whether there is one. The swap chain itself is the device's (GfxVkSwapChain).
 struct GfxSwapChainObject : GfxObject

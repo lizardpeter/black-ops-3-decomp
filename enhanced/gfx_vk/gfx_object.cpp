@@ -118,9 +118,27 @@ GfxContext *GfxContext_Create()
 	return NewObject<GfxContext>();
 }
 
-GfxQueryObject *GfxQueryObject_Create()
+GfxQueryObject *GfxQueryObject_Create(bool occlusion)
 {
-	return NewObject<GfxQueryObject>();
+	VkQueryPool pool = VK_NULL_HANDLE;
+	if (occlusion)
+	{
+		VkQueryPoolCreateInfo info = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+		info.queryType = VK_QUERY_TYPE_OCCLUSION;
+		info.queryCount = 1;
+		const VkResult result = vk.CreateQueryPool(gfxVk.device, &info, nullptr, &pool);
+		if (result != VK_SUCCESS)
+		{
+			GfxVk_SetError("vkCreateQueryPool", result);
+			return nullptr;
+		}
+	}
+	GfxQueryObject *object = NewObject<GfxQueryObject>();
+	if (object)
+		object->pool = pool;
+	else
+		GfxVkQueries_Destroy(pool);
+	return object;
 }
 
 GfxSwapChainObject *GfxSwapChainObject_Create()
@@ -191,6 +209,8 @@ static void Destroy(GfxObject *object)
 		((GfxContext *)object)->ReleaseAll();
 		break;
 	case GFXOBJ_QUERY:
+		GfxVkQueries_Destroy(((GfxQueryObject *)object)->pool);
+		break;
 	case GFXOBJ_SWAP_CHAIN:
 	case GFXOBJ_DEVICE:
 		break;
@@ -602,6 +622,8 @@ static void DestroyTheRest()
 		}
 		else if (object->kind == GFXOBJ_TARGET)
 			GfxVkViews_Destroy(((GfxTargetObject *)object)->target.view, VK_NULL_HANDLE);
+		else if (object->kind == GFXOBJ_QUERY)
+			GfxVkQueries_Destroy(((GfxQueryObject *)object)->pool);
 		else if (object->kind == GFXOBJ_SAMPLER)
 			vk.DestroySampler(gfxVk.device, ((GfxSamplerObject *)object)->sampler, nullptr);
 		s_objects = object->next;

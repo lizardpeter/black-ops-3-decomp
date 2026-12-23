@@ -205,7 +205,7 @@ int sub_141DA6B30(int format, unsigned int width, unsigned int height, unsigned 
 	const bool small = format >= 0x46 && format <= 0x48;
 	if (small || (format >= 0x49 && format <= 0x63 && !(format >= 0x55 && format <= 0x5D)))
 		return (int)(((width + 3) / 4) * ((height + 3) / 4) * depth * (small ? 8 : 16));
-	const u32 size = format == 2 ? 16 : format == 10 || format == 11 ? 8 : format == 0x31 || format == 0x38 ? 2 : format == 0x3D ? 1 : 4;
+	const u32 size = format == 2 ? 16 : format == 10 || format == 11 ? 8 : format == 0x31 || format == 0x37 || format == 0x38 ? 2 : format == 0x3D ? 1 : 4;
 	return (int)(width * height * depth * size);
 }
 void Image_Setup(GfxImage *image, unsigned int width, unsigned int height, unsigned int depth, unsigned int levelCount,
@@ -354,7 +354,8 @@ struct Redirect
 	X(sub_141D45380) X(sub_141393620) X(sub_141361CA0) X(sub_141DC9850) X(FontCache_Init) X(sub_141DA7EB0) X(sub_141DAB5A0) \
 	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0) X(sub_141DA9270) X(sub_141DAC020) X(sub_1423F3CE0) X(sub_141DAC790) X(sub_141DAD310) \
 	X(RB_EndTessSurface) X(sub_141D9C510) X(sub_141E0A690) X(sub_141D46E40) X(sub_141D469A0) X(RB_SetUIStencilState) X(sub_141D6F000) \
-	X(sub_141DA7180) X(R_InitLightingTextures) X(R_InitLitFog) X(FxComputeRender_Init_Size) X(sub_141D46720)
+	X(sub_141DA7180) X(R_InitLightingTextures) X(R_InitLitFog) X(FxComputeRender_Init_Size) X(sub_141D46720) \
+	X(sub_141D45D40) X(RB_DrawOcclusionQuerySprite) X(R_CodeImage_Create) X(sub_141D6F310) X(sub_1414A86A0) X(sub_141363B90) X(sub_141364C90)
 #define X(name) {(u8 *)(void *)(::name), (const void *)(gfxvk::name), {}},
 static Redirect s_redirects[] = {PORTED(X)};
 #undef X
@@ -744,6 +745,21 @@ struct Material
 #define FIELD(object, offset) (*(void **)((object).bytes + (offset)))
 #define FIELD32(object, offset) (*(unsigned int *)((object).bytes + (offset)))
 
+static char s_litView[VIEW_LIT_TECHNIQUE + 8];
+const char *unk_1486C3A80[0x10000];
+// From its disassembly: the states are the technique's first, its second (flag of a draw) or its third (a decal's)
+void sub_141DE9BE0(char *state, int second, int decal)
+{
+	const char *technique = *(const char *const *)(state + STATE_TECHNIQUE);
+	const char *drawMethod = technique + TECHNIQUE_DRAW_METHODS + (u8)state[STATE_DRAW_METHOD_TYPE] * TECHNIQUE_DRAW_METHOD_SIZE;
+	*(const char **)(state + STATE_PIPELINE) = drawMethod;
+	const char *map = *(const char *const *)(technique + TECHNIQUE_STATE_MAP);
+	R_SetStateInternal(state, *(void *const *)(map + 0x38), *(void *const *)(map + (decal ? 0x50 : second ? 0x48 : 0x40)),
+		*(void *const *)(map + (!decal && second ? 0x60 : 0x58)), (u8)map[0x30]);
+	R_SetShaderPipeline(state, drawMethod);
+	R_SetupDrawMethodArgs(state, (u8)drawMethod[PIPELINE_ARGUMENT_COUNT], *(const MaterialShaderArgument *const *)(drawMethod + PIPELINE_ARGUMENTS));
+}
+
 static int StateTest(u64 seed)
 {
 	s_random = seed * 7919 + 1;
@@ -882,6 +898,9 @@ static int StateTest(u64 seed)
 		Material &m = materials[i];
 		FIELD(m, 0) = (void *)"a material";
 		m.techniqueSet[2 + TECHNIQUE_UNLIT] = i == 3 ? nullptr : &techniques[i];
+		m.techniqueSet[2 + TECHNIQUE_LIT] = i == 2 ? nullptr : &techniques[(i + 1) % 4];
+		m.techniqueSet[2 + TECHNIQUE_LIT_OVERLAP] = i & 1 ? &techniques[(i + 2) % 4] : nullptr;
+		m.techniqueSet[2 + TECHNIQUE_11] = i == 1 ? &techniques[0] : nullptr;
 		FIELD(m, MATERIAL_TECHNIQUE_SET) = m.techniqueSet;
 		m.bytes[MATERIAL_TEXTURE_COUNT] = m.bytes[MATERIAL_SAMPLER_COUNT] = 3;
 		FIELD(m, MATERIAL_TEXTURES) = materialTextures[i];
@@ -1110,7 +1129,30 @@ static int StateTest(u64 seed)
 				}
 				drawList[i] = d;
 			}
-			const GfxDrawCallList list = {nullptr, drawList, count};
+			GfxDrawCallList list = {s_litView, drawList, count};
+			if (b % 2)
+			{
+				static const u8 types[] = {TECHNIQUE_UNLIT, TECHNIQUE_LIT, TECHNIQUE_LIT, TECHNIQUE_11, TECHNIQUE_NONE, TECHNIQUE_NONE};
+				list.techniqueType = types[c % 6];
+				list.decal = c / 6 % 3 == 0;
+				s_litView[VIEW_LIT_TECHNIQUE] = (char)types[c / 18 % 6];
+				unk_1486C3A80[0] = materials[a % 4].bytes, unk_1486C3A80[1] = materials[c % 4].bytes;
+				for (u32 i = 0; i < count; i++)
+					draws[i].group = (u16)(Random(3) ? 0xFFFF : Random(4)), draws[i].flags |= (u16)Random(2);
+				GfxImageSwap *swaps = (GfxImageSwap *)(s_frontend + BACKEND_IMAGE_SWAPS);
+				for (u32 i = 0; i < 4; i++)
+					swaps[i] = {(short)(i + 1 < 4 ? i + 1 : -1), {}, unk_150013CC0 + Random(IMAGES) * IMAGE_SIZE, unk_150013CC0 + Random(IMAGES) * IMAGE_SIZE, nullptr};
+				Both("sub_141D45D40", [&](char *s) {
+					STATE_FIELD(s, STATE_BACKEND_DATA) = s_frontend;
+					s[STATE_DRAW_METHOD_TYPE] = (char)(a / 4 % 3);
+					*(int *)(s + STATE_UAV_OVERLAP) = (int)(a / 16 % 2);
+					const int drawn = sub_141D45D40(s, &list, a % count);
+					*(int *)(s + STATE_UAV_OVERLAP) = 0;
+					CHECK(list.techniqueType == types[c % 6], "the list's technique type stays %d", list.techniqueType);
+					return drawn;
+				});
+				break;
+			}
 			Both("sub_141D45910", [&](char *s) {
 				*(const char **)(s + STATE_MATERIAL) = materials[0].bytes;
 				*(const char **)(s + STATE_PIPELINE) = pipelines[c % 5].bytes;
@@ -1608,7 +1650,9 @@ static void RememberDirect3D()
 }
 
 static void Create2DTest();   // layer_2d.h
+static void CreateSceneTest();   // layer_scene.h
 static void Frame2DTest(GfxContext *context);
+static void SceneTest(GfxContext *context);   // layer_scene.h
 
 static int CreateTest(u64 seed)
 {
@@ -1914,6 +1958,7 @@ static int CreateTest(u64 seed)
 	GfxObject_Release((GfxObject *)made);
 
 	Create2DTest();
+	CreateSceneTest();
 
 	// a target drawn to in this frame, replaced in this frame: the copy comes after the drawing
 	static GfxImage image;
@@ -2496,6 +2541,7 @@ static void Pixel(u32 size, u32 x, u32 y, int r, int g, int b, int a, const char
 		}
 }
 
+static void SceneTest(GfxContext *context);  // layer_scene.h
 static int DrawTest(const char *folder)
 {
 	s_folder = folder;
@@ -2909,6 +2955,7 @@ static int DrawTest(const char *folder)
 		*(const char **)(state + STATE_MATERIAL) = nullptr;
 	}
 	Frame2DTest(context);
+	SceneTest(context);
 	context->EndFrame();
 	vk.DeviceWaitIdle(gfxVk.device);
 	return s_failures;
@@ -2917,6 +2964,7 @@ static int DrawTest(const char *folder)
 extern bool g_noVulkan;
 #include "layer_start.h"
 #include "layer_2d.h"
+#include "layer_scene.h"
 
 int main(int argc, char **argv)
 {

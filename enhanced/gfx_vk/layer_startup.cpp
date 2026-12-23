@@ -262,12 +262,12 @@ bool sub_141DA7EB0()
 		if (!fence)
 			return false;
 	}
-	for (GfxCorona &corona : unk_1484B08C0)
+	for (OcclusionQuery &occlusionQuery : occlusionQueryArray)
 	{
 		for (int j = 0; j < 2; j++)
 		{
-			corona.queries[j] = GfxQueryObject_Create();
-			corona.asked[j] = 0;
+			occlusionQuery.query[j] = GfxQueryObject_Create(true);
+			occlusionQuery.issued[j] = 0;
 		}
 	}
 	unk_1548A2C88 = _PMem_Alloc(0xA0000, 16, nullptr, 2);

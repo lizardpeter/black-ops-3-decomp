@@ -125,8 +125,13 @@ void sub_141D457F0(char *state, unsigned short from, unsigned char fromPart, uns
 // ---- how far the GPU has got: r_fence.cpp, r_buffers.cpp -------------------------------------------------------
 static void EndQuery(void *query)
 {
-	if (GfxQueryObject *object = GfxObject_As<GfxQueryObject>(query))
-		__atomic_store_n(&object->point, GfxVk_Point(), __ATOMIC_RELEASE);
+	GfxQueryObject *object = GfxObject_As<GfxQueryObject>(query);
+	if (!object)
+		return;
+	if (object->pool)
+		if (GfxContext *context = GfxObject_As<GfxContext>(dx_context))
+			context->device.EndOcclusion();
+	__atomic_store_n(&object->point, GfxVk_Point(), __ATOMIC_RELEASE);
 }
 
 // Asking about something the GPU hasn't been sent yet sends it, as Direct3D does; only the thread that records can. For any
@@ -152,10 +157,19 @@ int sub_141D45380(void *query, void *data, unsigned int size)
 {
 	if (!Passed(query))
 		return 1;  // S_FALSE
-	// an event's answer is a BOOL. The occlusion query of 141D6AC00, which asks for 8 bytes, has no Vulkan version yet
-	const unsigned long long yes = 1;
+	unsigned long long answer = 1;  // an event's: a BOOL
+	const GfxQueryObject *object = GfxObject_As<GfxQueryObject>(query);
+	if (object && object->pool)
+	{
+		if (!object->point || gfxVk.lost)
+			return (int)0x887A0001;  // DXGI_ERROR_INVALID_CALL: nothing was asked, or nobody is left to answer
+		const VkResult result = vk.GetQueryPoolResults(gfxVk.device, object->pool, 0, 1, sizeof(answer), &answer, sizeof(answer),
+			VK_QUERY_RESULT_64_BIT);
+		if (result != VK_SUCCESS)
+			return (int)0x887A0001;
+	}
 	if (data)
-		memcpy(data, &yes, size < sizeof(yes) ? size : sizeof(yes));
+		memcpy(data, &answer, size < sizeof(answer) ? size : sizeof(answer));
 	return 0;
 }
 

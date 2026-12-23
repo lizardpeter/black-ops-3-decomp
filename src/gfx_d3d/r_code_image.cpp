@@ -4,6 +4,7 @@
 #include "gfx_d3d/r_code_image.h"
 
 #include "gfx_d3d/com_call.h"
+#include "gfx_d3d/r_code_image_bodies.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_state.h"
 
@@ -34,4 +35,32 @@ void R_CodeImage_Update()
 		codeImage->image.texture = nullptr;
 		codeImage->releaseFrame = 0;
 	}
+}
+
+struct Direct3DCodeImage
+{
+	static void MakeTargetView(GfxCodeImage *codeImage, int format, bool wanted)
+	{
+		void *texture;
+		ComCall<void>(codeImage->image.texture, VIEW_GetResource, &texture);
+		if (wanted)
+		{
+			D3D11_RENDER_TARGET_VIEW_DESC viewDesc;
+			viewDesc.Format = (unsigned int)format;
+			viewDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+			viewDesc.MipSlice = 0;
+			viewDesc.FirstArraySlice = 0;
+			viewDesc.ArraySize = 0;
+			ComCall<int>(dx_device, DEV_CreateRenderTargetView, texture, &viewDesc, &codeImage->targetView);
+		}
+		ComCall<unsigned long>(texture, UNK_Release);
+	}
+};
+
+// 141D7F6A0  gfx_d3d/r_code_image.cpp
+// An image for the code to draw to or fill, or null when the pool has none left: one of the same size, format and flags that
+// was given up but not yet released, or a new one, with a render target view unless its format is compressed.
+GfxCodeImage *R_CodeImage_Create(unsigned int width, unsigned int height, int format, unsigned int flags, const char *name)
+{
+	return codeimage::Create<Direct3DCodeImage>(width, height, format, flags, name);
 }

@@ -1,5 +1,5 @@
-// Textures and render targets as they are made, on Vulkan: functions of r_image.cpp, r_buffers.cpp and r_rendertarget_pc.cpp
-// (layer.h).
+// Textures and render targets as they are made, on Vulkan: functions of r_image.cpp, r_code_image.cpp, r_buffers.cpp,
+// r_rendertarget_pc.cpp and cinematic_mp4.cpp (layer.h).
 //
 // The engine keeps a texture by its shader view, which holds it. Two things differ from Direct3D's rules. A texture made in a
 // typeless format, for views that each name their own, is an image whose views may differ in format; and depth is read
@@ -9,6 +9,8 @@
 
 #include <string.h>
 
+#include "gfx_d3d/r_code_image_bodies.h"
+#include "gfx_d3d/r_image_bodies.h"
 #include "gfx_d3d/r_resource_desc.h"
 #include "gfx_d3d/r_startup.h"
 #include "gfx_format.h"
@@ -476,6 +478,32 @@ void sub_141D6F000(GfxImage *image, int step, void *view, void *newLevel)
 	GfxObject_Release((GfxObject *)newLevel);
 }
 
+void sub_141D6F310(const GfxStreamedCubes *streamed, unsigned char loaded)
+{
+	GfxImage *image = streamed->image;
+	void *old = image->texture;
+	image->texture = nullptr;
+	if (loaded)
+	{
+		const int first = cubes::FirstLevel(image);
+		const u32 levelCount = (u32)(image->levelCount - first);
+		if (image->depth * CUBE_FACES * levelCount > IMAGE_MAX_SUBRESOURCES)  // B0111: the original writes past its table
+		{
+			Com_Error_("", 0, ERR_DROP, "%s failed : %s\n", "R_CreateTexture2DEx", "too many slices");
+			return;
+		}
+		D3D11_SUBRESOURCE_DATA init[IMAGE_MAX_SUBRESOURCES];
+		cubes::Describe(image, first, init);
+		gfxvk::Image_CreateCubeTextureArray(image, cubes::LevelSize(image, first), levelCount, image->depth, IMAGE_KEEP_HEADER,
+			image->format, init);
+	}
+	if (old)
+	{
+		sub_141DD3730(old, MEMORY_TEXTURES);
+		GfxObject_Release((GfxObject *)old);
+	}
+}
+
 // Both are textures only shaders read, so this goes to the GPU ahead of the frame, like a load.
 void sub_141DA7180(void *, GfxImage *image, int x, int y, int firstSlice, GfxImage *from, int firstLevel, int, int, int, int width,
 	int height, int sliceCount, int levelCount)
@@ -571,6 +599,55 @@ void sub_141D9C510()
 		unk_150446E7C = 0;
 	}
 	ScopedCriticalSection_Destruct(&lock);
+}
+
+// ---- r_code_image.cpp ------------------------------------------------------------------------------------------
+struct VulkanCodeImage
+{
+	static void MakeTargetView(GfxCodeImage *codeImage, int format, bool wanted)
+	{
+		GfxTextureObject *texture = wanted && codeImage->image.texture ? TextureOf(codeImage->image.texture) : nullptr;
+		codeImage->targetView = texture ? GfxTargetObject_Create(texture, ViewFormat(texture, format), 0, 0, 1) : nullptr;
+	}
+};
+
+GfxCodeImage *R_CodeImage_Create(unsigned int width, unsigned int height, int format, unsigned int flags, const char *name)
+{
+	return codeimage::Create<VulkanCodeImage>(width, height, format, flags, name);
+}
+
+// ---- cinematic_mp4.cpp -----------------------------------------------------------------------------------------
+// There are no staging textures: a frame's pixels go through the memory loads use.
+void sub_141363B90(Mp4Image *image, unsigned int width, unsigned int height, int format, int usage)
+{
+	image->image.width = (unsigned short)width;
+	image->image.height = (unsigned short)height;
+	image->image.format = format;
+	image->image.name = "Mp4Image";
+	image->image.depth = 1;
+	image->image.alignment = 16;
+	if (usage == D3D11_USAGE_STAGING)
+	{
+		image->texture = nullptr;
+		return;
+	}
+	const D3D11_TEXTURE2D_DESC desc = Describe(width, height, 1, 1, format, D3D11_BIND_SHADER_RESOURCE);
+	GfxTextureObject *texture = CreateOrError("R_CreateTexture2DEx", &desc, 0, nullptr);
+	image->texture = texture;
+	image->image.texture = texture ? ShaderView(texture, format, VK_IMAGE_VIEW_TYPE_2D, 0, 1) : nullptr;
+	sub_141DD3220(image->image.texture, &desc, MEMORY_TEXTURES);
+}
+
+// Goes to the GPU ahead of the frame being recorded, from whichever thread plays the film: a texture is written before the
+// first frame that shows its picture, and not again until that picture is done with.
+void sub_141364C90(const Mp4Image *, Mp4Image *image, const char *pixels, size_t rowBytes, unsigned long long rows)
+{
+	GfxTextureObject *texture = GfxObject_As<GfxTextureObject>(image->texture);
+	if (!texture || rows < texture->image.extent.height ||
+		rowBytes < (size_t)texture->image.extent.width * GfxVkFormat_Block(texture->image.format).bytes)
+		return;
+	const GfxVkPixels source = {pixels, (u32)rowBytes, 0};
+	GfxVkImage_Load(&texture->image, &source);
 }
 
 // ---- r_rendertarget_pc.cpp -----------------------------------------------------------------------------------

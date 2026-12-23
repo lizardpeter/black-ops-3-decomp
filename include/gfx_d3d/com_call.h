@@ -147,6 +147,7 @@ enum D3D11ContextSlot : unsigned int
 	CTX_GSSetConstantBuffers = 22,   // 141D80045 `call [rax+0xb0]`
 	CTX_GSSetShader = 23,            // 141DE949F `call [rax+0xb8]`
 	CTX_IASetPrimitiveTopology = 24, // 141DE9A50 `call [rax+0xc0]`
+	CTX_Begin = 27,                  // 141D6AF59 `call [rax+0xd8]`
 	CTX_End = 28,                    // 141D45336 `call [rax+0xe0]`
 	CTX_GetData = 29,                // 141D4543B `call [rax+0xe8]`
 	CTX_VSSetShaderResources = 25,   // 141DEE232 `jmp [rax+0xc8]`

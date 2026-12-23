@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "gfx_d3d/com_call.h"
+#include "gfx_d3d/r_drawcall_bodies.h"
 #include "gfx_d3d/r_dx.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_rendertarget.h"
@@ -1066,6 +1067,15 @@ int sub_141D45910(char *state, const GfxDrawCallList *list, unsigned int index)
 		++index;
 	} while (index < list->count);
 	return drawn;
+}
+
+// 141D45D40  gfx_d3d/r_state.cpp
+// Draws list[index] and those that go with it, by the material's technique the list asks for, and returns how many draws that
+// took care of; without such a technique they are passed over. While the draws run, images that they have of their own take the
+// place of the material's.
+int sub_141D45D40(char *state, GfxDrawCallList *list, unsigned int index)
+{
+	return drawcall::Run(state, list, index);
 }
 
 // ---- state objects ------------------------------------------------------------------------------------------

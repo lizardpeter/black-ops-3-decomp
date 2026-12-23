@@ -307,6 +307,8 @@ enum MaterialShaderArgumentType
 enum
 {
 	STATE_BACKEND_DATA = 0x1D58,          // pointer; its int at +0xF9518 replaces flagged material textures
+	BACKEND_IMAGE_SWAPS = 0x96390,        // GfxImageSwap: what single draws have in place of their material's images
+	VIEW_LIT_TECHNIQUE = 0xB0DA8,         // a byte
 	STATE_CODE_BUFFERS = 0x1C60,          // GfxBuffer pointers, by code buffer index
 	BACKEND_DATA_REPLACE_TEXTURES = 0xF9518,
 	MATERIAL_TEXTURE_COUNT = 0x270,       // a byte
@@ -372,16 +374,34 @@ struct GfxDrawCall
 	};
 };
 
+// Names descriptive
+struct GfxImageSwap
+{
+	short next;                  // in the same list, or -1. GfxDrawCall::group is the first
+	char unknown02[0x16];
+	const char *image;           // +0x18
+	const char *replacement;     // +0x20
+	void *unknown28;
+};
+static_assert(sizeof(GfxImageSwap) == 0x30, "GfxImageSwap");
+
 struct GfxDrawCallList
 {
-	void *unk00;
+	const char *view;                 // its technique type for lit draws is at +0xB0DA8
 	const GfxDrawCall *const *draws;  // +0x08
 	unsigned int count;               // +0x10
+	int unknown14[3];
+	int decal;                        // +0x20 which of the technique's states: see 141DE9BE0
+	unsigned char techniqueType;      // +0x24 TECHNIQUE_NONE: the ones that have a lit technique are drawn with it
 };
+int sub_141D45D40(char *state, GfxDrawCallList *list, unsigned int index);
+void sub_141DE9BE0(char *state, int second, int decal);  // sets the technique's states, shaders and arguments
+extern const char *unk_1486C3A80[];                      // materials, by a draw's key
 
 enum
 {
-	DRAW_CALL_INDIRECT = 2,          // GfxDrawCall::flags
+	DRAW_CALL_SECOND_STATES = 1,     // GfxDrawCall::flags: the technique's second states
+	DRAW_CALL_INDIRECT = 2,
 	DRAW_OBJECT_SIZE = 0x70,         // an entry of unk_145BC9F60
 	DRAW_OBJECT_DATA = 0x08,         // pointer: three textures for the vertex shader at +0x40, +0x48 and +0x50
 	DRAW_OBJECT_FLAGS = 0x64,        // a byte: bit 1 says the textures are to be bound
@@ -399,6 +419,10 @@ enum
 	MATERIAL_TECHNIQUE_SET = 0x278,
 	TECHNIQUE_SET_TECHNIQUES = 0x10,  // pointers, by technique type
 	TECHNIQUE_UNLIT = 5,
+	TECHNIQUE_LIT = 6,                // or the view's own
+	TECHNIQUE_LIT_OVERLAP = 7,        // 5 or 6 between 141DC7F90 and 141DC8040, if the material has it
+	TECHNIQUE_11 = 11,                // 6 for a material without it
+	TECHNIQUE_NONE = 0xFF,
 	TECHNIQUE_DRAW_METHODS = 0x08,    // shader pipelines of 0x58 bytes, by the state's draw method type
 	TECHNIQUE_DRAW_METHOD_SIZE = 0x58,
 	TECHNIQUE_STATE_MAP = 0x2C8,

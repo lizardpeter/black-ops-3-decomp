@@ -36,8 +36,28 @@ void GfxDevice::Continue(VkCommandBuffer commands, bool sameFrame)
 	vk.CmdPipelineBarrier2(cmd, &dependency);
 }
 
+// Begun and ended outside a pass, a query may span any number of them.
+void GfxDevice::BeginOcclusion(VkQueryPool query)
+{
+	EndOcclusion();
+	EndRendering();
+	vk.CmdResetQueryPool(cmd, query, 0, 1);
+	vk.CmdBeginQuery(cmd, query, 0, VK_QUERY_CONTROL_PRECISE_BIT);
+	occlusion = query;
+}
+
+void GfxDevice::EndOcclusion()
+{
+	if (!occlusion)
+		return;
+	EndRendering();
+	vk.CmdEndQuery(cmd, occlusion, 0);
+	occlusion = VK_NULL_HANDLE;
+}
+
 void GfxDevice::End()
 {
+	EndOcclusion();
 	EndRendering();
 	cmd = VK_NULL_HANDLE;
 }

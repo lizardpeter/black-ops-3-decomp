@@ -159,7 +159,7 @@ void FxComputeRender_Init_Size(unsigned int index, unsigned int width, unsigned 
 // Makes what the render thread draws with. In order: the colour lookup table compute writes; particles' buffers, six of each;
 // two lightmaps for sprites; the render targets; the glyph cache; the video memory statistics' and streaming's state; the
 // meshes; the dynamic vertex and index buffers; noise tables; eight GPU fences; and two occlusion queries for each of forty
-// coronas. False when a fence can't be made.
+// lights. False when a fence can't be made.
 bool sub_141DA7EB0()
 {
 	if (unk_14FEB3A30.texture)
@@ -210,15 +210,15 @@ bool sub_141DA7EB0()
 	}
 	ScopedCriticalSection lock;
 	ScopedCriticalSection_Construct(&lock, 2, SCOPED_CRITSECT_NORMAL);
-	for (int i = 0; i < CORONA_COUNT; i++)
+	for (int i = 0; i < OCCLUSION_QUERY_COUNT; i++)
 	{
 		for (int j = 0; j < 2; j++)
 		{
 			void *query = nullptr;
 			const D3D11_QUERY_DESC desc = {D3D11_QUERY_OCCLUSION, 0};
 			ComCall<int>(dx_device, DEV_CreateQuery, &desc, &query);
-			unk_1484B08C0[i].queries[j] = query;
-			unk_1484B08C0[i].asked[j] = 0;
+			occlusionQueryArray[i].query[j] = query;
+			occlusionQueryArray[i].issued[j] = 0;
 		}
 	}
 	ScopedCriticalSection_Destruct(&lock);
@@ -233,4 +233,176 @@ bool sub_141DA7EB0()
 bool sub_141DAB5A0(const GfxWindowParms *wndParms)
 {
 	return startup::StartRenderer<Direct3DDevice>(wndParms);
+}
+
+// ---- undoing it -------------------------------------------------------------------------------------------------
+// Memory is not given back: it is the engine's allocator's, which starts over.
+
+template <typename T>
+static void ReleaseObject(T **object)
+{
+	if (*object)
+		ComCall<unsigned long>(*object, UNK_Release);
+	*object = nullptr;
+}
+
+static void ReleaseImageTexture(GfxImage *image)
+{
+	if (image->texture)
+	{
+		sub_141DD3730(image->texture, MEMORY_TEXTURES);
+		ComCall<unsigned long>(image->texture, UNK_Release);
+		image->texture = nullptr;
+	}
+}
+
+static void ReleaseImageAndView(GfxImageAndView *texture)
+{
+	ReleaseImageTexture(&texture->image);
+	ReleaseObject(&texture->rwTexture.view);
+}
+
+// A constant buffer, which the memory statistics don't count
+static void ReleaseConstants(GfxBuffer *buffer)
+{
+	if (!buffer->buffer)
+		return;
+	if (buffer->rwView)
+		ComCall<unsigned long>(buffer->rwView, UNK_Release);
+	if (buffer->view)
+		ComCall<unsigned long>(buffer->view, UNK_Release);
+	if (buffer->buffer)
+		ComCall<unsigned long>(buffer->buffer, UNK_Release);
+	buffer->buffer = buffer->rwView = buffer->view = nullptr;
+	buffer->data = nullptr;
+	buffer->size = 0;
+}
+
+static void ReleaseMesh(GfxMeshData *mesh)
+{
+	mesh->indices = nullptr;
+	ReleaseObject(&mesh->ib);
+	ReleaseObject(&mesh->vb.buffer);
+}
+
+// 141DB2310  gfx_d3d (file unknown)
+// Releases what R_InitLightingTextures made, for every size.
+void sub_141DB2310()
+{
+	for (GfxLightingTextures &textures : unk_14A4FE020)
+	{
+		ReleaseImageAndView(&textures.lightCull);
+		ReleaseImageAndView(&textures.probeCull);
+		R_ReleaseGfxBuffer(&textures.tileClassBuffer);
+		ReleaseImageTexture(&textures.volumetricProbeCull);
+		ReleaseObject(&textures.volumetricProbeCullRW.view);
+		ReleaseImageTexture(&textures.volumetricSpotLightCull);
+		ReleaseObject(&textures.volumetricSpotLightCullRW.view);
+		ReleaseImageTexture(&textures.volumetricOmniLightCull);
+		ReleaseObject(&textures.volumetricOmniLightCullRW.view);
+		for (int i = 0; i < 3; i++)
+		{
+			ReleaseImageTexture(&textures.uberResolve[i]);
+			for (int level = 0; level < 6; level++)
+				ReleaseObject(&textures.uberResolveRW[level][i].view);
+		}
+		ReleaseImageAndView(&textures.tileClass);
+		ReleaseImageAndView(&textures.decalCull);
+	}
+	for (int i = 0; i < 3; i++)
+		ReleaseImageAndView((GfxImageAndView *)unk_15465F930[i]);
+	unk_15465F828 = nullptr;
+}
+
+// 141DB3C80  gfx_d3d (file unknown)
+// Releases what R_InitLightingData made.
+void sub_141DB3C80()
+{
+	sub_141DD3730(unk_1486C3968, MEMORY_BUFFERS);
+	ReleaseObject(&unk_1486C3968);
+	GfxImage *whiteArray = (GfxImage *)unk_1486C3970;
+	sub_141DD3730(whiteArray->texture, MEMORY_TEXTURES);
+	ComCall<unsigned long>(whiteArray->texture, UNK_Release);
+	memset(whiteArray, 0, sizeof(*whiteArray));
+	for (int i = 0; i < FRONTEND_BUFFERS; i++)
+	{
+		char *data = unk_14A503FA0 + i * (long long)FRONTEND_BUFFER_STRIDE;
+		GfxBuffer *constants = (GfxBuffer *)(data + 0x8E8);
+		ReleaseConstants((GfxBuffer *)(data + 0x8));
+		ReleaseConstants((GfxBuffer *)(data + 0x38));
+		for (int k = 0; k < 4; k++)
+			R_ReleaseGfxBuffer((GfxBuffer *)(data + 0x830 + k * 0x30));
+		R_ReleaseGfxBuffer((GfxBuffer *)(data + 0x968));
+		for (int k = 0; k < 3; k++)
+			ReleaseConstants(&constants[k]);
+		R_ReleaseGfxBuffer((GfxBuffer *)(data + 0x998));
+		R_ReleaseGfxBuffer((GfxBuffer *)(data + 0x10C0));
+		R_ReleaseGfxBuffer((GfxBuffer *)(data + 0x1148));
+		R_ReleaseGfxBuffer((GfxBuffer *)(data + 0x1178));
+		R_ReleaseGfxBuffer((GfxBuffer *)(data + 0x1118));
+	}
+}
+
+// 141DCA6D0  gfx_d3d (file unknown)
+// Releases what 141DC9950 made, with the draws' buffers of 141E07710 and the fog's.
+void sub_141DCA6D0()
+{
+	if (unk_148704FD8)
+	{
+		sub_141DD3730(unk_148704FD8, MEMORY_INDEX_BUFFERS);
+		ReleaseObject(&unk_148704FD8);
+	}
+	for (int i = 0; i < 3; i++)
+	{
+		R_ReleaseGfxBuffer(&unk_14A8607D0[i]);
+		R_ReleaseGfxBuffer(&unk_14A860740[i]);
+		R_ReleaseGfxBuffer(&unk_14A8605A0[i]);
+		R_ReleaseGfxBuffer(&unk_14A860640[i]);
+		R_ReleaseGfxBuffer(&unk_14A8606C0[i]);
+		ReleaseConstants(&unk_14A860500[i]);
+		ReleaseConstants(&unk_14A508640[i]);
+	}
+	for (GfxBuffer &buffer : unk_14A860870)
+		R_ReleaseGfxBuffer(&buffer);
+	unk_14A956CA0 = 0;
+	unk_14AA50400 = 0;
+	// the four sizes of mesh, one after another; only these have vertices of their own
+	for (int i = 0; i < 4 * 6; i++)
+	{
+		GfxMeshData *mesh = &unk_148704FE0[i];
+		ReleaseMesh(mesh);
+		if (mesh->vb.verts)
+		{
+			sub_14238C5E0(mesh->vb.verts);
+			mesh->vb.verts = nullptr;
+		}
+	}
+	for (void *&fence : unk_148705520)
+		ReleaseObject(&fence);
+	ReleaseMesh(&unk_148704980);
+	for (GfxMeshData &mesh : unk_1487049B8)
+		ReleaseMesh(&mesh);
+	for (GfxMeshData &mesh : unk_148704EF8)
+		ReleaseMesh(&mesh);
+	for (GfxBuffer &buffer : unk_14A860460)
+		R_ReleaseGfxBuffer(&buffer);
+	for (int i = 0; i < 4; i++)
+	{
+		char *frame = unk_14B21EE80 + i * 0x21F0;
+		ReleaseConstants((GfxBuffer *)(frame + 0x8));
+		for (int j = 0; j < 3; j++)
+		{
+			char *group = frame + 0x30 + j * 0xB40;
+			for (int k = 0; k < 32; k++)
+				R_ReleaseGfxBuffer((GfxBuffer *)(group + 0x440 + k * 0x38));
+			R_ReleaseGfxBuffer((GfxBuffer *)(group + 0x408));
+		}
+	}
+	for (GfxSmallConstants &constants : unk_14A322870)
+		ReleaseConstants(&constants.buffer);
+	for (GfxFogConstants &constants : unk_14A322650)
+		R_ReleaseGfxBuffer(&constants.buffer);
+	unk_14FB7FF0F = false;
+	for (int i = 0; i < 8; i++)
+		ReleaseImageAndView(&unk_14FEB3190[i]);
 }

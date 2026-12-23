@@ -43,3 +43,24 @@ void sub_1414A7190();
 void sub_1414A7260();
 void sub_1414A7330();
 void sub_1414A7400();
+
+// A material's constants, which don't change: what a constant buffer is made from. PS4 has a Load_ for an array of them
+// (MaterialStaticConstantBuffer).
+struct MaterialStaticConstants
+{
+	void *buffer;              // ID3D11Buffer, where the material's draws find it
+	void *unknown08[2];
+	const void *data;          // +0x18
+	int size;                  // +0x20
+};
+struct MaterialStaticConstantsLoad
+{
+	char unknown00[0x28];
+	const void *data;          // +0x28 its bytes and size, which 1414A8580 reads
+	int size;                  // +0x30
+};
+extern MaterialStaticConstantsLoad *unk_147C78A80;
+extern const void **unk_147C79198;              // the data being loaded
+extern MaterialStaticConstants *unk_147C78B40;
+void sub_1414A8580();
+void sub_1414A86A0();
