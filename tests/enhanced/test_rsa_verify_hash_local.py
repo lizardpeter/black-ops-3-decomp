@@ -4,13 +4,15 @@ The faithful callees are faked as in tests/differential/test_rsa_verify_hash.py;
 T7LocalSignatureIssued export are faked (GetModuleHandleA, GetProcAddress) at a stand-in address. Checked:
 - the service says yes: CRYPT_OK, stat 1, with the signature, its length, the data and its length passed to it as
   given, after hash_is_valid and before any RSA math (none is done);
-- the service says no, or there is no service (no module, or no export): the result, the stat, every callee's
-  arguments and the globals written are the original function's, on every differential input;
+- the service says no, or there is no service (no module, or no export): only a signature made with the key verifies
+  (the check itself is libtomcrypt 1.18.2's, tests/enhanced/test_crypto.py);
 - an invalid hash is refused before the service is asked.
 """
 import struct
 
+import test_crypto as crypto
 import test_rsa_verify_hash as faithful
+from cryptography.hazmat.primitives.asymmetric import rsa
 from test_bdHTTPWorkerWinHTTP import arg
 
 MODULE = "kernel32.dll!GetModuleHandleA"
@@ -51,13 +53,25 @@ def test_issued_signature_verifies(env):
         assert [o[0] for o in observed] == ["hash_is_valid"], observed
 
 
-def test_everything_else_is_the_original(env):
-    for k, inp in enumerate(faithful.inputs()[:96]):
-        for extra in (service(0, []), service(1, [], present=False), service(1, [], exported=False)):
-            want = run(env, inp, extra, original=True)
-            got = run(env, inp, extra)
-            assert got[0] == want[0] and got[1] == want[1] and got[3] == want[3], (k, got[0], want[0])
-            assert got[2] == want[2], (k, "globals written differ")
+def test_everything_else_needs_a_signature(env):
+    key = rsa.generate_private_key(65537, 2048)
+    digest = b"0123456789abcdefghij"
+    sig = crypto.pss(key, digest, b"saltsalt")
+    for extra in (lambda seen: service(0, seen), lambda seen: service(1, seen, present=False), lambda seen: service(1, seen, exported=False)):
+        seen, answers = [], []
+        s = crypto.Script(env, True)
+        s.fakes = extra(seen)
+        s.call(crypto.REGISTER_HASH, crypto.DESC["sha256"])
+        at = s.data(bytes(72))
+        s.call("rsa_import", s.data(crypto.public(key)), len(crypto.public(key)), at)
+        for data in (sig, bytes(20) + sig[20:]):
+            stat = s.data(b"\xFF" * 4)
+            answers.append(stat)
+            s.call("rsa_verify_hash", s.data(data), 256, s.data(digest), 20, 0, 8, stat, at)
+        s.call("rsa_free", at)
+        s.run()
+        assert [s.read(a, 4)[0] for a in answers] == [1, 0]
+        assert not seen or len(seen) == 2
 
 
 def test_invalid_hash_never_asks(env):

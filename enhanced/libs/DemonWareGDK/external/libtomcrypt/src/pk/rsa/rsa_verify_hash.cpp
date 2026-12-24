@@ -5,12 +5,16 @@
 // service (docs/demonware.md) that is the empty zone the service makes (enhanced/offline/demonware_fastfile.cpp),
 // which carries a random token where Activision's signature would be. When the package's winhttp.dll is that
 // service and it says it issued exactly this signature over exactly this data (T7LocalSignatureIssued), the
-// signature is valid. Anything else is checked exactly as the faithful function does: every shipped fast file still
-// needs Activision's signature.
+// signature is valid. Anything else is checked as the faithful function does: every shipped fast file still needs
+// Activision's signature. The check itself is libtomcrypt 1.18.2's (P0098, enhanced/crypto/libtom.cpp).
 
 #include <windows.h>
 
 #include "libs/DemonWareGDK/external/libtomcrypt/tomcrypt.h"
+
+const char *CryptHashName(int index);  // enhanced/crypto/libtom.cpp
+extern "C" int t7_rsa_verify_hash(const unsigned char *sig, unsigned long siglen, const unsigned char *hash, unsigned long hashlen,
+                                  const char *kind, unsigned long saltlen, int *stat, rsa_key *key);
 
 namespace
 {
@@ -37,16 +41,5 @@ extern "C" int rsa_verify_hash(const unsigned char *sig, unsigned long siglen, c
 		*stat = 1;
 		return CRYPT_OK;
 	}
-	int modulus_bitlen = ltc_mp.count_bits(key->N);
-	if ((int)ltc_mp.unsigned_size(key->N) != (int)siglen)
-		return CRYPT_INVALID_PACKET;
-	unsigned char *tmpbuf = (unsigned char *)libTomCryptMalloc(siglen);
-	if (tmpbuf == nullptr)
-		return CRYPT_MEM;
-	unsigned long x = siglen;
-	err = ltc_mp.rsa_me(sig, siglen, tmpbuf, &x, PK_PUBLIC, key);
-	if (err == CRYPT_OK)
-		err = pkcs_1_pss_decode(hash, hashlen, tmpbuf, x, saltlen, hash_idx, modulus_bitlen, stat);
-	libTomCryptFree(tmpbuf);
-	return err;
+	return t7_rsa_verify_hash(sig, siglen, hash, hashlen, CryptHashName(hash_idx), saltlen, stat, key);
 }

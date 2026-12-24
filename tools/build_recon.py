@@ -41,6 +41,7 @@ import re
 import subprocess
 import tomllib
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -322,14 +323,18 @@ def external_objects(build_dir):
     from libraries import ENHANCED
     flags = [TRIPLE, "-std=c11", "-O2", "-w", "-ffp-contract=off", "-fno-stack-protector", "-ffreestanding", "-fno-builtin",
              "-ffunction-sections", f"-isystem{ROOT / 'external' / 'config' / 'include'}"]
-    objs = []
+    objs, commands = [], []
     for lib in ENHANCED:
         src = ROOT / "external" / lib["dir"]
-        for unit in lib["units"]:
+        for unit in (f for u in lib["units"] for f in (sorted(str(p.relative_to(src)) for p in src.glob(u)) if "*" in u else [u])
+                     if f not in lib.get("skip", ())):
             obj = build_dir / "obj" / "external" / lib["dir"] / Path(unit).with_suffix(".obj")
             obj.parent.mkdir(parents=True, exist_ok=True)
-            run("clang", *flags, *[f"-I{ROOT / 'external' / i}" for i in lib["includes"]], *lib["flags"], "-c", src / unit, "-o", obj)
+            commands.append(("clang", *flags, *[f"-I{ROOT / 'external' / i}" for i in lib["includes"]], *lib["flags"], "-c", src / unit,
+                             "-o", obj))
             objs.append(obj)
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        list(pool.map(lambda c: run(*c), commands))
     return objs
 
 

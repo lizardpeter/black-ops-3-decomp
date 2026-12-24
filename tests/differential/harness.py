@@ -407,6 +407,7 @@ class Machine:
     def _hook_at(self, va):
         if va not in self._hooked:
             self._hooked.add(va)
+            self.mu.ctl_flush_tb()  # code translated before this wouldn't see the hook
             self.mu.hook_add(UC_HOOK_CODE, self._on_hooked, begin=va, end=va)
 
     def _on_hooked(self, mu, address, size, user):

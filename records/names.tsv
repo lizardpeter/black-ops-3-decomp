@@ -12405,7 +12405,6 @@ BlackOps3_MSStore	142974EA0	function		FLAC__MD5Init	external/flac-1.2.1/src/libF
 BlackOps3_MSStore	142974ED0	function		FLAC__MD5Transform	external/flac-1.2.1/src/libFLAC/md5.c	library code	0.81	closest of the library's functions, score 0.46
 BlackOps3_MSStore	1429756C0	function		format_input_	external/flac-1.2.1/src/libFLAC/md5.c	library code	0.86	closest of the library's functions, score 0.57
 BlackOps3_MSStore	1429759A0	function		FLAC__memory_alloc_aligned_int32_array	external/flac-1.2.1/src/libFLAC/memory.c	library code	0.95	closest of the library's functions, score 0.87
-BlackOps3_MSStore	1429F3540	function		ctr_start	external/libtomcrypt-1.10/src/modes/ctr/ctr_start.c	library code	0.82	closest of the library's functions, score 0.49
 BlackOps3_MSStore	1429F3690	function		init	external/libtomcrypt-1.10/src/math/ltm_desc.c	library table	0.98	pointer in ltm_desc
 BlackOps3_MSStore	1429F36F0	function		deinit	external/libtomcrypt-1.10/src/math/ltm_desc.c	library table	0.98	pointer in ltm_desc
 BlackOps3_MSStore	1429F3710	function		neg	external/libtomcrypt-1.10/src/math/ltm_desc.c	library table	0.98	pointer in ltm_desc
@@ -12452,17 +12451,12 @@ BlackOps3_MSStore	1429F3F30	function		sha256_test	external/libtomcrypt-1.10/src/
 BlackOps3_MSStore	1429F3F40	function		sha224_init	external/libtomcrypt-1.10/src/hashes/sha2/sha256.c	library table	0.98	pointer in sha224_desc
 BlackOps3_MSStore	1429F3F90	function		sha224_done	external/libtomcrypt-1.10/src/hashes/sha2/sha256.c	library table	0.98	pointer in sha224_desc
 BlackOps3_MSStore	1429F3FE0	function		sha224_test	external/libtomcrypt-1.10/src/hashes/sha2/sha256.c	library table	0.98	pointer in sha224_desc
-BlackOps3_MSStore	1429F5CA0	function		rsa_import	external/libtomcrypt-1.10/src/pk/rsa/rsa_import.c	library code	0.75	closest of the library's functions, score 0.33
-BlackOps3_MSStore	1429F6110	function		rsa_free	external/libtomcrypt-1.10/src/pk/rsa/rsa_free.c	library code	0.92	closest of the library's functions, score 0.70
 BlackOps3_MSStore	1429F6370	function		rijndael_setup	external/libtomcrypt-1.10/src/ciphers/aes/aes.c	library table	0.98	pointer in aes_desc
 BlackOps3_MSStore	1429F6ED0	function		rijndael_ecb_encrypt	external/libtomcrypt-1.10/src/ciphers/aes/aes.c	library table	0.98	pointer in aes_desc
 BlackOps3_MSStore	1429F7470	function		rijndael_ecb_decrypt	external/libtomcrypt-1.10/src/ciphers/aes/aes.c	library table	0.98	pointer in aes_desc
 BlackOps3_MSStore	1429F7A50	function		rijndael_test	external/libtomcrypt-1.10/src/ciphers/aes/aes.c	library table	0.98	pointer in aes_desc
 BlackOps3_MSStore	1429F7A60	function		rijndael_done	external/libtomcrypt-1.10/src/ciphers/aes/aes.c	library table	0.98	pointer in aes_desc
 BlackOps3_MSStore	1429F7A70	function		rijndael_keysize	external/libtomcrypt-1.10/src/ciphers/aes/aes.c	library table	0.98	pointer in aes_desc
-BlackOps3_MSStore	1429F7C50	function		md5_init	external/libtomcrypt-1.10/src/hashes/md5.c	library table	0.98	pointer in md5_desc
-BlackOps3_MSStore	1429F7C80	function		md5_process	external/libtomcrypt-1.10/src/hashes/md5.c	library table	0.98	pointer in md5_desc
-BlackOps3_MSStore	1429F7D60	function		md5_done	external/libtomcrypt-1.10/src/hashes/md5.c	library table	0.98	pointer in md5_desc
 BlackOps3_MSStore	1429F7ED0	function		md5_test	external/libtomcrypt-1.10/src/hashes/md5.c	library table	0.98	pointer in md5_desc
 BlackOps3_MSStore	1429F88C0	function		sprng_start	external/libtomcrypt-1.10/src/prngs/sprng.c	library table	0.98	pointer in sprng_desc
 BlackOps3_MSStore	1429F88D0	function		sprng_add_entropy	external/libtomcrypt-1.10/src/prngs/sprng.c	library table	0.98	pointer in sprng_desc
@@ -12472,14 +12466,7 @@ BlackOps3_MSStore	1429F8900	function		sprng_done	external/libtomcrypt-1.10/src/p
 BlackOps3_MSStore	1429F8910	function		sprng_export	external/libtomcrypt-1.10/src/prngs/sprng.c	library table	0.98	pointer in sprng_desc
 BlackOps3_MSStore	1429F8920	function		sprng_import	external/libtomcrypt-1.10/src/prngs/sprng.c	library table	0.98	pointer in sprng_desc
 BlackOps3_MSStore	1429F8930	function		sprng_test	external/libtomcrypt-1.10/src/prngs/sprng.c	library table	0.98	pointer in sprng_desc
-BlackOps3_MSStore	1429F8B10	function		hmac_init	external/libtomcrypt-1.10/src/mac/hmac/hmac_init.c	library code	0.77	closest of the library's functions, score 0.38
-BlackOps3_MSStore	1429F8CB0	function		hmac_done	external/libtomcrypt-1.10/src/mac/hmac/hmac_done.c	library code	0.75	closest of the library's functions, score 0.33
-BlackOps3_MSStore	1429F8F20	function		sha1_init	external/libtomcrypt-1.10/src/hashes/sha1.c	library table	0.98	pointer in sha1_desc
-BlackOps3_MSStore	1429F8F50	function		sha1_process	external/libtomcrypt-1.10/src/hashes/sha1.c	library table	0.98	pointer in sha1_desc
-BlackOps3_MSStore	1429F9030	function		sha1_done	external/libtomcrypt-1.10/src/hashes/sha1.c	library table	0.98	pointer in sha1_desc
 BlackOps3_MSStore	1429F91C0	function		sha1_test	external/libtomcrypt-1.10/src/hashes/sha1.c	library table	0.98	pointer in sha1_desc
-BlackOps3_MSStore	1429F99A0	function		hash_memory	external/libtomcrypt-1.10/src/hashes/helper/hash_memory.c	library file	0.63	closest of those of its source file, score 0.30
-BlackOps3_MSStore	1429F9A80	function		ecc_import	external/libtomcrypt-1.10/src/pk/ecc/ecc_import.c	library code	0.75	closest of the library's functions, score 0.34
 BlackOps3_MSStore	1429F9F20	function		tiger_init	external/libtomcrypt-1.10/src/hashes/tiger.c	library table	0.98	pointer in tiger_desc
 BlackOps3_MSStore	1429F9F60	function		tiger_process	external/libtomcrypt-1.10/src/hashes/tiger.c	library table	0.98	pointer in tiger_desc
 BlackOps3_MSStore	1429FA040	function		tiger_done	external/libtomcrypt-1.10/src/hashes/tiger.c	library table	0.98	pointer in tiger_desc
@@ -12497,7 +12484,6 @@ BlackOps3_MSStore	1429FC1D0	function		der_decode_sequence_ex	external/libtomcryp
 BlackOps3_MSStore	1429FC5E0	function		der_decode_sequence_multi	external/libtomcrypt-1.10/src/pk/asn1/der/sequence/der_decode_sequence_multi.c	library code	0.77	closest of the library's functions, score 0.37
 BlackOps3_MSStore	1429FC790	function		ltc_deinit_multi	external/libtomcrypt-1.10/src/math/multi.c	library code	0.83	closest of the library's functions, score 0.51
 BlackOps3_MSStore	1429FC7D0	function		ltc_init_multi	external/libtomcrypt-1.10/src/math/multi.c	library code	0.79	closest of the library's functions, score 0.41
-BlackOps3_MSStore	1429FCCF0	function		ctr_encrypt	external/libtomcrypt-1.10/src/modes/ctr/ctr_encrypt.c	library code	0.86	closest of the library's functions, score 0.57
 BlackOps3_MSStore	1429FCF80	function		prng_is_valid	external/libtomcrypt-1.10/src/misc/crypt/crypt_prng_is_valid.c	library code	0.74	closest of the library's functions, score 0.30
 BlackOps3_MSStore	1429FCFB0	function		pkcs_1_oaep_encode	external/libtomcrypt-1.10/src/pk/pkcs1/pkcs_1_oaep_encode.c	library file	0.64	closest of those of its source file, score 0.31
 BlackOps3_MSStore	1429FD4B0	function		zeromem	external/libtomcrypt-1.10/src/misc/zeromem.c	library code	0.8	closest of the library's functions, score 0.45
@@ -12618,18 +12604,11 @@ BlackOps3_MSStore	142D1DB80	function		mp_dr_setup	external/libtommath-0.39/bn_mp
 BlackOps3_MSStore	142D1DE30	function		mp_reduce_setup	external/libtommath-0.39/bn_mp_reduce_setup.c	library code	0.87	closest of the library's functions, score 0.60
 BlackOps3_MSStore	142D1DE70	function		mp_reduce	external/libtommath-0.39/bn_mp_reduce.c	library code	0.88	closest of the library's functions, score 0.62
 BlackOps3_MSStore	142D1E150	function		mp_sqrmod	external/libtommath-0.39/bn_mp_sqrmod.c	library code	0.95	closest of the library's functions, score 0.90
-BlackOps3_MSStore	142D1E5F0	function		yarrow_start	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
-BlackOps3_MSStore	142D1E650	function		yarrow_add_entropy	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
-BlackOps3_MSStore	142D1E730	function		yarrow_ready	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
 BlackOps3_MSStore	142D1E7C0	function		yarrow_read	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
 BlackOps3_MSStore	142D1E810	function		yarrow_done	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
 BlackOps3_MSStore	142D1E820	function		yarrow_export	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
 BlackOps3_MSStore	142D1E870	function		yarrow_import	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
 BlackOps3_MSStore	142D1E8C0	function		yarrow_test	external/libtomcrypt-1.10/src/prngs/yarrow.c	library table	0.98	pointer in yarrow_desc
-BlackOps3_MSStore	142D1E8D0	function		error_to_string	external/libtomcrypt-1.10/src/misc/error_to_string.c	library code	0.84	closest of the library's functions, score 0.53
-BlackOps3_MSStore	142D1E8F0	function		ecc_make_key	external/libtomcrypt-1.10/src/pk/ecc/ecc_make_key.c	library file	0.6	closest of those of its source file, score 0.23
-BlackOps3_MSStore	142D1EB50	function		ecc_free	external/libtomcrypt-1.10/src/pk/ecc/ecc_free.c	library code	0.8	closest of the library's functions, score 0.44
-BlackOps3_MSStore	142D1EB80	function		ecc_export	external/libtomcrypt-1.10/src/pk/ecc/ecc_export.c	library code	0.75	closest of the library's functions, score 0.34
 BlackOps3_MSStore	142D1EE90	function		ctr_done	external/libtomcrypt-1.10/src/modes/ctr/ctr_done.c	library code	0.77	closest of the library's functions, score 0.38
 BlackOps3_MSStore	142D1EED0	function		der_encode_sequence_multi	external/libtomcrypt-1.10/src/pk/asn1/der/sequence/der_encode_sequence_multi.c	library code	0.74	closest of the library's functions, score 0.31
 BlackOps3_MSStore	142D1F080	function		der_encode_sequence_ex	external/libtomcrypt-1.10/src/pk/asn1/der/sequence/der_encode_sequence_ex.c	library code	0.8	closest of the library's functions, score 0.45
@@ -12712,3 +12691,30 @@ BlackOps3_MSStore	141DADCB0	function		R_SaveJpeg	gfx_d3d/r_screenshot.cpp	behavi
 BlackOps3_MSStore	142385210	function		FS_Delete	qcommon/files.cpp	behaviour	0.8	joins the home path 1599B6F90, fs_gamedir and the name with '/', turns every separator into one backslash and calls remove; true unless that gives -1; empty names are refused
 BlackOps3_MSStore	15465F830	data		r_screenshotDir	gfx_d3d/r_screenshot.cpp	behaviour	0.4	name made up: char[]: the folder R_SaveJpeg writes to; when empty, fs_gamedir. Nothing in the exe writes it
 BlackOps3_MSStore	1490FFFD0	data		fs_gamedir	qcommon/files.cpp	behaviour	0.8	char[]: the folder FS_Delete and R_SaveJpeg put between the home path and a file's name
+BlackOps3_MSStore	1429F3540	function		ctr_start	external/libtomcrypt-1.10/src/modes/ctr/ctr_start.c	behaviour	0.97	(cipher, iv, key, keylen, rounds, mode, ctr): checks the cipher's index, calls its setup, stores block length, mode and iv and encrypts the first counter; DB_DecompressIOStream
+BlackOps3_MSStore	1429FCCF0	function		ctr_encrypt	external/libtomcrypt-1.10/src/modes/ctr/ctr_encrypt.c	behaviour	0.97	(in, out, len, ctr): the counter with either end first and the cipher's accelerated entry; DB_DecompressIOStream through the jump 1429F7C40
+BlackOps3_MSStore	1429F5CA0	function		rsa_import	external/libtomcrypt-1.10/src/pk/rsa/rsa_import.c	behaviour	0.97	(in, len, key): reads the numbers with der_decode_sequence_multi; DemonWare's 'RSA import Error[%s]' 142D0C800
+BlackOps3_MSStore	1429F6110	function		rsa_free	external/libtomcrypt-1.10/src/pk/rsa/rsa_free.c	behaviour	0.97	ltc_deinit_multi of the eight numbers of an rsa_key; 1414A1280 after its check
+BlackOps3_MSStore	1429F7C50	function		md5_init	external/libtomcrypt-1.10/src/hashes/md5.c	behaviour	0.97	the four constants; an entry of md5_desc
+BlackOps3_MSStore	1429F7C80	function		md5_process	external/libtomcrypt-1.10/src/hashes/md5.c	behaviour	0.97	an entry of md5_desc
+BlackOps3_MSStore	1429F7D60	function		md5_done	external/libtomcrypt-1.10/src/hashes/md5.c	behaviour	0.97	an entry of md5_desc
+BlackOps3_MSStore	1429F8F20	function		sha1_init	external/libtomcrypt-1.10/src/hashes/sha1.c	behaviour	0.97	the five constants; an entry of sha1_desc
+BlackOps3_MSStore	1429F8F50	function		sha1_process	external/libtomcrypt-1.10/src/hashes/sha1.c	behaviour	0.97	an entry of sha1_desc
+BlackOps3_MSStore	1429F9030	function		sha1_done	external/libtomcrypt-1.10/src/hashes/sha1.c	behaviour	0.97	an entry of sha1_desc
+BlackOps3_MSStore	1429F8940	function		rsa_encrypt_key	external/libtomcrypt-1.10/src/pk/rsa/rsa_encrypt_key.c	behaviour	0.97	(in, inlen, out, outlen, lparam, lparamlen, prng, prng_idx, hash_idx, key): checks both indexes and the room, pkcs_1_oaep_encode, ltc_mp.rsa_me; 141FA6CF0 for the machine id
+BlackOps3_MSStore	1429F8A60	function		hmac_process	external/libtomcrypt-1.10/src/mac/hmac/hmac_process.c	behaviour	0.97	checks the hash's index at 0xD0 and calls its process on the state at 0; 141FA6A20 between hmac_init and hmac_done
+BlackOps3_MSStore	1429F8B10	function		hmac_init	external/libtomcrypt-1.10/src/mac/hmac/hmac_init.c	behaviour	0.97	(hmac, hash, key, keylen): the key's inner pad (0x36) through the hash; 141FA6A20
+BlackOps3_MSStore	1429F8CB0	function		hmac_done	external/libtomcrypt-1.10/src/mac/hmac/hmac_done.c	behaviour	0.97	(hmac, out, outlen): the outer pad (0x5C) over the inner hash; 141FA6A20
+BlackOps3_MSStore	1429F99A0	function		hash_memory	external/libtomcrypt-1.10/src/hashes/helper/hash_memory.c	behaviour	0.97	(hash, in, inlen, out, outlen): 6 when there is no room, else init, process, done; bdHashMD5::hash, bdHashTiger192::hash
+BlackOps3_MSStore	1429F9A80	function		ecc_import	external/libtomcrypt-1.10/src/pk/ecc/ecc_import.c	behaviour	0.97	(in, len, key): the flag bit, then the key's size, x, y (and k), the curve of that size, z = 1 and the check that it is a point; bdECCKey::generateSharedSecret
+BlackOps3_MSStore	1429FA850	function		ecc_verify_hash	external/libtomcrypt-1.10/src/pk/ecc/ecc_verify_hash.c	behaviour	0.97	(sig, siglen, hash, hashlen, stat, key): r and s against the order, their inverse, two ltc_mp.ecc_ptmul and an add, x modulo the order against r; LiveStorage_VerifyPublisherFile
+BlackOps3_MSStore	142D1E5F0	function		yarrow_start	external/libtomcrypt-1.10/src/prngs/yarrow.c	behaviour	0.97	registers aes and sha256 and starts the pool; bdECCKey::init: 'Start error'
+BlackOps3_MSStore	142D1E650	function		yarrow_add_entropy	external/libtomcrypt-1.10/src/prngs/yarrow.c	behaviour	0.97	bdECCKey::init: 'Add_entropy error'
+BlackOps3_MSStore	142D1E730	function		yarrow_ready	external/libtomcrypt-1.10/src/prngs/yarrow.c	behaviour	0.97	ctr_start with the pool as key; bdECCKey::init: 'Ready error'
+BlackOps3_MSStore	142D1E8D0	function		error_to_string	external/libtomcrypt-1.10/src/misc/error_to_string.c	behaviour	0.97	the text of an error, 'Invalid error code.' out of range; DemonWare's logs
+BlackOps3_MSStore	142D1E8F0	function		ecc_make_key	external/libtomcrypt-1.10/src/pk/ecc/ecc_make_key.c	behaviour	0.97	(prng, prng_idx, size, key): the smallest curve that is large enough, random bytes for k, ltc_mp.ecc_ptmul of the base point; bdECCKey::init: 'Unable to create private key'
+BlackOps3_MSStore	142D1EB50	function		ecc_free	external/libtomcrypt-1.10/src/pk/ecc/ecc_free.c	behaviour	0.97	ltc_deinit_multi of the key's four numbers; bdECCKey
+BlackOps3_MSStore	142D1EB80	function		ecc_export	external/libtomcrypt-1.10/src/pk/ecc/ecc_export.c	behaviour	0.97	(out, outlen, type, key): a sequence of the flag bit, the size, x, y (and k); bdECCKey::exportKey
+BlackOps3_MSStore	142D1ED20	function		ecc_shared_secret	external/libtomcrypt-1.10/src/pk/ecc/ecc_shared_secret.c	behaviour	0.97	(own, theirs, out, outlen): 15 without a private key, 14 for another curve; ltc_mp.ecc_ptmul, x with zeros in front; bdECCKey::generateSharedSecret
+BlackOps3_MSStore	1435A7520	data		cipher_descriptor	external/libtomcrypt-1.10/src/misc/crypt/crypt_cipher_descriptor.c	behaviour	0.95	32 entries of 0x98 bytes, the name first; register_cipher 1429F7B00 fills it and ctr_start calls through it
+BlackOps3_MSStore	1435A8820	data		hash_descriptor	external/libtomcrypt-1.10/src/misc/crypt/crypt_hash_descriptor.c	behaviour	0.95	32 entries of 0x80 bytes, the name first; register_hash 1429F6290 fills it, find_hash 1429F7BF0 and hash_is_valid 1429FC860 read it
