@@ -11102,10 +11102,10 @@ BlackOps3_MSStore	140006BC0	function		send_all_trees	external/zlib-1.2.8/trees.c
 BlackOps3_MSStore	140006E30	function		send_tree	external/zlib-1.2.8/trees.c	library code	0.95	closest of the library's functions, score 0.79
 BlackOps3_MSStore	140096F10	function		dump_string	external/jansson-2.4/src/dump.c	library order	0.66	in the source's order between named functions, score 0.25
 BlackOps3_MSStore	140097280	function		do_dump	external/jansson-2.4/src/dump.c	library order	0.61	in the source's order between named functions, score 0.14
-BlackOps3_MSStore	140097D70	function		json_array_append	external/jansson-2.4/src/load.c	library order	0.67	in the source's order between named functions, score 0.27
+BlackOps3_MSStore	140097D70	function		hashtable_find_pair	external/jansson-2.4/src/hashtable.c	library behaviour	0.97	does what the compiled one does in 2182 calls, over 11 of its 11 basic blocks (tests/external)
 BlackOps3_MSStore	140098190	function		error_set	external/jansson-2.4/src/load.c	library code	0.86	closest of the library's functions, score 0.58
 BlackOps3_MSStore	1400982F0	function		stream_get	external/jansson-2.4/src/load.c	library code	0.86	closest of the library's functions, score 0.58
-BlackOps3_MSStore	140098480	function		stream_unget	external/jansson-2.4/src/load.c	library order	0.69	in the source's order between named functions, score 0.32
+BlackOps3_MSStore	140098480	function		lex_unget_unsave	external/jansson-2.4/src/load.c	library behaviour	0.97	does what the compiled one does in 2757 calls, over 11 of its 12 basic blocks (tests/external)
 BlackOps3_MSStore	1400984E0	function		lex_scan_string	external/jansson-2.4/src/load.c	library code	0.77	closest of the library's functions, score 0.37
 BlackOps3_MSStore	140098A30	function		lex_scan_number	external/jansson-2.4/src/load.c	library code	0.78	closest of the library's functions, score 0.41
 BlackOps3_MSStore	140098E50	function		lex_scan	external/jansson-2.4/src/load.c	library code	0.75	closest of the library's functions, score 0.32
@@ -11116,9 +11116,9 @@ BlackOps3_MSStore	140099650	function		unpack_object	external/jansson-2.4/src/pac
 BlackOps3_MSStore	140099AB0	function		unpack_array	external/jansson-2.4/src/pack_unpack.c	library code	0.86	closest of the library's functions, score 0.58
 BlackOps3_MSStore	140099D80	function		unpack	external/jansson-2.4/src/pack_unpack.c	library code	0.95	closest of the library's functions, score 0.83
 BlackOps3_MSStore	14009A170	function		json_vunpack_ex	external/jansson-2.4/src/pack_unpack.c	library code	0.9	closest of the library's functions, score 0.67
-BlackOps3_MSStore	14009A330	function		utf8_check_first	external/jansson-2.4/src/utf.c	library order	0.61	in the source's order between named functions, score 0.14
+BlackOps3_MSStore	14009A330	function		strbuffer_append_bytes	external/jansson-2.4/src/strbuffer.c	library behaviour	0.97	does what the compiled one does in 2946 calls, over 11 of its 12 basic blocks (tests/external)
 BlackOps3_MSStore	14009A430	function		utf8_check_full	external/jansson-2.4/src/utf.c	library code	0.87	closest of the library's functions, score 0.59
-BlackOps3_MSStore	14009A5D0	function		json_incref	external/jansson-2.4/src/value.c	library order	0.7	in the source's order between named functions, score 0.32
+BlackOps3_MSStore	14009A5D0	function		json_decref	external/jansson-2.4/src/hashtable.c	library behaviour	0.97	does what the compiled one does in 2413 calls, over 4 of its 4 basic blocks (tests/external)
 BlackOps3_MSStore	14009A860	function		json_array_size	external/jansson-2.4/src/value.c	library order	0.75	in the source's order between named functions, score 0.44
 BlackOps3_MSStore	14009A880	function		json_array_grow	external/jansson-2.4/src/value.c	library order	0.66	in the source's order between named functions, score 0.24
 BlackOps3_MSStore	14009BEE0	function		LzmaDec_DecodeReal	external/lzma-15.06/C/LzmaDec.c	library code	0.87	closest of the library's functions, score 0.61
@@ -12723,3 +12723,7 @@ BlackOps3_MSStore	141EA4FE0	function		JSON_Print	json/json.cpp	behaviour	0.4	nam
 BlackOps3_MSStore	141EA5150	function		JSON_Parse	json/json.cpp	behaviour	0.4	name made up: (name, text, size, document): json_loadb inlined with JSON_DISABLE_EOF_CHECK; the value at 0x8, its json_error_t at 0x10
 BlackOps3_MSStore	143112F10	data		json_malloc_func	external/jansson-2.4/src/memory.c	behaviour	0.9	the malloc jansson and the code with it inlined call; malloc until 141F02B1C sets it
 BlackOps3_MSStore	143112F18	data		json_free_func	external/jansson-2.4/src/memory.c	behaviour	0.9	the free that goes with json_malloc_func
+BlackOps3_MSStore	140096EF0	function		dump_to_strbuffer	external/jansson-2.4/src/dump.c	library behaviour	0.97	does what the compiled one does in 2819 calls, over 1 of its 1 basic blocks (tests/external)
+BlackOps3_MSStore	140097DF0	function		hashtable_do_clear	external/jansson-2.4/src/hashtable.c	library behaviour	0.97	does what the compiled one does in 1733 calls, over 9 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	140097E60	function		hashtable_init	external/jansson-2.4/src/hashtable.c	library behaviour	0.97	does what the compiled one does in 2445 calls, over 5 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	140097EF0	function		hashtable_set	external/jansson-2.4/src/hashtable.c	library behaviour	0.97	does what the compiled one does in 2354 calls, over 35 of its 37 basic blocks (tests/external)
