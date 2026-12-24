@@ -112,7 +112,7 @@ static u8 Crc8(const u8 *p, int n)
 	return c;
 }
 /* Frames that say their first sample's number, which the encoder doesn't write, with numbers of every length. */
-static void NumberBySample(void)
+static void Renumber(int by_sample)
 {
 	static const u8 numbers[][7] = {{5}, {0xC3, 0x89}, {0xE2, 0x82, 0xAC}, {0xF0, 0x9F, 0x98, 0x80}, {0xF8, 0x88, 0x80, 0x80, 0x80}, {0xFC, 0x84, 0x80, 0x80, 0x81, 0x80}, {0xFE, 0x83, 0x80, 0x80, 0x80, 0x80, 0x80}, {0xFF}, {0xE2, 0x02, 0xAC}, {0x80}};
 	static const int lengths[] = {1, 2, 3, 4, 5, 6, 7, 1, 3, 1};
@@ -129,7 +129,7 @@ static void NumberBySample(void)
 		size += lengths[k] - n;
 		memcpy(file + p + 4, numbers[k], lengths[k]);
 		if (Random(9))
-			file[p + 1] |= 1;
+			file[p + 1] |= by_sample;
 		file[p + 4 + lengths[k] + more] = Crc8(file + p, 4 + lengths[k] + more);
 		p += 20;
 	}
@@ -147,12 +147,31 @@ static void Decode(FLAC__StreamDecoder *d)
 	FLAC__stream_decoder_reset(d);
 }
 
+/* Every order, with numbers that overflow and without. */
+extern void FLAC__lpc_restore_signal(const FLAC__int32 residual[], unsigned n, const FLAC__int32 c[], unsigned order, int shift, FLAC__int32 data[]);
+extern void FLAC__lpc_restore_signal_wide(const FLAC__int32 residual[], unsigned n, const FLAC__int32 c[], unsigned order, int shift, FLAC__int32 data[]);
+extern void FLAC__fixed_restore_signal(const FLAC__int32 residual[], unsigned n, unsigned order, FLAC__int32 data[]);
+static void Restore(int i)
+{
+	static int residual[300], data[340], c[32];
+	int k, order = 1 + i % 32, n = Random(100);
+	for (k = 0; k < 300; k++)
+		residual[k] = (int)Random(0) >> i % 28;
+	for (k = 0; k < 32; k++)
+		data[k] = (int)Random(0) >> 12, c[k] = (int)Random(0) >> 17;
+	Processor(i);
+	FLAC__lpc_restore_signal(residual, n, c, order, Random(16), data + 32);
+	FLAC__lpc_restore_signal_wide(residual, n, c, order, Random(16), data + 32);
+	FLAC__fixed_restore_signal(residual, n, i % 5, data + 32);
+}
 __declspec(dllexport) int Work(void)
 {
 	int i, k;
+	for (i = 0; i < 400; i++)
+		Restore(i);
 	for (i = 0; i < 90; i++) {
 		FLAC__StreamDecoder *d;
-		Encode(i);
+		Processor(i), Encode(i);
 		for (k = 1; k < 9; k++)
 			FailAllocation(k), FLAC__stream_decoder_new();
 		FailAllocation(0);
@@ -167,8 +186,8 @@ __declspec(dllexport) int Work(void)
 			d->protected_->md5_checking = 1;
 		}
 		Decode(d);
-		if (i % 4 == 3)
-			NumberBySample(), Decode(d);
+		if (i % 4 > 1)
+			Renumber(Random(3) != 0), Decode(d);
 		if (Random(2)) { /* ID3 in front */
 			memmove(file + 30, file, size), memcpy(file, "ID3\3\0\0\0\0\0\x14____________________", 30), size += 30;
 			Decode(d);

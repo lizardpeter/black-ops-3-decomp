@@ -10,6 +10,7 @@ CASES = {
     # replace: {address: function of runner.c} for the game's own functions, such as its allocator
     # args: {function: {argument: value}} that the exe's compiler fixed, so that callers don't pass it
     # edits: {unit: [(text, its replacement)]}: what the game changed, or an inline function that is one of its own in the exe
+    # also: other libraries this one calls, compiled with it
     # big_numbers: digits after a number's last aren't compared: they keep what was on the stack
     # shared: {global: (address in the exe, size)}, copied from the exe's before the compiled function runs
     "zlib": {"flags": ["-DASMV", "-DASMINF", "-D__int64=long long"]},
@@ -24,11 +25,10 @@ CASES = {
                 "args": {"utf8_check_string": {1: -1}, "json_vunpack_ex": {2: 0}, "json_array_grow": {1: 1, 2: 1},
                          "dump_string": {1: 0x140096EF0}, "do_dump": {3: 0x140096EF0}},
                 "replace": {"14220EF80": "free_second"}},
-    "libtommath": {"replace": LIBTOM_ALLOCATOR, "big_numbers": True,
-                   "functions": {"142D18E60": ("mp_montgomery_reduce", "bn_mp_montgomery_reduce.c"), "142D1DB90": ("mp_dr_reduce", "bn_mp_dr_reduce.c"),
-                                 "142D1E060": ("mp_reduce_2k_l", "bn_mp_reduce_2k_l.c"), "142D1DCA0": ("mp_reduce_2k_setup", "bn_mp_reduce_2k_setup.c"),
-                                 "142D1CA30": ("mp_dr_is_modulus", "bn_mp_dr_is_modulus.c"), "142D1E1C0": ("s_mp_mul_high_digs", "bn_s_mp_mul_high_digs.c"),
-                                 "142D1E340": ("fast_s_mp_mul_high_digs", "bn_fast_s_mp_mul_high_digs.c"), "142D19A80": ("fast_s_mp_mul_digs", "bn_fast_s_mp_mul_digs.c"),
-                                 "142D1A8F0": ("fast_s_mp_sqr", "bn_fast_s_mp_sqr.c"), "142D1C600": ("fast_mp_montgomery_reduce", "bn_fast_mp_montgomery_reduce.c")}},
+    "libtomcrypt": {"replace": LIBTOM_ALLOCATOR, "big_numbers": True, "also": ["libtommath"],
+                    "edits": {"src/headers/tomcrypt_custom.h": [("#define LTC_TEST", ""), ("#define CHC_HASH", ""), ("#define YARROW_AES 0", "#define YARROW_AES 2")]},
+                    "shared": {"ltc_mp": ("15A407840", 0x168), "hash_descriptor": ("1435A8820", 0x1000), "cipher_descriptor": ("1435A7520", 0x1300), "prng_descriptor": ("1435A9820", 0xA00),
+                               "sha256_desc": ("142DE82E0", 0x80), "rijndael_desc": ("142DE8490", 0x98)}},
+    "libtommath": {"replace": LIBTOM_ALLOCATOR, "big_numbers": True},
     "xxhash": {"functions": {"1400BE9A0": ("XXH32", "xxhash.c"), "1400BEAF0": ("XXH64", "xxhash.c")}},
 }

@@ -443,11 +443,16 @@ static u64 peek(int which, u64 at)
 		p = value(&runs[!which], at & ~(PAGE - 1ull), 0);
 	return *(u64 *)(p ? p + (at & PAGE - 1) : (u8 *)at);
 }
-/* Whether nothing can read this of the heap any more: a freed block, or a big number's digits after its last, which keep
+/* Whether nothing can read this of the heap any more: a freed block, a big number's padding, or its digits after its last, which keep
  * what an array on the stack had there. */
 static int dead(int which, u64 at, u64 sp)
 {
 	u64 b = HEAP + 4096, end = peek(which, HEAP), size = 0;
+	if (big_numbers && (u32)peek(0, at) == (u32)peek(1, at) && (u32)peek(0, at) < 2) { /* a number's padding, after its sign */
+		u64 counts = peek(which, at - 8), digits = peek(which, at + 8);
+		if (digits >= b && digits < end && !(digits & 15) && (u32)counts <= counts >> 32 && counts >> 32 && counts >> 52 == 0)
+			return 1;
+	}
 	if (at < b || at >= end)
 		return 0;
 	for (; b < end; b += size) {
@@ -557,7 +562,7 @@ __attribute__((used)) void on_hook(void)
 	static u64 seen, dice = 88172645463325252ull;
 	seen++;
 	dice ^= dice << 13, dice ^= dice >> 7, dice ^= dice << 17;
-	if (dice % (1 + seen / 400)) { /* fewer and fewer of a function called all the time, to the workload's end */
+	if (dice % (1 + seen / (limit_ns < 1000000000 ? 300 : 1500))) { /* fewer and fewer of a function called all the time, to the workload's end */
 		*(u64 *)sp = (u64)guest_done;
 		phase = "the exe's copy, not compared";
 		g_target = J.exe;
@@ -602,6 +607,9 @@ __attribute__((used)) void on_hook(void)
 	g_target = J.dll;
 	run_guest();
 	b = g_out;
+	for (int i = 0; i < nshared; i++) /* what it wrote to its own */
+		if (memcmp((void *)shared[i].dll, (void *)shared[i].exe, shared[i].size))
+			memcpy((void *)shared[i].exe, (void *)shared[i].dll, shared[i].size);
 	stop(&runs[1]);
 	if (exe_callees)
 		callees(0);

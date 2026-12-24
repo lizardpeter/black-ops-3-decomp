@@ -2492,7 +2492,6 @@ BlackOps3_MSStore	142D20060	libtomcrypt	between
 BlackOps3_MSStore	142D20170	libtomcrypt	between
 BlackOps3_MSStore	142D20280	libtomcrypt	item
 BlackOps3_MSStore	142D205F0	libtomcrypt	between
-BlackOps3_MSStore	142D20680	libtomcrypt	item
 BlackOps3_MSStore	142D227E0	xbox-live-api	callee
 BlackOps3_MSStore	142D390A0	libtommath	callee
 BlackOps3_MSStore	142D4D780	xbox-live-api	callee

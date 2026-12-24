@@ -2,10 +2,15 @@
 #include "tomcrypt.h"
 #include "work.h"
 #define EXE(type, at) (*(type *)(u64)(at))
-extern int s128_diffuse(struct sober128_prng *);
 static u8 in[5000], out[5000], more[5000];
 static prng_state random_state;
 static int s_sha1, s_md5, s_sha256, s_tiger, s_aes, s_yarrow;
+
+static void Item(ltc_asn1_list *list, int at, int type, const void *data, unsigned long size)
+{
+	list[at].type = type, list[at].data = (void *)data, list[at].size = size, list[at].used = 0;
+}
+static const struct ltc_prng_descriptor s_yarrow_desc = {"yarrow", 64, yarrow_start, yarrow_add_entropy, yarrow_ready, yarrow_read, yarrow_done, yarrow_export, yarrow_import, yarrow_test};
 
 static void Setup(void)
 {
@@ -23,10 +28,10 @@ static void Setup(void)
 	s_aes = register_cipher(&EXE(struct ltc_cipher_descriptor, 0x142DE8490));
 	register_cipher(&EXE(struct ltc_cipher_descriptor, 0x142DE8490));
 	register_prng(&EXE(struct ltc_prng_descriptor, 0x142DEC9D0));
-	s_yarrow = register_prng(&yarrow_desc); /* its functions become the exe's below */
-	memcpy(hash_descriptor, (void *)0x1435A8820, sizeof hash_descriptor);
-	memcpy(cipher_descriptor, (void *)0x1435A7520, sizeof cipher_descriptor);
-	memcpy(prng_descriptor, (void *)0x1435A9820, sizeof prng_descriptor);
+	s_yarrow = register_prng(&s_yarrow_desc);
+	memcpy(hash_descriptor, (void *)0x1435A8820, 0x1000);
+	memcpy(cipher_descriptor, (void *)0x1435A7520, 0x1300);
+	memcpy(prng_descriptor, (void *)0x1435A9820, 0xA00);
 	find_hash("sha1"), find_hash("none"), find_cipher("aes"), find_cipher("none"), find_prng("sprng"), find_prng("yarrow"), find_prng("none"), find_hash("sha256"), find_hash("tiger");
 	for (i = -1; i < 34; i += 3)
 		hash_is_valid(i), cipher_is_valid(i), prng_is_valid(i);
@@ -91,19 +96,14 @@ static void Aes(int i)
 }
 static void Yarrow(int i)
 {
-	static struct sober128_prng s;
 	prng_state p;
 	unsigned long size;
-	int k;
 	Fill(in, 200, 1);
 	yarrow_start(&p), yarrow_add_entropy(in, 1 + Random(100), &p), yarrow_ready(&p);
 	yarrow_read(out, 1 + Random(100), &p);
 	size = i % 4 ? 64 : 63, yarrow_export(out, &size, &p);
 	yarrow_import(in, i % 5 ? 64 : 60, &p), yarrow_read(out, 32, &p), yarrow_done(&p);
 	yarrow_start(&p), p.yarrow.cipher = i % 6 ? p.yarrow.cipher : 9, p.yarrow.hash = i % 7 ? p.yarrow.hash : 30, yarrow_add_entropy(in, 5, &p), yarrow_ready(&p);
-	for (k = 0; k < sizeof s.R / 4; k++)
-		s.R[k] = Random(0);
-	s.konst = Random(0), s128_diffuse(&s);
 	sprng_start(&p), sprng_add_entropy(in, 3, &p), sprng_ready(&p), sprng_done(&p), sprng_import(in, 3, &p), sprng_test();
 	size = 5, sprng_export(out, &size, &p);
 	Fill(out, 20, 1), zeromem(out, 20);
@@ -150,6 +150,20 @@ static void Rsa(int i)
 		}
 		rsa_free(&half);
 	}
+	{ /* the form OpenSSL and the game's files have it in: SEQUENCE { SEQUENCE { OID, NULL }, BIT STRING { the key } } */
+		static u8 bits[8000], wrapped[1200];
+		unsigned long oid[7] = {1, 2, 840, 113549, 1, 1, 1}, wrapped_size = sizeof wrapped;
+		ltc_asn1_list kind[2];
+		for (k = 0; k < public_size * 8; k++)
+			bits[k] = public_text[k / 8] >> 7 - k % 8 & 1;
+		Item(kind, 0, LTC_ASN1_OBJECT_IDENTIFIER, oid, 7), Item(kind, 1, LTC_ASN1_NULL, 0, 0);
+		if (der_encode_sequence_multi(wrapped, &wrapped_size, LTC_ASN1_SEQUENCE, 2UL, kind, LTC_ASN1_BIT_STRING, public_size * 8, bits, LTC_ASN1_EOL, 0UL, (void *)0) == 0)
+			for (k = 0; k < 4; k++) {
+				if (rsa_import(wrapped, wrapped_size, &read) == 0)
+					rsa_free(&read);
+				wrapped[k == 0 ? 28 : k == 1 ? 25 : Random(30)] ^= 1 << Random(8);
+			}
+	}
 	for (k = 0; k < 12; k++) {
 		u8 *text = k & 1 ? key_text : public_text;
 		u32 at = Random(k < 6 ? 40 : k & 1 ? text_size : public_size), was = text[at];
@@ -180,6 +194,20 @@ static void Padding(int i)
 		pkcs_1_pss_decode(in, hash_descriptor[h].hashsize, out, i % 11 ? size : size + 1, i % 5 == 3 ? 11 : 10, i % 17 ? h : 9, bits, &res);
 	}
 	rand_prime(&bits, 0, 0, 0) /* refused */;
+}
+static void Numbers(int i)
+{
+	void *a, *b, *c, *d = 0;
+	char text[600];
+	mp_init_multi(&a, &b, &c, NULL);
+	Fill(in, 60, 1), mp_read_unsigned_bin(a, in, 1 + Random(60)), mp_read_unsigned_bin(b, in + 5, 1 + Random(30));
+	ltc_mp.neg(a, c), ltc_mp.init_copy(&d, a), ltc_mp.get_int(a), ltc_mp.write_radix(a, text, 10 + i % 7), ltc_mp.addi(a, 1 + Random(1 << 28), c), ltc_mp.muli(a, 1 + Random(1 << 28), c);
+	ltc_mp.modi(a, 1 + Random(1 << 28), &(unsigned long){0}), ltc_mp.subi(a, 1 + Random(1 << 28), c), ltc_mp.twoexpt(c, Random(300)), ltc_mp.gcd(a, b, c), ltc_mp.lcm(a, b, c), ltc_mp.div_2(a, c);
+	ltc_mp.compare_d(a, 5), ltc_mp.compare(a, b), ltc_mp.compare(b, a), ltc_mp.compare(a, a), ltc_mp.set_int(c, 7), ltc_mp.compare_d(c, 7), ltc_mp.compare_d(c, 9), ltc_mp.get_digit(a, 0), ltc_mp.get_digit(a, 500);
+	mp_clear(d);
+	mp_read_radix(c, "0", 10), mp_montgomery_setup(c, &d); /* refused */
+	FailAllocation(1), ltc_mp.montgomery_setup(a, &d), FailAllocation(1), ltc_mp.init(&d), FailAllocation(2), ltc_mp.init(&d), FailAllocation(0);
+	mp_clear_multi(a, b, c, NULL);
 }
 static void Curves(int i)
 {
@@ -235,6 +263,36 @@ static void Curves(int i)
 	}
 	ecc_free(&key);
 }
+extern int ltc_to_asn1(int);
+static void Lengths(int i)
+{
+	static const unsigned long sizes[] = {0, 1, 5, 126, 127, 128, 200, 254, 255, 256, 300, 5000, 65534, 65535, 65536, 70000, 16777210, 16777300, 0xFFFFFFF0};
+	unsigned long n = sizes[i % 19], out_size, words[5] = {i % 4, i % 39, 1u << i % 32, 127, 16384 << i % 14};
+	static u8 long_text[70100];
+	void *a;
+	ltc_asn1_list list[14];
+	int k;
+	Processor(i), memset(long_text, 'A', sizeof long_text);
+	ltc_to_asn1(i % 15), der_length_bit_string(n, &out_size), der_length_octet_string(n, &out_size);
+	if (n < 70100)
+		der_length_ia5_string(long_text, n, &out_size), der_length_printable_string(long_text, n, &out_size), long_text[n / 2] = 200, der_length_ia5_string(long_text, n, &out_size), der_length_printable_string(long_text, n, &out_size);
+	der_length_object_identifier(words, i % 6, &out_size), out_size = i % 40, der_encode_object_identifier(words, 5, out, &out_size), out_size = 60, der_encode_object_identifier(words, 5, out, &out_size);
+	mp_init(&a), mp_set(a, i * 37 % 300), ltc_mp.neg(a, a);
+	for (k = 0; k < 5; k++) {
+		out_size = k == 3 ? 3 : sizeof out, der_encode_integer(a, out, &out_size), der_length_integer(a, &out_size);
+		out_size = sizeof out;
+		if (der_encode_integer(a, out, &out_size) == 0)
+			der_decode_integer(out, out_size, a), der_decode_integer(out, out_size - 1, a), out[1] ^= 0x80, der_decode_integer(out, out_size, a);
+		Fill(in, 700, 1), mp_read_unsigned_bin(a, in, k == 0 ? 130 : k == 1 ? 300 : 1 + Random(40)), k & 1 ? ltc_mp.neg(a, a) : 0;
+	}
+	mp_clear(a);
+	for (k = 0; k < 14; k++)
+		Item(list, k, k, long_text, k == LTC_ASN1_OBJECT_IDENTIFIER ? 0 : 1);
+	der_length_sequence(list, 14, &out_size), der_length_sequence(list + 3, 2, &out_size);
+	Item(list, 0, LTC_ASN1_OCTET_STRING, long_text, n), der_length_sequence(list, 1, &out_size);
+	FailAllocation(1 + i % 5), ltc_ecc_new_point(), FailAllocation(0);
+	zeromem(out, i % 9);
+}
 static void Asn1(int i)
 {
 	static u8 bits[300], octets[300], ia5[300], printable[300], bits_back[300], octets_back[300], ia5_back[300], printable_back[300];
@@ -251,9 +309,9 @@ static void Asn1(int i)
 	for (k = 0; k < nprintable; k++) printable[k] = i % 29 ? "ABZaz09 '()+,-./:=?"[Random(19)] : '!';
 	for (k = 0; k < 256; k += 1 + Random(3))
 		der_ia5_char_encode(k), der_ia5_value_decode(k), der_printable_char_encode(k), der_printable_value_decode(k);
-	LTC_SET_ASN1(inner, 0, LTC_ASN1_SHORT_INTEGER, &number, 1);
-	LTC_SET_ASN1(inner, 1, LTC_ASN1_NULL, 0, 0);
-	LTC_SET_ASN1(inner, 2, LTC_ASN1_OBJECT_IDENTIFIER, words, 6);
+	Item(inner, 0, LTC_ASN1_SHORT_INTEGER, &number, 1);
+	Item(inner, 1, LTC_ASN1_NULL, 0, 0);
+	Item(inner, 2, LTC_ASN1_OBJECT_IDENTIFIER, words, 6);
 	der_length_sequence(inner, 3, &size), der_length_object_identifier(words, 6, &size), der_length_object_identifier(words, 1, &size), der_length_short_integer(number, &size), der_length_utctime(&when, &size);
 	size = 0, der_length_object_identifier((words[0] = i % 4, words[1] = Random(50), words), 6, &size), words[0] = 1, words[1] = 2;
 	/* a sequence of everything */
@@ -266,9 +324,9 @@ static void Asn1(int i)
 			ltc_asn1_list back[4];
 			if (m)
 				out[m < 4 ? Random(12) : Random(n)] ^= 1 << Random(8);
-			LTC_SET_ASN1(back, 0, LTC_ASN1_SHORT_INTEGER, &inner_number, 1);
-			LTC_SET_ASN1(back, 1, LTC_ASN1_NULL, 0, 0);
-			LTC_SET_ASN1(back, 2, LTC_ASN1_OBJECT_IDENTIFIER, inner_words, 10);
+			Item(back, 0, LTC_ASN1_SHORT_INTEGER, &inner_number, 1);
+			Item(back, 1, LTC_ASN1_NULL, 0, 0);
+			Item(back, 2, LTC_ASN1_OBJECT_IDENTIFIER, inner_words, 10);
 			der_decode_sequence_multi(out, n - Random(2) * (m > 5), LTC_ASN1_INTEGER, 1UL, big_back, LTC_ASN1_SHORT_INTEGER, 1UL, &number_back, LTC_ASN1_BIT_STRING, m == 2 ? 20UL : 300UL, bits_back,
 			                          LTC_ASN1_OCTET_STRING, m == 3 ? 20UL : 300UL, octets_back, LTC_ASN1_NULL, 0UL, (void *)0, LTC_ASN1_OBJECT_IDENTIFIER, m == 4 ? 3UL : 6UL, words_back,
 			                          LTC_ASN1_IA5_STRING, m == 5 ? 10UL : 300UL, ia5_back, LTC_ASN1_PRINTABLE_STRING, 300UL, printable_back, LTC_ASN1_UTCTIME, 1UL, &when_back,
@@ -285,16 +343,16 @@ static void Asn1(int i)
 		}
 	}
 	/* one of several: every type, at the place of each */
-	LTC_SET_ASN1(choice, 0, LTC_ASN1_PRINTABLE_STRING, printable_back, 300);
-	LTC_SET_ASN1(choice, 1, LTC_ASN1_IA5_STRING, ia5_back, 300);
-	LTC_SET_ASN1(choice, 2, LTC_ASN1_SHORT_INTEGER, &number_back, 1);
-	LTC_SET_ASN1(choice, 3, LTC_ASN1_BIT_STRING, bits_back, 300);
-	LTC_SET_ASN1(choice, 4, LTC_ASN1_OCTET_STRING, octets_back, 300);
-	LTC_SET_ASN1(choice, 5, LTC_ASN1_NULL, 0, 0);
-	LTC_SET_ASN1(choice, 6, LTC_ASN1_OBJECT_IDENTIFIER, words_back, 6);
-	LTC_SET_ASN1(choice, 7, LTC_ASN1_UTCTIME, &when_back, 1);
-	LTC_SET_ASN1(choice, 8, LTC_ASN1_INTEGER, big_back, 1);
-	LTC_SET_ASN1(choice, 9, LTC_ASN1_SEQUENCE, inner, 3);
+	Item(choice, 0, LTC_ASN1_PRINTABLE_STRING, printable_back, 300);
+	Item(choice, 1, LTC_ASN1_IA5_STRING, ia5_back, 300);
+	Item(choice, 2, LTC_ASN1_SHORT_INTEGER, &number_back, 1);
+	Item(choice, 3, LTC_ASN1_BIT_STRING, bits_back, 300);
+	Item(choice, 4, LTC_ASN1_OCTET_STRING, octets_back, 300);
+	Item(choice, 5, LTC_ASN1_NULL, 0, 0);
+	Item(choice, 6, LTC_ASN1_OBJECT_IDENTIFIER, words_back, 6);
+	Item(choice, 7, LTC_ASN1_UTCTIME, &when_back, 1);
+	Item(choice, 8, LTC_ASN1_INTEGER, big_back, 1);
+	Item(choice, 9, LTC_ASN1_SEQUENCE, inner, 3);
 	for (m = 0; m < 10; m++) {
 		n = sizeof out;
 		switch (m) {
@@ -317,16 +375,27 @@ static void Asn1(int i)
 		k = n, der_decode_choice(out, &k, choice, 9);
 	}
 	/* sets */
+	{
+		ltc_asn1_list many[12];
+		for (k = 0; k < 12; k++) {
+			if (Random(2)) memcpy(octets + 9 * k, octets, 3);
+			Item(many, k, LTC_ASN1_OCTET_STRING, octets + 9 * k, i & 1 ? 4 : i % 6 == 2 ? 120 + Random(20) : Random(9));
+		}
+		n = sizeof out, der_encode_setof(many, 1 + i % 12, out, &n), der_length_sequence(many, i % 12, &size);
+		for (k = 0; k < 12; k++)
+			Item(many, k, i & 1 ? LTC_ASN1_SHORT_INTEGER : LTC_ASN1_NULL, &number, 1);
+		n = sizeof out, der_encode_setof(many, 1 + i % 12, out, &n), der_encode_set(many, 1 + i % 12, out, &n);
+	}
 	for (k = 0; k < 4; k++)
-		LTC_SET_ASN1(set, k, LTC_ASN1_OCTET_STRING, octets + 7 * k, 1 + Random(7));
+		Item(set, k, LTC_ASN1_OCTET_STRING, octets + 7 * k, 1 + Random(7));
 	n = i % 11 ? sizeof out : 6, der_encode_setof(set, 4, out, &n);
-	LTC_SET_ASN1(set, 0, LTC_ASN1_IA5_STRING, ia5, nia5), LTC_SET_ASN1(set, 1, LTC_ASN1_SHORT_INTEGER, &number, 1), LTC_SET_ASN1(set, 2, LTC_ASN1_BIT_STRING, bits, nbits), LTC_SET_ASN1(set, 3, LTC_ASN1_OCTET_STRING, octets, noctets);
+	Item(set, 0, LTC_ASN1_IA5_STRING, ia5, nia5), Item(set, 1, LTC_ASN1_SHORT_INTEGER, &number, 1), Item(set, 2, LTC_ASN1_BIT_STRING, bits, nbits), Item(set, 3, LTC_ASN1_OCTET_STRING, octets, noctets);
 	n = sizeof out;
 	if (der_encode_set(set, 4, out, &n) == 0) {
-		LTC_SET_ASN1(list, 0, LTC_ASN1_OCTET_STRING, octets_back, 300), LTC_SET_ASN1(list, 1, LTC_ASN1_SHORT_INTEGER, &number_back, 1), LTC_SET_ASN1(list, 2, LTC_ASN1_BIT_STRING, bits_back, 300), LTC_SET_ASN1(list, 3, LTC_ASN1_IA5_STRING, ia5_back, 300);
+		Item(list, 0, LTC_ASN1_OCTET_STRING, octets_back, 300), Item(list, 1, LTC_ASN1_SHORT_INTEGER, &number_back, 1), Item(list, 2, LTC_ASN1_BIT_STRING, bits_back, 300), Item(list, 3, LTC_ASN1_IA5_STRING, ia5_back, 300);
 		der_decode_sequence_ex(out, n, list, 4, 0), der_decode_sequence_ex(out, n, list, 4, 1);
 	}
-	LTC_SET_ASN1(list, 0, LTC_ASN1_SEQUENCE, inner, 3), LTC_SET_ASN1(list, 1, LTC_ASN1_SETOF, set, 0), LTC_SET_ASN1(list, 2, 99, 0, 0);
+	Item(list, 0, LTC_ASN1_SEQUENCE, inner, 3), Item(list, 1, LTC_ASN1_SETOF, set, 0), Item(list, 2, 99, 0, 0);
 	n = sizeof out, der_encode_sequence_ex(list, 1 + i % 3, out, &n, LTC_ASN1_SEQUENCE), der_length_sequence(list, 3, &size);
 	mp_clear_multi(big, big_back, NULL);
 }
@@ -342,10 +411,14 @@ __declspec(dllexport) int Work(void)
 		Aes(i);
 	for (i = 0; i < 60; i++)
 		Yarrow(i);
+	for (i = 0; i < 95; i++)
+		Lengths(i);
 	for (i = 0; i < 150; i++)
 		Asn1(i);
 	for (i = 0; i < 100; i++)
 		Padding(i);
+	for (i = 0; i < 40; i++)
+		Numbers(i);
 	for (i = 0; i < 6; i++)
 		Rsa(i);
 	for (i = 0; i < 24; i++)

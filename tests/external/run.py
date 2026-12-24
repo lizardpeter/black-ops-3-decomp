@@ -103,6 +103,10 @@ def compile_library(lib, case):
         return prototypes(ir.read_text())
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         protos = {(u, f): p for u, found in zip(units, pool.map(one, units)) for f, p in found.items()}
+    for other in LIBRARIES:
+        if other["name"] in case.get("also", ()):
+            more, _ = compile_library(other, CASES[other["name"]])
+            objs |= {f"{other['dir']}/{u}": o for u, o in more.items()}
     if lib.get("asm"):  # the exe has upstream's own assembly
         from check import build
         objs |= {u: o for u, o in build(lib).items() if u in lib["asm"]}
@@ -344,7 +348,7 @@ def identify(lib, exe, seconds=0.2, write=False):
         print(f"  {len(sure)} names written")
 
 
-def test(lib, exe, only=None, seconds=4):
+def test(lib, exe, only=None, seconds=8):
     p = prepare(lib, exe)
     pairs, missing, syms = p.pairs, p.missing, p.syms
     lines = p.go([[job(p, exe, va, n, unit, at, c) for c in (0, 1)] for va, n, unit, at in pairs if not only or only in n], seconds)

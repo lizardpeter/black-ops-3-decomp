@@ -25,3 +25,5 @@ FILE *tmpfile(void);
 int sscanf(const char *text, const char *format, ...);
 int snprintf(char *buffer, size_t size, const char *format, ...); /* a double goes in both registers only with a prototype */
 int _snprintf(char *buffer, size_t size, const char *format, ...);
+#define _IONBF 4
+int setvbuf(FILE *stream, char *buffer, int mode, size_t size);
