@@ -85,12 +85,13 @@ values to telemetry, which is cut anyway, so it keeps the original list.
 
 The enhanced build adds its own settings after the game's 58 (`enhanced/universal/hardware_profile.cpp`). Its
 entries and values live in the DLL, numbered from 58, and the seven functions that walk the list go up to the end of
-it. The game's 58 entries and values stay where the exe has them. So far there are two:
+it. The game's 58 entries and values stay where the exe has them. So far there are three:
 
 | Key | Dvar | Default |
 | --- | --- | --- |
 | `LateLatch` | `r_lateLatch` | on |
 | `FieldOfViewScale` | `cg_fovUserScale` | 1.6 |
+| `Vulkan` | `r_vulkan` | off |
 
 `config.ini` gets them at the end, under an "Enhanced build" heading, written the way the game writes its own:
 `Key = "value" // domain`. The renderer's dvars are registered before the profile loads (the 21st and 27th calls of
@@ -107,16 +108,32 @@ menus. The enhanced version then replaces `ListSetup` with a function that, for 
 calls the game's and inserts our items. Each is added in a protected call of its own: when a script isn't as expected, the page shows
 the game's list.
 
-Two items so far: a "Late Latch" checkbox below "Sync Every Frame" and a "Field of View Scale" slider below "Field of View". The page shows 14
+Two items on this page: a "Late Latch" checkbox below "Sync Every Frame" and a "Field of View Scale" slider below "Field of View". The page shows 14
 rows, and all are used now. "Reset To Default" resets our settings too (P0091). The labels are English only.
 
-A new setting needs an entry in `s_enhancedProfileSettings` (`enhanced/universal/hardware_profile.cpp`) and one in `kVideoItems`.
+A new setting needs an entry in `s_enhancedProfileSettings` (`enhanced/universal/hardware_profile.cpp`) and one in `kItems`.
 
 Checked in the game (Wine, Vulkan): the items show, their values are applied, saved in `config.ini`, loaded at the next start and reset. Not
 checked: Windows, Direct3D, and the menu that opens during a match.
 
-### 3. A choice of renderer (to do)
+### 3. A choice of renderer (P0092, done)
 
-The loader picks Vulkan from `+vulkan` on the command line, before the game reads `config.ini`. To choose it in the menu it would have to
-read a setting from that file itself, `+vulkan` still winning, and go back to Direct3D when Vulkan doesn't start. The page needs a 15th
-row or another tab for it.
+"Vulkan Renderer" is the last item of the Advanced tab (`PC.OptionGraphicsAdvanced`; the Video tab has no row left). It is the
+`Vulkan` setting of `config.ini` (dvar `r_vulkan`, off by default) and counts from the next start.
+
+The two renderers are two sets of redirects, and one of them is written before the game runs. So the loader asks
+`T7EnhancedChooseRenderer` in `recon.dll` first (`enhanced/gfx_vk/renderer_choice.cpp`), once the save folder is known:
+
+1. `+direct3d` on the command line is Direct3D and `+vulkan` is Vulkan. Without either, the setting is read from
+   `save\players\config.ini`.
+2. Vulkan is started then and there. The renderer goes on with that device. When it can't start (no driver, no suitable GPU, something the
+   shaders need missing), everything made is destroyed and the Direct3D set is written.
+3. A start that came from the setting leaves `cache\vulkan_starting` until 100 frames have been presented. When the file is still
+   there at the next start, that one uses Direct3D and removes it: a driver that takes the game down can't lock the player out of the menu.
+   The setting stays on, so the start after that tries Vulkan again.
+
+`t7_enhanced.log` has a `renderer:` line with the choice and the reason.
+
+Checked in the game (Wine, software Vulkan): chosen in `config.ini`, turned off in the menu, no driver, a start that was killed and the
+two after it. `tests/vulkan/test_choice.py` makes each step of the Vulkan start fail. Not checked: Windows and a real GPU. A window or
+swap chain that fails after the device started still ends the game with its message; the next start is on Direct3D.

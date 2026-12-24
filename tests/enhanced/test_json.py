@@ -1,4 +1,4 @@
-"""P0099 (B0150): the game's JSON is jansson 2.15.1's.
+"""P0100 (B0150): the game's JSON is jansson 2.15.1's.
 
 The exe's own small functions around the library run with both versions inside:
 - texts read by JSON_Parse are walked in memory as the game's inlined code does it (members in the list at 0x28 of an object, arrays'
@@ -321,3 +321,11 @@ def test_json_nested(env):
         s.run()
         assert s.results[good] & 0xFF == taken, depth
         assert taken or not s.heap.live
+    s = Json(env, False)
+    s.parse("[" * 20000)
+    try:
+        s.run()
+    except AssertionError as e:
+        assert "fault" in str(e), e
+    else:
+        raise AssertionError("the original has a limit after all")

@@ -1,4 +1,4 @@
-"""P0096: XXH32 and XXH64 are xxHash 0.8.4's and give the same hashes, for every length up to past the longest tail, larger
+"""P0097: XXH32 and XXH64 are xxHash 0.8.4's and give the same hashes, for every length up to past the longest tail, larger
 ones, seeds, and unaligned data; and the values the algorithm's own test suite has for no data."""
 import random
 

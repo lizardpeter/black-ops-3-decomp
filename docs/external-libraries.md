@@ -40,24 +40,50 @@ release (`ENHANCED` in `tools/external/libraries.py`), compiled into the enhance
 
 | Library | Original | Enhanced | Patch |
 |---|---|---|---|
-| [zlib](../external/zlib-1.4) | 1.2.8 | 1.4 | P0092 |
-| [LZ4](../external/lz4-1.11.1) | r131 | 1.11.1 | P0093 |
+| [zlib](../external/zlib-1.4) | 1.2.8 | 1.4 | P0093 |
+| [LZ4](../external/lz4-1.11.1) | r131 | 1.11.1 | P0094 |
+| [FLAC](../external/flac-1.5.0) | 1.2.1 | 1.5.0 | P0095 |
+| [LZMA](../external/lzma-26.06) | 15.06 | 26.06 | P0096 |
+| [xxHash](../external/xxhash-0.8.4) | r40 | 0.8.4 | P0097 |
+| [libjpeg-turbo](../external/libjpeg-turbo-3.2.2) | libjpeg 6b | 3.2.2 | P0098 |
+| [LibTomCrypt](../external/libtomcrypt-1.18.2) | 1.10 | 1.18.2 | P0099 |
+| [LibTomMath](../external/libtommath-1.3.0) | 0.39 | 1.3.0 | P0099 |
+| [jansson](../external/jansson-2.15.1) | 2.4 | 2.15.1 | P0100 |
 
-**zlib (P0092).** The game calls six functions and never looks into a stream's state, so all six are replaced and the state
+Upstream's files are unmodified. Options, this repo's own C and the C library's headers they compile against are in
+`external/config/`. Each has a test (`tests/enhanced/`) with the exe's own callers around both versions.
+
+**zlib (P0093).** The game calls six functions and never looks into a stream's state, so all six are replaced and the state
 is entirely zlib 1.4's (`enhanced/zlib/zlib.cpp`).
 
-**LZ4 (P0093).** The game calls two functions (`enhanced/lz4/lz4.cpp`); `external/config/lz4-1.11.1/options.h` has the options.
+**LZ4 (P0094).** The game calls two functions (`enhanced/lz4/lz4.cpp`); `external/config/lz4-1.11.1/options.h` has the options.
 
-### Not replaced yet
+**FLAC (P0095).** Four functions of five; the fifth reads the decoder's state, which is still its first field
+(`enhanced/sound/flac_decoder.cpp`). After a lost frame 1.5.0 writes silence in its place, up to 50 frames in one call; the stream
+buffers have room for one, so the decoder is made to forget the last frame, and a lost one is left out as in 1.2.1.
 
-| Library | What it takes |
-|---|---|
-| FLAC 1.2.1 → 1.5.0 | the game's stream code (14233A3C0, 14233A730) calls five functions, as in BO2, whose P0104 is the model |
-| LZMA 15.06 → 26.x | two functions, but the fastfile reader reads and sets the decoder's fields itself, and their layout changed in 18.x |
-| libjpeg 6b → libjpeg-turbo | 141DADCB0, 141DAE450 and 141DAE720 have parts of the library inlined, so those three are replaced, not the library's functions |
-| FreeType 2.5.0 → 2.15.0 | about 12 functions, whose public structures have not changed; hinting has, so text will look a little different |
-| jansson 2.4 → 2.15 | some 20 functions; json_decref and others are inlined in the game and use the objects' layout |
-| LibTomCrypt 1.10, LibTomMath 0.39 → 1.18.2, 1.3.0 | the uses differ (AES of fastfiles, RSA signatures, DemonWare's key exchange) and need a test each |
+**LZMA (P0096).** The fastfile reader has LzmaDec_Init and the freeing inlined, and reads and sets the dictionary's position.
+15.06's structure stays for it, and the current one lives in front of the probabilities (`external/config/lzma-26.06/lzma_t7.c`).
+
+**libjpeg-turbo (P0098).** Four functions of the game with the library inlined are replaced whole
+(`enhanced/gfx_d3d/jpeg.cpp`). Written pictures are the same byte for byte.
+
+**LibTomCrypt and LibTomMath (P0099).** 25 functions replaced together, because they share keys and states
+(`enhanced/crypto/libtom.cpp`). The exe keeps the tables of ciphers and hashes; an index is translated by the name in
+them. The exe's own LibTomMath still counts the bits of an RSA key made by the new one (142D0C800), so both must have
+28-bit digits. **1.18.2 has an error of its own on Windows:** der_decode_integer and der_decode_sequence_ex add a length
+of up to 4 bytes to a position in 32 bits, so a key with a length near 4 GB passes the check and is read to the end of
+memory. 1.10 refuses such keys. `external/config/libtomcrypt-1.18.2/der_lengths.c` checks the length first.
+
+**jansson (P0100).** The game makes numbers, walks arrays and objects and changes values itself, so the layouts matter: the
+members of two of the hash table's structures are put in another order (`external/config/jansson-2.15.1/game_hashtable.h`),
+where 2.4's inlined iteration finds them. The exe keeps json_array_size and json_array_grow.
+
+### Possible later: FreeType
+
+FreeType stays at 2.5.0. Going to 2.15.0 is possible and left for the future: the game calls about 12 functions, whose
+public structures have not changed. Hinting has, so the game's text would look a little different; whether that is wanted
+should be decided with both on screen.
 
 libHttpClient, xbox-live-api and rapidjson only serve Xbox Live, which the enhanced build blocks.
 

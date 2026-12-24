@@ -1,4 +1,4 @@
-"""P0094 (B0147): the streamed sounds' FLAC decoder is libFLAC 1.5.0.
+"""P0095 (B0147): the streamed sounds' FLAC decoder is libFLAC 1.5.0.
 
 The exe's own stream code runs around both decoders: the function that fills the streams' buffers (14233A730, with its read
 and write callbacks) and the one the mixer takes samples with (14233A290). For the enhanced run the exe's four FLAC

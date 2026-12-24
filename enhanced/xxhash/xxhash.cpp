@@ -1,4 +1,4 @@
-// xxhash/xxhash.cpp, enhanced (P0096): the game's XXH32 and XXH64 are xxHash 0.8.4's.
+// xxhash/xxhash.cpp, enhanced (P0097): the game's XXH32 and XXH64 are xxHash 0.8.4's.
 //
 // The algorithms are fixed, so every hash is the same; the game keeps some in its files and compares them.
 #include <stddef.h>

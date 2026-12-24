@@ -1,4 +1,4 @@
-"""P0095: the patch fastfiles' LZMA decoder is 7-Zip 26.06's.
+"""P0096: the patch fastfiles' LZMA decoder is 7-Zip 26.06's.
 
 The exe's own streamed reader (1414A2150) runs with both decoders inside. It has part of the library inlined, and sets up,
 wraps and frees the decoder's structure itself, as this test's driver does in the way of DB_LoadXFile and 1414A1280.

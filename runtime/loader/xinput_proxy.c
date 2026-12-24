@@ -175,6 +175,7 @@ struct RedirectIdentity
 
 static BYTE *s_exe;
 static const struct Redirects *s_table, *s_vulkanTable;
+static HMODULE s_enhanced;
 static volatile long s_installed;
 
 // Every replaced function's first bytes and its replacement's address.
@@ -216,17 +217,15 @@ static BOOL CheckRedirects(HMODULE enhanced)
 		return Fail("T7 loader: recon.dll does not match this executable.\r\n");
 	if (!CheckEntries(table, dll, dllSize))
 		return 0;
-	if (OnCommandLine(GetCommandLineW(), "+vulkan"))
-	{
-		const struct Redirects *vulkan = (const struct Redirects *)GetProcAddress(enhanced, "t7_vulkan_redirects");
-		ULONG_PTR offset = (ULONG_PTR)vulkan - (ULONG_PTR)dll;
-		if (!vulkan || offset > dllSize - sizeof(vulkan->count) || !vulkan->count ||
-		    vulkan->count > (dllSize - offset - sizeof(vulkan->count)) / sizeof(struct Redirect))
-			return Fail("T7 loader: recon.dll has no usable Vulkan redirect table.\r\n");
-		if (!CheckEntries(vulkan, dll, dllSize))
-			return 0;
-		s_vulkanTable = vulkan;
-	}
+	const struct Redirects *vulkan = (const struct Redirects *)GetProcAddress(enhanced, "t7_vulkan_redirects");
+	ULONG_PTR offset = (ULONG_PTR)vulkan - (ULONG_PTR)dll;
+	if (!vulkan || offset > dllSize - sizeof(vulkan->count) || !vulkan->count ||
+	    vulkan->count > (dllSize - offset - sizeof(vulkan->count)) / sizeof(struct Redirect))
+		return Fail("T7 loader: recon.dll has no usable Vulkan redirect table.\r\n");
+	if (!CheckEntries(vulkan, dll, dllSize))
+		return 0;
+	s_vulkanTable = vulkan;
+	s_enhanced = enhanced;
 	s_table = table;
 	return 1;
 }
@@ -270,6 +269,32 @@ static BOOL WriteRedirects(const struct Redirects *table, const struct Redirects
 	return 1;
 }
 
+// Direct3D or Vulkan: +direct3d or +vulkan on the command line, or the "Vulkan" setting in config.ini. recon.dll starts
+// Vulkan to find out whether it can (enhanced/gfx_vk/renderer_choice.cpp); when it can't, the game runs on Direct3D.
+static BOOL UseVulkan(void)
+{
+	static const char *const results[] = {
+		"Direct3D\r\n", "Vulkan\r\n", "Direct3D, because Vulkan could not be started: ",
+		"Direct3D this time, because the last start on Vulkan ended before the game was up\r\n"};
+	const WCHAR *line = GetCommandLineW();
+	int choice = 0;
+	const char *why = 0;
+	if (!OnCommandLine(line, "+direct3d"))
+	{
+		int (*choose)(int, const char **) = (int (*)(int, const char **))GetProcAddress(s_enhanced, "T7EnhancedChooseRenderer");
+		if (choose)
+			choice = choose(OnCommandLine(line, "+vulkan"), &why);
+	}
+	Log("renderer: ");
+	Log(results[choice & 3]);
+	if (choice == 2)
+	{
+		Log(why);
+		Log("\r\n");
+	}
+	return choice == 1;
+}
+
 // Called once by the offline GDK runtime (xgameruntime.dll InitializeApiImpl), from the exe's WinMain. Returns 0 on
 // success; any failure ends the process.
 __declspec(dllexport) int T7LoaderInstallRedirects(void)
@@ -278,15 +303,16 @@ __declspec(dllexport) int T7LoaderInstallRedirects(void)
 		return 0;  // not the supported exe: forwarding only
 	if (__sync_lock_test_and_set(&s_installed, 1))
 		return 0;
-	if (s_vulkanTable)
+	const struct Redirects *vulkan = UseVulkan() ? s_vulkanTable : 0;
+	if (vulkan)
 	{
 		Log("Vulkan redirects written: ");
-		if (!WriteRedirects(s_vulkanTable, 0))
+		if (!WriteRedirects(vulkan, 0))
 			return 0;
 		Log("\r\n");
 	}
 	Log("redirects written: ");
-	if (!WriteRedirects(s_table, s_vulkanTable))
+	if (!WriteRedirects(s_table, vulkan))
 		return 0;
 	Log("\r\nenhanced build active\r\n");
 	return 0;

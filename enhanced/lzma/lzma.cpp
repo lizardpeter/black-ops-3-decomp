@@ -1,4 +1,4 @@
-// lzma/lzma.cpp, enhanced (P0095): the LZMA decoder of the fastfiles is 7-Zip 26.06's instead of 15.06's.
+// lzma/lzma.cpp, enhanced (P0096): the LZMA decoder of the fastfiles is 7-Zip 26.06's instead of 15.06's.
 //
 // Two functions: DB_LoadXFile (1414A2FF0) allocates a decoder and the streamed reader (1414A2150) decodes into its
 // dictionary. Both also use the decoder's structure themselves, which external/config/lzma-26.06/lzma_t7.c keeps for them.

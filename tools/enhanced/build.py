@@ -108,7 +108,7 @@ def verify_reconstruction(path):
         raise ValueError("Enhanced reconstruction has no exported functions")
     exports = {e.name.decode("ascii") for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
     required = {"T7EnhancedReconProbe", "T7EnhancedObserveGdkDispatch",
-                "T7EnhancedObservedGdkCalls", "T7EnhancedPrepareSaveFolder", "t7_redirects", "t7_redirects_identity", "t7_vulkan_redirects"}
+                "T7EnhancedObservedGdkCalls", "T7EnhancedPrepareSaveFolder", "T7EnhancedChooseRenderer", "t7_redirects", "t7_redirects_identity", "t7_vulkan_redirects"}
     if not required <= exports:
         raise ValueError("Enhanced reconstruction is missing GDK bridge exports: " +
                          repr(sorted(required - exports)))

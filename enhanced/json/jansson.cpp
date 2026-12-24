@@ -1,4 +1,4 @@
-// The game's JSON, enhanced (P0099, B0150): jansson 2.15.1 instead of the exe's 2.4.
+// The game's JSON, enhanced (P0100, B0150): jansson 2.15.1 instead of the exe's 2.4.
 //
 // The replies of the publisher's servers (messages, promotions, inventory) and the statistics the game sends are JSON.
 // The game also makes numbers itself, walks arrays and objects and changes values in place, so the structures stay

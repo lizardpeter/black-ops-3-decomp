@@ -807,7 +807,8 @@ static bool CreateInstance(const GfxVkInitParms *parms, const char *surfaceExten
 		// what a window can do in exclusive fullscreen is asked through this
 		VkExtensionProperties available[128];
 		u32 count = 128;
-		vk.EnumerateInstanceExtensionProperties(nullptr, &count, available);
+		if (vk.EnumerateInstanceExtensionProperties(nullptr, &count, available) < 0)
+			count = 0;
 		surfaceQueries = HasName("VK_KHR_get_surface_capabilities2", available, count);
 		if (surfaceQueries)
 			extensions[extensionCount++] = "VK_KHR_get_surface_capabilities2";
@@ -818,7 +819,8 @@ static bool CreateInstance(const GfxVkInitParms *parms, const char *surfaceExten
 	{
 		VkLayerProperties available[64];
 		u32 count = 64;
-		vk.EnumerateInstanceLayerProperties(&count, available);
+		if (vk.EnumerateInstanceLayerProperties(&count, available) < 0)
+			count = 0;
 		for (u32 i = 0; i < count; i++)
 			if (!strcmp(available[i].layerName, "VK_LAYER_KHRONOS_validation"))
 				layers[layerCount++] = "VK_LAYER_KHRONOS_validation";
@@ -835,7 +837,10 @@ static bool CreateInstance(const GfxVkInitParms *parms, const char *surfaceExten
 	info.ppEnabledLayerNames = layers;
 	VkResult result = vk.CreateInstance(&info, nullptr, &gfxVk.instance);
 	if (result != VK_SUCCESS)
+	{
+		gfxVk.instance = VK_NULL_HANDLE;
 		return Fail("vkCreateInstance", result);
+	}
 	gfxVk.canBeExclusive = surfaceQueries;
 	missing = GfxVk_LoadInstanceFunctions(gfxVk.instance, surfaceExtension != nullptr);
 	return missing ? Fail(missing) : true;
@@ -863,7 +868,9 @@ static bool PickGpu()
 {
 	VkPhysicalDevice gpus[16];
 	u32 count = 16;
-	vk.EnumeratePhysicalDevices(gfxVk.instance, &count, gpus);
+	const VkResult listed = vk.EnumeratePhysicalDevices(gfxVk.instance, &count, gpus);
+	if (listed < 0)
+		return Fail("vkEnumeratePhysicalDevices", listed);
 	int best = -1;
 	for (u32 i = 0; i < count; i++)
 	{
@@ -889,7 +896,8 @@ static bool CreateDevice(bool withSwapChain)
 {
 	VkExtensionProperties available[512];
 	u32 availableCount = 512;
-	vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available);
+	if (vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available) < 0)
+		availableCount = 0;
 	const char *extensions[8];
 	u32 extensionCount = 0;
 	if (withSwapChain)
@@ -1005,10 +1013,19 @@ static bool CreateDevice(bool withSwapChain)
 	info.ppEnabledExtensionNames = extensions;
 	VkResult result = vk.CreateDevice(gfxVk.gpu, &info, nullptr, &gfxVk.device);
 	if (result != VK_SUCCESS)
+	{
+		gfxVk.device = VK_NULL_HANDLE;
 		return Fail("vkCreateDevice", result);
+	}
 	const char *missing = GfxVk_LoadDeviceFunctions(gfxVk.device, withSwapChain);
 	if (missing)
+	{
+		// nothing else has been made, and GfxVk_Shutdown needs all the functions
+		if (vk.DestroyDevice)
+			vk.DestroyDevice(gfxVk.device, nullptr);
+		gfxVk.device = VK_NULL_HANDLE;
 		return Fail(missing);
+	}
 	gfxVk.presentWait = gfxVk.presentWait && vk.WaitForPresentKHR;
 	gfxVk.canBeExclusive &= vk.GetPhysicalDeviceSurfaceCapabilities2KHR && vk.AcquireFullScreenExclusiveModeEXT &&
 		vk.ReleaseFullScreenExclusiveModeEXT;
@@ -1356,10 +1373,25 @@ bool GfxVk_Init(const GfxVkInitParms *parms)
 	return CreateNullResources();
 }
 
+// Clears everything but why something failed.
+static void Forget()
+{
+	char error[sizeof(gfxVk.error)];
+	memcpy(error, gfxVk.error, sizeof(error));
+	memset(&gfxVk, 0, sizeof(gfxVk));
+	memcpy(gfxVk.error, error, sizeof(error));
+}
+
+// Also after a GfxVk_Init that stopped half-way
 void GfxVk_Shutdown()
 {
 	if (!gfxVk.device)
+	{
+		if (gfxVk.instance && vk.DestroyInstance)
+			vk.DestroyInstance(gfxVk.instance, nullptr);
+		Forget();
 		return;
+	}
 	vk.DeviceWaitIdle(gfxVk.device);
 	if (gfxVk.nullSampler)
 		vk.DestroySampler(gfxVk.device, gfxVk.nullSampler, nullptr);
@@ -1385,7 +1417,7 @@ void GfxVk_Shutdown()
 	vk.DestroySemaphore(gfxVk.device, gfxVk.loadTimeline.semaphore, nullptr);
 	vk.DestroyDevice(gfxVk.device, nullptr);
 	vk.DestroyInstance(gfxVk.instance, nullptr);
-	memset(&gfxVk, 0, sizeof(gfxVk));
+	Forget();
 }
 
 // ---- frames ------------------------------------------------------------------------------------------------

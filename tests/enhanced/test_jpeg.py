@@ -1,4 +1,4 @@
-"""P0097 (B0148): the game's JPEG is libjpeg-turbo 3.2.2's.
+"""P0098 (B0148): the game's JPEG is libjpeg-turbo 3.2.2's.
 
 - the function that writes pictures makes the same file, byte for byte, as the exe's own with libjpeg 6b: colors, noise
   and edges, odd sizes, with and without a comment, in memory and as a file; a picture whose JPEG doesn't fit its buffer

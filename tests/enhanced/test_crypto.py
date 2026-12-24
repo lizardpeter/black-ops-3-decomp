@@ -1,4 +1,4 @@
-"""P0098 (B0149): the game's and DemonWare's cryptography is libtomcrypt 1.18.2's on libtommath 1.3.0.
+"""P0099 (B0149): the game's and DemonWare's cryptography is libtomcrypt 1.18.2's on libtommath 1.3.0.
 
 The exe's own callers and functions run around both versions: a small driver makes a list of calls in one run, and for the
 enhanced the exe's functions go on in the DLL's. Python (hashlib, and the arithmetic below) says what is right.

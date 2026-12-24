@@ -5,6 +5,7 @@
 // the engine records, whenever it does, has somewhere to go.
 
 #include "layer.h"
+#include "renderer_choice.h"
 
 #include <string.h>
 
@@ -211,6 +212,8 @@ void sub_141D46720()
 	context->EndFrame(dx_swapChain ? GfxObject_As<GfxTextureObject>(dx_backBuffer) : nullptr, Dvar_GetBool(r_vsync));
 	context->BeginFrame();
 	dx_stereoActivated = false;
+	if (dx_swapChain && !gfxVk.lost)
+		GfxVk_StartIsGood();
 	if (gfxVk.lost)
 		Com_Error_("", 0, ERR_DROP, "Vulkan error: %s", gfxVk.error);
 }

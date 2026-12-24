@@ -1,4 +1,4 @@
-"""P0090: the enhanced build's own items in the graphics options, on the game's own Lua VM (hksvm.py).
+"""P0090, P0092: the enhanced build's own items in the graphics options, on the game's own Lua VM (hksvm.py).
 
 A script stands in for the game's ui.uieditor.datasources and its options page: the same
 DataSourceHelpers.ListSetup(name, listFunction, ...) giving a data source whose prepare calls the list function, and
@@ -39,6 +39,7 @@ function game(controller)
 end
 DataSources.Video, second = DataSourceHelpers.ListSetup("PC.OptionGraphicsVideo", game, true)
 DataSources.Game = DataSourceHelpers.ListSetup("PC.OptionGraphicsGame", game, true, 5, nil)
+DataSources.Advanced = DataSourceHelpers.ListSetup("PC.OptionGraphicsAdvanced", game, true)
 DataSources.Mine = DataSourceHelpers.ListSetup("PC.OptionGraphicsVideo", LIST or game)
 """
 SHOW = """
@@ -108,10 +109,24 @@ def test_item_fields(env):
     assert theirs == "label=r_vsync_label|profileVarName=r_vsync|widgetType=checkbox|own", theirs
 
 
+def test_advanced_page(env):
+    """P0092: the renderer, at the end of the other tab and only there."""
+    page = """
+        list = DataSources.Advanced.prepare(7)
+        a = show(list) .. show(DataSources.Advanced.prepare(7))
+        item = list[#list].models
+        b = item.label .. "|" .. item.profileVarName .. "|" .. item.widgetType .. "|" .. item.lowValue .. "|" .. item.highValue
+        c = list[#list].properties.name .. "|" .. item.description"""
+    (a, b, c), _ = run(env, page, values=("a", "b", "c"))
+    assert a == (GAME + "r_vulkan ") * 2, a
+    assert b == "Vulkan Renderer|r_vulkan|checkbox|0|1" and c.startswith("box|Draws with Vulkan"), (b, c)
+
+
 def test_listsetup_passes_everything_on(env):
     (want, w2), _ = run(env, hook=False, values=("setups", "second"))
     (got, g2), _ = run(env, values=("setups", "second"))
-    assert got == want == "PC.OptionGraphicsVideo:1:true PC.OptionGraphicsGame:3:true PC.OptionGraphicsVideo:0:nil ", got
+    assert got == want == "PC.OptionGraphicsVideo:1:true PC.OptionGraphicsGame:3:true " \
+        "PC.OptionGraphicsAdvanced:1:true PC.OptionGraphicsVideo:0:nil ", got
     assert g2 == w2 == "second"
     # arguments that aren't what the pages give keep their types
     odd = "DataSourceHelpers.ListSetup = function(n, f) kinds = type(n) .. type(f) end"
@@ -204,7 +219,7 @@ def test_scoreboard_models_unchanged(env):
 def test_reset_to_default(env):
     """P0091: the page's reset also resets ours, after the game's and before the values are stored in the profile."""
     import test_hardware_profile as P
-    ours = {P.fnv("r_lateLatch"): 0x1111, P.fnv("cg_fovUserScale"): 0x2222}
+    ours = {P.fnv("r_lateLatch"): 0x1111, P.fnv("cg_fovUserScale"): 0x2222, P.fnv("r_vulkan"): 0x3333}
     sync = "?HardwareProfile_SyncWithDvars@@YAX_N@Z"
     observe = {"Dvar_Reset": "qi", "sub_141DA9940": "b", sync: "b"}
     for inp in P.reset_cases():

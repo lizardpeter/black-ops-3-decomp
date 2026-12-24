@@ -35,7 +35,8 @@ What happens at startup:
    table's length, and every replaced function's first 16 bytes. Nothing is written yet.
 2. **WinMain's GDK initialization** (`InitializeApiImpl` in the offline runtime, after the exe's TLS callbacks and
    before the game initializes): the game's save folder is set to `<game folder>\save` (P0029), then the loader
-   writes the redirects (`T7LoaderInstallRedirects`): a 14-byte `jmp [rip]` at each replaced function's entry.
+   chooses the renderer, Direct3D or Vulkan (docs/menus.md, P0092), and writes the redirects
+   (`T7LoaderInstallRedirects`): a 14-byte `jmp [rip]` at each replaced function's entry.
 3. From then on the game runs its own code except the replaced functions. In `recon.dll` a function `src/`
    reconstructs and the exe has runs the **exe's** copy (exe first); only the `enhanced/` replacements run from
    the DLL, and they reach the exe through the hybrid link's exe-return thunks (docs/obfuscation.md).

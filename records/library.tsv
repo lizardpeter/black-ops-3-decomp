@@ -1552,10 +1552,10 @@ BlackOps3_MSStore	14296EC70	freetype	item
 BlackOps3_MSStore	14296ECD0	freetype	between
 BlackOps3_MSStore	14296ED00	freetype	item
 BlackOps3_MSStore	14296EDE0	flac	item
-BlackOps3_MSStore	14296EE50	flac	between
-BlackOps3_MSStore	14296EE60	flac	between
+BlackOps3_MSStore	14296EE50	flac	item
+BlackOps3_MSStore	14296EE60	flac	item
 BlackOps3_MSStore	14296F1B0	flac	item
-BlackOps3_MSStore	14296F480	flac	between
+BlackOps3_MSStore	14296F480	flac	item
 BlackOps3_MSStore	14296F550	flac	item
 BlackOps3_MSStore	14296F6A0	flac	item
 BlackOps3_MSStore	14296F8A0	flac	item
@@ -1703,8 +1703,8 @@ BlackOps3_MSStore	1429F8900	libtomcrypt	item
 BlackOps3_MSStore	1429F8910	libtomcrypt	item
 BlackOps3_MSStore	1429F8920	libtomcrypt	item
 BlackOps3_MSStore	1429F8930	libtomcrypt	item
-BlackOps3_MSStore	1429F8940	libtomcrypt	between
-BlackOps3_MSStore	1429F8A60	libtomcrypt	between
+BlackOps3_MSStore	1429F8940	libtomcrypt	item
+BlackOps3_MSStore	1429F8A60	libtomcrypt	item
 BlackOps3_MSStore	1429F8AC0	libtomcrypt	between
 BlackOps3_MSStore	1429F8B10	libtomcrypt	item
 BlackOps3_MSStore	1429F8CB0	libtomcrypt	item
@@ -1725,7 +1725,7 @@ BlackOps3_MSStore	1429FA1F0	libtomcrypt	item
 BlackOps3_MSStore	1429FA2E0	libtomcrypt	item
 BlackOps3_MSStore	1429FA3D0	libtomcrypt	between
 BlackOps3_MSStore	1429FA760	libtomcrypt	item
-BlackOps3_MSStore	1429FA850	libtomcrypt	between
+BlackOps3_MSStore	1429FA850	libtomcrypt	item
 BlackOps3_MSStore	1429FACA0	libtomcrypt	item
 BlackOps3_MSStore	1429FACD0	libtomcrypt	item
 BlackOps3_MSStore	1429FB0A0	libtomcrypt	item
@@ -2474,7 +2474,7 @@ BlackOps3_MSStore	142D1E8D0	libtomcrypt	item
 BlackOps3_MSStore	142D1E8F0	libtomcrypt	item
 BlackOps3_MSStore	142D1EB50	libtomcrypt	item
 BlackOps3_MSStore	142D1EB80	libtomcrypt	item
-BlackOps3_MSStore	142D1ED20	libtomcrypt	between
+BlackOps3_MSStore	142D1ED20	libtomcrypt	item
 BlackOps3_MSStore	142D1EE90	libtomcrypt	item
 BlackOps3_MSStore	142D1EED0	libtomcrypt	item
 BlackOps3_MSStore	142D1F080	libtomcrypt	item

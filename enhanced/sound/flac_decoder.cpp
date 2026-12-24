@@ -1,4 +1,4 @@
-// The streamed sounds' FLAC decoder, enhanced (P0094, B0147): FLAC 1.5.0 instead of the exe's 1.2.1. From black-ops-2-decomp.
+// The streamed sounds' FLAC decoder, enhanced (P0095, B0147): FLAC 1.5.0 instead of the exe's 1.2.1. From black-ops-2-decomp.
 //
 // The exe calls five of libFLAC's functions, from the code that keeps the 288 sound streams' buffers full (14233A3C0,
 // 14233A730). Four are replaced here. The fifth, FLAC__stream_decoder_get_state (14296EE50), reads the first field of the

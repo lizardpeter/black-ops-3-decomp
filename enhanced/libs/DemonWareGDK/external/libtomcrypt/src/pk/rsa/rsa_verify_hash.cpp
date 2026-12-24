@@ -6,7 +6,7 @@
 // which carries a random token where Activision's signature would be. When the package's winhttp.dll is that
 // service and it says it issued exactly this signature over exactly this data (T7LocalSignatureIssued), the
 // signature is valid. Anything else is checked as the faithful function does: every shipped fast file still needs
-// Activision's signature. The check itself is libtomcrypt 1.18.2's (P0098, enhanced/crypto/libtom.cpp).
+// Activision's signature. The check itself is libtomcrypt 1.18.2's (P0099, enhanced/crypto/libtom.cpp).
 
 #include <windows.h>
 

@@ -326,7 +326,7 @@ back for screenshots and clips (`GfxReadBackObject`: the recording thread copies
 from JPEG and PNG files, settings that wait for a restart of the renderer, glass, and models players made.
 - **How they replace the originals.** Each has the engine function's name inside `namespace gfxvk` (`layer.h`). The
   build puts them in a second table, `t7_vulkan_redirects`, beside `t7_redirects`: the exe's address and our function.
-  Start the game with `+vulkan` and the loader (`runtime/loader`) writes that table first, then `t7_redirects` without the
+  When Vulkan is chosen and has started, the loader (`runtime/loader`) writes that table first, then `t7_redirects` without the
   functions the first already replaces. Without it the game draws with Direct3D as before.
 - **The engine's bookkeeping stays.** They leave the same bytes in the state, the targets and the engine's globals as the
   originals. The pointers the engine stores are our own reference-counted objects (`gfx_object.h`) whose first three
@@ -428,7 +428,8 @@ from JPEG and PNG files, settings that wait for a restart of the renderer, glass
 
 ## In the game
 
-Start `BlackOps3.exe` with `+vulkan`. Run so far under Wine on this project's test machine, with the software Vulkan driver: the start, the
+Turn on Options > Graphics > Advanced > Vulkan Renderer and start the game again, or start `BlackOps3.exe` with `+vulkan`
+(docs/menus.md, "A choice of renderer"). Run so far under Wine on this project's test machine, with the software Vulkan driver: the start, the
 loading of all the front end's fastfiles (their shaders converted as they load), the intro film, the title screen, a popup and the main
 menu, up to the point where multiplayer needs the missing `en_mp_patch.ff`. The title's burning "III" and the main menu's smoke and
 sparks are 3D scenes: about 120 draws and 80 compute passes each. They look as they do with Direct3D there, compared by eye. At 1280x800

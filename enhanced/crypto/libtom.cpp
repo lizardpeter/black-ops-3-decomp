@@ -1,4 +1,4 @@
-// The game's and DemonWare's cryptography, enhanced (P0098, B0149): libtomcrypt 1.18.2 and libtommath 1.3.0 instead of
+// The game's and DemonWare's cryptography, enhanced (P0099, B0149): libtomcrypt 1.18.2 and libtommath 1.3.0 instead of
 // the exe's 1.10 and 0.39.
 //
 // It checks the signatures of the fastfiles, of DemonWare's replies and of the publisher's files, decrypts fastfiles, and

@@ -1,4 +1,4 @@
-"""P0092 (B0145): the game's zlib is 1.4's.
+"""P0093 (B0145): the game's zlib is 1.4's.
 
 The exe's own callers run with the replacements inside (exe_callers.redirects), and against the original:
 - 142393D30 (messages, stats) inflates the same streams to the same bytes, raw and zlib, for every level and strategy,

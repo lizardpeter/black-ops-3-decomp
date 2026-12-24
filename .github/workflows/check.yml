@@ -35,7 +35,7 @@ jobs:
       - name: Build and compare enhanced Store CPU functions
         run: |
           sudo apt-get install -y -q clang lld llvm >/dev/null
-          pip install -q unicorn==2.1.4 pefile
+          pip install -q unicorn==2.1.4 pefile numpy cryptography
           python3 tools/fetch_originals.py BlackOps3_MSStore .work/originals --only exe
           export T7_ORIGINALS=.work/originals
           # The enhanced runner imports tests that load the faithful DLL at module scope.
@@ -69,7 +69,7 @@ jobs:
         if: steps.recon.outputs.any == '1'
         run: |
           sudo apt-get install -y -q clang lld llvm >/dev/null
-          pip install -q unicorn==2.1.4 pefile  # the harness hooks rdtsc through unicorn_py3 internals
+          pip install -q unicorn==2.1.4 pefile numpy cryptography  # the harness hooks rdtsc through unicorn_py3 internals
       - name: Fetch the reference exe
         if: steps.recon.outputs.any == '1'
         run: |
@@ -100,6 +100,7 @@ jobs:
           python3 tests/vulkan/run.py
           python3 tests/vulkan/test_convert.py
           python3 tests/vulkan/test_cache.py
+          python3 tests/vulkan/test_choice.py
           python3 tests/vulkan/test_layer.py
       - name: Portable local identity and direct UDP tests
         run: python3 tests/direct/run.py

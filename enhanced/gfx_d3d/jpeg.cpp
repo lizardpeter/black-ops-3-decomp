@@ -1,4 +1,4 @@
-// The game's JPEG, enhanced (P0097, B0148): libjpeg-turbo 3.2.2 instead of the exe's libjpeg 6b from 1998.
+// The game's JPEG, enhanced (P0098, B0148): libjpeg-turbo 3.2.2 instead of the exe's libjpeg 6b from 1998.
 //
 // Four functions have the library's calls inlined, so they are replaced whole: the one that writes a screenshot or a
 // paint job's picture, and the three that decode a thumbnail (R_StreamThumbnail). The settings are the same, and so is

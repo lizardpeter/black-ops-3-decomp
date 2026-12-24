@@ -2,7 +2,7 @@
 //
 // The options pages are Lua: a page's list is a data source, made by DataSourceHelpers.ListSetup(name, listFunction, ...)
 // when its script loads, and the list function returns a table of items each time the page opens. The enhanced build
-// replaces ListSetup with a C function that, for the video page only, hands the game's ListSetup a list function of ours
+// replaces ListSetup with a C function that, for the pages in kItems only, hands the game's ListSetup a list function of ours
 // instead of the page's. Ours calls the page's and adds items to the table it returns, so the game's items, their order
 // and what they do stay the game's, whatever version of the script is loaded.
 //
@@ -21,7 +21,8 @@ namespace
 {
 struct OptionItem
 {
-	const char *after;        // the setting of the game's item it goes below
+	const char *page;         // the name the page's list is made with
+	const char *after;        // the setting of the game's item it goes below; null for the end of the list
 	const char *setting;      // its own setting: the dvar's name, as hardware-profile settings are named
 	const char *label;        // plain text: the game shows a name it has no translation for as it is
 	const char *description;
@@ -32,14 +33,19 @@ struct OptionItem
 };
 
 const char kVideoPage[] = "PC.OptionGraphicsVideo";
-const OptionItem kVideoItems[] = {
-	{"cg_fov_default", "cg_fovUserScale", "Field of View Scale",
+const char kAdvancedPage[] = "PC.OptionGraphicsAdvanced";
+const OptionItem kItems[] = {
+	{kVideoPage, "cg_fov_default", "cg_fovUserScale", "Field of View Scale",
 	 "Multiplies the field of view, when aiming down the sights too.", "slider", "OptionsGenericSliderProperties", 0.2f,
 	 2.0f},
-	{"r_vsync", "r_lateLatch", "Late Latch",
+	{kVideoPage, "r_vsync", "r_lateLatch", "Late Latch",
 	 "Turns the view with the mouse input read just before each frame is drawn, for lower input latency.", "checkbox",
 	 "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
+	{kAdvancedPage, nullptr, "r_vulkan", "Vulkan Renderer",
+	 "Draws with Vulkan instead of Direct3D 11. Takes effect the next time the game starts. If Vulkan can't be started, "
+	 "Direct3D 11 is used.", "checkbox", "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
 };
+const int kItemCount = sizeof(kItems) / sizeof(kItems[0]);
 
 bool Equal(const char *a, const char *b)
 {
@@ -48,6 +54,15 @@ bool Equal(const char *a, const char *b)
 	while (*a && *a == *b)
 		a++, b++;
 	return *a == *b;
+}
+
+// The page of ours with this name, or null
+const char *OurPage(const char *name)
+{
+	for (const OptionItem &item : kItems)
+		if (Equal(name, item.page))
+			return item.page;
+	return nullptr;
 }
 
 // The string at a stack index, or null for any other type (a number is not turned into a string in place)
@@ -101,10 +116,10 @@ float FindItem(lua_State *s, const char *setting)
 // (list, number of the item): inserts one item. The item is whole before the list is touched.
 int InsertItem(lua_State *s)
 {
-	const OptionItem *item = &kVideoItems[(int)s->base[1].v.number];
+	const OptionItem *item = &kItems[(int)s->base[1].v.number];
 	if (FindItem(s, item->setting))
 		return 0;
-	const float after = FindItem(s, item->after);
+	const float after = item->after ? FindItem(s, item->after) : 0.0f;
 
 	lua_getfield(s, LUA_GLOBALSINDEX, "table");
 	lua_getfield(s, -1, "insert");
@@ -136,10 +151,13 @@ int InsertItem(lua_State *s)
 	return 0;
 }
 
-// The video page's list function: the page's own (upvalue 1) with the same arguments, then our items
-int VideoOptions(lua_State *s)
+// A page's list function: the page's own (upvalue 1) with the same arguments, then our items for it (its name: upvalue 2)
+int PageOptions(lua_State *s)
 {
 	const int nargs = lua_gettop(s);
+	lua_pushupvalue(s, 2);
+	const char *page = OurPage(StringAt(s, -1));
+	lua_pop(s, 1);
 	lua_pushupvalue(s, 1);
 	for (int i = 1; i <= nargs; i++)
 		lua_pushvalue(s, i);
@@ -147,8 +165,10 @@ int VideoOptions(lua_State *s)
 	const int nresults = lua_gettop(s) - nargs;
 	if (nresults > 0 && lua_type(s, nargs + 1) == TTABLE)
 	{
-		for (int i = 0; i < (int)(sizeof(kVideoItems) / sizeof(kVideoItems[0])); i++)
+		for (int i = 0; i < kItemCount; i++)
 		{
+			if (kItems[i].page != page)
+				continue;
 			hks_pushnamedcclosure(s, InsertItem, 0, "Enhanced_InsertItem", 0);
 			lua_pushvalue(s, nargs + 1);
 			lua_pushnumber(s, (float)i);
@@ -163,13 +183,16 @@ int VideoOptions(lua_State *s)
 int ListSetup(lua_State *s)
 {
 	const int nargs = lua_gettop(s);
-	const bool ours = Equal(StringAt(s, 1), kVideoPage) && IsFunctionAt(s, 2);
+	const bool ours = OurPage(StringAt(s, 1)) && IsFunctionAt(s, 2);
 	lua_pushupvalue(s, 1);
 	for (int i = 1; i <= nargs; i++)
 	{
 		lua_pushvalue(s, i);
 		if (ours && i == 2)
-			hks_pushnamedcclosure(s, VideoOptions, 1, "Enhanced_VideoOptions", 0);
+			{
+			lua_pushvalue(s, 1);
+			hks_pushnamedcclosure(s, PageOptions, 2, "Enhanced_PageOptions", 0);
+		}
 	}
 	hksi_lua_call(s, nargs, LUA_MULTRET, nullptr);
 	return lua_gettop(s) - nargs;

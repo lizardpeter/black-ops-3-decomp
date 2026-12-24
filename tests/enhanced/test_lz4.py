@@ -1,4 +1,4 @@
-"""P0093: the game's LZ4 is 1.11.1's.
+"""P0094: the game's LZ4 is 1.11.1's.
 
 - blocks packed by either version unpack with both, and with the decoder below, written from the block format;
 - damaged and cut-off blocks and outputs that are too small are refused, and never write outside the output;
