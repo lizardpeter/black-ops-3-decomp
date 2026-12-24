@@ -177,9 +177,9 @@ def test_json_read_and_written(env):
             for enhanced in (False, True):
                 s = Json(env, enhanced)
                 (good, doc), out = s.parse(text), []
-                for flags in (0, 0x20, 0x100, 0x142):
+                for rest in (0, 0x142, 0xFFFFFFFFFFFFFFFF):  # what is left in the fourth register isn't options
                     at = s.data(bytes(0x6000))
-                    out.append((flags, at, s.call("JSON_Print", doc, at, 0x6000, flags)))
+                    out.append((rest, at, s.call("JSON_Print", doc, at, 0x6000, rest)))
                 small = s.data(b"\xAA" * 0x6000)
                 s.call("JSON_Print", doc, small, 0, 0)
                 s.run()
@@ -187,13 +187,10 @@ def test_json_read_and_written(env):
                 got = s.tree(struct.unpack("<Q", s.read(doc + 8, 8))[0])
                 assert same(got, value), (enhanced, text[:200], str(got)[:200])
                 assert s.read(doc + 0x10C, 1) == b"\1" and struct.unpack("<i", s.read(doc + 0x18, 4))[0] == len(json.dumps(value) if text is texts[0] else text[:-9].encode())
-                for flags, at, call in out:
-                    written = s.string(at) if s.results[call] < 4000 else s.read(at, s.results[call]).decode()
-                    back = json.loads(written, object_pairs_hook=list if flags & 0x100 else None)
-                    if flags & 0x100:
-                        assert len(back) == len(value), written[:100]
-                    else:
-                        assert same(back, value) and s.results[call] == len(written.encode()), (enhanced, flags, written[:200])
+                written = {s.string(at) if s.results[call] < 4000 else s.read(at, s.results[call]).decode() for _, at, call in out}
+                assert len(written) == 1, (enhanced, written)
+                written = written.pop()
+                assert same(json.loads(written), value) and s.results[out[0][2]] == len(written.encode()), (enhanced, written[:200])
                 assert s.read(small, 4) == b"\xAA" * 4
 
 

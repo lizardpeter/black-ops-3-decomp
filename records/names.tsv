@@ -12719,7 +12719,7 @@ BlackOps3_MSStore	14009A9C0	function		json_string_nocheck	external/jansson-2.4/s
 BlackOps3_MSStore	14009AA60	function		json_delete	external/jansson-2.4/src/value.c	behaviour	0.97	by type: a table closed, the values of an array dropped, a text freed
 BlackOps3_MSStore	141EA4B70	function		JSON_SetString	json/json.cpp	behaviour	0.4	name made up: json_string_set inlined: checks the text, copies it, frees the old one; true when done
 BlackOps3_MSStore	141EA4EA0	function		JSON_Unpack	json/json.cpp	behaviour	0.4	name made up: json_unpack (json, format, ...) with an error structure nobody reads; formats like {s:i s:b}
-BlackOps3_MSStore	141EA4FE0	function		JSON_Print	json/json.cpp	behaviour	0.4	name made up: (document, out, size, flags): json_dumps inlined around do_dump, copied when it fits: the length, else -1
+BlackOps3_MSStore	141EA4FE0	function		JSON_Print	json/json.cpp	behaviour	0.4	name made up: (document, out, size): json_dumps without options inlined around do_dump, copied when it fits: the length, else -1
 BlackOps3_MSStore	141EA5150	function		JSON_Parse	json/json.cpp	behaviour	0.4	name made up: (name, text, size, document): json_loadb inlined with JSON_DISABLE_EOF_CHECK; the value at 0x8, its json_error_t at 0x10
 BlackOps3_MSStore	143112F10	data		json_malloc_func	external/jansson-2.4/src/memory.c	behaviour	0.9	the malloc jansson and the code with it inlined call; malloc until 141F02B1C sets it
 BlackOps3_MSStore	143112F18	data		json_free_func	external/jansson-2.4/src/memory.c	behaviour	0.9	the free that goes with json_malloc_func

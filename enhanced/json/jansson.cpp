@@ -124,11 +124,12 @@ int JSON_Unpack(json_t *json, const char *format, ...)
 	return result;
 }
 
-// 141EA4FE0 (name made up): the text's length, -1 when it doesn't fit with its end
-int JSON_Print(JsonDocument *json, char *out, int size, size_t flags)
+// 141EA4FE0 (name made up): the text's length, -1 when it doesn't fit with its end. Always without options: its callers
+// pass three arguments, and it gives do_dump 0.
+int JSON_Print(JsonDocument *json, char *out, int size)
 {
 	SetUp();
-	char *const text = json_dumps(json->root, flags);
+	char *const text = json_dumps(json->root, 0);
 	if (text == nullptr)
 		return -1;
 	int length = 0;
