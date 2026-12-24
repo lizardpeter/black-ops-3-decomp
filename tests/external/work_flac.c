@@ -5,16 +5,20 @@
 #include "work.h"
 #include <string.h>
 #define N 9000
-static u8 file[400000];
+static u8 file[500000];
 static u32 size, at, piece;
 static int pcm[N * 2];
 
 static FLAC__StreamEncoderWriteStatus Made(const FLAC__StreamEncoder *e, const FLAC__byte *b, size_t n, unsigned samples, unsigned frame, void *c)
 {
-	if (size + n <= sizeof file)
-		memcpy(file + size, b, n), size += n;
+	if (at + n <= sizeof file)
+		memcpy(file + at, b, n), at += n;
+	if (size < at)
+		size = at;
 	return 0;
 }
+static FLAC__StreamEncoderSeekStatus Back(const FLAC__StreamEncoder *e, FLAC__uint64 to, void *c) { at = to; return 0; } /* to write the sound's sum */
+static FLAC__StreamEncoderTellStatus Place(const FLAC__StreamEncoder *e, FLAC__uint64 *to, void *c) { *to = at; return 0; }
 static FLAC__StreamDecoderReadStatus Read(const FLAC__StreamDecoder *d, FLAC__byte *b, size_t *n, void *c)
 {
 	u32 k = *n < piece ? *n : piece;
@@ -56,7 +60,7 @@ static void Encode(int i)
 		if (kind == 4 && k % 1000 < 100) v &= ~15;
 		pcm[k] = v > top ? top : v < -top ? -top : v;
 	}
-	size = 0;
+	size = at = 0;
 	FLAC__stream_encoder_set_channels(e, channels);
 	FLAC__stream_encoder_set_bits_per_sample(e, depth);
 	FLAC__stream_encoder_set_sample_rate(e, rates[Random(9)]);
@@ -94,11 +98,42 @@ static void Encode(int i)
 		n = 1 + i / 3 % 6;
 		FLAC__stream_encoder_set_metadata(e, list, n);
 	}
-	if (!FLAC__stream_encoder_init_stream(e, Made, 0, 0, 0, 0))
+	if (!FLAC__stream_encoder_init_stream(e, Made, Back, Place, 0, 0))
 		FLAC__stream_encoder_process_interleaved(e, pcm, N), FLAC__stream_encoder_finish(e);
 	FLAC__stream_encoder_delete(e);
 }
 
+static u8 Crc8(const u8 *p, int n)
+{
+	int c = 0, k;
+	while (n--)
+		for (c ^= *p++, k = 8; k--;)
+			c = c << 1 ^ (c & 0x80 ? 0x107 : 0);
+	return c;
+}
+/* Frames that say their first sample's number, which the encoder doesn't write, with numbers of every length. */
+static void NumberBySample(void)
+{
+	static const u8 numbers[][7] = {{5}, {0xC3, 0x89}, {0xE2, 0x82, 0xAC}, {0xF0, 0x9F, 0x98, 0x80}, {0xF8, 0x88, 0x80, 0x80, 0x80}, {0xFC, 0x84, 0x80, 0x80, 0x81, 0x80}, {0xFE, 0x83, 0x80, 0x80, 0x80, 0x80, 0x80}, {0xFF}, {0xE2, 0x02, 0xAC}, {0x80}};
+	static const int lengths[] = {1, 2, 3, 4, 5, 6, 7, 1, 3, 1};
+	u32 p, k, n, more;
+	for (p = 42; p + 40 < size; p++) {
+		if (file[p] != 0xFF || file[p + 1] != 0xF8)
+			continue;
+		more = (file[p + 2] >> 4 == 6) + 2 * (file[p + 2] >> 4 == 7) + ((file[p + 2] & 15) == 12) + 2 * ((file[p + 2] & 15) > 12);
+		n = file[p + 4] < 0x80 ? 1 : 2;
+		if (file[p + 4 + n + more] != Crc8(file + p, 4 + n + more))
+			continue;
+		k = Random(10);
+		memmove(file + p + 4 + lengths[k], file + p + 4 + n, size - p - 4 - n);
+		size += lengths[k] - n;
+		memcpy(file + p + 4, numbers[k], lengths[k]);
+		if (Random(9))
+			file[p + 1] |= 1;
+		file[p + 4 + lengths[k] + more] = Crc8(file + p, 4 + lengths[k] + more);
+		p += 20;
+	}
+}
 static void Decode(FLAC__StreamDecoder *d)
 {
 	int turns = 0, state;
@@ -129,9 +164,11 @@ __declspec(dllexport) int Work(void)
 		if (i % 6 < 4) { /* every kind of block is read, and the sound's sum taken; the exe doesn't have the functions that ask for it */
 			extern void RespondToAll(FLAC__StreamDecoder *);
 			RespondToAll(d);
-			d->protected_->md5_checking = i & 1;
+			d->protected_->md5_checking = 1;
 		}
 		Decode(d);
+		if (i % 4 == 3)
+			NumberBySample(), Decode(d);
 		if (Random(2)) { /* ID3 in front */
 			memmove(file + 30, file, size), memcpy(file, "ID3\3\0\0\0\0\0\x14____________________", 30), size += 30;
 			Decode(d);

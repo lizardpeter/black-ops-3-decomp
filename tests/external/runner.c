@@ -98,6 +98,7 @@ static void die(const char *format, ...)
 struct heap { u64 at, spare[64], fail; };
 #define H ((struct heap *)HEAP)
 
+#define FREED (1ull << 55)
 static WIN void *g_malloc(u64 n)
 {
 	int c = 4;
@@ -118,7 +119,7 @@ static WIN void *g_malloc(u64 n)
 		H->at += 1ull << c;
 	}
 	p[0] = c;
-	p[1] = n;
+	p[1] = n | (u64)c << 56;
 	memset(p + 2, 0xA5, n < 4096 ? n : 4096);
 	return p + 2;
 }
@@ -132,6 +133,7 @@ static WIN void g_free(void *b)
 	if (c < 4 || c > 27)
 		die("free of something else: %p", b);
 	p[0] = H->spare[c];
+	p[1] |= FREED;
 	H->spare[c] = (u64)p;
 }
 static WIN void g_free_second(void *a, void *b) { g_free(b); }
@@ -140,7 +142,7 @@ static WIN void *g_realloc(void *b, u64 n)
 {
 	void *p = g_malloc(n);
 	if (p && b)
-		memcpy(p, b, ((u64 *)b)[-1] < n ? ((u64 *)b)[-1] : n);
+		memcpy(p, b, (u32)((u64 *)b)[-1] < n ? (u32)((u64 *)b)[-1] : n);
 	if (p)
 		g_free(b);
 	return p;
@@ -433,6 +435,41 @@ static u8 *value(struct run *r, u64 page, int made)
 			return made ? r->p[i].made : r->p[i].was;
 	return 0;
 }
+static int big_numbers; /* the library's are libtommath's */
+static u64 peek(int which, u64 at)
+{
+	u8 *p = value(&runs[which], at & ~(PAGE - 1ull), 1);
+	if (!p)
+		p = value(&runs[!which], at & ~(PAGE - 1ull), 0);
+	return *(u64 *)(p ? p + (at & PAGE - 1) : (u8 *)at);
+}
+/* Whether nothing can read this of the heap any more: a freed block, or a big number's digits after its last, which keep
+ * what an array on the stack had there. */
+static int dead(int which, u64 at, u64 sp)
+{
+	u64 b = HEAP + 4096, end = peek(which, HEAP), size = 0;
+	if (at < b || at >= end)
+		return 0;
+	for (; b < end; b += size) {
+		size = 1ull << (peek(which, b + 8) >> 56);
+		if (at < b + size)
+			break;
+	}
+	if (peek(which, b + 8) & FREED)
+		return 1;
+	if (!big_numbers || at < b + 16)
+		return 0;
+	int owners = 0;
+	for (int in_heap = 0; in_heap < 2; in_heap++)
+		for (u64 x = in_heap ? HEAP + 4096 : sp & ~7ull; x < (in_heap ? end : STACK + STACK_SIZE); x += 8)
+			if (peek(which, x) == b + 16) {
+				u64 counts = peek(which, x - 16), used = (u32)counts, room = counts >> 32, past = b + 16 + used * 4;
+				if (used > room || room * 4 > (u32)peek(which, b + 8) || at + 4 < past || at < past && (u32)peek(0, at) != (u32)peek(1, at))
+					return 0;
+				owners++;
+			}
+	return owners > 0;
+}
 static void start(struct run *r)
 {
 	r->n = 0;
@@ -504,6 +541,8 @@ static void report(void)
 	fflush(stdout);
 }
 static u64 spent;
+/* What a function reads before writing it (padding, an array's end) is the same for both. */
+static void clear_stack(u64 sp) { u64 from = sp - 0x8000 > STACK ? sp - 0x8000 : STACK; memset((void *)from, 0, sp - from); }
 
 __attribute__((used)) void on_hook(void)
 {
@@ -515,12 +554,27 @@ __attribute__((used)) void on_hook(void)
 		report();
 		_exit(0);
 	}
+	static u64 seen, dice = 88172645463325252ull;
+	seen++;
+	dice ^= dice << 13, dice ^= dice >> 7, dice ^= dice << 17;
+	if (dice % (1 + seen / 400)) { /* fewer and fewer of a function called all the time, to the workload's end */
+		*(u64 *)sp = (u64)guest_done;
+		phase = "the exe's copy, not compared";
+		g_target = J.exe;
+		run_guest();
+		*(u64 *)sp = g_ret;
+		g_out.rsp = sp + 8;
+		hook(1);
+		phase = "workload";
+		return;
+	}
 	calls++;
 	pool_at = 0;
 	/* 1: the exe's */
 	*(u64 *)sp = (u64)guest_done;
 	blocks(1);
 	phase = "the exe's copy";
+	clear_stack(sp);
 	start(&runs[0]);
 	g_target = J.exe;
 	run_guest();
@@ -543,6 +597,7 @@ __attribute__((used)) void on_hook(void)
 		}
 	*(u64 *)sp = (u64)guest_done;
 	phase = "the compiled copy";
+	clear_stack(sp);
 	start(&runs[1]);
 	g_target = J.dll;
 	run_guest();
@@ -589,6 +644,8 @@ __attribute__((used)) void on_hook(void)
 				memcpy(&v, x + k, 8);
 				memcpy(&w, y + k, 8);
 				if (v == w || at >= STACK && at < sp + 8 + 8 * (J.args < 4 ? 4 : J.args) || same_pointer(v, w, 0))
+					continue;
+				if (dead(0, at, sp) && dead(1, at, sp))
 					continue;
 				if (v >= STACK && v < sp && w >= STACK && w < sp)
 					continue; /* into frames that are gone */
@@ -717,6 +774,8 @@ int main(int argc, char **argv)
 			functions[nfunctions++] = (struct pair){a, b};
 		else if (sscanf(line, "shared %lx %lx %lx", &a, &b, &c) == 3)
 			shared[nshared++] = (struct shared){a, b, c};
+		else if (!strcmp(line, "big numbers\n"))
+			big_numbers = 1;
 		else if (sscanf(line, "symbol %lx", &a) == 1)
 			symbols[nsymbols++] = a;
 		else if (sscanf(line, "work %lx", &a) == 1)
@@ -742,7 +801,7 @@ int main(int argc, char **argv)
 			fflush(stdout);
 			pid_t child = fork();
 			if (!child) {
-				alarm(J.exe ? 60 : 20);
+				alarm(!J.exe ? 20 : limit_ns < 1000000000 ? 3 : 60);
 				block_byte = calloc(J.nblocks + 1, 1);
 				block_seen = calloc(J.nblocks + 1, 1);
 				if (J.exe)

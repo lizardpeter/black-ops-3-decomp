@@ -16,6 +16,7 @@ import csv
 import os
 import re
 import struct
+import shutil
 import subprocess
 import sys
 from collections import defaultdict
@@ -60,12 +61,23 @@ def exe_path():
 
 
 # ---- the compiled library ------------------------------------------------------------------------------------------------
+def includes(lib, case):
+    """With the game's edits of a header, the edited copy of the library is what's included."""
+    edited = OUT / lib["name"] / "edited"
+    own = any(u.endswith(".h") for u in case.get("edits", {}))
+    paths = [*case.get("includes", lib["includes"]), lib["dir"]]
+    return [f"-I{edited if own and Path(i).parts[0] == lib['dir'] else EXTERNAL}/{i}" for i in paths]
+
+
 def compile_library(lib, case):
     """({unit: object}, {(unit, function): (return kind, arguments)})"""
     src, out = EXTERNAL / lib["dir"], OUT / lib["name"]
     skip = {p for g in lib.get("skip", []) for p in src.glob(g)} | {src / u for u in case.get("skip", [])}
     units = [p.relative_to(src).as_posix() for g in lib["units"] for p in sorted(src.glob(g)) if p not in skip] + case.get("units", [])
-    flags = FLAGS + case.get("flags", lib["flags"]) + [f"-I{EXTERNAL / i}" for i in case.get("includes", lib["includes"])] + [f"-I{src}"]
+    if any(u.endswith(".h") for u in case.get("edits", {})):
+        shutil.rmtree(out / "edited", ignore_errors=True)
+        shutil.copytree(src, out / "edited" / lib["dir"])
+    flags = FLAGS + case.get("flags", lib["flags"]) + includes(lib, case)
     objs = {u: out / Path(u).with_suffix(".obj") for u in units}
     files = {u: src / u for u in units}
     for u, edits in case.get("edits", {}).items():
@@ -73,6 +85,9 @@ def compile_library(lib, case):
         for old, new in edits:
             assert text.count(old) >= 1, (u, old)
             text = text.replace(old, new)
+        if u.endswith(".h"):
+            (out / "edited" / lib["dir"] / u).write_text(text, "latin1")
+            continue
         files[u] = objs[u].with_suffix(".c")
         files[u].parent.mkdir(parents=True, exist_ok=True)
         files[u].write_text(text, "latin1")
@@ -80,7 +95,7 @@ def compile_library(lib, case):
     def one(u):
         objs[u].parent.mkdir(parents=True, exist_ok=True)
         ir = objs[u].with_suffix(".ll")
-        run("clang", *flags, "-S", "-emit-llvm", f"-I{(src / u).parent}", files[u], "-o", ir)
+        run("clang", *flags, "-S", "-emit-llvm", f"-I{(out / 'edited' / lib['dir'] if (out / 'edited').exists() else src) / Path(u).parent}", files[u], "-o", ir)
         if u in case.get("fast", ()):
             run("clang", *flags, "-O2", "-c", files[u], "-o", objs[u])
         else:
@@ -112,7 +127,7 @@ def link(lib, case, objs, names, exe):
     rename = out / "exe_names.h"
     rename.write_text("".join(f"#define {n} exe_{n}\n" for n in sorted(names) if n not in case.get("own", ())))
     flags = case.get("flags", lib["flags"])
-    run("clang", *FLAGS, "-O1", *flags, *[f"-I{EXTERNAL / i}" for i in case.get("includes", lib["includes"])], f"-I{EXTERNAL / lib['dir']}",
+    run("clang", *FLAGS, "-O1", *flags, *includes(lib, case),
         f"-I{HERE}", "-include", rename, "-c", HERE / f"work_{lib['name']}.c", "-o", work)
     all_objs = [work, *objs.values()]
     defined, undefined = set(), set()
@@ -248,6 +263,8 @@ def prepare(lib, exe):
     jobs += [f"function {at:#x} {va:#x}" for va, n, unit, at in pairs]
     for n, (va, size) in case.get("shared", {}).items():
         jobs.append(f"shared {next(a for (u, s), a in syms.items() if s == n):#x} {int(va, 16):#x} {size:#x}")
+    if case.get("big_numbers"):
+        jobs.append("big numbers")
     jobs.append(f"work {exports['Work']:#x}")
     runner = OUT / "runner"
     if not runner.exists() or runner.stat().st_mtime < (HERE / "runner.c").stat().st_mtime:
@@ -293,7 +310,7 @@ def rename(lib, found):
     path.write_text("\n".join(lines + [rows[va] for va in sorted(rows)]) + "\n")
 
 
-def identify(lib, exe, seconds=0.3, write=False):
+def identify(lib, exe, seconds=0.2, write=False):
     """Every compiled function against each function of the exe's library that has no name yet, or one that doesn't match."""
     good = {r[0] for r in test(lib, exe) if r[3] in ("matches", "partly")}
     p = prepare(lib, exe)
@@ -302,7 +319,10 @@ def identify(lib, exe, seconds=0.3, write=False):
     candidates = [(u, n, p.syms[u, n]) for u, n in p.protos if (u, n) in p.syms and (u, n) not in taken]
     named = {va: n for va, n, _ in p.known}
     p.setup[:] = [j for j in p.setup if not (j.startswith("function ") and int(j.split()[2], 16) not in good)]
-    groups = [[job(p, exe, va, n, u, at, 0)] for va in rest for u, n, at in candidates]
+    starts = sorted(set(p.syms.values()))
+    size = {at: starts[i + 1] - at for i, at in enumerate(starts[:-1])}
+    likely = lambda va, at: 0.3 < size.get(at, 1) / max(exe.sizes.get(va, 1), 1) < 12  # unoptimised code is longer; inlined functions make up for some
+    groups = [[job(p, exe, va, n, u, at, 0)] for va in rest for u, n, at in candidates if likely(va, at)]
     found = defaultdict(list)
     for line in p.go(groups, seconds):
         m = re.match(r"(\S+) ([0-9a-f]+): same (\d+) calls, (\d+) of (\d+) blocks", line)

@@ -31,3 +31,14 @@ static void Fill(u8 *out, u32 n, int kind)
 	}
 }
 extern void FailAllocation(u64 n); /* runner.c: the nth from now, 0 for none */
+/* The exe's loops made for a processor with AVX-512 (its __isa_available), where this one has it: five times of ten. */
+static void Processor(int i)
+{
+	u32 a = 7, b, c = 0, d;
+	u32 one = 1, unused, features = 0, saved = 0;
+	__asm__ volatile("cpuid" : "+a"(one), "=b"(unused), "+c"(features), "=d"(d));
+	if (features >> 27 & 1)
+		__asm__ volatile("xgetbv" : "=a"(saved), "=d"(d) : "c"(0));
+	__asm__ volatile("cpuid" : "+a"(a), "=b"(b), "+c"(c), "=d"(d));
+	*(int *)0x1430F3AC0ull = i / 5 & 1 && (saved & 0xE6) == 0xE6 && b >> 17 & 1 && b >> 31 ? 6 : 1;
+}
