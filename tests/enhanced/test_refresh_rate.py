@@ -2,7 +2,7 @@
 
 P0009: the enhanced registration must register r_refreshRate with the domain [1, 1000] and default 60, and make every
 other registration exactly as the original does (same calls, same order, same arguments, same globals stored); P0021
-adds r_lateLatch after them all.
+adds r_lateLatch after them all, and P0092 r_vulkan.
 
 P0010: GetAvailableRefreshRates must list the rates of modes past the first 128 of a monitor's list, highest first,
 at most 128 of them; on every list of up to 128 modes, and on every faithful input whose answer lies in the first 128,
@@ -37,8 +37,9 @@ def test_refresh_rate_domain(env):
             if c[0] == "Dvar_RegisterFloat" and c[1] == R_REFRESH_RATE:
                 assert c[3:6] == [f32(60.0), f32(1.0), f32(240.0)], c
                 c[5] = f32(1000.0)
-        # P0021: r_lateLatch (new) is registered last, default on, and stored in the enhanced DLL's own global
+        # P0021: r_lateLatch (new) is registered after them, default on, and stored in the enhanced DLL's own global
         want.append(["Dvar_RegisterBool", 0x4113CAB2, b"", 1, 0, b"", 0])
+        want.append(["Dvar_RegisterBool", 0xB2A86D9D, b"", 0, 0, b"", 0])  # P0092: r_vulkan, off
         assert [list(c) for c in enhanced[3]] == want
         late = env.data("r_lateLatch")
         exe = {a: v for a, v in enhanced[2].items() if not late <= a < late + 8}

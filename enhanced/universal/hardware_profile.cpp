@@ -13,12 +13,16 @@ using namespace hardware_profile;
 
 // The enhanced build's settings, by their dvars' name hashes (Dvar_GenerateHash: 0x4113CAB2 is r_lateLatch, registered
 // by P0021 in enhanced/gfx_d3d/r_dvars.cpp; 0xC0434030 is cg_fovUserScale, registered by P0051 in
-// enhanced/universal/dvar.cpp).
+// enhanced/universal/dvar.cpp; 0xB2A86D9D is r_vulkan, registered by P0092 in enhanced/gfx_d3d/r_dvars.cpp. The loader has
+// read "Vulkan" from the file by itself before the game does: enhanced/gfx_vk/renderer_choice.cpp).
 const HardwareProfileSetting s_enhancedProfileSettings[] = {
 	{"LateLatch", 0x4113CAB2,
 	 "\r\n//Enhanced build\r\n//\r\n\r\n//Late latch: the view uses the mouse input read just before the frame is drawn, "
 	 "for lower input latency"},
 	{"FieldOfViewScale", 0xC0434030, "Field of view scale: the field of view above is multiplied by it (0.2 to 2)"},
+	{"Vulkan", 0xB2A86D9D,
+	 "Vulkan: draw with Vulkan instead of Direct3D 11, from the next start of the game; Direct3D is used where Vulkan can't "
+	 "be started"},
 };
 constexpr int kEnhancedCount = sizeof(s_enhancedProfileSettings) / sizeof(s_enhancedProfileSettings[0]);
 constexpr int kTotalCount = HARDWARE_PROFILE_SETTING_COUNT + kEnhancedCount;

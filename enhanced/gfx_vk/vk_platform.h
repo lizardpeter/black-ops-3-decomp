@@ -15,6 +15,9 @@ unsigned int GfxVkPlatform_ThreadId();
 const char *GfxVkPlatform_SurfaceExtension();
 VkResult GfxVkPlatform_CreateSurface(VkInstance instance, void *window, VkSurfaceKHR *surface);
 
+// The start of the game's config.ini, at most `size` bytes: how many there are, 0 when it can't be read.
+unsigned int GfxVkPlatform_ReadSettings(char *text, unsigned int size);
+
 // Files in the cache folder (disk_cache.cpp), made when it isn't there. Any call may fail at any time: a folder that can't be
 // written, a full disk.
 struct GfxVkFile;

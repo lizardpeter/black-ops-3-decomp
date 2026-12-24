@@ -84,6 +84,7 @@ jobs:
           python3 tests/vulkan/run.py
           python3 tests/vulkan/test_convert.py
           python3 tests/vulkan/test_cache.py
+          python3 tests/vulkan/test_choice.py
           python3 tests/vulkan/test_layer.py
       - name: Portable local identity and direct UDP tests
         run: python3 tests/direct/run.py

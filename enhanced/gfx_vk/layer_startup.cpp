@@ -106,7 +106,7 @@ void sub_141DAA790()
 	if (!dx_monitorCount)
 		sub_141DA7670(va("No monitor found."));
 	const GfxVkInitParms parms = {true, false};
-	const bool started = GfxVk_Init(&parms);
+	const bool started = gfxVk.device || GfxVk_Init(&parms);  // the first time it is up already (renderer_choice.cpp)
 	if (started)
 		GfxVkDiskCache_Open();  // before the first shader or pipeline
 	GfxContext *context = started ? GfxContext_Create() : nullptr;

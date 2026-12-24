@@ -5,6 +5,8 @@
 #include <string.h>
 #include <windows.h>
 
+#include "renderer_choice.h"
+#include "vk_device.h"
 #include "vk_platform.h"
 
 extern "C"
@@ -109,15 +111,15 @@ static Function Kernel(const char *name)
 	return (Function)GetProcAddress(GetModuleHandleA("kernel32.dll"), name);
 }
 
-// The cache folder's own path when `name` is null.
-static bool CachePath(const char *name, wchar_t (&path)[1024])
+// <game folder>\folder\name, or the folder's own path when `name` is null.
+static bool GamePath(const char *folder, const char *name, wchar_t (&path)[1024])
 {
 	unsigned int length = GetModuleFileNameW(nullptr, path, 1024);
 	if (!length || length >= 1024)
 		return false;
 	while (length && path[length - 1] != L'\\' && path[length - 1] != L'/')
 		length--;
-	const char *parts[] = {"cache", name ? "\\" : "", name ? name : ""};
+	const char *parts[] = {folder, name ? "\\" : "", name ? name : ""};
 	for (const char *part : parts)
 	{
 		for (; *part; part++)
@@ -129,6 +131,28 @@ static bool CachePath(const char *name, wchar_t (&path)[1024])
 	}
 	path[length] = 0;
 	return true;
+}
+
+static bool CachePath(const char *name, wchar_t (&path)[1024])
+{
+	return GamePath("cache", name, path);
+}
+
+// In the save folder that T7EnhancedPrepareSaveFolder gives the game (enhanced/win32/win_gdk.cpp)
+unsigned int GfxVkPlatform_ReadSettings(char *text, unsigned int size)
+{
+	enum : unsigned int { READ = 0x80000000, SHARE_READ = 1, OPEN_EXISTING_ONE = 3 };
+	wchar_t path[1024];
+	if (!GamePath("save\\players", "config.ini", path))
+		return 0;
+	const HANDLE file = CreateFileW(path, READ, SHARE_READ, nullptr, OPEN_EXISTING_ONE, 0, nullptr);
+	if (file == (HANDLE)-1ll)
+		return 0;
+	DWORD done = 0;
+	if (!ReadFile(file, text, size, &done, nullptr))
+		done = 0;
+	CloseHandle(file);
+	return done;
 }
 
 GfxVkFile *GfxVkPlatform_OpenFile(const char *name, GfxVkFileUse use)
@@ -255,4 +279,13 @@ void GfxVkPlatform_Wait(GfxVkSignal *signal, unsigned int milliseconds)
 unsigned int GfxVkPlatform_Milliseconds()
 {
 	return GetTickCount();
+}
+
+// ---- the loader's question ---------------------------------------------------------------------------------------
+// Called once by the game-folder loader (runtime/loader), from the exe's WinMain and before it writes any redirect.
+extern "C" __declspec(dllexport) int T7EnhancedChooseRenderer(int vulkanAsked, const char **why)
+{
+	const GfxRendererChoice choice = GfxVk_ChooseRenderer(vulkanAsked != 0);
+	*why = gfxVk.error;
+	return choice;
 }

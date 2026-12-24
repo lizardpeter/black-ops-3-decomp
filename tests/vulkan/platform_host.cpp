@@ -20,9 +20,12 @@ void *GfxVkPlatform_OpenLoader()
 	return g_noVulkan ? nullptr : dlopen("libvulkan.so.1", RTLD_NOW);
 }
 
+void *(*g_onSymbol)(const char *name, void *found);  // what a test puts in a function's place
+
 void *GfxVkPlatform_Symbol(void *library, const char *name)
 {
-	return dlsym(library, name);
+	void *found = dlsym(library, name);
+	return g_onSymbol ? g_onSymbol(name, found) : found;
 }
 
 void GfxVkPlatform_Log(const char *text)
@@ -75,6 +78,16 @@ unsigned int g_longestWait = ~0u;      // of GfxVkPlatform_Wait
 static bool Path(const char *name, char (&path)[1024])
 {
 	return g_cacheFolder && snprintf(path, sizeof(path), "%s/%s", g_cacheFolder, name) < (int)sizeof(path);
+}
+
+const char *g_settings;                // config.ini's text; null for no file
+
+unsigned int GfxVkPlatform_ReadSettings(char *text, unsigned int size)
+{
+	unsigned int length = 0;
+	for (; g_settings && length < size && g_settings[length]; length++)
+		text[length] = g_settings[length];
+	return length;
 }
 
 // A file is its descriptor + 1. Using one that was closed ends the test.
