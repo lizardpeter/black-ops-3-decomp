@@ -12,6 +12,8 @@ CASES = {
     # edits: {unit: [(text, its replacement)]}: what the game changed, or an inline function that is one of its own in the exe
     # also: other libraries this one calls, compiled with it
     # huffman_tables: where a decompressor has its tables, whose unused values are not compared (runner.c)
+    # seconds: at most this long in one function's comparisons (8)
+    # inputs: a module here that makes the workload's files
     # big_numbers: digits after a number's last aren't compared: they keep what was on the stack
     # shared: {global: (address in the exe, size)}, copied from the exe's before the compiled function runs
     "zlib": {"flags": ["-DASMV", "-DASMINF", "-D__int64=long long"]},
@@ -44,5 +46,11 @@ CASES = {
                                           "#define JPEG_RELEASE(o) (cinfo->mem && cinfo->mem->release ? (*cinfo->mem->release)(o) : jpeg_release ? (*jpeg_release)(o) : (void)0)\nGLOBAL(void *)\njpeg_get_small")],
                           "jdapimin.c": [("  jinit_memory_mgr((j_common_ptr) cinfo);", "  { extern void *(*jpeg_get)(size_t); extern void (*jpeg_release)(void *);\n  jinit_memory_mgr((j_common_ptr) cinfo);\n  cinfo->mem->get = jpeg_get, cinfo->mem->release = jpeg_release; }")]},
                 "shared": {"jpeg_get": ("148CE40E0", 8), "jpeg_release": ("148CE40E8", 8)}},
+    "freetype": {"inputs": "fonts", "seconds": 1,
+                 "edits": {"include/freetype/config/ftconfig.h": [("#ifdef FT_LONG64\n  typedef FT_INT64", "#undef FT_LONG64\n#ifdef FT_LONG64\n  typedef FT_INT64")],
+                           # compared with the class an object has, which is the exe's
+                           "src/cff/cffdrivr.c": [("&CFF_CMAP_ENCODING_CLASS_REC_GET", "(FT_CMap_Class)0x142DBB230"), ("&CFF_CMAP_UNICODE_CLASS_REC_GET", "(FT_CMap_Class)0x142DBB280")],
+                           "src/raster/ftrend1.c": [("clazz == &ft_raster1_renderer_class", "clazz == (void *)0x142DCD960"), ("clazz == &ft_raster5_renderer_class", "clazz == (void *)0x142DCD9D0")],
+                           "include/freetype/config/ftoption.h": [("#define CFF_CONFIG_OPTION_OLD_ENGINE", "")]}},
     "xxhash": {"functions": {"1400BE9A0": ("XXH32", "xxhash.c"), "1400BEAF0": ("XXH64", "xxhash.c")}},
 }

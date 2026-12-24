@@ -286,6 +286,1110 @@ BlackOps3_MSStore	141DCC390	matches	src/gfx_d3d/r_settings.cpp
 BlackOps3_MSStore	142669A90	matches	src/glass/glass_renderer.cpp	
 BlackOps3_MSStore	14202B490	matches	src/lui/lui_cod.cpp	
 BlackOps3_MSStore	1420E6F40	matches	src/ui/lua_cod_luacalls.cpp	
+BlackOps3_MSStore	142922C30	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142922C70	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142922D00	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142922D30	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142922D50	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 24 of its 40 basic blocks (tests/external)
+BlackOps3_MSStore	142922F40	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923060	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923120	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429231F0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 9 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	142923280	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923400	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 9 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	142923510	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 8 of its 12 basic blocks (tests/external)
+BlackOps3_MSStore	1429235D0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923720	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923780	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923870	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429239A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923A30	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142923A50	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923AD0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 7 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	142923C00	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923C70	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923C90	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923E50	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923ED0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142923FB0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924010	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924040	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924080	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429240B0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924140	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924180	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429241A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429241D0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924260	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924280	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429242B0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429242F0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924630	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924690	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924700	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924840	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924A20	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924B20	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924BF0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924C90	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 8 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142924D60	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 5 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142924E70	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142924F90	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429253A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142925400	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142925770	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142925820	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142925AD0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142925B30	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142925B70	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142925E20	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429260A0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 8 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142926140	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926170	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926260	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 24 of its 33 basic blocks (tests/external)
+BlackOps3_MSStore	1429264D0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 7 of its 15 basic blocks (tests/external)
+BlackOps3_MSStore	142926570	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926590	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429265F0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429266B0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 6 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	142926720	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429267C0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 8 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	142926880	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429268A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926990	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429269D0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926A10	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926A60	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142926A80	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142926AD0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142926B20	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142926B60	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142926BA0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 12 of its 18 basic blocks (tests/external)
+BlackOps3_MSStore	142926CA0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926CC0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926CD0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926CE0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926D60	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142926DF0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927060	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927100	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927230	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927350	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927390	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429273E0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142927400	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927480	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927510	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927630	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927740	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429278B0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927C00	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927D80	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927E00	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927E90	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927F80	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142927FF0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928070	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928140	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928180	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429281E0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429282C0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928320	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928390	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928410	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429284A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928500	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429285C0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928660	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429286B0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 4 of its 22 basic blocks (tests/external)
+BlackOps3_MSStore	142928840	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928880	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429288E0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928940	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928950	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429289A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928A60	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928AF0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928B20	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928B60	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928C10	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928CC0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928D30	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928DD0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928E30	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928E60	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928ED0	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142928F30	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142928FA0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429290A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429290C0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	1429292B0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142929340	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142929370	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 5 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142929410	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 12 of its 18 basic blocks (tests/external)
+BlackOps3_MSStore	142929580	compiles	external/freetype-2.5.0/src/base/ftbase.c	agrees with the exe's in every call, over 5 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	1429296A0	matches	external/freetype-2.5.0/src/base/ftbase.c	
+BlackOps3_MSStore	142929A50	matches	external/freetype-2.5.0/src/base/ftinit.c	
+BlackOps3_MSStore	142929D70	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929D80	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929D90	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929DA0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929DC0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929E40	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929E90	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929F20	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929F70	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	142929FF0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A110	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A1B0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A340	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A4A0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A570	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A680	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A6C0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A6D0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292A810	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292AC00	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292ADA0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292B170	compiles	external/freetype-2.5.0/src/autofit/autofit.c	agrees with the exe's in every call, over 4 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	14292B210	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292B250	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292B550	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292B5D0	compiles	external/freetype-2.5.0/src/autofit/autofit.c	agrees with the exe's in every call, over 44 of its 72 basic blocks (tests/external)
+BlackOps3_MSStore	14292B980	compiles	external/freetype-2.5.0/src/autofit/autofit.c	agrees with the exe's in every call, over 6 of its 25 basic blocks (tests/external)
+BlackOps3_MSStore	14292BC60	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292BDD0	compiles	external/freetype-2.5.0/src/autofit/autofit.c	agrees with the exe's in every call, over 4 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	14292BE70	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292BEE0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C0A0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C160	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C260	compiles	external/freetype-2.5.0/src/autofit/autofit.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14292C280	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C320	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C410	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C620	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C880	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C940	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292C980	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292CD40	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292CD60	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292CDC0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292CF90	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292D0C0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292D140	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292D180	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292D190	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292D410	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292DA30	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292DBA0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292DEE0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292E290	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292E2D0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292E450	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292E4D0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292EA30	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292ED10	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292EF40	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292EFE0	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292F020	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292F070	compiles	external/freetype-2.5.0/src/autofit/autofit.c	agrees with the exe's in every call, over 42 of its 69 basic blocks (tests/external)
+BlackOps3_MSStore	14292F840	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292F960	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292FA70	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292FE20	matches	external/freetype-2.5.0/src/autofit/autofit.c	
+BlackOps3_MSStore	14292FE80	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930040	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930120	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930140	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930180	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	1429301B0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429301E0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429301F0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930320	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429304C0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429306F0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930CB0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930CE0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 5 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	142930D90	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 2 of its 5 basic blocks (tests/external)
+BlackOps3_MSStore	142930DF0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930EA0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930F20	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142930F90	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142931100	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 5 of its 8 basic blocks (tests/external)
+BlackOps3_MSStore	142931240	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 3 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142931300	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142931330	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429313D0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142931580	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429315C0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142931660	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142931720	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 9 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	142931820	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 6 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	142931920	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 14 of its 19 basic blocks (tests/external)
+BlackOps3_MSStore	142931A60	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 11 of its 18 basic blocks (tests/external)
+BlackOps3_MSStore	142931BB0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142931BF0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 3 of its 5 basic blocks (tests/external)
+BlackOps3_MSStore	142931C60	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142931D50	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 7 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142931DD0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 5 of its 8 basic blocks (tests/external)
+BlackOps3_MSStore	142931E20	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 5 of its 8 basic blocks (tests/external)
+BlackOps3_MSStore	142931E70	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 4 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142931F00	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 5 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	142931F50	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 4 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142931FC0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429320B0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142932120	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142932170	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 29 of its 42 basic blocks (tests/external)
+BlackOps3_MSStore	142932450	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142932740	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142932920	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 7 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	142932A20	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 6 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	142932BB0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142932C50	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142932E80	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142932FC0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 3 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	142933040	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429332C0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933400	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933490	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933510	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429335A0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933640	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 12 of its 22 basic blocks (tests/external)
+BlackOps3_MSStore	142933710	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933720	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 3 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	1429337E0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933930	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933A80	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 10 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	142933B60	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 8 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142933C50	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933D80	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 5 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142933E10	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142933F30	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 4 of its 8 basic blocks (tests/external)
+BlackOps3_MSStore	142934020	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 8 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	1429340C0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 5 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	142934200	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934240	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429342A0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934370	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934380	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429343E0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429345B0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429346C0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 4 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142934760	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429347C0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429347F0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934880	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934920	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934950	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934990	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429349C0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934C50	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934CA0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142934F00	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142935260	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142935550	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142935940	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429359A0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142935A20	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142935BA0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142935DE0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142935FF0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 127 of its 205 basic blocks (tests/external)
+BlackOps3_MSStore	142936F10	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142937030	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142937090	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429370B0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142937630	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429376A0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429376B0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429376F0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142937890	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142937910	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142937B30	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142937C30	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142937E30	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938090	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429381C0	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 11 of its 21 basic blocks (tests/external)
+BlackOps3_MSStore	142938340	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938450	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938AF0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938B30	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 8 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	142938C20	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938C60	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938CC0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938E60	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938F40	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938F70	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142938FC0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939050	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939150	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429391D0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	1429393A0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939500	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939580	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 33 of its 48 basic blocks (tests/external)
+BlackOps3_MSStore	1429399A0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939A30	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 2 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142939B50	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939BE0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939D40	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	142939F90	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	14293A000	compiles	external/freetype-2.5.0/src/truetype/truetype.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14293A0E0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	14293A310	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	14293A4A0	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	14293A600	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	14293A730	matches	external/freetype-2.5.0/src/truetype/truetype.c	
+BlackOps3_MSStore	14293A960	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293A990	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293AA20	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293AA30	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293AA70	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293AA80	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293AB00	compiles	external/freetype-2.5.0/src/type1/type1.c	agrees with the exe's in every call, over 74 of its 189 basic blocks (tests/external)
+BlackOps3_MSStore	14293B770	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293B780	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293B7B0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293B820	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293BAC0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293BB80	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293BCE0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293BD80	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293BEF0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293C110	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293C360	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293C4B0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293C4E0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293C4F0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293C620	compiles	external/freetype-2.5.0/src/type1/type1.c	agrees with the exe's in every call, over 41 of its 55 basic blocks (tests/external)
+BlackOps3_MSStore	14293C9D0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293CC70	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D230	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D260	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D2C0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D310	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D6F0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D8D0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D930	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D940	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D950	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293D960	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293DAE0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293DF50	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293E140	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293E210	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293E350	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293E4C0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293E520	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293E590	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293E620	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293EA30	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293EBF0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293F070	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293F0C0	compiles	external/freetype-2.5.0/src/type1/type1.c	agrees with the exe's in every call, over 5 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	14293F200	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293F460	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293F4B0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293F570	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293F620	compiles	external/freetype-2.5.0/src/type1/type1.c	agrees with the exe's in every call, over 3 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	14293F6F0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293FA80	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293FB20	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293FBA0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293FE40	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293FEC0	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	14293FF80	matches	external/freetype-2.5.0/src/type1/type1.c	
+BlackOps3_MSStore	142940120	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940140	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940150	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940170	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429401B0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142940210	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940240	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940260	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940280	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429403B0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940410	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 10 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	1429406A0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429406B0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940710	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940F20	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940F80	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940F90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940FA0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142940FD0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 4 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	142941020	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429410C0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941130	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941200	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941210	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941330	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941340	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429413D0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941490	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429414C0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941600	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941670	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 5 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142941760	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	1429417F0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142941850	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	1429418C0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429418F0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 7 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	1429419A0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429419B0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429419F0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941A00	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142941A30	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941A60	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941AC0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941AF0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 4 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	142941BC0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142941BD0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 13 of its 29 basic blocks (tests/external)
+BlackOps3_MSStore	142941D70	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942270	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942280	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	1429422C0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942330	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942370	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942390	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429423D0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942510	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429426C0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942880	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942980	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942B90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942BC0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942C40	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942C70	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942C90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942CC0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942CF0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942E20	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942E30	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942E50	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942E80	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942EA0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942F40	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942FB0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942FD0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142942FF0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943000	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943010	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943040	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429430B0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429432B0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943480	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943680	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943690	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943760	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943930	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943AB0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943B60	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142943C20	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943E30	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 16 of its 22 basic blocks (tests/external)
+BlackOps3_MSStore	142943F60	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943F70	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943F80	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943F90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943FB0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943FC0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943FD0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943FE0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142943FF0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944240	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429445F0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944650	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 22 of its 35 basic blocks (tests/external)
+BlackOps3_MSStore	142944880	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944890	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944960	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944970	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944990	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429449A0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429449B0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429449F0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944A50	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142944A90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142944B60	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945AD0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945AF0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945B30	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945B50	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945B60	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945B80	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945B90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945BB0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142945BD0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 4 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	142945C40	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945C90	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 5 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	142945D00	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 3 of its 5 basic blocks (tests/external)
+BlackOps3_MSStore	142945D90	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142945DC0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945E40	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945E90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945EF0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945FB0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142945FE0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946090	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 3 of its 5 basic blocks (tests/external)
+BlackOps3_MSStore	1429460F0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142946110	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946290	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429462D0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946300	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 29 of its 44 basic blocks (tests/external)
+BlackOps3_MSStore	142946610	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946640	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 3 of its 5 basic blocks (tests/external)
+BlackOps3_MSStore	142946670	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946720	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946810	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946820	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 16 of its 61 basic blocks (tests/external)
+BlackOps3_MSStore	142946C40	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946D00	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142946E70	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429472A0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	1429472F0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142947360	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142947380	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 18 of its 26 basic blocks (tests/external)
+BlackOps3_MSStore	1429474F0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947540	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142947550	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429475E0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429477A0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429477D0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	1429477F0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947930	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 16 of its 27 basic blocks (tests/external)
+BlackOps3_MSStore	142947B10	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947B80	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947BD0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947D90	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947DA0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142947E60	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947E70	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142947F20	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142947F50	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 45 of its 62 basic blocks (tests/external)
+BlackOps3_MSStore	1429482B0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142948320	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142948600	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142948660	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 50 of its 72 basic blocks (tests/external)
+BlackOps3_MSStore	142948E80	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142948EA0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142948EF0	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	142949160	matches	external/freetype-2.5.0/src/cff/cff.c	
+BlackOps3_MSStore	1429492A0	compiles	external/freetype-2.5.0/src/cff/cff.c	agrees with the exe's in every call, over 6 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142949370	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	1429494B0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	1429495C0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	1429495D0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949630	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949660	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	1429496C0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949700	compiles	external/freetype-2.5.0/src/cid/type1cid.c	agrees with the exe's in every call, over 34 of its 46 basic blocks (tests/external)
+BlackOps3_MSStore	1429499B0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949B90	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949BA0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949BB0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949F00	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949F20	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949F60	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949F90	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949FA0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949FB0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	142949FD0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294A180	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294A1B0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294A350	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294A360	compiles	external/freetype-2.5.0/src/cid/type1cid.c	agrees with the exe's in every call, over 13 of its 23 basic blocks (tests/external)
+BlackOps3_MSStore	14294A6A0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294A770	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294A900	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294A940	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294AC90	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294B0C0	matches	external/freetype-2.5.0/src/cid/type1cid.c	
+BlackOps3_MSStore	14294B110	compiles	external/freetype-2.5.0/src/pfr/pfr.c	agrees with the exe's in every call, over 4 of its 40 basic blocks (tests/external)
+BlackOps3_MSStore	14294B480	matches	external/freetype-2.5.0/src/pfr/pfr.c	
+BlackOps3_MSStore	14294C1A0	matches	external/freetype-2.5.0/src/pfr/pfr.c	
+BlackOps3_MSStore	14294D330	compiles	external/freetype-2.5.0/src/pfr/pfr.c	agrees with the exe's in every call, over 2 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	14294D360	matches	external/freetype-2.5.0/src/pfr/pfr.c	
+BlackOps3_MSStore	14294DB50	compiles	external/freetype-2.5.0/src/pfr/pfr.c	agrees with the exe's in every call, over 2 of its 5 basic blocks (tests/external)
+BlackOps3_MSStore	14294E4E0	compiles	external/freetype-2.5.0/src/type42/type42.c	agrees with the exe's in every call, over 29 of its 47 basic blocks (tests/external)
+BlackOps3_MSStore	14294E830	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294E9D0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294EA10	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294EAF0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294EB30	compiles	external/freetype-2.5.0/src/type42/type42.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14294EB80	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294ECE0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294ECF0	compiles	external/freetype-2.5.0/src/type42/type42.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14294ED30	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294ED40	compiles	external/freetype-2.5.0/src/type42/type42.c	agrees with the exe's in every call, over 4 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	14294EE50	compiles	external/freetype-2.5.0/src/type42/type42.c	agrees with the exe's in every call, over 36 of its 51 basic blocks (tests/external)
+BlackOps3_MSStore	14294F1D0	compiles	external/freetype-2.5.0/src/type42/type42.c	agrees with the exe's in every call, over 31 of its 57 basic blocks (tests/external)
+BlackOps3_MSStore	14294F5C0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294F980	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294F9B0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FA60	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FA70	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FAB0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FAC0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FB40	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FB50	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FE40	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FEC0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FEE0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FF70	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FFE0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	14294FFF0	compiles	external/freetype-2.5.0/src/type42/type42.c	agrees with the exe's in every call, over 25 of its 35 basic blocks (tests/external)
+BlackOps3_MSStore	1429501E0	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	142950220	matches	external/freetype-2.5.0/src/type42/type42.c	
+BlackOps3_MSStore	1429503F0	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950420	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950440	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950470	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	1429504B0	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950840	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950890	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950930	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950B30	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950BB0	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142950BC0	compiles	external/freetype-2.5.0/src/winfonts/winfnt.c	agrees with the exe's in every call, over 26 of its 73 basic blocks (tests/external)
+BlackOps3_MSStore	1429512A0	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142951320	matches	external/freetype-2.5.0/src/winfonts/winfnt.c	
+BlackOps3_MSStore	142951400	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951420	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951430	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951490	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951530	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	1429516C0	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951820	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951870	compiles	external/freetype-2.5.0/src/pcf/pcf.c	agrees with the exe's in every call, over 7 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	142951920	compiles	external/freetype-2.5.0/src/pcf/pcf.c	agrees with the exe's in every call, over 17 of its 27 basic blocks (tests/external)
+BlackOps3_MSStore	142951B30	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951B80	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951BA0	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951BB0	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951C80	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951D30	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142951E70	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142952080	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142952350	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	1429523F0	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142952600	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142952900	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142952920	compiles	external/freetype-2.5.0/src/pcf/pcf.c	agrees with the exe's in every call, over 41 of its 60 basic blocks (tests/external)
+BlackOps3_MSStore	142952C00	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142952F70	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142953160	matches	external/freetype-2.5.0/src/pcf/pcf.c	
+BlackOps3_MSStore	142953200	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429532E0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953460	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429534D0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429534E0	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 23 of its 31 basic blocks (tests/external)
+BlackOps3_MSStore	142953630	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953780	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953890	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953C70	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953DC0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953DE0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953E90	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953F00	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953F50	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953FC0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142953FD0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429540B0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429540E0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142954110	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429541A0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142954200	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142954290	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429542F0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429543B0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429543F0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955470	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955550	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955560	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429555E0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955610	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 22 of its 30 basic blocks (tests/external)
+BlackOps3_MSStore	142955900	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955920	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429559A0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955A10	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955A50	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955A80	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955A90	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955AB0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955B10	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955B50	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955B80	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955B90	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955BA0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955C80	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955D30	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142955E50	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 39 of its 57 basic blocks (tests/external)
+BlackOps3_MSStore	1429560B0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956160	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956250	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956480	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956630	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 9 of its 18 basic blocks (tests/external)
+BlackOps3_MSStore	1429566D0	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142956710	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 15 of its 24 basic blocks (tests/external)
+BlackOps3_MSStore	1429568B0	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 8 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142956960	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	1429569E0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956A50	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 11 of its 15 basic blocks (tests/external)
+BlackOps3_MSStore	142956AC0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956B60	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956CD0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956E00	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956E90	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956EC0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142956EF0	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142957010	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142957110	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142957180	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142957220	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142957260	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142957270	matches	external/freetype-2.5.0/src/psaux/psaux.c	
+BlackOps3_MSStore	142957310	compiles	external/freetype-2.5.0/src/psaux/psaux.c	agrees with the exe's in every call, over 12 of its 17 basic blocks (tests/external)
+BlackOps3_MSStore	142957510	compiles	external/freetype-2.5.0/src/psnames/psnames.c	agrees with the exe's in every call, over 16 of its 31 basic blocks (tests/external)
+BlackOps3_MSStore	142957630	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	1429578C0	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	142957940	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	142957A10	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	142957A40	compiles	external/freetype-2.5.0/src/psnames/psnames.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142957A70	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	142957AB0	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	142957BE0	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	142957C70	matches	external/freetype-2.5.0/src/psnames/psnames.c	
+BlackOps3_MSStore	142957CA0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957CC0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957D10	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957D20	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957D30	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957D40	compiles	external/freetype-2.5.0/src/pshinter/pshinter.c	agrees with the exe's in every call, over 8 of its 12 basic blocks (tests/external)
+BlackOps3_MSStore	142957E10	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957F20	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957F60	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957F80	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957FA0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142957FB0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958050	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429580D0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958100	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958170	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429583D0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958420	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958460	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958490	compiles	external/freetype-2.5.0/src/pshinter/pshinter.c	agrees with the exe's in every call, over 2 of its 4 basic blocks (tests/external)
+BlackOps3_MSStore	1429584E0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958590	compiles	external/freetype-2.5.0/src/pshinter/pshinter.c	agrees with the exe's in every call, over 6 of its 9 basic blocks (tests/external)
+BlackOps3_MSStore	142958600	compiles	external/freetype-2.5.0/src/pshinter/pshinter.c	agrees with the exe's in every call, over 9 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	142958890	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429588C0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958950	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429589C0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958A40	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958AB0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958B20	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142958CE0	compiles	external/freetype-2.5.0/src/pshinter/pshinter.c	agrees with the exe's in every call, over 3 of its 13 basic blocks (tests/external)
+BlackOps3_MSStore	142958F00	compiles	external/freetype-2.5.0/src/pshinter/pshinter.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142958F30	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959130	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429592C0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959400	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959520	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959560	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429595C0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959680	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429596B0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	1429598D0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959970	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959A00	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959B30	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959D00	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959D70	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	142959EA0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295A040	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295A330	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295A590	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295A7D0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295A890	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295A910	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295A980	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295AC70	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295ACA0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295ACE0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295ADC0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295AE30	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295AE60	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295AED0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295B0F0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295B280	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295B300	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295B370	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295B3D0	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295B430	matches	external/freetype-2.5.0/src/pshinter/pshinter.c	
+BlackOps3_MSStore	14295B590	compiles	external/freetype-2.5.0/src/raster/raster.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14295B5F0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295B600	compiles	external/freetype-2.5.0/src/raster/raster.c	agrees with the exe's in every call, over 4 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	14295B650	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295B780	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295B7C0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295B840	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295BAC0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295BB50	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295BCE0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295BE60	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295BFF0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295C1B0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295C500	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295C530	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295C8F0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295C9A0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295CA80	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295CD10	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295CD20	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295CD50	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295CDF0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295CE60	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295CFF0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D1B0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D2B0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D430	compiles	external/freetype-2.5.0/src/raster/raster.c	agrees with the exe's in every call, over 8 of its 15 basic blocks (tests/external)
+BlackOps3_MSStore	14295D5A0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D600	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D690	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D6F0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D7B0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295D9E0	matches	external/freetype-2.5.0/src/raster/raster.c	
+BlackOps3_MSStore	14295DAF0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295DB30	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295DBB0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295DBD0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 5 of its 12 basic blocks (tests/external)
+BlackOps3_MSStore	14295DCB0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295DD00	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295DDA0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295DDC0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 13 of its 35 basic blocks (tests/external)
+BlackOps3_MSStore	14295E080	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E180	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E2A0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E2E0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 5 of its 12 basic blocks (tests/external)
+BlackOps3_MSStore	14295E3F0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14295E460	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E530	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E570	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E5B0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 12 of its 18 basic blocks (tests/external)
+BlackOps3_MSStore	14295E760	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E780	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E800	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E840	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295E880	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 12 of its 18 basic blocks (tests/external)
+BlackOps3_MSStore	14295EA20	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295EA40	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295EAC0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295EB00	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295EB40	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295EB80	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 26 of its 37 basic blocks (tests/external)
+BlackOps3_MSStore	14295EEC0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295EED0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295EFA0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295F080	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295F130	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295F260	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 21 of its 36 basic blocks (tests/external)
+BlackOps3_MSStore	14295F5A0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295F7B0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295FA00	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	14295FB00	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960260	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960430	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 3 of its 33 basic blocks (tests/external)
+BlackOps3_MSStore	142960650	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 10 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	1429607E0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960810	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960820	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142960890	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429608F0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 14 of its 23 basic blocks (tests/external)
+BlackOps3_MSStore	142960A30	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 8 of its 11 basic blocks (tests/external)
+BlackOps3_MSStore	142960B80	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960C20	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960C80	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960CD0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960D70	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142960FE0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 2 of its 7 basic blocks (tests/external)
+BlackOps3_MSStore	142961070	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961080	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429610C0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961250	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429612D0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429612E0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961350	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961400	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429615F0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961680	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429616D0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961720	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429617D0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961920	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961930	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429619B0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961A40	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961BA0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961BB0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961BC0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 4 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	142961C60	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961C80	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961CD0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961CF0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 15 of its 29 basic blocks (tests/external)
+BlackOps3_MSStore	142961EE0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142961F80	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429620D0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429620F0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142962130	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 26 of its 63 basic blocks (tests/external)
+BlackOps3_MSStore	142962520	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429626A0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142962AE0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 7 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	142962B90	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142962BD0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142962DA0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142962F20	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142963040	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429631C0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429632A0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142963340	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429633E0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142963430	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429634A0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142963600	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429636C0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142963720	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 28 of its 58 basic blocks (tests/external)
+BlackOps3_MSStore	142963DF0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142963ED0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142964000	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142964300	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142964340	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 2 of its 5 basic blocks (tests/external)
+BlackOps3_MSStore	142964380	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429645C0	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 2 of its 16 basic blocks (tests/external)
+BlackOps3_MSStore	142964790	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429647E0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429648B0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142964970	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 13 of its 19 basic blocks (tests/external)
+BlackOps3_MSStore	142964C10	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 20 of its 30 basic blocks (tests/external)
+BlackOps3_MSStore	142964E40	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 22 of its 32 basic blocks (tests/external)
+BlackOps3_MSStore	142965100	compiles	external/freetype-2.5.0/src/sfnt/sfnt.c	agrees with the exe's in every call, over 15 of its 27 basic blocks (tests/external)
+BlackOps3_MSStore	1429652C0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142965450	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	1429658B0	matches	external/freetype-2.5.0/src/sfnt/sfnt.c	
+BlackOps3_MSStore	142965950	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429659B0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429659E0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965A00	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965A20	compiles	external/freetype-2.5.0/src/smooth/smooth.c	agrees with the exe's in every call, over 20 of its 27 basic blocks (tests/external)
+BlackOps3_MSStore	142965C20	compiles	external/freetype-2.5.0/src/smooth/smooth.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	142965C80	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965C90	compiles	external/freetype-2.5.0/src/smooth/smooth.c	agrees with the exe's in every call, over 4 of its 6 basic blocks (tests/external)
+BlackOps3_MSStore	142965CF0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965D30	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965DB0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965DE0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965E10	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142965E40	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429661F0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429662F0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429666C0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142966730	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429667C0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142966920	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142966950	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142966980	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142966AE0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142966CD0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142966FD0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429671D0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429672D0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142967360	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429673C0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142967490	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	1429674E0	matches	external/freetype-2.5.0/src/smooth/smooth.c	
+BlackOps3_MSStore	142967630	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142967650	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142967660	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	1429676D0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142967760	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142967830	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142967D70	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142967DC0	compiles	external/freetype-2.5.0/src/bdf/bdf.c	agrees with the exe's in every call, over 7 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	142967E70	compiles	external/freetype-2.5.0/src/bdf/bdf.c	agrees with the exe's in every call, over 10 of its 14 basic blocks (tests/external)
+BlackOps3_MSStore	142967FD0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968050	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968070	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968120	compiles	external/freetype-2.5.0/src/bdf/bdf.c	agrees with the exe's in every call, over 37 of its 56 basic blocks (tests/external)
+BlackOps3_MSStore	1429684A0	compiles	external/freetype-2.5.0/src/bdf/bdf.c	agrees with the exe's in every call, over 14 of its 21 basic blocks (tests/external)
+BlackOps3_MSStore	1429685D0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968710	compiles	external/freetype-2.5.0/src/bdf/bdf.c	agrees with the exe's in every call, over 12 of its 19 basic blocks (tests/external)
+BlackOps3_MSStore	142968820	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968940	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968970	compiles	external/freetype-2.5.0/src/bdf/bdf.c	agrees with the exe's in every call, over 7 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	142968A10	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968A20	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968AF0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968B50	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142968D90	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	142969790	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	1429699F0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296A0E0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296A410	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296A5C0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296A710	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296A960	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296A9C0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296AA30	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296AD20	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296AFE0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296B0A0	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296B120	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296B180	compiles	external/freetype-2.5.0/src/bdf/bdf.c	agrees with the exe's in every call, over 7 of its 10 basic blocks (tests/external)
+BlackOps3_MSStore	14296B230	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296B250	matches	external/freetype-2.5.0/src/bdf/bdf.c	
+BlackOps3_MSStore	14296B310	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 10 of its 16 basic blocks (tests/external)
+BlackOps3_MSStore	14296B5F0	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296B610	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 17 of its 26 basic blocks (tests/external)
+BlackOps3_MSStore	14296B780	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296B7D0	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296B870	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296B920	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296B9F0	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296BAC0	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296BB30	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296BBB0	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14296BC30	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296BC90	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296C140	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 16 of its 50 basic blocks (tests/external)
+BlackOps3_MSStore	14296C590	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296C5F0	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 14 of its 21 basic blocks (tests/external)
+BlackOps3_MSStore	14296C730	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296C780	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296D120	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296D170	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 5 of its 8 basic blocks (tests/external)
+BlackOps3_MSStore	14296D240	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296D2C0	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 55 of its 88 basic blocks (tests/external)
+BlackOps3_MSStore	14296D800	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296D810	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296D880	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 6 of its 15 basic blocks (tests/external)
+BlackOps3_MSStore	14296D9B0	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296DA90	compiles	external/freetype-2.5.0/src/gzip/ftgzip.c	agrees with the exe's in every call, over 12 of its 23 basic blocks (tests/external)
+BlackOps3_MSStore	14296DC50	matches	external/freetype-2.5.0/src/gzip/ftgzip.c	
+BlackOps3_MSStore	14296DCA0	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296DD80	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296DDD0	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296DE00	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296DE60	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296DED0	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296DFC0	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E010	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E0C0	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E120	compiles	external/freetype-2.5.0/src/lzw/ftlzw.c	agrees with the exe's in every call, over 2 of its 3 basic blocks (tests/external)
+BlackOps3_MSStore	14296E180	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E290	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E300	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E5D0	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E670	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E6E0	matches	external/freetype-2.5.0/src/lzw/ftlzw.c	
+BlackOps3_MSStore	14296E7B0	matches	external/freetype-2.5.0/src/base/ftbitmap.c	
+BlackOps3_MSStore	14296EC70	compiles	external/freetype-2.5.0/src/base/ftbitmap.c	agrees with the exe's in every call, over 3 of its 5 basic blocks (tests/external)
 BlackOps3_MSStore	140001000	matches	external/zlib-1.2.8/inflate.c	
 BlackOps3_MSStore	140001030	matches	external/zlib-1.2.8/inflate.c	
 BlackOps3_MSStore	140002770	matches	external/zlib-1.2.8/inflate.c	

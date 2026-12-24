@@ -30,10 +30,12 @@ Script, Umbra, DemonWare, NVAPI, XAL, GameChat2.
 - **Not linked into the reconstruction.** The faithful build's library functions still resolve to the exe.
 - **Tested against the exe** (`tests/external/run.py`, docs/verification.md): the exe's functions and the ones compiled from
   this source do the same in every call of a workload. In `records/functions.tsv` these are `matches`, with `external/` as
-  their source, or `compiles` where the workload reaches less than 75% of the exe's code. FreeType isn't tested yet.
+  their source, or `compiles` where the workload reaches less than 75% of the exe's code. Not reached: FreeType's PFR driver,
+  resource forks in separate files, and system randomness (sprng).
 
   | Library | Functions tested | matches | agree, with less of the code reached |
   |---|---|---|---|
+  | freetype-2.5.0 | 1,104 | 911 | 193 |
   | libjpeg-6b | 201 | 181 | 20 |
   | libtomcrypt-1.10 | 168 | 164 | 4 |
   | libtommath-0.39 | 88 | 86 | 2 |
@@ -43,6 +45,7 @@ Script, Umbra, DemonWare, NVAPI, XAL, GameChat2.
   | lzma-15.06 | 6 | 6 | 0 |
   | lz4-r131 | 4 | 4 | 0 |
   | xxhash-r40 | 2 | 2 | 0 |
+  | **All** | 1,701 | 1,469 | 232 |
 - **libHttpClient and xbox-live-api are source only.** They need the GDK's headers, and xbox-live-api also needs XAL.
   The enhanced build blocks these services.
 
@@ -50,6 +53,7 @@ Script, Umbra, DemonWare, NVAPI, XAL, GameChat2.
 
 The tests need these changes to upstream's source (`tests/external/cases.py`); with them everything agrees:
 
+- **FreeType:** built without a 64-bit integer (`FT_LONG64`) and without CFF's old engine (`CFF_CONFIG_OPTION_OLD_ENGINE`).
 - **libjpeg:** two more pointers in the fields that compressor and decompressor share; allocation through two pointers of the
   game's (148CE40E0, 148CE40E8), copied into each memory manager; two pointers at the error handler's end, which end the program
   and print; pictures are BGR (`RGB_RED` 2, `RGB_BLUE` 0); no `JPEGMEM` variable.
@@ -123,18 +127,18 @@ with the reason (`how`): `item`, it uses a string or table only that library has
 
 | Library | Functions | Named |
 |---|---:|---:|
-| FreeType | 1,241 | 1,046 |
-| xbox-live-api | 682 | 38 |
-| libHttpClient | 575 | 53 |
-| libjpeg | 203 | 193 |
-| LibTomCrypt | 178 | 136 |
-| LibTomMath | 90 | 64 |
-| FLAC | 58 | 36 |
+| FreeType | 1,242 | 1,208 |
+| xbox-live-api | 682 | 44 |
+| libHttpClient | 575 | 58 |
+| libjpeg | 203 | 201 |
+| LibTomCrypt | 172 | 172 |
+| LibTomMath | 88 | 88 |
+| FLAC | 56 | 56 |
 | zlib | 50 | 38 |
-| jansson | 36 | 30 |
+| jansson | 36 | 34 |
 | LZMA | 6 | 6 |
 | LZ4 | 4 | 4 |
-| **All** | **3,123** | **1,644** |
+| **All** | **3,114** | **1,909** |
 
 `STATUS.md` gives the total beside the reconstructed functions, never as part of them.
 

@@ -105,7 +105,9 @@ basic block of the exe's copy that runs is noted.
 - **Not compared:** a function's own frame, freed memory, and values copied from uninitialised stack (a big number's padding and
   the digits after its last; what follows a Huffman table's last value).
 - An argument that the exe's compiler dropped because every caller passes the same is given in `cases.py`.
-- `--identify` runs every compiled function against each one that has no name. This named or corrected about 140.
+- `--identify` runs every compiled function against each one that has no name. This named or corrected about 290.
+- FreeType's fonts are made by `tests/external/fonts.py`, one of every kind it reads but PFR, or come from the reportlab package. They
+  are also cut and damaged; where 2.5.0 crashes on one, both copies must.
 
 ## Byte matching
 

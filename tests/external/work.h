@@ -42,3 +42,5 @@ static void Processor(int i)
 	__asm__ volatile("cpuid" : "+a"(a), "=b"(b), "+c"(c), "=d"(d));
 	*(int *)0x1430F3AC0ull = i / 5 & 1 && (saved & 0xE6) == 0xE6 && b >> 17 & 1 && b >> 31 ? 6 : 1;
 }
+extern const u8 *Input(u32 i, u32 *size); /* runner.c: the workload's files (cases.py), 0 after the last */
+extern void Guard(void *buffer); /* runner.c: a crash is a longjmp to it, with 99 */

@@ -11060,9 +11060,9 @@ BlackOps3_MSStore	1490FC14C	data		sharedUiInfo_scoreboardTeam	lui/lui_cod.h	beha
 BlackOps3_MSStore	148DEE2C8	data		com_drawFPS_PC	universal/hardware_profile_inline.h	behaviour	0.9	dvar_t *, registered with hash 0x29F4AD02, which is Dvar_GenerateHash("com_drawFPS_PC"), the setting behind the graphics options item Draw FPS; Lua_CoD_LuaCall_ResetHardwareProfileSettings resets it
 BlackOps3_MSStore	14171DD80	function		sub_14171DD80	universal/hardware_profile_inline.h	behaviour	0	name unknown: (setting name, controller, out setting, out settings): finds a setting of the settings files by name; returns whether it did
 BlackOps3_MSStore	14171EAE0	function		sub_14171EAE0	universal/hardware_profile_inline.h	behaviour	0	name unknown: as Settings_SetInt_Internal (14171E9D0) with a float value
-BlackOps3_MSStore	142924D60	function		FT_New_Library	external/freetype-2.5.0/src/base/ftobjs.c	behaviour	0.97	makes the library object and writes version 2.5.0 into it; FontCache_Init gives it the game's memory functions
+BlackOps3_MSStore	142924D60	function		FT_New_Library	external/freetype-2.5.0/src/base/ftbase.c	behaviour	0.97	makes the library object and writes version 2.5.0 into it; FontCache_Init gives it the game's memory functions
 BlackOps3_MSStore	142929A50	function		FT_Add_Default_Modules	external/freetype-2.5.0/src/base/ftinit.c	behaviour	0.97	adds every module of ft_default_modules to the library FontCache_Init just made
-BlackOps3_MSStore	142923280	function		FT_Done_Library	external/freetype-2.5.0/src/base/ftobjs.c	behaviour	0.97	refcount at 0x168, closes the faces of type42 and then of every driver, removes the modules from the last on, frees the raster pool and the library
+BlackOps3_MSStore	142923280	function		FT_Done_Library	external/freetype-2.5.0/src/base/ftbase.c	behaviour	0.97	refcount at 0x168, closes the faces of type42 and then of every driver, removes the modules from the last on, frees the raster pool and the library
 BlackOps3_MSStore	14009AB00	function		LZ4_compress_generic	external/lz4-r131/lib/lz4.c	behaviour	0.95	the hash multipliers (2654435761, 889523592379), LZ4_MAX_INPUT_SIZE and LZ4_64Klimit, with tableType (2: byU16) and the output limit as arguments
 BlackOps3_MSStore	14009B220	function		LZ4_compress_fast_extState	external/lz4-r131/lib/lz4.c	behaviour	0.95	clears the 0x4020-byte state, compares with LZ4_compressBound, then the four calls of LZ4_compress_generic, some inlined
 BlackOps3_MSStore	14009BB60	function		LZ4_compress_default	external/lz4-r131/lib/lz4.c	behaviour	0.95	the state on the stack, LZ4_compress_fast_extState with acceleration 1 (LZ4_compress_fast inlined)
@@ -11415,7 +11415,7 @@ BlackOps3_MSStore	142927350	function		FT_Stream_ReleaseFrame	external/freetype-2
 BlackOps3_MSStore	142927390	function		FT_Stream_Seek	external/freetype-2.5.0/src/base/ftbase.c	library code	0.95	closest of the library's functions, score 0.93
 BlackOps3_MSStore	1429273E0	function		FT_Stream_Skip	external/freetype-2.5.0/src/base/ftbase.c	library code	0.95	closest of the library's functions, score 0.94
 BlackOps3_MSStore	142927400	function		FT_Stream_TryRead	external/freetype-2.5.0/src/base/ftbase.c	library code	0.95	closest of the library's functions, score 0.80
-BlackOps3_MSStore	142927480	function		FT_Vector_Polarize	external/freetype-2.5.0/src/base/ftbase.c	library code	0.91	closest of the library's functions, score 0.69
+BlackOps3_MSStore	142927480	function		FT_Vector_Length	external/freetype-2.5.0/src/base/ftbase.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142927510	function		FT_Vector_Transform	external/freetype-2.5.0/src/base/ftbase.c	library code	0.95	closest of the library's functions, score 0.86
 BlackOps3_MSStore	142927630	function		IsMacBinary	external/freetype-2.5.0/src/base/ftbase.c	library code	0.9	closest of the library's functions, score 0.66
 BlackOps3_MSStore	142927740	function		IsMacResource	external/freetype-2.5.0/src/base/ftbase.c	library code	0.95	closest of the library's functions, score 0.89
@@ -12031,14 +12031,14 @@ BlackOps3_MSStore	142955470	function		t1_decoder_init	external/freetype-2.5.0/sr
 BlackOps3_MSStore	142955560	function		afm_parser_init	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.9	closest of the library's functions, score 0.66
 BlackOps3_MSStore	1429555E0	function		afm_parser_done	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.75	closest of the library's functions, score 0.33
 BlackOps3_MSStore	142955610	function		afm_parser_parse	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.92	closest of the library's functions, score 0.70
-BlackOps3_MSStore	142955920	function		t1_cmap_std_char_next	external/freetype-2.5.0/src/psaux/psaux.c	library file	0.65	closest of those of its source file, score 0.33
+BlackOps3_MSStore	142955920	function		t1_cmap_std_char_index	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142955A50	function		t1_cmap_custom_init	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.95	closest of the library's functions, score 0.92
 BlackOps3_MSStore	142955B10	function		t1_cmap_unicode_init	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.95	closest of the library's functions, score 0.85
 BlackOps3_MSStore	142955B50	function		t1_cmap_unicode_done	external/freetype-2.5.0/src/psaux/psaux.c	library file	0.81	closest of those of its source file, score 0.70
 BlackOps3_MSStore	142955B80	function		t1_cmap_unicode_char_index	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.75	closest of the library's functions, score 0.33
 BlackOps3_MSStore	142955B90	function		t1_cmap_unicode_char_next	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.75	closest of the library's functions, score 0.34
 BlackOps3_MSStore	142955BA0	function		PS_Conv_ASCIIHexDecode	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.83	closest of the library's functions, score 0.50
-BlackOps3_MSStore	142955C80	function		t1_decrypt	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.91	closest of the library's functions, score 0.68
+BlackOps3_MSStore	142955C80	function		PS_Conv_EexecDecode	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142955D30	function		PS_Conv_Strtol	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.88	closest of the library's functions, score 0.62
 BlackOps3_MSStore	142955E50	function		PS_Conv_ToFixed	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.87	closest of the library's functions, score 0.59
 BlackOps3_MSStore	1429560B0	function		PS_Conv_ToInt	external/freetype-2.5.0/src/psaux/psaux.c	library code	0.92	closest of the library's functions, score 0.71
@@ -12272,7 +12272,7 @@ BlackOps3_MSStore	142966730	function		gray_find_cell	external/freetype-2.5.0/src
 BlackOps3_MSStore	1429667C0	function		gray_hline	external/freetype-2.5.0/src/smooth/smooth.c	library code	0.9	closest of the library's functions, score 0.66
 BlackOps3_MSStore	142966920	function		gray_init_cells	external/freetype-2.5.0/src/smooth/smooth.c	library code	0.92	closest of the library's functions, score 0.71
 BlackOps3_MSStore	142966950	function		gray_record_cell	external/freetype-2.5.0/src/smooth/smooth.c	library code	0.92	closest of the library's functions, score 0.71
-BlackOps3_MSStore	142966980	function		gray_conic_to	external/freetype-2.5.0/src/smooth/smooth.c	library code	0.83	closest of the library's functions, score 0.51
+BlackOps3_MSStore	142966980	function		gray_render_conic	external/freetype-2.5.0/src/smooth/smooth.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142966CD0	function		gray_render_line	external/freetype-2.5.0/src/smooth/smooth.c	library code	0.95	closest of the library's functions, score 0.82
 BlackOps3_MSStore	142966FD0	function		gray_render_scanline	external/freetype-2.5.0/src/smooth/smooth.c	library code	0.95	closest of the library's functions, score 0.90
 BlackOps3_MSStore	1429671D0	function		gray_render_span	external/freetype-2.5.0/src/smooth/smooth.c	library code	0.94	closest of the library's functions, score 0.75
@@ -12810,3 +12810,165 @@ BlackOps3_MSStore	141E9D330	function		error_exit	external/libjpeg-6b/jerror.c	li
 BlackOps3_MSStore	141E9D370	function		output_message	external/libjpeg-6b/jerror.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142975BA0	function	libTomCryptCalloc	libTomCryptCalloc	libs/DemonWareGDK/bdCore/bdMemory/bdMemory.cpp	PS4_Beta_Release symbols+behaviour	0.9	allocates a*b through the hook at 1435A55F8 and clears it; beside libTomCryptMalloc 142975C30
 BlackOps3_MSStore	142975C70	function	libTomCryptRealloc	libTomCryptRealloc	libs/DemonWareGDK/bdCore/bdMemory/bdMemory.cpp	PS4_Beta_Release symbols+behaviour	0.9	reallocates through the hook at 1435A5608; beside libTomCryptMalloc 142975C30
+BlackOps3_MSStore	142934200	function		Move_CVT_Stretched	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142934370	function		Read_CVT	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142934380	function		Read_CVT_Stretched	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	1429376A0	function		Write_CVT	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	1429376B0	function		Write_CVT_Stretched	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	1429533E0	function		ps_table_done	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142953EC0	function		ps_parser_to_coord_array	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142953F00	function		ps_parser_to_fixed_array	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142953FC0	function		ps_parser_done	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	1429540B0	function		t1_builder_done	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142955550	function		t1_decoder_done	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	1429583D0	function		ps_hints_close	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142958590	function		ps_hints_t1reset	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142958600	function		ps_hints_t1stem3	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	142958720	function		ps_hints_t2counter	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	1429587C0	function		ps_hints_t2mask	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	14295B490	function		t2_hints_stems	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	14296BC30	function		ft_gzip_stream_close	external/freetype-2.5.0/src/gzip/ftgzip.c	library behaviour	0.97	a pointer to it is kept where the compiled one keeps a pointer to its own (tests/external)
+BlackOps3_MSStore	14296B780	function		ft_gzip_file_done	external/freetype-2.5.0/src/gzip/ftgzip.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14296C590	function		inflateEnd	external/freetype-2.5.0/src/gzip/ftgzip.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142933620	function		Ins_ROLL	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142931300	function		Current_Ppem	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142931330	function		Current_Ratio	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142931580	function		GetShortIns	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142931820	function		Ins_CALL	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142931BB0	function		Ins_ELSE	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142931DD0	function		Ins_FLIPRGOFF	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142931E20	function		Ins_FLIPRGON	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429320B0	function		Ins_IF	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142932920	function		Ins_LOOPCALL	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142933400	function		Ins_NPUSHB	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142933490	function		Ins_NPUSHW	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429335A0	function		Ins_PUSHW	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142933930	function		Ins_SHC	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142933C50	function		Ins_SHZ	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429347C0	function		TT_Clear_CodeRange	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142937090	function		TT_Set_CodeRange	external/freetype-2.5.0/src/truetype/truetype.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14293F070	function		T1_Parse_Glyph	external/freetype-2.5.0/src/type1/type1.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14293F0C0	function		T1_Parse_Glyph_And_Get_Char_String	external/freetype-2.5.0/src/type1/type1.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429634A0	function		tt_cmap14_find_variant	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429636C0	function		tt_cmap2_get_subheader	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429645C0	function		tt_face_load_bdf_props	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142964790	function		tt_face_load_generic_header	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429648B0	function		tt_name_entry_ascii_from_utf16	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142964C10	function		tt_sbit_decoder_load_bit_aligned	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142965100	function		tt_sbit_decoder_load_byte_aligned	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142966AE0	function		gray_render_cubic	external/freetype-2.5.0/src/smooth/smooth.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429419F0	function		cf2_arrstack_getBuffer	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142942270	function		cf2_buf_isEnd	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142943F70	function		cf2_hint_isBottom	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142943FA0	function		cf2_hint_isPairTop	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142943FB0	function		cf2_hint_isSynthetic	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142944960	function		cf2_hintmask_getMaskPtr	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142945D60	function		cf2_stack_pushFixed	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142941A60	function		cf2_arrstack_push	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142941AC0	function		cf2_arrstack_setCount	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142941AF0	function		cf2_arrstack_setNumElements	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142942B90	function		cf2_freeSeacComponent	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142943480	function		cf2_glyphpath_curveTo	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142943930	function		cf2_glyphpath_lineTo	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142943F60	function		cf2_hint_initZero	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142944970	function		cf2_hintmask_init	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142944B60	function		cf2_interpT2CharString	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142945BB0	function		cf2_stack_free	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142945D90	function		cf2_stack_pushInt	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142945DC0	function		cff_builder_add_contour	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142946090	function		cff_builder_start_point	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429472A0	function		cff_free_glyph_data	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429472F0	function		cff_get_glyph_data	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14295C500	function		DelOld	external/freetype-2.5.0/src/raster/raster.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14295CD10	function		Init_Linked	external/freetype-2.5.0/src/raster/raster.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14295CD20	function		InsNew	external/freetype-2.5.0/src/raster/raster.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14294C7D0	function		pfr_glyph_end	external/freetype-2.5.0/src/pfr/pfr.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292A6C0	function		af_cjk_align_serif_edge	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292BDD0	function		af_cjk_snap_width	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292EF40	function		af_latin_snap_width	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292ADA0	function		af_cjk_hints_compute_edges	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292B210	function		af_cjk_hints_detect_features	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292B250	function		af_cjk_hints_link_segments	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292C940	function		af_glyph_hints_init	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292D180	function		af_latin_align_serif_edge	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292DBA0	function		af_latin_hints_compute_edges	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292E450	function		af_latin_metrics_check_digits	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957F60	function		ps_dimension_end	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957FE0	function		ps_dimension_set_mask_bits	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958490	function		ps_hints_open	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958CE0	function		ps_mask_table_merge_all	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958D80	function		ps_mask_table_set_bits	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958E90	function		ps_mask_table_test_intersect	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957F80	function		ps_dimension_end_mask	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957FA0	function		ps_dimension_init	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957FB0	function		ps_dimension_reset_mask	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958050	function		ps_hint_table_alloc	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958100	function		ps_hint_table_ensure	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958460	function		ps_hints_init	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429589C0	function		ps_mask_table_alloc	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958AB0	function		ps_mask_table_ensure	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142958B20	function		ps_mask_table_last	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142959520	function		psh_calc_max_height	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14295B370	function		t1_hints_funcs_init	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14295B430	function		t2_hints_funcs_init	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142923720	function		FT_Get_CMap_Format	external/freetype-2.5.0/src/base/ftbase.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142924E20	function		FT_New_Memory_Face	external/freetype-2.5.0/src/base/ftbase.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142925AD0	function		FT_Outline_Transform	external/freetype-2.5.0/src/base/ftbase.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142925B30	function		FT_Outline_Translate	external/freetype-2.5.0/src/base/ftbase.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429684A0	function		_bdf_atol	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429685D0	function		_bdf_atos	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142968710	function		_bdf_atoul	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142968A20	function		_bdf_list_join	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142968AF0	function		_bdf_list_shift	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14294A900	function		cid_parser_done	external/freetype-2.5.0/src/cid/type1cid.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142949FA0	function		cid_get_cid_from_glyph_index	external/freetype-2.5.0/src/cid/type1cid.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429569E0	function		afm_stream_read_string	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142956BD0	function		ps_tocoordarray	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142956960	function		afm_stream_read_one	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142956A50	function		afm_stream_skip_spaces	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142956CD0	function		ps_tofixedarray	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142956E00	function		reallocate_t1_table	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142956E90	function		shift_elements	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957220	function		t1_cmap_std_init	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14293AA70	function		t1_ps_has_glyph_names	external/freetype-2.5.0/src/type1/type1.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14293AB00	function		t1_ps_get_font_value	external/freetype-2.5.0/src/type1/type1.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142940140	function		cff_cmap_encoding_done	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142940170	function		cff_cmap_encoding_char_next	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142949F90	function		cid_get_is_cid	external/freetype-2.5.0/src/cid/type1cid.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14294FAB0	function		t42_ps_has_glyph_names	external/freetype-2.5.0/src/type42/type42.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142950420	function		fnt_cmap_char_index	external/freetype-2.5.0/src/winfonts/winfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142950440	function		fnt_cmap_char_next	external/freetype-2.5.0/src/winfonts/winfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142951420	function		pcf_cmap_done	external/freetype-2.5.0/src/pcf/pcf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142951430	function		pcf_cmap_char_index	external/freetype-2.5.0/src/pcf/pcf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142951490	function		pcf_cmap_char_next	external/freetype-2.5.0/src/pcf/pcf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429543B0	function		t1_decrypt	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142955900	function		t1_cmap_std_done	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429559A0	function		t1_cmap_std_char_next	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142955A10	function		t1_cmap_standard_init	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142955A80	function		t1_cmap_custom_done	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142955A90	function		t1_cmap_custom_char_index	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142955AB0	function		t1_cmap_custom_char_next	external/freetype-2.5.0/src/psaux/psaux.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957D10	function		pshinter_get_globals_funcs	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957D20	function		pshinter_get_t1_funcs	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142957D30	function		pshinter_get_t2_funcs	external/freetype-2.5.0/src/pshinter/pshinter.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142960890	function		tt_face_load_sbit_image	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142960B80	function		get_sfnt_table	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142960C20	function		sfnt_table_info	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142961080	function		tt_face_goto_table	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429612D0	function		tt_face_load_head	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142961BA0	function		tt_get_cmap_info	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142962DA0	function		tt_cmap12_char_map_binary	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142962F20	function		tt_cmap12_next	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142963040	function		tt_cmap13_char_map_binary	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429631C0	function		tt_cmap13_next	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429632A0	function		tt_cmap14_char_map_def_binary	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142963340	function		tt_cmap14_char_map_nondef_binary	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429659E0	function		gray_conic_to	external/freetype-2.5.0/src/smooth/smooth.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142965A00	function		gray_cubic_to	external/freetype-2.5.0/src/smooth/smooth.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142967650	function		bdf_cmap_done	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142967660	function		bdf_cmap_char_index	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1429676D0	function		bdf_cmap_char_next	external/freetype-2.5.0/src/bdf/bdf.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	14292B550	function		af_cjk_metrics_check_digits	external/freetype-2.5.0/src/autofit/autofit.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142940150	function		cff_cmap_encoding_char_index	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142941200	function		cff_ps_has_glyph_names	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142961920	function		tt_face_load_bhed	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external

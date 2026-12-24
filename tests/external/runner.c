@@ -62,6 +62,8 @@ __attribute__((used)) static u64 g_host_sp, g_ret, g_target;
 	"movq " #r "+64(%rip),%r8\n movq " #r "+72(%rip),%r9\n movq " #r "+80(%rip),%r10\n movq " #r "+88(%rip),%r11\n" \
 	"movq " #r "+96(%rip),%r12\n movq " #r "+104(%rip),%r13\n movq " #r "+112(%rip),%r14\n movq " #r "+120(%rip),%r15\n"
 
+__attribute__((used)) uint64_t jumps[16]; /* the last buffers setjmp filled: each copy's own registers */
+__attribute__((used)) uint32_t jumps_n;
 void run_guest(void);  /* g_target with g_in; comes back when it returns to guest_done, with g_out */
 void guest_done(void), hook_entry(void);
 WIN int g_setjmp(u64 *b, void *frame);
@@ -73,7 +75,7 @@ __asm__(".text\n.globl run_guest\nrun_guest:\n push %rbx\n push %rbp\n push %r12
         " cld\n movq g_host_sp(%rip), %rsp\n popq g_host_sp(%rip)\n pop %r15\n pop %r14\n pop %r13\n pop %r12\n pop %rbp\n pop %rbx\n ret\n"
         ".globl hook_entry\nhook_entry:\n" SAVE(g_in)
         " cld\n movq g_host_sp(%rip), %rsp\n andq $-16, %rsp\n call on_hook\n" LOAD(g_out) " jmpq *g_ret(%rip)\n"
-        ".globl g_setjmp\ng_setjmp:\n movq %rbx,(%rcx)\n leaq 8(%rsp),%rax\n movq %rax,8(%rcx)\n movq %rbp,16(%rcx)\n movq %rsi,24(%rcx)\n"
+        ".globl g_setjmp\ng_setjmp:\n movl jumps_n(%rip),%eax\n incl jumps_n(%rip)\n andl $15,%eax\n leaq jumps(%rip),%r8\n movq %rcx,(%r8,%rax,8)\n movq %rbx,(%rcx)\n leaq 8(%rsp),%rax\n movq %rax,8(%rcx)\n movq %rbp,16(%rcx)\n movq %rsi,24(%rcx)\n"
         " movq %rdi,32(%rcx)\n movq %r12,40(%rcx)\n movq %r13,48(%rcx)\n movq %r14,56(%rcx)\n movq %r15,64(%rcx)\n movq (%rsp),%rax\n"
         " movq %rax,72(%rcx)\n movups %xmm6,80(%rcx)\n movups %xmm7,96(%rcx)\n movups %xmm8,112(%rcx)\n movups %xmm9,128(%rcx)\n"
         " movups %xmm10,144(%rcx)\n movups %xmm11,160(%rcx)\n movups %xmm12,176(%rcx)\n movups %xmm13,192(%rcx)\n movups %xmm14,208(%rcx)\n"
@@ -135,6 +137,8 @@ static WIN void *g_malloc(u64 n)
 	return p + 2;
 }
 static WIN void g_FailAllocation(u64 n) { H->fail = n; } /* the workload asks: the nth from now; 0 for none */
+static WIN const u8 *g_Input(u32 i, u32 *size);
+static WIN void g_Guard(u64 *buffer);
 static WIN void g_free(void *b)
 {
 	u64 *p = (u64 *)b - 2;
@@ -276,8 +280,8 @@ static WIN int g_sprintf(char *out, const char *f, u64 a, u64 b, u64 c, u64 d, u
 
 static const struct { const char *name; void *fn; } CRT[] = {
 #define F(n) {#n, g_##n}
-	F(malloc), F(FailAllocation), F(free), F(free_second), F(calloc), F(realloc), F(memcpy), {"memmove", g_memcpy}, F(memset), F(memcmp), F(memchr), F(strlen), F(strcmp), F(strncmp),
-	F(strchr), F(strrchr), F(strstr), F(strncpy), F(strcpy), F(strcat), F(strdup), F(strerror), F(fmod), F(atoi), F(strtol), {"strtoul", g_strtol}, {"_strtoi64", g_strtoll}, {"strtoll", g_strtoll}, F(strtod), {"_errno", g_errno},
+	F(malloc), F(FailAllocation), F(Input), F(Guard), F(free), F(free_second), F(calloc), F(realloc), F(memcpy), {"memmove", g_memcpy}, F(memset), F(memcmp), F(memchr), F(strlen), F(strcmp), F(strncmp),
+	F(strchr), F(strrchr), F(strstr), F(strncpy), F(strcpy), F(strcat), F(strdup), F(strerror), F(fmod), F(atoi), {"atol", g_atoi}, F(strtol), {"strtoul", g_strtol}, {"_strtoi64", g_strtoll}, {"strtoll", g_strtoll}, F(strtod), {"_errno", g_errno},
 	F(localeconv), F(isdigit), F(isxdigit), F(isspace), F(isalnum), F(isupper), F(toupper), F(tolower), F(rand), F(srand), F(clock),
 	{"_time64", g_time}, {"time", g_time}, F(log), F(exp), F(floor), F(ceil), F(sqrt), F(sin), F(cos), F(atan), F(fabs), F(pow), F(frexp), F(ldexp), F(lround), F(qsort), F(sprintf),
 	{"__stdio_common_vsprintf", g_vsprintf}, {"_vsnprintf", g_vsnprintf}, {"vsnprintf", g_vsnprintf}, {"_snprintf", g_snprintf}, {"snprintf", g_snprintf}, {"__intrinsic_setjmp", g_setjmp}, {"longjmp", g_longjmp}, {"getenv", g_none}, {"fopen", g_none}, {"__acrt_iob_func", g_iob}, {"fprintf", g_none}, {"printf", g_none}, {"fputc", g_none},
@@ -335,6 +339,9 @@ static u8 *keep(u64 at)
 	memcpy(p, (void *)at, PAGE);
 	return p;
 }
+/* Where the workload goes on when the library crashes on damaged input, as the exe's does; both copies must. */
+static u64 guard;
+static WIN void g_Guard(u64 *buffer) { guard = (u64)buffer; }
 static void on_fault(int sig, siginfo_t *info, void *context)
 {
 	ucontext_t *c = context;
@@ -363,7 +370,15 @@ static void on_fault(int sig, siginfo_t *info, void *context)
 				mprotect((void *)at, PAGE, PROT_READ | PROT_WRITE);
 				return;
 			}
-crash:;
+crash:
+	if (guard && sig != SIGALRM && strcmp(phase, "comparing")) {
+		c->uc_mcontext.gregs[REG_RIP] = (u64)g_longjmp;
+		c->uc_mcontext.gregs[REG_RCX] = guard;
+		c->uc_mcontext.gregs[REG_RDX] = 99;
+		c->uc_mcontext.gregs[REG_RSP] = (c->uc_mcontext.gregs[REG_RSP] & ~15) - 264;
+		c->uc_mcontext.gregs[REG_EFL] &= ~0x400;
+		return;
+	}
 	const char *in = rip >= dll_lo && rip < dll_hi ? "the dll" : rip >= exe_lo && rip < exe_hi ? "the exe" : "the host";
 	char line[256];
 	int n = snprintf(line, sizeof line, "crash signal %d in %s of %s at %lx (%s), address %lx, call %d\n", sig, phase, J.name, rip, in, (u64)info->si_addr, calls);
@@ -409,7 +424,7 @@ static int same_pointer(u64 exe, u64 dll, int depth)
 			return 1;
 		}
 	}
-	if (!in_dll(dll) || !in_exe(exe) || depth > 3)
+	if (!in_dll(dll) || !in_exe(exe) || depth > 6)
 		return 0;
 	const u8 *a = (u8 *)exe, *b = (u8 *)dll; /* tables and texts: the same contents */
 	int lo = 0, hi = nsymbols, size = 64;
@@ -420,8 +435,12 @@ static int same_pointer(u64 exe, u64 dll, int depth)
 		else
 			hi = mid;
 	}
-	if (lo < nsymbols && symbols[lo] - dll < size)
+	if (lo < nsymbols && symbols[lo] - dll <= size) {
 		size = symbols[lo] - dll;
+		for (int pad = 0; pad < 15 && size > 8 && !b[size - 1]; pad++) /* up to where the next one is aligned */
+			size--;
+		size = size + 7 & ~7;
+	}
 	for (int i = 0; i < size; i++) {
 		if (a[i] == b[i]) {
 			if (!a[i] && i >= 3 && a[0] >= 32 && a[1] >= 32)
@@ -598,7 +617,7 @@ __attribute__((used)) void on_hook(void)
 	static u64 seen, dice = 88172645463325252ull;
 	seen++;
 	dice ^= dice << 13, dice ^= dice >> 7, dice ^= dice << 17;
-	if (dice % (1 + seen / (limit_ns < 1000000000 ? 300 : 1500))) { /* fewer and fewer of a function called all the time, to the workload's end */
+	if (dice % (1 + seen / (100 + limit_ns / 5700000))) { /* fewer and fewer of a function called all the time, to the workload's end */
 		*(u64 *)sp = (u64)guest_done;
 		phase = "the exe's copy, not compared";
 		g_target = J.exe;
@@ -701,6 +720,11 @@ __attribute__((used)) void on_hook(void)
 				memcpy(&w, y + k, 8);
 				if (v == w || at >= STACK && at < sp + 8 + 8 * (J.args < 4 ? 4 : J.args) || same_pointer(v, w, 0))
 					continue;
+				int buffer = 0;
+				for (int j = 0; j < 16; j++)
+					buffer |= at >= jumps[j] && at < jumps[j] + 256;
+				if (buffer)
+					continue;
 				if (dead(0, at, sp) && dead(1, at, sp) || unused_values(in.rcx, at))
 					continue;
 				if (v >= STACK && v < sp && w >= STACK && w < sp)
@@ -728,6 +752,25 @@ __attribute__((used)) void on_hook(void)
 }
 
 /* ---- loading ---- */
+#define INPUT 0x28000000ull /* files for the workload, read-only */
+static struct { u64 at, size; } inputs[64];
+static int ninputs;
+static u64 input_end = INPUT;
+static u8 *read_file(const char *path, u64 *size);
+static void add_input(const char *path)
+{
+	u64 size;
+	u8 *b = read_file(path, &size);
+	u64 room = (size + PAGE - 1) / PAGE * PAGE;
+	if (ninputs == 64 || mmap((void *)input_end, room, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) != (void *)input_end)
+		die("%s: no room", path);
+	memcpy((void *)input_end, b, size);
+	mprotect((void *)input_end, room, PROT_READ);
+	inputs[ninputs].at = input_end, inputs[ninputs++].size = size;
+	input_end += room + PAGE;
+	free(b);
+}
+static WIN const u8 *g_Input(u32 i, u32 *size) { if (i >= ninputs) return 0; *size = inputs[i].size; return (u8 *)inputs[i].at; }
 static u8 *read_file(const char *path, u64 *size)
 {
 	FILE *f = fopen(path, "rb");
@@ -835,6 +878,8 @@ int main(int argc, char **argv)
 			big_numbers = 1;
 		else if (sscanf(line, "huffman tables %x", &huffman_tables) == 1)
 			;
+		else if (sscanf(line, "input %255s", name) == 1)
+			add_input(name);
 		else if (sscanf(line, "symbol %lx", &a) == 1)
 			symbols[nsymbols++] = a;
 		else if (sscanf(line, "work %lx", &a) == 1)

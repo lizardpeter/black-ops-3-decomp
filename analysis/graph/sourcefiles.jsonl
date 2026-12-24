@@ -1129,7 +1129,6 @@
 {"path": "external/freetype-2.5.0/src/base/ftbase.c", "subsystem": "external"}
 {"path": "external/freetype-2.5.0/src/base/ftbitmap.c", "subsystem": "external"}
 {"path": "external/freetype-2.5.0/src/base/ftinit.c", "subsystem": "external"}
-{"path": "external/freetype-2.5.0/src/base/ftobjs.c", "subsystem": "external"}
 {"path": "external/freetype-2.5.0/src/base/ftsystem.c", "subsystem": "external"}
 {"path": "external/freetype-2.5.0/src/bdf/bdf.c", "subsystem": "external"}
 {"path": "external/freetype-2.5.0/src/cff/cff.c", "subsystem": "external"}

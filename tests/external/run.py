@@ -16,6 +16,7 @@ want AVX-512), so on another one a function recorded as `matches` may do with fe
 A name for a function that has none: --identify tries every compiled function against it, and with --write puts what fits
 only one in records/names.tsv.
 """
+import bisect
 import csv
 import os
 import re
@@ -91,7 +92,7 @@ def compile_library(lib, case):
         for old, new in edits:
             assert text.count(old) >= 1, (u, old)
             text = text.replace(old, new)
-        if u.endswith(".h"):
+        if u not in objs:
             (out / "edited" / lib["dir"] / u).write_text(text, "latin1")
             continue
         files[u] = objs[u].with_suffix(".c")
@@ -273,6 +274,9 @@ def prepare(lib, exe):
     jobs += [f"function {at:#x} {va:#x}" for va, n, unit, at in pairs]
     for n, (va, size) in case.get("shared", {}).items():
         jobs.append(f"shared {next(a for (u, s), a in syms.items() if s == n):#x} {int(va, 16):#x} {size:#x}")
+    if case.get("inputs"):
+        module = __import__(case["inputs"])
+        jobs += [f"input {f}" for f in module.make(OUT / case["inputs"])]
     if case.get("big_numbers"):
         jobs.append("big numbers")
     if case.get("huffman_tables"):
@@ -334,7 +338,17 @@ def identify(lib, exe, seconds=0.2, write=False):
     starts = sorted(set(p.syms.values()))
     size = {at: starts[i + 1] - at for i, at in enumerate(starts[:-1])}
     likely = lambda va, at: 0.3 < size.get(at, 1) / max(exe.sizes.get(va, 1), 1) < 12  # unoptimised code is longer; inlined functions make up for some
-    groups = [[job(p, exe, va, n, u, at, 0)] for va in rest for u, n, at in candidates if likely(va, at)]
+    # the linker keeps a unit's functions together: only what the neighbours with a name are from
+    order = sorted((va, u) for va, n, u in p.known if va in good)
+    def near(va):
+        i = bisect.bisect(order, (va, ""))
+        return {u for _, u in order[max(i - 3, 0):i + 3]}
+    # what no call of the workload reaches needs no candidates: anything at all differs in its first call
+    nothing = next(at for (u, n), at in p.syms.items() if n == "__chkstk")  # only returns
+    called = {int(line.split()[1][:-1], 16) for line in p.go([[f"job probe {va:x} {nothing:x} 8 0 0 ; {va:x}"] for va in rest], seconds)
+              if re.match(r"probe [0-9a-f]+: ", line) and "same 0 calls" not in line}
+    groups = [[job(p, exe, va, n, u, at, 0)] for va in rest if va in called for u, n, at in candidates if likely(va, at) and u in near(va)]
+    print(f"  {len(called)} of {len(rest)} are called; {len(groups)} pairs", flush=True)
     found = defaultdict(list)
     for line in p.go(groups, seconds):
         m = re.match(r"(\S+) ([0-9a-f]+): same (\d+) calls, (\d+) of (\d+) blocks", line)
@@ -356,7 +370,8 @@ def identify(lib, exe, seconds=0.2, write=False):
         print(f"  {len(sure)} names written")
 
 
-def test(lib, exe, only=None, seconds=8):
+def test(lib, exe, only=None):
+    seconds = CASES[lib["name"]].get("seconds", 8)
     p = prepare(lib, exe)
     pairs, missing, syms = p.pairs, p.missing, p.syms
     lines = p.go([[job(p, exe, va, n, unit, at, c) for c in (0, 1)] for va, n, unit, at in pairs if not only or only in n], seconds)
