@@ -100,7 +100,7 @@ Every function in `records/functions.tsv` has exactly one status:
 - `typed`: original prototype known
 - `decompiled`: authored source exists in `src/`
 - `compiles`: that source builds in CI
-- `matches`: passes the differential test against the original
+- `matches`: passes the differential test against the original (for a library's function, `tests/external/run.py`)
 - `integrated`: linked into the runnable reconstruction
 
 `matches` needs a passing automated test; CI fails if a record claims more than the tests show. A

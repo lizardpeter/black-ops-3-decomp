@@ -229,7 +229,7 @@ def main():
         records = {(r["build"], r["va"]): r for r in read_tsv(ROOT / "records" / "functions.tsv")
                    if r["build"] == BUILD}
         for key, r in records.items():
-            if r["status"] in MATCHED and key not in passed:
+            if r["status"] in MATCHED and key not in passed and not r["src"].startswith("external/"):  # tests/external/run.py's
                 print(f"FAIL records claim {r['status']} for {key[0]}:{key[1]} without a passing test")
                 failed += 1
         # A failure is expected, not fatal, only for a function records/ deliberately keeps below

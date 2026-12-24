@@ -58,6 +58,24 @@ jobs:
       - run: python3 tools/external/check.py
       - run: python3 tools/external/extent.py
 
+  # The libraries' functions in the exe do what the ones compiled from external/ do (docs/verification.md).
+  external-functions:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            external
+            tools
+            tests
+            records
+            analysis/BlackOps3_MSStore
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q clang lld llvm >/dev/null
+          pip install -q --break-system-packages pefile capstone==5.0.7
+          python3 tools/fetch_originals.py BlackOps3_MSStore .work/originals --only exe
+      - run: T7_ORIGINALS=.work/originals python3 tests/external/run.py --check
+
   check:
     runs-on: ubuntu-latest
     steps:

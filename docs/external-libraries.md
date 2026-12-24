@@ -28,10 +28,36 @@ Script, Umbra, DemonWare, NVAPI, XAL, GameChat2.
 ## Status
 
 - **Not linked into the reconstruction.** The faithful build's library functions still resolve to the exe.
-- **Not behaviour-tested against the exe.** What is below says whose function each one is. It doesn't show that the
-  exe's copy is upstream's unchanged: that takes a differential test. jansson is known to be edited.
+- **Tested against the exe** (`tests/external/run.py`, docs/verification.md): the exe's functions and the ones compiled from
+  this source do the same in every call of a workload. In `records/functions.tsv` these are `matches`, with `external/` as
+  their source, or `compiles` where the workload reaches less than 75% of the exe's code. FreeType isn't tested yet.
+
+  | Library | Functions tested | matches | agree, with less of the code reached |
+  |---|---|---|---|
+  | libjpeg-6b | 201 | 181 | 20 |
+  | libtomcrypt-1.10 | 168 | 164 | 4 |
+  | libtommath-0.39 | 88 | 86 | 2 |
+  | flac-1.2.1 | 56 | 43 | 13 |
+  | zlib-1.2.8 | 38 | 38 | 0 |
+  | jansson-2.4 | 34 | 34 | 0 |
+  | lzma-15.06 | 6 | 6 | 0 |
+  | lz4-r131 | 4 | 4 | 0 |
+  | xxhash-r40 | 2 | 2 | 0 |
 - **libHttpClient and xbox-live-api are source only.** They need the GDK's headers, and xbox-live-api also needs XAL.
   The enhanced build blocks these services.
+
+### What the game changed
+
+The tests need these changes to upstream's source (`tests/external/cases.py`); with them everything agrees:
+
+- **libjpeg:** two more pointers in the fields that compressor and decompressor share; allocation through two pointers of the
+  game's (148CE40E0, 148CE40E8), copied into each memory manager; two pointers at the error handler's end, which end the program
+  and print; pictures are BGR (`RGB_RED` 2, `RGB_BLUE` 0); no `JPEGMEM` variable.
+- **FLAC:** a seek table's number of points and a point's number of samples are 16 bits.
+- **LibTomCrypt:** its own tests, `CHC_HASH` and `/dev/random` are left out, and Yarrow uses `rijndael_desc` (`YARROW_AES` 2). Both
+  libraries allocate through DemonWare.
+- **jansson:** JSON_Parse, JSON_Print, JSON_Unpack and JSON_SetString are the game's own, on upstream's unchanged functions.
+- **zlib, LZ4, LZMA, LibTomMath, xxHash:** none.
 
 ## Current releases in the enhanced build
 

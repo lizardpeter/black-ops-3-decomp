@@ -12808,3 +12808,5 @@ BlackOps3_MSStore	141EA3FF0	function		pass2_no_dither	external/libjpeg-6b/jquant
 BlackOps3_MSStore	141EA44C0	function		init_error_limit	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	141E9D330	function		error_exit	external/libjpeg-6b/jerror.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	141E9D370	function		output_message	external/libjpeg-6b/jerror.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	142975BA0	function	libTomCryptCalloc	libTomCryptCalloc	libs/DemonWareGDK/bdCore/bdMemory/bdMemory.cpp	PS4_Beta_Release symbols+behaviour	0.9	allocates a*b through the hook at 1435A55F8 and clears it; beside libTomCryptMalloc 142975C30
+BlackOps3_MSStore	142975C70	function	libTomCryptRealloc	libTomCryptRealloc	libs/DemonWareGDK/bdCore/bdMemory/bdMemory.cpp	PS4_Beta_Release symbols+behaviour	0.9	reallocates through the hook at 1435A5608; beside libTomCryptMalloc 142975C30

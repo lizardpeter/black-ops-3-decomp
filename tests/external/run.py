@@ -9,8 +9,12 @@ In a workload the library's functions are the exe's: a header's `inflate` is the
 which comes from records/names.tsv, so a wrong name shows here too.
 
 A function matches when every call the workload led to agrees and at least MIN_BLOCKS of the exe's basic blocks ran in
-them. --write puts the results in records/external-tests.tsv and records/functions.tsv; --check fails when a function
-recorded there no longer matches.
+them; with fewer it's recorded as `compiles`, with the share. --write puts the results in records/functions.tsv; --check
+fails when a function recorded there no longer agrees. How much runs depends on the processor (some of the exe's loops
+want AVX-512), so on another one a function recorded as `matches` may do with fewer blocks.
+
+A name for a function that has none: --identify tries every compiled function against it, and with --write puts what fits
+only one in records/names.tsv.
 """
 import csv
 import os
@@ -409,9 +413,40 @@ def main():
             rows.append((lib["name"], va, n, unit, status, calls, seen, blocks))
             if status != "matches" or only:
                 print(f"  {status:12} {va:X} {n}" + (f": {calls} calls, {seen} of {blocks} blocks" if calls else "") + (f": {why[:230]}" if why else ""))
-        print(f"{lib['name']}: {len(results)} functions, " + ", ".join(f"{v} {k}" for k, v in sorted(count.items())))
-    return rows
+        print(f"{lib['name']}: {len(results)} functions, " + ", ".join(f"{v} {k}" for k, v in sorted(count.items())), flush=True)
+        if "--write" in args and not only:
+            record(lib, results)
+        if "--check" in args:
+            bad += check(lib, results, only)
+    return bad
+
+
+RECORDS = ROOT / "records" / "functions.tsv"
+
+
+def record(lib, results):
+    """This library's rows of records/functions.tsv."""
+    prefix = f"external/{lib['dir']}/"
+    lines = [line for line in RECORDS.read_text().splitlines()
+             if not (line.startswith(BUILD + "\t") and line.split("\t")[3].startswith(prefix))]
+    for va, n, unit, status, calls, seen, blocks, why in sorted(results):
+        if status in ("matches", "partly"):
+            note = "" if status == "matches" else f"agrees with the exe's in every call, over {seen} of its {blocks} basic blocks (tests/external)"
+            lines.append("\t".join([BUILD, f"{va:X}", "matches" if status == "matches" else "compiles", prefix + unit, note]))
+    RECORDS.write_text("\n".join(lines) + "\n")
+
+
+def check(lib, results, only):
+    prefix, found, bad = f"external/{lib['dir']}/", {f"{r[0]:X}": r for r in results}, 0
+    for r in read_tsv(RECORDS):
+        if r["build"] != BUILD or not r["src"].startswith(prefix) or only and r["va"] not in found:
+            continue
+        got = found.get(r["va"])
+        if not got or got[3] not in ("matches", "partly"):
+            print(f"FAIL records/functions.tsv has {r['va']} at {r['status']}, and it is {got[3] if got else 'not tested'}")
+            bad += 1
+    return bad
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(1 if main() else 0)

@@ -39,10 +39,14 @@ GAP = 0x6000     # bytes between two of a library's functions
 # their templates end up everywhere
 CLUSTER, CLUSTER_SOURCE_ONLY = 2, 10
 CLOSED = "closed"
+# reached only from what counts as a library's, and yet somebody else's by what they do: Lua callbacks, a pool allocator,
+# DemonWare's destructors, a class's name getter
+OTHERS = {"BlackOps3_MSStore": {0x142014370, 0x142015C40, 0x142015DF0, 0x1423AB3B0, 0x142A223E0, 0x142A29520, 0x142D390A0, 0x1429C59F0, 0x1429E4C70}}
 
 
 class Exe:
     def __init__(self, build):
+        self.build = build
         path = Path(os.environ.get("T7_ORIGINALS", check.ROOT / ".work" / "originals")) / f"{build}.exe"
         pe = pefile.PE(str(path), fast_load=True)
         # without the zeroed part of .data, which is most of it
@@ -140,7 +144,7 @@ def extent(exe, constants, routines):
     while True:
         new = {}
         for i, (va, _, f) in enumerate(exe.functions):
-            if i in kept or i in stops:
+            if i in kept or i in stops or va in OTHERS.get(exe.build, ()):
                 continue
             users = exe.users(va - exe.base) - {i}
             names = {kept[u][0] if u in kept else None for u in users}

@@ -90,6 +90,23 @@ Other harness rules carried over from Ghosts: every call starts with all registe
 compared as net changes (whole qwords, so stored pointers can be normalised); a fake or an observation on a
 function applies to its reconstructed copy too; struct padding is left out of compared structs.
 
+## Open-source libraries
+
+A library's functions have source already, so what's to show is that the exe has the same. `tests/external/run.py` maps the exe
+and a DLL with the library compiled from `external/` into one Linux process and runs a workload (`tests/external/work_*.c`) on
+the exe's copies: x64 code runs as it is, at full speed, with the C library and the few Windows functions in `runner.c`. For
+one function at a time, each call is stopped at its entry, the exe's copy runs, memory is put back, and the compiled one runs from
+the same registers and memory. The return value, a jump out with `longjmp`, and every byte written must agree. Meanwhile every
+basic block of the exe's copy that runs is noted.
+
+- `matches`: all calls agree and at least 75% of the blocks ran. `compiles`: all agree with fewer; the note has the share.
+- A function called thousands of times is compared in fewer and fewer of its calls, to the end of the workload.
+- **Pointers** into the DLL and the exe are the same when they lead to the same function or to equal contents.
+- **Not compared:** a function's own frame, freed memory, and values copied from uninitialised stack (a big number's padding and
+  the digits after its last; what follows a Huffman table's last value).
+- An argument that the exe's compiler dropped because every caller passes the same is given in `cases.py`.
+- `--identify` runs every compiled function against each one that has no name. This named or corrected about 140.
+
 ## Byte matching
 
 Would need the original compiler on a Windows runner. Retail builds are optimized, so byte matching is not the
