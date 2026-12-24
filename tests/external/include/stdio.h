@@ -23,3 +23,5 @@ int remove(const char *name);
 int rename(const char *from, const char *to);
 FILE *tmpfile(void);
 int sscanf(const char *text, const char *format, ...);
+int snprintf(char *buffer, size_t size, const char *format, ...); /* a double goes in both registers only with a prototype */
+int _snprintf(char *buffer, size_t size, const char *format, ...);

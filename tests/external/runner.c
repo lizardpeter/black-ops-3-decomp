@@ -95,13 +95,15 @@ static void die(const char *format, ...)
 }
 
 /* ---- the C library: memory of its own, so that it goes back with everything else ---- */
-struct heap { u64 at, spare[64]; };
+struct heap { u64 at, spare[64], fail; };
 #define H ((struct heap *)HEAP)
 
 static WIN void *g_malloc(u64 n)
 {
 	int c = 4;
 	u64 *p;
+	if (H->fail && !--H->fail)
+		return 0;
 	while ((1ull << c) < n + 16)
 		c++;
 	if (c > 27)
@@ -120,6 +122,7 @@ static WIN void *g_malloc(u64 n)
 	memset(p + 2, 0xA5, n < 4096 ? n : 4096);
 	return p + 2;
 }
+static WIN void g_FailAllocation(u64 n) { H->fail = n; } /* the workload asks: the nth from now; 0 for none */
 static WIN void g_free(void *b)
 {
 	u64 *p = (u64 *)b - 2;
@@ -260,7 +263,7 @@ static WIN int g_sprintf(char *out, const char *f, u64 a, u64 b, u64 c, u64 d, u
 
 static const struct { const char *name; void *fn; } CRT[] = {
 #define F(n) {#n, g_##n}
-	F(malloc), F(free), F(free_second), F(calloc), F(realloc), F(memcpy), {"memmove", g_memcpy}, F(memset), F(memcmp), F(memchr), F(strlen), F(strcmp), F(strncmp),
+	F(malloc), F(FailAllocation), F(free), F(free_second), F(calloc), F(realloc), F(memcpy), {"memmove", g_memcpy}, F(memset), F(memcmp), F(memchr), F(strlen), F(strcmp), F(strncmp),
 	F(strchr), F(strrchr), F(strstr), F(strncpy), F(strcpy), F(strcat), F(strdup), F(strerror), F(fmod), F(atoi), F(strtol), {"strtoul", g_strtol}, {"_strtoi64", g_strtoll}, {"strtoll", g_strtoll}, F(strtod), {"_errno", g_errno},
 	F(localeconv), F(isdigit), F(isxdigit), F(isspace), F(isalnum), F(isupper), F(toupper), F(tolower), F(rand), F(srand), F(clock),
 	{"_time64", g_time}, {"time", g_time}, F(log), F(exp), F(floor), F(ceil), F(sqrt), F(sin), F(cos), F(atan), F(fabs), F(pow), F(frexp), F(ldexp), F(lround), F(qsort), F(sprintf),

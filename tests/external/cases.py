@@ -17,7 +17,8 @@ CASES = {
                  "void RespondToAll(FLAC__StreamDecoder *d) { int i; for (i = 0; i < 127; i++) d->private_->metadata_filter[i] = true; }")]},
              "fast": [f"src/libFLAC/{n}.c" for n in ("stream_encoder", "stream_encoder_framing", "bitwriter", "window", "metadata_object", "float")]},
     "jansson": {"at": {n: v for n, v in (("JSON_Parse", "141EA5150"), ("JSON_Print", "141EA4FE0"), ("JSON_Unpack", "141EA4EA0"), ("JSON_SetString", "141EA4B70"))},
-                "args": {"utf8_check_string": {1: -1}},
+                "args": {"utf8_check_string": {1: -1}, "json_vunpack_ex": {2: 0}, "json_array_grow": {1: 1, 2: 1},
+                         "dump_string": {1: 0x140096EF0}, "do_dump": {3: 0x140096EF0}},
                 "replace": {"14220EF80": "free_second"}},
     "xxhash": {"functions": {"1400BE9A0": ("XXH32", "xxhash.c"), "1400BEAF0": ("XXH64", "xxhash.c")}},
 }

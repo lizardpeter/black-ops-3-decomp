@@ -30,3 +30,4 @@ static void Fill(u8 *out, u32 n, int kind)
 		}
 	}
 }
+extern void FailAllocation(u64 n); /* runner.c: the nth from now, 0 for none */

@@ -4,7 +4,8 @@
 #include <stdarg.h>
 typedef struct { const char *name; json_t *root; json_error_t error; char open; int uses; } Document;
 extern char JSON_Parse(const char *name, const char *text, int size, Document *);
-extern int JSON_Print(Document *, char *out, int size, size_t flags);
+extern int JSON_Print(Document *, char *out, int size);
+extern int do_dump(const json_t *, size_t flags, int depth, json_dump_callback_t, void *);
 extern int JSON_Unpack(json_t *, const char *format, ...);
 extern char JSON_SetString(json_t *, const char *);
 static char text[40000], out[60000];
@@ -50,9 +51,17 @@ static void Read(int size)
 	memset(&d, 0, sizeof d);
 	if (JSON_Parse("test", text, size, &d)) {
 		for (i = 0; i < 3; i++)
-			JSON_Print(&d, out, Random(6) ? sizeof out : Random(300), flags[Random(8)]);
+			JSON_Print(&d, out, Random(6) ? sizeof out : Random(300));
+		for (i = 0; i < 4; i++) { /* the game always writes without options */
+			strbuffer_t b;
+			strbuffer_init(&b);
+			do_dump(d.root, flags[Random(8)], 0, 0, &b);
+			strbuffer_close(&b);
+		}
+		FailAllocation(0);
 		json_delete(d.root);
 	}
+	FailAllocation(0);
 }
 __declspec(dllexport) int Work(void)
 {
@@ -73,10 +82,11 @@ __declspec(dllexport) int Work(void)
 		double z;
 		const char *s;
 		Document d;
-		for (k = 0; k < 40; k++) {
+		for (k = 0; k < 40 && o && a; k++) {
+
 			key[3] = '0' + Random(4), key[4] = '0' + Random(10);
 			v = json_string_nocheck("a text");
-			JSON_SetString(v, k % 7 ? "another" : k % 2 ? 0 : "\xFF");
+			if (v) JSON_SetString(v, k % 7 ? "another" : k % 2 ? 0 : "\xFF");
 			if (k & 1)
 				json_object_set_new(k % 11 ? o : a, k % 13 ? key : k & 2 ? 0 : "\xC0", v);
 			else
@@ -86,10 +96,12 @@ __declspec(dllexport) int Work(void)
 			utf8_check_string(k % 5 ? key : "\xE2\x82\xAC\xF4\x90\x80\x80");
 			json_array_size(k % 6 ? a : 0), json_array_size(o);
 		}
+		FailAllocation(1), json_object(), FailAllocation(2), json_object(), FailAllocation(1), json_array(), FailAllocation(2), json_array(), FailAllocation(0);
 		json_string_nocheck(0);
+		{ json_t *loop = json_array(); strbuffer_t b; json_array_append_new(loop, json_incref(loop)); strbuffer_init(&b); do_dump(loop, 0, 0, 0, &b); strbuffer_close(&b); }
 		memset(&d, 0, sizeof d);
 		d.root = o;
-		JSON_Print(&d, out, sizeof out, 0);
+		JSON_Print(&d, out, sizeof out);
 		json_object_set_new(o, "self", json_array());
 		json_delete(o), json_delete(a), json_delete(0);
 		strcpy(text, "{\"i\": 5, \"b\": true, \"f\": 1.5, \"s\": \"text\", \"n\": null, \"a\": [1, 2, [3, \"x\"], {\"i\": 7}], \"o\": {\"i\": 9, \"s\": \"y\"}}");
@@ -104,7 +116,9 @@ __declspec(dllexport) int Work(void)
 			static union { long long i; double d; void *p; } r[12];
 			const char *f = formats[i % 32];
 			const char *first = f && f[4] == '[' || f && f[3] == '[' ? "a" : f && f[3] == '{' ? "o" : i % 32 == 1 ? "s" : i % 32 == 5 ? "n" : names[i / 32 * Random(8)];
+			FailAllocation(i % 7 ? 0 : 1 + Random(4));
 			JSON_Unpack(d.root, f, first, &r[0], i % 32 == 1 ? "f" : i % 32 == 7 ? (void *)&r[1] : i % 32 < 8 ? "b" : (void *)&r[1], &r[2], &r[3], "i", &r[4], &r[5], &r[6]);
+			FailAllocation(0);
 			JSON_Unpack(d.root, "{s:{s:i s:s!}}", "o", "i", &r[0], "s", &r[1]);
 			JSON_Unpack(d.root, "{s:[ii[is]{s:i}]}", "a", &r[0], &r[1], &r[2], &r[3], "i", &r[4]);
 			JSON_Unpack(d.root, "{s:n s:f s:F s:I s:o s:O s:b}", "n", "f", &r[0], "i", &r[1], "i", &r[2], "a", &r[3], "s", &r[4], "b", &r[5]);

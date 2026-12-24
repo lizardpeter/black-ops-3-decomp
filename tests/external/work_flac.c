@@ -116,8 +116,12 @@ __declspec(dllexport) int Work(void)
 {
 	int i, k;
 	for (i = 0; i < 90; i++) {
-		FLAC__StreamDecoder *d = FLAC__stream_decoder_new();
+		FLAC__StreamDecoder *d;
 		Encode(i);
+		for (k = 1; k < 9; k++)
+			FailAllocation(k), FLAC__stream_decoder_new();
+		FailAllocation(0);
+		d = FLAC__stream_decoder_new();
 		at = 0, piece = 5000;
 		FLAC__stream_decoder_init_stream(d, i == 7 ? 0 : Read, i & 8 ? Seek : 0, i & 8 ? Tell : 0, i & 8 ? Size : 0, i & 8 ? Eof : 0, Write, Metadata, Error, 0);
 		if (i == 7)
