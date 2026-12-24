@@ -74,12 +74,14 @@ def compile_library(lib, case):
     src, out = EXTERNAL / lib["dir"], OUT / lib["name"]
     skip = {p for g in lib.get("skip", []) for p in src.glob(g)} | {src / u for u in case.get("skip", [])}
     units = [p.relative_to(src).as_posix() for g in lib["units"] for p in sorted(src.glob(g)) if p not in skip] + case.get("units", [])
+    base = src
     if any(u.endswith(".h") for u in case.get("edits", {})):
         shutil.rmtree(out / "edited", ignore_errors=True)
         shutil.copytree(src, out / "edited" / lib["dir"])
+        base = out / "edited" / lib["dir"]
     flags = FLAGS + case.get("flags", lib["flags"]) + includes(lib, case)
     objs = {u: out / Path(u).with_suffix(".obj") for u in units}
-    files = {u: src / u for u in units}
+    files = {u: base / u for u in units}
     for u, edits in case.get("edits", {}).items():
         text = (src / u).read_text("latin1")
         for old, new in edits:
@@ -95,7 +97,7 @@ def compile_library(lib, case):
     def one(u):
         objs[u].parent.mkdir(parents=True, exist_ok=True)
         ir = objs[u].with_suffix(".ll")
-        run("clang", *flags, "-S", "-emit-llvm", f"-I{(out / 'edited' / lib['dir'] if (out / 'edited').exists() else src) / Path(u).parent}", files[u], "-o", ir)
+        run("clang", *flags, "-S", "-emit-llvm", f"-I{(base / u).parent}", files[u], "-o", ir)
         if u in case.get("fast", ()):
             run("clang", *flags, "-O2", "-c", files[u], "-o", objs[u])
         else:
@@ -269,6 +271,8 @@ def prepare(lib, exe):
         jobs.append(f"shared {next(a for (u, s), a in syms.items() if s == n):#x} {int(va, 16):#x} {size:#x}")
     if case.get("big_numbers"):
         jobs.append("big numbers")
+    if case.get("huffman_tables"):
+        jobs.append(f"huffman tables {case['huffman_tables']:x}")
     jobs.append(f"work {exports['Work']:#x}")
     runner = OUT / "runner"
     if not runner.exists() or runner.stat().st_mtime < (HERE / "runner.c").stat().st_mtime:

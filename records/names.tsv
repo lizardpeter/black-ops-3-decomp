@@ -11139,10 +11139,10 @@ BlackOps3_MSStore	141E8C500	function		null_convert	external/libjpeg-6b/jccolor.c
 BlackOps3_MSStore	141E8C5C0	function		jinit_color_converter	external/libjpeg-6b/jccolor.c	library code	0.85	closest of the library's functions, score 0.55
 BlackOps3_MSStore	141E8C800	function		start_pass_fdctmgr	external/libjpeg-6b/jcdctmgr.c	library order	0.66	in the source's order between named functions, score 0.25
 BlackOps3_MSStore	141E8CDB0	function		forward_DCT	external/libjpeg-6b/jcdctmgr.c	library order	0.73	in the source's order between named functions, score 0.39
-BlackOps3_MSStore	141E8D040	function		jinit_forward_dct	external/libjpeg-6b/jcdctmgr.c	library order	0.67	in the source's order between named functions, score 0.26
+BlackOps3_MSStore	141E8D040	function		forward_DCT_float	external/libjpeg-6b/jcdctmgr.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	141E8D5A0	function		start_pass_huff	external/libjpeg-6b/jchuff.c	library code	0.92	closest of the library's functions, score 0.72
 BlackOps3_MSStore	141E8D760	function		jpeg_make_c_derived_tbl	external/libjpeg-6b/jchuff.c	library code	0.85	closest of the library's functions, score 0.55
-BlackOps3_MSStore	141E8D9D0	function		flush_bits	external/libjpeg-6b/jchuff.c	library order	0.88	in the source's order between named functions, score 0.73
+BlackOps3_MSStore	141E8D9D0	function		emit_bits	external/libjpeg-6b/jchuff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	141E8DAD0	function		encode_one_block	external/libjpeg-6b/jchuff.c	library code	0.8	closest of the library's functions, score 0.43
 BlackOps3_MSStore	141E8DCB0	function		encode_mcu_huff	external/libjpeg-6b/jchuff.c	library code	0.83	closest of the library's functions, score 0.51
 BlackOps3_MSStore	141E8DEE0	function		finish_pass_huff	external/libjpeg-6b/jchuff.c	library code	0.95	closest of the library's functions, score 0.77
@@ -11205,12 +11205,11 @@ BlackOps3_MSStore	141E94210	function		h2v2_smooth_downsample	external/libjpeg-6b
 BlackOps3_MSStore	141E944B0	function		fullsize_smooth_downsample	external/libjpeg-6b/jcsample.c	library code	0.83	closest of the library's functions, score 0.51
 BlackOps3_MSStore	141E94640	function		jpeg_CreateDecompress	external/libjpeg-6b/jdapimin.c	library order	0.66	in the source's order between named functions, score 0.25
 BlackOps3_MSStore	141E94860	function		default_decompress_parms	external/libjpeg-6b/jdapimin.c	library order	0.7	in the source's order between named functions, score 0.34
-BlackOps3_MSStore	141E94A20	function		jpeg_consume_input	external/libjpeg-6b/jdapimin.c	library order	0.7	in the source's order between named functions, score 0.33
+BlackOps3_MSStore	141E94A20	function		jpeg_read_header	external/libjpeg-6b/jdapimin.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	141E94BC0	function		jpeg_finish_decompress	external/libjpeg-6b/jdapimin.c	library code	0.77	closest of the library's functions, score 0.38
 BlackOps3_MSStore	141E94CC0	function		jpeg_start_decompress	external/libjpeg-6b/jdapistd.c	library code	0.87	closest of the library's functions, score 0.61
 BlackOps3_MSStore	141E94DF0	function		output_pass_setup	external/libjpeg-6b/jdapistd.c	library code	0.74	closest of the library's functions, score 0.32
 BlackOps3_MSStore	141E94F10	function		jpeg_read_scanlines	external/libjpeg-6b/jdapistd.c	library code	0.87	closest of the library's functions, score 0.59
-BlackOps3_MSStore	141E94FF0	function		skip_input_data	external/libjpeg-6b/jdatasrc.c	library order	0.68	in the source's order between named functions, score 0.28
 BlackOps3_MSStore	141E950E0	function		start_output_pass	external/libjpeg-6b/jdcoefct.c	library code	0.86	closest of the library's functions, score 0.59
 BlackOps3_MSStore	141E952C0	function		decompress_onepass	external/libjpeg-6b/jdcoefct.c	library code	0.78	closest of the library's functions, score 0.41
 BlackOps3_MSStore	141E955C0	function		consume_data	external/libjpeg-6b/jdcoefct.c	library code	0.8	closest of the library's functions, score 0.44
@@ -11257,7 +11256,7 @@ BlackOps3_MSStore	141E9A6C0	function		use_merged_upsample	external/libjpeg-6b/jd
 BlackOps3_MSStore	141E9A740	function		jpeg_calc_output_dimensions	external/libjpeg-6b/jdmaster.c	library code	0.81	closest of the library's functions, score 0.47
 BlackOps3_MSStore	141E9A9F0	function		master_selection	external/libjpeg-6b/jdmaster.c	library order	0.62	in the source's order between named functions, score 0.15
 BlackOps3_MSStore	141E9B180	function		prepare_for_output_pass	external/libjpeg-6b/jdmaster.c	library order	0.67	in the source's order between named functions, score 0.27
-BlackOps3_MSStore	141E9B2F0	function		jinit_master_decompress	external/libjpeg-6b/jdmaster.c	library order	0.61	in the source's order between named functions, score 0.13
+BlackOps3_MSStore	141E9B2F0	function		finish_output_pass	external/libjpeg-6b/jdmaster.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	141E9B340	function		merged_2v_upsample	external/libjpeg-6b/jdmerge.c	library order	0.78	in the source's order between named functions, score 0.51
 BlackOps3_MSStore	141E9B450	function		h2v1_merged_upsample	external/libjpeg-6b/jdmerge.c	library order	0.78	in the source's order between named functions, score 0.51
 BlackOps3_MSStore	141E9B5F0	function		h2v2_merged_upsample	external/libjpeg-6b/jdmerge.c	library order	0.8	in the source's order between named functions, score 0.56
@@ -11282,7 +11281,7 @@ BlackOps3_MSStore	141E9D100	function		jinit_upsampler	external/libjpeg-6b/jdsamp
 BlackOps3_MSStore	141E9D3C0	function		emit_message	external/libjpeg-6b/jerror.c	library code	0.9	closest of the library's functions, score 0.66
 BlackOps3_MSStore	141E9D410	function		format_message	external/libjpeg-6b/jerror.c	library code	0.95	closest of the library's functions, score 0.85
 BlackOps3_MSStore	141E9D500	function		reset_error_mgr	external/libjpeg-6b/jerror.c	library order	0.86	in the source's order between named functions, score 0.69
-BlackOps3_MSStore	141E9D520	function		jpeg_std_error	external/libjpeg-6b/jerror.c	library order	0.61	in the source's order between named functions, score 0.13
+BlackOps3_MSStore	141E9D520	function		jpeg_fdct_float	external/libjpeg-6b/jfdctflt.c	library code	0.97	the float DCT: 0.70710677, 0.38268343, 0.5411961, 1.306563 over rows of eight
 BlackOps3_MSStore	141E9DED0	function		jpeg_fdct_ifast	external/libjpeg-6b/jfdctfst.c	library order	0.67	in the source's order between named functions, score 0.27
 BlackOps3_MSStore	141E9E5D0	function		jpeg_fdct_islow	external/libjpeg-6b/jfdctint.c	library code	0.87	closest of the library's functions, score 0.60
 BlackOps3_MSStore	141E9EB10	function		jpeg_idct_float	external/libjpeg-6b/jidctflt.c	library code	0.75	closest of the library's functions, score 0.34
@@ -11304,7 +11303,7 @@ BlackOps3_MSStore	141EA1F90	function		self_destruct	external/libjpeg-6b/jmemmgr.
 BlackOps3_MSStore	141EA1FF0	function		jinit_memory_mgr	external/libjpeg-6b/jmemmgr.c	library code	0.78	closest of the library's functions, score 0.40
 BlackOps3_MSStore	141EA2110	function		create_colormap	external/libjpeg-6b/jquant1.c	library order	0.71	in the source's order between named functions, score 0.35
 BlackOps3_MSStore	141EA23A0	function		create_colorindex	external/libjpeg-6b/jquant1.c	library code	0.85	closest of the library's functions, score 0.56
-BlackOps3_MSStore	141EA2530	function		create_odither_tables	external/libjpeg-6b/jquant1.c	library order	0.61	in the source's order between named functions, score 0.12
+BlackOps3_MSStore	141EA2530	function		make_odither_array	external/libjpeg-6b/jquant1.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	141EA2720	function		color_quantize	external/libjpeg-6b/jquant1.c	library order	0.64	in the source's order between named functions, score 0.21
 BlackOps3_MSStore	141EA27E0	function		color_quantize3	external/libjpeg-6b/jquant1.c	library order	0.73	in the source's order between named functions, score 0.40
 BlackOps3_MSStore	141EA2890	function		quantize_ord_dither	external/libjpeg-6b/jquant1.c	library code	0.76	closest of the library's functions, score 0.36
@@ -11314,10 +11313,10 @@ BlackOps3_MSStore	141EA2EA0	function		start_pass_1_quant	external/libjpeg-6b/jqu
 BlackOps3_MSStore	141EA30B0	function		prescan_quantize	external/libjpeg-6b/jquant2.c	library order	0.67	in the source's order between named functions, score 0.27
 BlackOps3_MSStore	141EA3150	function		update_box	external/libjpeg-6b/jquant2.c	library code	0.94	closest of the library's functions, score 0.76
 BlackOps3_MSStore	141EA3500	function		median_cut	external/libjpeg-6b/jquant2.c	library code	0.8	closest of the library's functions, score 0.45
-BlackOps3_MSStore	141EA36E0	function		finish_pass1	external/libjpeg-6b/jquant2.c	library code	0.84	closest of the library's functions, score 0.54
-BlackOps3_MSStore	141EA4100	function		start_pass_2_quant	external/libjpeg-6b/jquant2.c	library order	0.63	in the source's order between named functions, score 0.18
-BlackOps3_MSStore	141EA4660	function		new_color_map_2_quant	external/libjpeg-6b/jquant2.c	library order	0.63	in the source's order between named functions, score 0.17
-BlackOps3_MSStore	141EA46A0	function		jinit_2pass_quantizer	external/libjpeg-6b/jquant2.c	library order	0.72	in the source's order between named functions, score 0.39
+BlackOps3_MSStore	141EA36E0	function		select_colors	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA4100	function		pass2_fs_dither	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA4660	function		finish_pass1	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA46A0	function		start_pass_2_quant	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142922870	function		raccess_guess_apple_double	external/freetype-2.5.0/src/base/ftbase.c	library code	0.93	closest of the library's functions, score 0.74
 BlackOps3_MSStore	142922890	function		raccess_guess_apple_single	external/freetype-2.5.0/src/base/ftbase.c	library code	0.93	closest of the library's functions, score 0.74
 BlackOps3_MSStore	142922930	function		raccess_guess_darwin_newvfs	external/freetype-2.5.0/src/base/ftbase.c	library code	0.81	closest of the library's functions, score 0.47
@@ -12800,3 +12799,12 @@ BlackOps3_MSStore	142D1FD80	function		der_encode_octet_string	external/libtomcry
 BlackOps3_MSStore	142D1FE80	function		der_encode_object_identifier	external/libtomcrypt-1.10/src/pk/asn1/der/object_identifier/der_encode_object_identifier.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142D20060	function		der_encode_ia5_string	external/libtomcrypt-1.10/src/pk/asn1/der/ia5/der_encode_ia5_string.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142D20170	function		der_encode_printable_string	external/libtomcrypt-1.10/src/pk/asn1/der/printable_string/der_encode_printable_string.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141E9B410	function		merged_1v_upsample	external/libjpeg-6b/jdmerge.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA2E20	function		alloc_fs_workspace	external/libjpeg-6b/jquant1.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA3980	function		find_nearby_colors	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA3BA0	function		find_best_colors	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA3E90	function		fill_inverse_cmap	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA3FF0	function		pass2_no_dither	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141EA44C0	function		init_error_limit	external/libjpeg-6b/jquant2.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141E9D330	function		error_exit	external/libjpeg-6b/jerror.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	141E9D370	function		output_message	external/libjpeg-6b/jerror.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external

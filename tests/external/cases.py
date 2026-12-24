@@ -11,6 +11,7 @@ CASES = {
     # args: {function: {argument: value}} that the exe's compiler fixed, so that callers don't pass it
     # edits: {unit: [(text, its replacement)]}: what the game changed, or an inline function that is one of its own in the exe
     # also: other libraries this one calls, compiled with it
+    # huffman_tables: where a decompressor has its tables, whose unused values are not compared (runner.c)
     # big_numbers: digits after a number's last aren't compared: they keep what was on the stack
     # shared: {global: (address in the exe, size)}, copied from the exe's before the compiled function runs
     "zlib": {"flags": ["-DASMV", "-DASMINF", "-D__int64=long long"]},
@@ -30,5 +31,18 @@ CASES = {
                     "shared": {"ltc_mp": ("15A407840", 0x168), "hash_descriptor": ("1435A8820", 0x1000), "cipher_descriptor": ("1435A7520", 0x1300), "prng_descriptor": ("1435A9820", 0xA00),
                                "sha256_desc": ("142DE82E0", 0x80), "rijndael_desc": ("142DE8490", 0x98)}},
     "libtommath": {"replace": LIBTOM_ALLOCATOR, "big_numbers": True},
+    "libjpeg": {"flags": ["-DNO_GETENV"], "huffman_tables": 0xE8,
+                "args": {"jpeg_add_quant_table": {4: 1}, "jpeg_suppress_tables": {1: 0}, "jpeg_read_header": {1: 1}, "jpeg_CreateDecompress": {1: 62, 2: 0x268}, "jpeg_read_scanlines": {2: 1}, "median_cut": {2: 1}, "jinit_c_prep_controller": {1: 0}, "jinit_d_main_controller": {1: 0}},
+                "edits": {"jpeglib.h": [("  int global_state\t\t", "  int global_state; void *own[2]\t\t"),
+                                        ("  int last_addon_message;	/* code for last string in addon table */\n", "  int last_addon_message;\n  void (*exit_program)(void);\n  void (*print)(const char *);\n"),
+                                        ("  long max_alloc_chunk;\n", "  long max_alloc_chunk;\n  void *(*get)(size_t);\n  void (*release)(void *);\n")],
+                          "jmorecfg.h": [("#define RGB_RED\t\t0", "#define RGB_RED\t\t2"), ("#define RGB_BLUE\t2", "#define RGB_BLUE\t0")],
+                          "jerror.c": [("  exit(EXIT_FAILURE);", "  (*cinfo->err->exit_program)();"), ('  fprintf(stderr, "%s\\n", buffer);', "  (*cinfo->err->print)(buffer);")],
+                          "jmemnobs.c": [("return (void *) malloc(", "return JPEG_GET("), ("return (void FAR *) malloc(", "return JPEG_GET("), ("free(object);", "JPEG_RELEASE(object);"),
+                                         ("GLOBAL(void *)\njpeg_get_small", "void *(*jpeg_get)(size_t);\nvoid (*jpeg_release)(void *);\n"
+                                          "#define JPEG_GET(n) (cinfo->mem && cinfo->mem->get ? (*cinfo->mem->get)(n) : jpeg_get ? (*jpeg_get)(n) : 0)\n"
+                                          "#define JPEG_RELEASE(o) (cinfo->mem && cinfo->mem->release ? (*cinfo->mem->release)(o) : jpeg_release ? (*jpeg_release)(o) : (void)0)\nGLOBAL(void *)\njpeg_get_small")],
+                          "jdapimin.c": [("  jinit_memory_mgr((j_common_ptr) cinfo);", "  { extern void *(*jpeg_get)(size_t); extern void (*jpeg_release)(void *);\n  jinit_memory_mgr((j_common_ptr) cinfo);\n  cinfo->mem->get = jpeg_get, cinfo->mem->release = jpeg_release; }")]},
+                "shared": {"jpeg_get": ("148CE40E0", 8), "jpeg_release": ("148CE40E8", 8)}},
     "xxhash": {"functions": {"1400BE9A0": ("XXH32", "xxhash.c"), "1400BEAF0": ("XXH64", "xxhash.c")}},
 }

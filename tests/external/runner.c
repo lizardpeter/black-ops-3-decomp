@@ -65,6 +65,7 @@ __attribute__((used)) static u64 g_host_sp, g_ret, g_target;
 void run_guest(void);  /* g_target with g_in; comes back when it returns to guest_done, with g_out */
 void guest_done(void), hook_entry(void);
 WIN int g_setjmp(u64 *b, void *frame);
+WIN void jump(u64 *b, int v);
 WIN void g_longjmp(u64 *b, int v);
 __asm__(".text\n.globl run_guest\nrun_guest:\n push %rbx\n push %rbp\n push %r12\n push %r13\n push %r14\n push %r15\n"
         " pushq g_host_sp(%rip)\n movq %rsp, g_host_sp(%rip)\n" LOAD(g_in) " jmpq *g_target(%rip)\n"
@@ -77,11 +78,21 @@ __asm__(".text\n.globl run_guest\nrun_guest:\n push %rbx\n push %rbp\n push %r12
         " movq %rax,72(%rcx)\n movups %xmm6,80(%rcx)\n movups %xmm7,96(%rcx)\n movups %xmm8,112(%rcx)\n movups %xmm9,128(%rcx)\n"
         " movups %xmm10,144(%rcx)\n movups %xmm11,160(%rcx)\n movups %xmm12,176(%rcx)\n movups %xmm13,192(%rcx)\n movups %xmm14,208(%rcx)\n"
         " movups %xmm15,224(%rcx)\n xorl %eax,%eax\n ret\n"
-        ".globl g_longjmp\ng_longjmp:\n movl %edx,%eax\n testl %eax,%eax\n jnz 1f\n incl %eax\n1: movq (%rcx),%rbx\n movq 16(%rcx),%rbp\n"
+        ".globl jump\njump:\n movl %edx,%eax\n testl %eax,%eax\n jnz 1f\n incl %eax\n1: movq (%rcx),%rbx\n movq 16(%rcx),%rbp\n"
         " movq 24(%rcx),%rsi\n movq 32(%rcx),%rdi\n movq 40(%rcx),%r12\n movq 48(%rcx),%r13\n movq 56(%rcx),%r14\n movq 64(%rcx),%r15\n"
         " movups 80(%rcx),%xmm6\n movups 96(%rcx),%xmm7\n movups 112(%rcx),%xmm8\n movups 128(%rcx),%xmm9\n movups 144(%rcx),%xmm10\n"
         " movups 160(%rcx),%xmm11\n movups 176(%rcx),%xmm12\n movups 192(%rcx),%xmm13\n movups 208(%rcx),%xmm14\n movups 224(%rcx),%xmm15\n"
         " movq 8(%rcx),%rsp\n jmpq *72(%rcx)\n");
+
+/* A jump out of the function under test ends its run: where it goes and with what must be the same, and then it is made. */
+static u64 under_test, escape_to, escape_value;
+WIN void g_longjmp(u64 *b, int v)
+{
+	if (!under_test || b[1] <= under_test)
+		jump(b, v);
+	escape_to = (u64)b, escape_value = v;
+	__asm__ volatile("jmp guest_done");
+}
 
 static void die(const char *format, ...) __attribute__((noreturn, format(printf, 1, 2)));
 static void die(const char *format, ...)
@@ -261,7 +272,7 @@ static WIN int g_vsnprintf(char *out, u64 size, const char *f, u64 *a)
 	return n > size ? -1 : n;
 }
 static WIN int g_snprintf(char *out, u64 size, const char *f, u64 b, u64 c, u64 d, u64 e, u64 g) { u64 v[] = {b, c, d, e, g}; return g_vsnprintf(out, size, f, v); }
-static WIN int g_sprintf(char *out, const char *f, u64 a, u64 b, u64 c, u64 d, u64 e, u64 g) { u64 v[] = {a, b, c, d, e, g}; return format(out, 1 << 20, f, v); }
+static WIN int g_sprintf(char *out, const char *f, u64 a, u64 b, u64 c, u64 d, u64 e, u64 g, u64 h, u64 i) { u64 v[] = {a, b, c, d, e, g, h, i}; return format(out, 1 << 20, f, v); }
 
 static const struct { const char *name; void *fn; } CRT[] = {
 #define F(n) {#n, g_##n}
@@ -475,6 +486,23 @@ static int dead(int which, u64 at, u64 sp)
 			}
 	return owners > 0;
 }
+static u32 huffman_tables; /* where a libjpeg decompressor (the first argument) points to its eight tables; get_dht copies all 256
+                            * values, and what's after the last is from the stack */
+static int unused_values(u64 decompressor, u64 at)
+{
+	for (int i = 0; huffman_tables && i < 8; i++) {
+		u64 table = peek(0, decompressor + huffman_tables + 8 * i), count = 0;
+		if (table < HEAP || at + 8 <= table || at >= table + 0x118 || peek(1, decompressor + huffman_tables + 8 * i) != table)
+			continue;
+		for (int k = 1; k <= 16; k++)
+			count += (u8)(peek(0, table + (k & ~7)) >> 8 * (k & 7));
+		for (int k = 0; k < 8; k++)
+			if ((peek(0, at) ^ peek(1, at)) >> 8 * k & 0xFF && (at + k < table + 17 + count || at + k >= table + 273))
+				return 0;
+		return 1;
+	}
+	return 0;
+}
 static void start(struct run *r)
 {
 	r->n = 0;
@@ -549,6 +577,14 @@ static u64 spent;
 /* What a function reads before writing it (padding, an array's end) is the same for both. */
 static void clear_stack(u64 sp) { u64 from = sp - 0x8000 > STACK ? sp - 0x8000 : STACK; memset((void *)from, 0, sp - from); }
 
+static void escape(void)
+{
+	if (!escape_to)
+		return;
+	g_out.rcx = escape_to, g_out.rdx = escape_value;
+	g_ret = (u64)jump;
+}
+
 __attribute__((used)) void on_hook(void)
 {
 	struct regs in = g_in, a, b;
@@ -566,9 +602,12 @@ __attribute__((used)) void on_hook(void)
 		*(u64 *)sp = (u64)guest_done;
 		phase = "the exe's copy, not compared";
 		g_target = J.exe;
+		under_test = sp, escape_to = 0;
 		run_guest();
+		under_test = 0;
 		*(u64 *)sp = g_ret;
 		g_out.rsp = sp + 8;
+		escape();
 		hook(1);
 		phase = "workload";
 		return;
@@ -582,7 +621,9 @@ __attribute__((used)) void on_hook(void)
 	clear_stack(sp);
 	start(&runs[0]);
 	g_target = J.exe;
+	under_test = sp, escape_to = 0;
 	run_guest();
+	u64 to = escape_to, with = escape_value;
 	a = g_out;
 	stop(&runs[0]);
 	blocks(0);
@@ -605,7 +646,9 @@ __attribute__((used)) void on_hook(void)
 	clear_stack(sp);
 	start(&runs[1]);
 	g_target = J.dll;
+	escape_to = 0;
 	run_guest();
+	under_test = 0;
 	b = g_out;
 	for (int i = 0; i < nshared; i++) /* what it wrote to its own */
 		if (memcmp((void *)shared[i].dll, (void *)shared[i].exe, shared[i].size))
@@ -615,13 +658,18 @@ __attribute__((used)) void on_hook(void)
 		callees(0);
 	/* 3 */
 	phase = "comparing";
-	u64 mask = J.ret == 0 ? 0 : J.ret == 1 ? 0xFF : J.ret == 2 ? 0xFFFF : J.ret == 4 ? 0xFFFFFFFF : ~0ull;
+	if (to != escape_to || to && with != escape_value) {
+		printf("differs in how it ends, call %d: exe %s, compiled %s\n", calls, to ? "jumps out" : "returns", escape_to ? "jumps out" : "returns");
+		fflush(stdout);
+		_exit(2);
+	}
+	u64 mask = to || J.ret == 0 ? 0 : J.ret == 1 ? 0xFF : J.ret == 2 ? 0xFFFF : J.ret == 4 ? 0xFFFFFFFF : ~0ull;
 	if (J.ret <= 8 && (a.rax ^ b.rax) & mask && !(J.ret == 8 && same_pointer(a.rax, b.rax, 0))) {
 		printf("differs in the return value, call %d: exe %lx, compiled %lx\n", calls, a.rax & mask, b.rax & mask);
 		fflush(stdout);
 		_exit(2);
 	}
-	if (J.ret > 8 && memcmp(a.xmm[0], b.xmm[0], J.ret - 100)) {
+	if (!to && J.ret > 8 && memcmp(a.xmm[0], b.xmm[0], J.ret - 100)) {
 		printf("differs in the returned number, call %d\n", calls);
 		fflush(stdout);
 		_exit(2);
@@ -653,7 +701,7 @@ __attribute__((used)) void on_hook(void)
 				memcpy(&w, y + k, 8);
 				if (v == w || at >= STACK && at < sp + 8 + 8 * (J.args < 4 ? 4 : J.args) || same_pointer(v, w, 0))
 					continue;
-				if (dead(0, at, sp) && dead(1, at, sp))
+				if (dead(0, at, sp) && dead(1, at, sp) || unused_values(in.rcx, at))
 					continue;
 				if (v >= STACK && v < sp && w >= STACK && w < sp)
 					continue; /* into frames that are gone */
@@ -673,6 +721,7 @@ __attribute__((used)) void on_hook(void)
 	*(u64 *)sp = g_ret;
 	g_out = a;
 	g_out.rsp = sp + 8;
+	escape();
 	hook(1);
 	phase = "workload";
 	spent += now() - began;
@@ -784,6 +833,8 @@ int main(int argc, char **argv)
 			shared[nshared++] = (struct shared){a, b, c};
 		else if (!strcmp(line, "big numbers\n"))
 			big_numbers = 1;
+		else if (sscanf(line, "huffman tables %x", &huffman_tables) == 1)
+			;
 		else if (sscanf(line, "symbol %lx", &a) == 1)
 			symbols[nsymbols++] = a;
 		else if (sscanf(line, "work %lx", &a) == 1)
