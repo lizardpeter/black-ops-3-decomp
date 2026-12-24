@@ -21,9 +21,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-import x64_driver
-from exe_callers import MEMCMP, STRCMP, Heap, memcmp, redirects, strcmp
-from harness import SCRATCH
+from exe_callers import HEAP_DLL
+from exe_script import Script, both
 
 LIBRARY = ("md5_init", "md5_process", "md5_done", "sha1_init", "sha1_process", "sha1_done", "hash_memory", "hmac_init", "hmac_process",
            "hmac_done", "ctr_start", "ctr_encrypt", "rsa_import", "rsa_free", "rsa_encrypt_key", "rsa_verify_hash", "yarrow_start",
@@ -36,95 +35,23 @@ LTM_DESC, LTC_MP, COUNT_BITS = 0x142DE8150, 0x15A407840, 0x1429F3850
 KEY_INIT, KEY_EXPORT, KEY_SECRET, KEY_FREE, LOG = 0x142D0E5A0, 0x142D0E230, 0x142D0E340, 0x142D0E200, 0x1429C3A20
 DEMONWARE_ALLOCATOR, TRULY_RANDOM, TRULY_RANDOM_READ = 0x1435A55F8, 0x15A123908, 0x14297C580
 
-DRIVER = r"""
-typedef unsigned long long u64;
-typedef struct { u64 (*fn)(u64, u64, u64, u64, u64, u64, u64, u64, u64, u64); u64 a[10], result; } Call;
-int Run(Call *c, int n) { for (int i = 0; i < n; i++, c++)
-    c->result = c->fn(c->a[0], c->a[1], c->a[2], c->a[3], c->a[4], c->a[5], c->a[6], c->a[7], c->a[8], c->a[9]); return n; }
-"""
-AREA, AREA_SIZE = 0x74000000, 0x1000000  # not rolled back after a call
-CALLS, DATA, HEAP = AREA, AREA + 0x10000, AREA + 0x400000
 
 
-class Script:
-    """Calls to functions of the exe in one run, and the memory they share."""
-    def __init__(self, env, enhanced):
-        self.env, self.enhanced, self.calls, self.at, self.blocks = env, enhanced, [], DATA, []
-        self.heap, self.drawn, self.logged, self.fakes = Heap(HEAP, AREA + AREA_SIZE - HEAP), [], [], {}
-        mu = env.machine.mu
-        if not any(low <= AREA <= high for low, high, _ in mu.mem_regions()):
-            mu.mem_map(AREA, AREA_SIZE)
+class Crypto(Script):
+    library = LIBRARY
 
-    def data(self, content):
-        """Memory with this in it, and 0xCC after it."""
-        at, self.at = self.at, self.at + len(content) + 47 & ~15
-        self.blocks.append((at, bytes(content)))
-        return at
-
-    def call(self, fn, *args):
-        self.calls.append((self.env.original(fn) if isinstance(fn, str) else fn, [a & (1 << 64) - 1 for a in args]))
-        return len(self.calls) - 1
-
-    def read(self, at, n):
-        return bytes(self.env.machine.mu.mem_read(at, n))
-
-    def run(self, seed=0):
-        env, mu, m = self.env, self.env.machine.mu, self.env.machine
-        entered = []
-
-        def draw(n):
-            self.drawn.append(hashlib.shake_128(f"{seed} {len(self.drawn)}".encode()).digest(n))
-            return self.drawn[-1]
-
-        def random_bytes(size):
-            return lambda mu: (m._emulated_write(mu.reg_read(X.UC_X86_REG_RDX), draw(mu.reg_read(size) & 0xFFFFFFFF)), 0)[1]
-        fakes = {at: fn for name, fn in {**self.heap.fakes(), "bcrypt.dll!BCryptGenRandom": random_bytes(X.UC_X86_REG_R8),
-                                         TRULY_RANDOM_READ: random_bytes(X.UC_X86_REG_R8), MEMCMP: memcmp, STRCMP: strcmp,
-                                         LOG: lambda mu: self.logged.append(1) or 0}.items() for at in env.at(name)}
-
+    def more_fakes(self):
         def sha256(mu):  # bdHashSHA256::hash is Windows' own
             read = [mu.reg_read(r) for r in (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)]
-            m._emulated_write(read[2], hashlib.sha256(self.read(read[0], read[1] & 0xFFFFFFFF)).digest())
+            self.env.machine._emulated_write(read[2], hashlib.sha256(self.read(read[0], read[1] & 0xFFFFFFFF)).digest())
             return 1
-        fakes[0x142D0F670] = sha256
-        fakes.update({at: fn for name, fn in self.fakes.items() for at in env.at(name)})
-        code, entry = x64_driver.build(DRIVER, "Run")
+        return {TRULY_RANDOM_READ: self.random_bytes, 0x142D0F670: sha256, LOG: lambda mu: 0}
 
-        def setup(w):
-            w.write(SCRATCH, code)
-            w.write(LTC_MP, bytes(mu.mem_read(LTM_DESC, 0x168)))  # the game does this in many places
-            stubs = [m.import_stub(f"api-ms-win-crt-heap-l1-1-0.dll!{n}") for n in ("malloc", "free", "realloc")]
-            w.write(DEMONWARE_ALLOCATOR, struct.pack("<3Q", *stubs))
-            w.write(TRULY_RANDOM, struct.pack("<Q", AREA))
-            mu.mem_write(DATA, b"\xCC" * (self.at - DATA + 64))
-            for at, content in self.blocks:
-                mu.mem_write(at, content)
-            for i, (fn, args) in enumerate(self.calls):
-                mu.mem_write(CALLS + 96 * i, struct.pack("<12Q", fn, *(args + [0] * 10)[:10], 0))
-        mu.ctl_flush_tb()
-        at = redirects(env, LIBRARY) if self.enhanced else {}
-        for name in LIBRARY:
-            at[env.dll.exports[name]] = lambda mu: entered.append(1)
-        assert len(self.calls) * 96 <= DATA - CALLS
-        got = m.call(SCRATCH + entry, [CALLS, len(self.calls)], "int", setup, fakes, at=at, limit=0)
-        assert got[0] == len(self.calls), got[0]
-        assert bool(entered) == self.enhanced, "the wrong library ran"
-        self.results = [struct.unpack("<i", self.read(CALLS + 96 * i + 88, 4))[0] for i in range(len(self.calls))]
-        for at, content in self.blocks:
-            end = at + len(content)
-            assert self.read(end, 16) == b"\xCC" * 16, f"wrote past the end of a block of {len(content)} bytes"
-        return self.results
-
-
-def both(env, build, seed=0):
-    out = []
-    for enhanced in (False, True):
-        s = Script(env, enhanced)
-        check = build(s)
-        s.run(seed)
-        out.append(check())
-        assert not s.heap.live, "memory kept"
-    return out
+    def prepare(self, w):
+        m = self.env.machine
+        w.write(LTC_MP, bytes(m.mu.mem_read(LTM_DESC, 0x168)))  # the game does this in many places
+        w.write(DEMONWARE_ALLOCATOR, struct.pack("<3Q", *(m.import_stub(f"{HEAP_DLL}!{n}") for n in ("malloc", "free", "realloc"))))
+        w.write(TRULY_RANDOM, struct.pack("<Q", self.at))  # made already
 
 
 # ---- hashes -------------------------------------------------------------------------------------------------------------
@@ -169,7 +96,7 @@ def hashes(env, s, inputs):
 def test_crypto_hashes(env):
     r = random.Random(1)
     inputs = [r.randbytes(n) for n in (0, 1, 55, 56, 63, 64, 65, 119, 128, 1000)]
-    old, new = both(env, lambda s: hashes(env, s, inputs))
+    old, new = both(env, Crypto, lambda s: hashes(env, s, inputs))
     assert old == new
 
 
@@ -196,7 +123,7 @@ def test_crypto_hmac(env):
                 assert s.read(out, len(want)) == want, (s.enhanced, kind, len(key))
         return check
     cases = [(r.randbytes(20), [r.randbytes(6), b"DESKTOP-1"]), (r.randbytes(64), [b"a" * 200]), (r.randbytes(100), [b"", b"x"])]
-    both(env, build)
+    both(env, Crypto, build)
 
 
 def test_crypto_fastfile_cipher(env):
@@ -229,7 +156,7 @@ def test_crypto_fastfile_cipher(env):
             for key, at in outs:
                 assert s.read(at, len(data)) == right(key), (s.enhanced, len(key))
         return check
-    both(env, build)
+    both(env, Crypto, build)
 
 
 # ---- RSA ----------------------------------------------------------------------------------------------------------------
@@ -297,7 +224,7 @@ def test_crypto_rsa_signatures(env):
             assert all(struct.unpack("<I", s.read(at, 4))[0] == size for at, size in sizes), "the bits of a key"
             assert s.results[refused] != 0
         return check
-    both(env, build)
+    both(env, Crypto, build)
 
 
 def test_crypto_machine_id(env):
@@ -326,7 +253,7 @@ def test_crypto_machine_id(env):
             return seed
         return check
     for enhanced in (True,):  # the exe's own draws from CryptoAPI, which isn't here
-        s = Script(env, enhanced)
+        s = Crypto(env, enhanced)
         check = build(s)
         s.run()
         assert check() in b"".join(s.drawn) and not s.heap.live
@@ -383,7 +310,7 @@ def packet(x, y, size=28, private=None, flags=None):
 
 def exchange(env, enhanced, seed, theirs):
     """(what our key was drawn from, our packet, [(accepted, secret)] for each of `theirs`)"""
-    s = Script(env, enhanced)
+    s = Crypto(env, enhanced)
     key, ours, size = s.data(bytes(0x30)), s.data(bytes(100)), s.data(struct.pack("<I", 100))
     made = [s.call(KEY_INIT, key), s.call(KEY_EXPORT, key, ours, size)]
     answers = []
@@ -465,4 +392,4 @@ def test_crypto_publisher_signatures(env):
             assert not any(s.results[c] for c in zeros), (s.enhanced, [s.results[c] for c in zeros])
             assert s.read(good, 4) == b"\1\0\0\0" and all(s.read(b, 4) == bytes(4) for b in bad), (s.enhanced, [s.read(b, 4) for b in bad])
         return check
-    both(env, build)
+    both(env, Crypto, build)

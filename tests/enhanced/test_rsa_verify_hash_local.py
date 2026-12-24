@@ -59,7 +59,7 @@ def test_everything_else_needs_a_signature(env):
     sig = crypto.pss(key, digest, b"saltsalt")
     for extra in (lambda seen: service(0, seen), lambda seen: service(1, seen, present=False), lambda seen: service(1, seen, exported=False)):
         seen, answers = [], []
-        s = crypto.Script(env, True)
+        s = crypto.Crypto(env, True)
         s.fakes = extra(seen)
         s.call(crypto.REGISTER_HASH, crypto.DESC["sha256"])
         at = s.data(bytes(72))

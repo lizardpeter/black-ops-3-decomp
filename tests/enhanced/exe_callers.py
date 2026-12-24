@@ -5,11 +5,20 @@ HEAP_DLL = "api-ms-win-crt-heap-l1-1-0.dll"
 MEMCMP, STRCMP = "vcruntime140.dll!memcmp", "api-ms-win-crt-string-l1-1-0.dll!strcmp"
 
 
+def export(env, name):
+    """The DLL's symbol for a name: itself, or a C++ function's of that name."""
+    if name in env.dll.exports:
+        return name
+    found = [n for n in env.dll.exports if n.startswith(f"?{name}@@")]
+    assert len(found) == 1, (name, found)
+    return found[0]
+
+
 def redirects(env, names):
     """`at` hooks for Machine.call: the exe's copy of each function goes on in the enhanced DLL's, as with the loader's
     jump. (Writing the jumps into the exe and back leaves translated code behind in the emulator.)"""
     def to(name):
-        new = env.dll.exports[name]
+        new = env.dll.exports[export(env, name)]
         return lambda mu: mu.reg_write(X.UC_X86_REG_RIP, new)
     return {env.original(name): to(name) for name in names}
 
@@ -66,7 +75,9 @@ class Heap:
         return p
 
     def free(self, mu):
-        p = mu.reg_read(X.UC_X86_REG_RCX)
+        return self.release(mu.reg_read(X.UC_X86_REG_RCX))
+
+    def release(self, p):
         if p:
             self.spare.setdefault(self.live.pop(p), []).append(p)
         return 0

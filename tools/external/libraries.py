@@ -168,4 +168,11 @@ ENHANCED = [
                 ":!bn_mp_fread.c", ":!bn_mp_fwrite.c"],
          units=["bn_*.c", "../config/libtomcrypt-1.18.2/random.c"], includes=["config/libtomcrypt-1.18.2", "libtommath-1.3.0"],
          flags=["-include", "options.h"], note="libtomcrypt's numbers"),
+    dict(name="jansson (enhanced)", version="2.15.1", dir="jansson-2.15.1", license="MIT",
+         url="https://github.com/akheron/jansson", commit="dbb5fb3636e155fccfce4cd215de752779bd6971",
+         files=["LICENSE", "README.rst", "CHANGES", "src/*.c", "src/*.h"],
+         units=[f"src/{n}.c" for n in ("dtoa", "dump", "error", "hashtable", "load", "memory", "pack_unpack", "strbuffer",
+                                       "strconv", "utf", "value")] + ["../config/jansson-2.15.1/jansson_t7.c"],
+         includes=["config/jansson-2.15.1", "jansson-2.15.1/src"], flags=["-include", "options.h"],
+         note="replies of the publisher's servers, statistics (enhanced/json/jansson.cpp)"),
 ]

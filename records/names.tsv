@@ -1881,7 +1881,6 @@ BlackOps3_MSStore	141E80D10	function		NM_FloodFillCollectFacesCallback::faceTrav
 BlackOps3_MSStore	141E80E30	function		Scr_PositionQuery_Source_NavMesh_Internal	hkai/hkai_util.cpp	PS4_Beta_Release symbols+match:string	0.90	matched to PS4_Beta_Release 000822170 (Scr_PositionQuery_Source_NavMesh_Internal, named by PS4_Beta_Release symbols) by string: 2 unique string(s): 'Cannot query using a character radius of %0.2f (max %0.2f)'
 BlackOps3_MSStore	141E81DA0	function		Scr_PositionQuery_Source_NavVolume	hkai/hkai_util.cpp	PS4_Beta_Ship symbols+match:caller	0.75	matched to PS4_Beta_Ship 000BB7810 (Scr_PositionQuery_Source_NavVolume, named by PS4_Beta_Ship symbols) by caller: only unmatched caller of hkaiCustomVolumePathfindingUtil::findNearestCells
 BlackOps3_MSStore	141E89D60	function		Html_GetStyle	html/html.cpp	PS4_Beta_Release symbols+match:string	0.99	matched to PS4_Beta_Release 000829D50 (Html_GetStyle, named by PS4_Beta_Release symbols) by string: 6 unique string(s): 'gamedata/tables/common/htmlStyle.csv'
-BlackOps3_MSStore	141EA5150	function		json_loadb	libs/jansson/load.c	PS4_Beta_Ship symbols+match:string	0.85	matched to PS4_Beta_Ship 0004AEF20 (json_loadb, named by PS4_Beta_Ship symbols) by string: 1 unique string(s): "'[' or '{' expected"
 BlackOps3_MSStore	141EAB950	function		HKAI_Debug::DrawNavMesh	hkai/hkai_debug.cpp	PS4_Beta_Release symbols+match:string	0.85	matched to PS4_Beta_Release 00084FD00 (HKAI_Debug::DrawNavMesh, named by PS4_Beta_Release symbols) by string: 1 unique string(s): 'MP:%i'
 BlackOps3_MSStore	141EB1FF0	function		HKAI_Debug::AddDebugFailedPathfind	hkai/hkai_debug.cpp	PS4_Beta_Release symbols+match:string	0.85	matched to PS4_Beta_Release 000852210 (HKAI_Debug::AddDebugFailedPathfind, named by PS4_Beta_Release symbols) by string: 1 unique string(s): 'Ent %d at (%0.1f, %0.1f, %0.1f) failed to find path to goal '
 BlackOps3_MSStore	141EB9700	function		HKAI_Debug::DrawSingleActor	hkai/hkai_debug.cpp	PS4_Beta_Release symbols+match:string	0.99	matched to PS4_Beta_Release 000853180 (HKAI_Debug::DrawSingleActor, named by PS4_Beta_Release symbols) by string: 14 unique string(s): 'FOLLOWING_PATH'
@@ -11068,7 +11067,6 @@ BlackOps3_MSStore	14009AB00	function		LZ4_compress_generic	external/lz4-r131/lib
 BlackOps3_MSStore	14009B220	function		LZ4_compress_fast_extState	external/lz4-r131/lib/lz4.c	behaviour	0.95	clears the 0x4020-byte state, compares with LZ4_compressBound, then the four calls of LZ4_compress_generic, some inlined
 BlackOps3_MSStore	14009BB60	function		LZ4_compress_default	external/lz4-r131/lib/lz4.c	behaviour	0.95	the state on the stack, LZ4_compress_fast_extState with acceleration 1 (LZ4_compress_fast inlined)
 BlackOps3_MSStore	14009BBB0	function		LZ4_decompress_safe	external/lz4-r131/lib/lz4.c	behaviour	0.95	LZ4_decompress_generic inlined with dec32table and dec64table on the stack; DB_DecompressIOStream calls it
-BlackOps3_MSStore	14009A500	function		utf8_check_string	external/jansson-2.4/src/utf.c	behaviour	0.95	walks a whole string with utf8_check_first inlined and utf8_check_full called; the callers are the game functions json_string is inlined into
 BlackOps3_MSStore	140002770	function		inflateEnd	external/zlib-1.2.8/inflate.c	behaviour	0.95	frees the state's window and the state through the stream's zfree; every caller of inflateInit2_ ends with it
 BlackOps3_MSStore	140001000	function		fixedtables	external/zlib-1.2.8/inflate.c	library file	0.76	closest of those of its source file, score 0.57
 BlackOps3_MSStore	1400028F0	function		inflateReset2	external/zlib-1.2.8/inflate.c	library code	0.95	closest of the library's functions, score 0.79
@@ -11121,16 +11119,8 @@ BlackOps3_MSStore	14009A170	function		json_vunpack_ex	external/jansson-2.4/src/p
 BlackOps3_MSStore	14009A330	function		utf8_check_first	external/jansson-2.4/src/utf.c	library order	0.61	in the source's order between named functions, score 0.14
 BlackOps3_MSStore	14009A430	function		utf8_check_full	external/jansson-2.4/src/utf.c	library code	0.87	closest of the library's functions, score 0.59
 BlackOps3_MSStore	14009A5D0	function		json_incref	external/jansson-2.4/src/value.c	library order	0.7	in the source's order between named functions, score 0.32
-BlackOps3_MSStore	14009A5F0	function		json_object	external/jansson-2.4/src/value.c	library code	0.77	closest of the library's functions, score 0.37
-BlackOps3_MSStore	14009A650	function		json_object_get	external/jansson-2.4/src/value.c	library order	0.61	in the source's order between named functions, score 0.13
-BlackOps3_MSStore	14009A6E0	function		json_object_set_new_nocheck	external/jansson-2.4/src/value.c	library code	0.77	closest of the library's functions, score 0.38
-BlackOps3_MSStore	14009A770	function		json_object_set_new	external/jansson-2.4/src/value.c	library code	0.76	closest of the library's functions, score 0.35
-BlackOps3_MSStore	14009A7F0	function		json_array	external/jansson-2.4/src/value.c	library code	0.77	closest of the library's functions, score 0.38
 BlackOps3_MSStore	14009A860	function		json_array_size	external/jansson-2.4/src/value.c	library order	0.75	in the source's order between named functions, score 0.44
 BlackOps3_MSStore	14009A880	function		json_array_grow	external/jansson-2.4/src/value.c	library order	0.66	in the source's order between named functions, score 0.24
-BlackOps3_MSStore	14009A930	function		json_array_append_new	external/jansson-2.4/src/value.c	library order	0.86	in the source's order between named functions, score 0.68
-BlackOps3_MSStore	14009A9C0	function		json_string_nocheck	external/jansson-2.4/src/value.c	library order	0.67	in the source's order between named functions, score 0.26
-BlackOps3_MSStore	14009AA60	function		json_delete	external/jansson-2.4/src/value.c	library order	0.79	in the source's order between named functions, score 0.53
 BlackOps3_MSStore	14009BEE0	function		LzmaDec_DecodeReal	external/lzma-15.06/C/LzmaDec.c	library code	0.87	closest of the library's functions, score 0.61
 BlackOps3_MSStore	14009D4B0	function		LzmaDec_WriteRem	external/lzma-15.06/C/LzmaDec.c	library code	0.95	closest of the library's functions, score 0.93
 BlackOps3_MSStore	14009D550	function		LzmaDec_DecodeReal2	external/lzma-15.06/C/LzmaDec.c	library code	0.93	closest of the library's functions, score 0.74
@@ -12718,3 +12708,18 @@ BlackOps3_MSStore	142D1EB80	function		ecc_export	external/libtomcrypt-1.10/src/p
 BlackOps3_MSStore	142D1ED20	function		ecc_shared_secret	external/libtomcrypt-1.10/src/pk/ecc/ecc_shared_secret.c	behaviour	0.97	(own, theirs, out, outlen): 15 without a private key, 14 for another curve; ltc_mp.ecc_ptmul, x with zeros in front; bdECCKey::generateSharedSecret
 BlackOps3_MSStore	1435A7520	data		cipher_descriptor	external/libtomcrypt-1.10/src/misc/crypt/crypt_cipher_descriptor.c	behaviour	0.95	32 entries of 0x98 bytes, the name first; register_cipher 1429F7B00 fills it and ctr_start calls through it
 BlackOps3_MSStore	1435A8820	data		hash_descriptor	external/libtomcrypt-1.10/src/misc/crypt/crypt_hash_descriptor.c	behaviour	0.95	32 entries of 0x80 bytes, the name first; register_hash 1429F6290 fills it, find_hash 1429F7BF0 and hash_is_valid 1429FC860 read it
+BlackOps3_MSStore	14009A500	function		utf8_check_string	external/jansson-2.4/src/utf.c	behaviour	0.97	(text): utf8_check_first and utf8_check_full over the bytes up to the zero; the strings of 17 callers go through it before json_string_nocheck
+BlackOps3_MSStore	14009A5F0	function		json_object	external/jansson-2.4/src/value.c	behaviour	0.97	takes the object from the allocator, type 0, a reference, an empty table; Marketing_GetMessage
+BlackOps3_MSStore	14009A650	function		json_object_get	external/jansson-2.4/src/value.c	behaviour	0.97	(object, key): null unless type 0; the value of the pair the table finds; 31 callers with key texts
+BlackOps3_MSStore	14009A6E0	function		json_object_set_new_nocheck	external/jansson-2.4/src/value.c	behaviour	0.97	(object, key, value): -1 without value, else sets it in the table and drops the reference on failure
+BlackOps3_MSStore	14009A770	function		json_object_set_new	external/jansson-2.4/src/value.c	behaviour	0.97	json_object_set_new_nocheck behind utf8_check_string of the key
+BlackOps3_MSStore	14009A7F0	function		json_array	external/jansson-2.4/src/value.c	behaviour	0.97	type 1, a table of 8 from the allocator
+BlackOps3_MSStore	14009A930	function		json_array_append_new	external/jansson-2.4/src/value.c	behaviour	0.97	json_array_grow by one, the value at the end
+BlackOps3_MSStore	14009A9C0	function		json_string_nocheck	external/jansson-2.4/src/value.c	behaviour	0.97	type 2 and a copy of the text
+BlackOps3_MSStore	14009AA60	function		json_delete	external/jansson-2.4/src/value.c	behaviour	0.97	by type: a table closed, the values of an array dropped, a text freed
+BlackOps3_MSStore	141EA4B70	function		JSON_SetString	json/json.cpp	behaviour	0.4	name made up: json_string_set inlined: checks the text, copies it, frees the old one; true when done
+BlackOps3_MSStore	141EA4EA0	function		JSON_Unpack	json/json.cpp	behaviour	0.4	name made up: json_unpack (json, format, ...) with an error structure nobody reads; formats like {s:i s:b}
+BlackOps3_MSStore	141EA4FE0	function		JSON_Print	json/json.cpp	behaviour	0.4	name made up: (document, out, size, flags): json_dumps inlined around do_dump, copied when it fits: the length, else -1
+BlackOps3_MSStore	141EA5150	function		JSON_Parse	json/json.cpp	behaviour	0.4	name made up: (name, text, size, document): json_loadb inlined with JSON_DISABLE_EOF_CHECK; the value at 0x8, its json_error_t at 0x10
+BlackOps3_MSStore	143112F10	data		json_malloc_func	external/jansson-2.4/src/memory.c	behaviour	0.9	the malloc jansson and the code with it inlined call; malloc until 141F02B1C sets it
+BlackOps3_MSStore	143112F18	data		json_free_func	external/jansson-2.4/src/memory.c	behaviour	0.9	the free that goes with json_malloc_func
