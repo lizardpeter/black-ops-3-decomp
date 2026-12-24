@@ -11135,8 +11135,6 @@ BlackOps3_MSStore	14009BEE0	function		LzmaDec_DecodeReal	external/lzma-15.06/C/L
 BlackOps3_MSStore	14009D4B0	function		LzmaDec_WriteRem	external/lzma-15.06/C/LzmaDec.c	library code	0.95	closest of the library's functions, score 0.93
 BlackOps3_MSStore	14009D550	function		LzmaDec_DecodeReal2	external/lzma-15.06/C/LzmaDec.c	library code	0.93	closest of the library's functions, score 0.74
 BlackOps3_MSStore	14009D600	function		LzmaDec_TryDummy	external/lzma-15.06/C/LzmaDec.c	library code	0.8	closest of the library's functions, score 0.45
-BlackOps3_MSStore	14009DC10	function		LzmaDec_DecodeToDic	external/lzma-15.06/C/LzmaDec.c	library code	0.86	closest of the library's functions, score 0.58
-BlackOps3_MSStore	14009DEB0	function		LzmaDec_Allocate	external/lzma-15.06/C/LzmaDec.c	library code	0.83	closest of the library's functions, score 0.51
 BlackOps3_MSStore	141E8B400	function		jpeg_suppress_tables	external/libjpeg-6b/jcapimin.c	library code	0.84	closest of the library's functions, score 0.53
 BlackOps3_MSStore	141E8B4F0	function		start_pass_coef	external/libjpeg-6b/jccoefct.c	library order	0.95	in the source's order between named functions, score 0.92
 BlackOps3_MSStore	141E8B5E0	function		compress_data	external/libjpeg-6b/jccoefct.c	library order	0.95	in the source's order between named functions, score 0.93
@@ -12374,8 +12372,6 @@ BlackOps3_MSStore	14296E7B0	function		FT_Bitmap_Convert	external/freetype-2.5.0/
 BlackOps3_MSStore	14296EC70	function		FT_Bitmap_Done	external/freetype-2.5.0/src/base/ftbitmap.c	library file	0.58	closest of those of its source file, score 0.18
 BlackOps3_MSStore	14296ED00	function		ft_gray_for_premultiplied_srgb_bgra	external/freetype-2.5.0/src/base/ftbitmap.c	library code	0.95	closest of the library's functions, score 0.95
 BlackOps3_MSStore	14296EDE0	function		FLAC__stream_decoder_get_decode_position	external/flac-1.2.1/src/libFLAC/stream_decoder.c	library code	0.95	closest of the library's functions, score 0.90
-BlackOps3_MSStore	14296F1B0	function		FLAC__stream_decoder_new	external/flac-1.2.1/src/libFLAC/stream_decoder.c	library code	0.93	closest of the library's functions, score 0.74
-BlackOps3_MSStore	14296F550	function		FLAC__stream_decoder_reset	external/flac-1.2.1/src/libFLAC/stream_decoder.c	library code	0.95	closest of the library's functions, score 0.91
 BlackOps3_MSStore	14296F6A0	function		find_metadata_	external/flac-1.2.1/src/libFLAC/stream_decoder.c	library code	0.93	closest of the library's functions, score 0.72
 BlackOps3_MSStore	14296F8A0	function		frame_sync_	external/flac-1.2.1/src/libFLAC/stream_decoder.c	library code	0.95	closest of the library's functions, score 0.90
 BlackOps3_MSStore	14296FA40	function		read_callback_	external/flac-1.2.1/src/libFLAC/stream_decoder.c	library code	0.95	closest of the library's functions, score 0.92
@@ -12705,3 +12701,14 @@ BlackOps3_MSStore	140001030	function		inflate	external/zlib-1.2.8/inflate.c	beha
 BlackOps3_MSStore	140003FA0	function		deflateInit2_	external/zlib-1.2.8/deflate.c	behaviour	0.97	142393C40 gives it method 8, memLevel 1, strategy 0, "1.2.8" and the size of a z_stream
 BlackOps3_MSStore	140003620	function		deflate	external/zlib-1.2.8/deflate.c	behaviour	0.97	142393C40 calls it once with Z_FINISH between deflateInit2_ and deflateEnd; configuration_table leads to its three siblings
 BlackOps3_MSStore	140003EC0	function		deflateEnd	external/zlib-1.2.8/deflate.c	behaviour	0.97	frees a deflate state's four buffers and the state; 142393C40 ends with it
+BlackOps3_MSStore	14296F1B0	function		FLAC__stream_decoder_new	external/flac-1.2.1/src/libFLAC/stream_decoder.c	behaviour	0.97	makes the decoder, its protected (0x1C) and private (0x1AD8) parts, state 9 (uninitialized); 14233A3C0 makes one for each of 288 streams
+BlackOps3_MSStore	14296EE60	function		FLAC__stream_decoder_init_stream	external/flac-1.2.1/src/libFLAC/stream_decoder.c	behaviour	0.97	ten arguments, eight of them callbacks; refuses a decoder that is not in state 9 with 5 (already initialized) and missing callbacks with 2
+BlackOps3_MSStore	14296F480	function		FLAC__stream_decoder_process_single	external/flac-1.2.1/src/libFLAC/stream_decoder.c	behaviour	0.97	the switch over the state: metadata, frame sync, frame; 14233A730 calls it for a frame
+BlackOps3_MSStore	14296F550	function		FLAC__stream_decoder_reset	external/flac-1.2.1/src/libFLAC/stream_decoder.c	behaviour	0.97	clears the bit reader, seeks to 0 unless it is the first reset, state 0; 14233A730 calls it for a loop and a stop
+BlackOps3_MSStore	14296EE50	function		FLAC__stream_decoder_get_state	external/flac-1.2.1/src/libFLAC/stream_decoder.c	behaviour	0.97	returns the first field of the decoder's protected part; 14233A730 compares it with 4 (end of stream)
+BlackOps3_MSStore	14009DEB0	function		LzmaDec_Allocate	external/lzma-15.06/C/LzmaDec.c	behaviour	0.97	decodes the 5 property bytes, frees and allocates probs and dic through the allocator, rounds the dictionary; DB_LoadXFile: 'Error initializing lzma'
+BlackOps3_MSStore	14009DC10	function		LzmaDec_DecodeToDic	external/lzma-15.06/C/LzmaDec.c	behaviour	0.97	(p, dicLimit, src, srcLen, finishMode, status); the streamed fastfile reader 1414A2150
+BlackOps3_MSStore	141DADCB0	function		R_SaveJpeg	gfx_d3d/r_screenshot.cpp	behaviour	0.5	name from black-ops-2-decomp (made up): writes a JPEG of blue, green, red bytes with libjpeg inlined, quality 90, to memory or a file under r_screenshotDir or fs_gamedir; called by 1422D6110 and by 141DE86B0 with a 512x512 picture
+BlackOps3_MSStore	142385210	function		FS_Delete	qcommon/files.cpp	behaviour	0.8	joins the home path 1599B6F90, fs_gamedir and the name with '/', turns every separator into one backslash and calls remove; true unless that gives -1; empty names are refused
+BlackOps3_MSStore	15465F830	data		r_screenshotDir	gfx_d3d/r_screenshot.cpp	behaviour	0.4	name made up: char[]: the folder R_SaveJpeg writes to; when empty, fs_gamedir. Nothing in the exe writes it
+BlackOps3_MSStore	1490FFFD0	data		fs_gamedir	qcommon/files.cpp	behaviour	0.8	char[]: the folder FS_Delete and R_SaveJpeg put between the home path and a file's name

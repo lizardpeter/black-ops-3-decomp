@@ -321,7 +321,7 @@ def external_objects(build_dir):
     sys.path.insert(0, str(ROOT / "tools" / "external"))
     from libraries import ENHANCED
     flags = [TRIPLE, "-std=c11", "-O2", "-w", "-ffp-contract=off", "-fno-stack-protector", "-ffreestanding", "-fno-builtin",
-             "-ffunction-sections"]
+             "-ffunction-sections", f"-isystem{ROOT / 'external' / 'config' / 'include'}"]
     objs = []
     for lib in ENHANCED:
         src = ROOT / "external" / lib["dir"]

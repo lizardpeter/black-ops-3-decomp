@@ -52,14 +52,14 @@ def check_targets(build, exe_path, pe, redirects):
     sizes = {base + e.struct.BeginAddress: e.struct.EndAddress - e.struct.BeginAddress
              for e in getattr(pe, "DIRECTORY_ENTRY_EXCEPTION", [])}
     # A function whose prologue was split off (shrink-wrapping) has a short first .pdata entry followed directly by the
-    # entries chained to it: the function's code runs on through them (analysis/<build>/pdata.tsv's part_of column).
+    # entries chained to it (UNW_FLAG_CHAININFO; the parent's entry follows the unwind codes): the code runs on.
     part_of = {}
-    pdata = ROOT / "analysis" / build / "pdata.tsv"
-    if pdata.exists():
-        for line in pdata.read_text().splitlines()[1:]:
-            va_, size_, parent = (line.split("\t") + ["", ""])[:3]
-            if parent:
-                part_of[int(va_, 16)] = int(parent, 16)
+    for e in getattr(pe, "DIRECTORY_ENTRY_EXCEPTION", []):
+        rva = e.struct.UnwindData
+        flags, _, codes = pe.get_data(rva, 3)
+        if flags >> 3 & 4:
+            parent = pe.get_dword_at_rva(rva + 4 + 2 * (codes + 1 & ~1))
+            part_of[base + e.struct.BeginAddress] = base + parent
 
     def root(a):
         while a in part_of:
