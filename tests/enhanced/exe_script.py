@@ -15,7 +15,7 @@ int Run(Call *first, int n) { for (int i = 0; i < n; i++) { Call *c = first + i;
     for (int k = 0; k < 10; k++) if (c->a[k] >> 32 == 0x5E5E5E5E) c->a[k] = first[(unsigned)c->a[k]].result;  /* Script.result */
     c->result = c->fn(c->a[0], c->a[1], c->a[2], c->a[3], c->a[4], c->a[5], c->a[6], c->a[7], c->a[8], c->a[9]); } return n; }
 """
-AREA, AREA_SIZE = 0x74000000, 0x1000000  # not rolled back after a call
+AREA, AREA_SIZE = 0x68000000, 0x1000000  # not rolled back after a call
 CALLS, DATA, HEAP = AREA, AREA + 0x10000, AREA + 0x400000
 
 

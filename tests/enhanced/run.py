@@ -62,7 +62,8 @@ class Env:
             return [symbol]
         if "!" in symbol:
             return [self.machine.import_stub(symbol)]
-        return [va for va in (self.dll.exports.get(symbol), self.original(symbol)) if va]
+        plain = [va for name, va in self.dll.exports.items() if name.startswith(f"?{symbol}@@")]  # a C++ function's name alone
+        return [va for va in (self.dll.exports.get(symbol), *plain, self.original(symbol)) if va]
 
     def call(self, symbol, args, ret="void", setup=None, fakes=None, observe=None, ret_site=None, at=None,
              original=False, limit=2_000_000):
