@@ -43,6 +43,10 @@ def check_targets(build, exe_path, pe, redirects):
     """Each replaced exe function is at least PATCH_SIZE bytes (its .pdata entry) and no branch in the exe lands in
     its first PATCH_SIZE bytes past the entry."""
     import pefile
+    # the loader checks 16 bytes before each jump it writes, so two entries may not touch the same ones
+    for (va, name), (after, other) in zip(sorted(redirects), sorted(redirects)[1:]):
+        if after - va < 16:
+            sys.exit(f"{name} ({va:09X}) and {other} ({after:09X}) replace the same bytes of the exe")
     pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXCEPTION"]])
     base = pe.OPTIONAL_HEADER.ImageBase
     sizes = {base + e.struct.BeginAddress: e.struct.EndAddress - e.struct.BeginAddress

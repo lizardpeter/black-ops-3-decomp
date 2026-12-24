@@ -11076,9 +11076,6 @@ BlackOps3_MSStore	140002A20	function		updatewindow	external/zlib-1.2.8/inflate.c
 BlackOps3_MSStore	140002B20	function		deflate_stored	external/zlib-1.2.8/deflate.c	library table	0.98	pointer in configuration_table
 BlackOps3_MSStore	140002D10	function		deflate_fast	external/zlib-1.2.8/deflate.c	library table	0.98	pointer in configuration_table
 BlackOps3_MSStore	140003110	function		deflate_slow	external/zlib-1.2.8/deflate.c	library table	0.98	pointer in configuration_table
-BlackOps3_MSStore	140003620	function		deflate	external/zlib-1.2.8/deflate.c	library code	0.95	closest of the library's functions, score 0.81
-BlackOps3_MSStore	140003EC0	function		deflateEnd	external/zlib-1.2.8/deflate.c	library code	0.93	closest of the library's functions, score 0.74
-BlackOps3_MSStore	140003FA0	function		deflateInit2_	external/zlib-1.2.8/deflate.c	library code	0.95	closest of the library's functions, score 0.87
 BlackOps3_MSStore	140004260	function		deflateResetKeep	external/zlib-1.2.8/deflate.c	library code	0.95	closest of the library's functions, score 0.95
 BlackOps3_MSStore	140004330	function		deflate_huff	external/zlib-1.2.8/deflate.c	library code	0.95	closest of the library's functions, score 0.77
 BlackOps3_MSStore	140004500	function		deflate_rle	external/zlib-1.2.8/deflate.c	library code	0.86	closest of the library's functions, score 0.59
@@ -12705,3 +12702,6 @@ BlackOps3_MSStore	142D9D2E0	function		WebSocket::SendAsync	external/libHttpClien
 BlackOps3_MSStore	142D9DBA0	function		WinHttpConnection::WebSocketReadComplete	external/libHttpClient/Source/HTTP/WinHttp/winhttp_connection.cpp	library string	0.8	only user of '[WinHttp] Caught unhandled exception from client message han' here and in the source
 BlackOps3_MSStore	1400027D0	function		inflateInit2_	external/zlib-1.2.8/inflate.c	behaviour	0.97	the game's zlib 1.2.8 (FreeType has another, older, at 14296C5F0): DB_DecompressIOStream and 142393D30 give it "1.2.8" and the size of a z_stream, 0x58
 BlackOps3_MSStore	140001030	function		inflate	external/zlib-1.2.8/inflate.c	behaviour	0.98	the game's zlib 1.2.8 (FreeType has another, older, at 14296C140): DB_DecompressIOStream and 142393D30 call it between inflateInit2_ and inflateEnd; it has 1.2.8's messages, 'unknown header flags set' among them
+BlackOps3_MSStore	140003FA0	function		deflateInit2_	external/zlib-1.2.8/deflate.c	behaviour	0.97	142393C40 gives it method 8, memLevel 1, strategy 0, "1.2.8" and the size of a z_stream
+BlackOps3_MSStore	140003620	function		deflate	external/zlib-1.2.8/deflate.c	behaviour	0.97	142393C40 calls it once with Z_FINISH between deflateInit2_ and deflateEnd; configuration_table leads to its three siblings
+BlackOps3_MSStore	140003EC0	function		deflateEnd	external/zlib-1.2.8/deflate.c	behaviour	0.97	frees a deflate state's four buffers and the state; 142393C40 ends with it

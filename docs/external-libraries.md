@@ -117,8 +117,9 @@ Eight names the matcher had carried from the PS4 build were wrong and are replac
 inlined into on one build and to the helper on the other (142938C60 is `tt_check_trickyness_family`; `tt_face_init` is
 14292FE80, as TrueType's module class says).
 
-**Two functions can have one name** (file-static ones). `tools/symbols.py` therefore resolves a name from `identify.py` only
-when no other function has it; a function the enhanced build replaces needs a row of its own with another method.
+**These names are never link targets.** The libraries have names like `Free` and `inflate` (FreeType's own zlib) that the
+engine and each other have too. `tools/symbols.py` leaves the `library ...` rows out, so what the reconstruction calls or
+replaces in a library needs a row of its own with another method. The build refuses two replacements of the same bytes.
 
 ## Tools
 
