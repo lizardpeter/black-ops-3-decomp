@@ -38,7 +38,7 @@ def main():
             out += [f"**Source known: {len(known):,} functions, {len(known) / total:.1%} ({size(known):.1%} of the code).** "
                     f"That adds the {len(known - ours):,} functions shown to be from the open-source libraries in "
                     "`external/` ([how](docs/external-libraries.md#how-much-of-the-exe-is-theirs)). Nobody has to decompile "
-                    "those, but the exe's copies aren't tested against that source yet, so they aren't in the table.", ""]
+                    "those; the ones whose copy in the exe also passes a test against that source are in the table.", ""]
         if b is cfg["build"][0]:
             subs = defaultdict(Counter)
             for f in fns.values():
