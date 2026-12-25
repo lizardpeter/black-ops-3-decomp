@@ -22,7 +22,10 @@ void GfxDevice::Continue(VkCommandBuffer commands, bool sameFrame)
 	pipelineDirty = viewportDirty = scissorDirty = stencilDirty = topologyDirty = true;
 	vertexDirty = indexDirty = imagesDirty = true;
 	for (u32 i = 0; i < GFXVK_STAGES; i++)
-		bindings[i].dirty = true;
+	{
+		bindings[i].dirty |= !sameFrame;  // the last frame's sets are gone
+		bindings[i].rebind = true;
+	}
 	if (!sameFrame)
 		drawCount = dispatchCount = pipelineBinds = descriptorSets = renderPasses = 0;
 	// the frame before wrote through whatever it liked: one barrier for all of it
@@ -385,10 +388,16 @@ void GfxDevice::SetConstants(GfxVkStage stage, u32 slot, VkBuffer buffer, VkDevi
 	GfxVkStageBindings *b = &bindings[stage];
 	if (b->constantBuffer[slot] == buffer && b->constantOffset[slot] == offset && b->constantRange[slot] == range)
 		return;
+	const bool moved = b->constantBuffer[slot] == buffer && buffer && GfxVkConstants_AreDynamic(stage, slot);
 	b->constantBuffer[slot] = buffer;
 	b->constantOffset[slot] = offset;
 	b->constantRange[slot] = range;
-	b->dirty = true;
+	if (shaders[stage] && !shaders[stage]->constantSizes[slot])
+		return;  // it doesn't read it, and another shader has another set
+	if (moved)
+		b->rebind = true;
+	else
+		b->dirty = true;
 }
 
 bool GfxDevice::UploadConstants(u32 slot, const void *data, u32 size)
@@ -579,6 +588,15 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 	return true;
 }
 
+// How much of a constant buffer the shader is given: what it can read, so that this stays the same from copy to copy.
+static VkDeviceSize RangeOf(const GfxVkShader *shader, const GfxVkStageBindings *b, u32 slot)
+{
+	if (!b->constantBuffer[slot])
+		return VK_WHOLE_SIZE;
+	const VkDeviceSize size = shader->constantSizes[slot], range = b->constantRange[slot];
+	return size != GFXVK_CONSTANTS_ALL && size < range ? size : range;
+}
+
 bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint,
 	VkPipelineLayout layout)
 {
@@ -587,14 +605,27 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 	{
 		const GfxVkShader *shader = shaders[stage];
 		GfxVkStageBindings *b = &bindings[stage];
-		if (!shader || !b->dirty)
+		if (!shader || !(b->dirty || b->rebind))
 			continue;
 		if (!shader->bindingCount)
 		{
-			b->dirty = false;
+			b->dirty = b->rebind = false;
 			continue;
 		}
-		VkDescriptorSet set;
+		u32 offsets[GFXVK_CONSTANT_SLOTS], offsetCount = 0;  // by slot, as the bindings go
+		for (u32 slot = 0; slot < GFXVK_CONSTANT_SLOTS; slot++)
+			if (shader->constantSizes[slot] && GfxVkConstants_AreDynamic((GfxVkStage)stage, slot))
+			{
+				offsets[offsetCount++] = b->constantBuffer[slot] ? (u32)b->constantOffset[slot] : 0;
+				b->dirty |= b->written[slot] != RangeOf(shader, b, slot);
+			}
+		if (!b->dirty)
+		{
+			vk.CmdBindDescriptorSets(cmd, bindPoint, layout, graphics ? stage : 0, 1, &b->set, offsetCount, offsets);
+			b->rebind = false;
+			continue;
+		}
+		VkDescriptorSet &set = b->set;
 		if (!GfxVkDescriptors_Alloc(shader->setLayout, &set))
 			return false;
 		VkWriteDescriptorSet writes[GFXVK_BINDINGS];
@@ -615,16 +646,11 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			write->pImageInfo = &images[i];
 			write->pBufferInfo = &buffers[i];
 			memset(&images[i], 0, sizeof(images[i]));
-			if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+			if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
 			{
 				buffers[i].buffer = b->constantBuffer[binding];
-				buffers[i].offset = b->constantOffset[binding];
-				buffers[i].range = b->constantRange[binding];
-				if (!buffers[i].buffer)
-				{
-					buffers[i].offset = 0;
-					buffers[i].range = VK_WHOLE_SIZE;
-				}
+				buffers[i].range = b->written[binding] = RangeOf(shader, b, binding);
+				buffers[i].offset = buffers[i].buffer && type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER ? b->constantOffset[binding] : 0;
 			}
 			else if (type == VK_DESCRIPTOR_TYPE_SAMPLER)
 			{
@@ -686,9 +712,9 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			}
 		}
 		vk.UpdateDescriptorSets(gfxVk.device, shader->bindingCount, writes, 0, nullptr);
-		vk.CmdBindDescriptorSets(cmd, bindPoint, layout, graphics ? stage : 0, 1, &set, 0, nullptr);
+		vk.CmdBindDescriptorSets(cmd, bindPoint, layout, graphics ? stage : 0, 1, &set, offsetCount, offsets);
 		descriptorSets++;
-		b->dirty = false;
+		b->dirty = b->rebind = false;
 	}
 	return true;
 }
@@ -747,7 +773,7 @@ bool GfxDevice::FlushDraw()
 			// sets bound for another layout do not carry over: every stage binds again
 			boundLayout = pipeline->layout;
 			for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
-				bindings[i].dirty = true;
+				bindings[i].rebind = true;
 		}
 	}
 	if (viewportDirty)
@@ -848,7 +874,7 @@ bool GfxDevice::PrepareDispatch()
 		return false;
 	imagesDirty = true;  // what it wrote may be read by the next draw in another layout
 	vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, shader->computePipeline);
-	bindings[GFXVK_CS].dirty = true;
+	bindings[GFXVK_CS].rebind = true;
 	if (!BindDescriptors(GFXVK_CS, 1, VK_PIPELINE_BIND_POINT_COMPUTE, shader->computeLayout))
 		return false;
 	shaderWrites |= shader->writes;

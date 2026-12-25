@@ -541,6 +541,14 @@ static GfxShaderObject *MakeShader(GfxVkStage stage, const void *bytecode, u32 l
 		shader = GfxVkShader_Create(stage, converted.spirv, converted.wordCount, converted.bindings, converted.bindingCount, 0);
 	else
 		GfxVk_SetError("a shader for another stage", (int)converted.stage);
+	if (shader)
+	{
+		u16 sizes[GFXVK_CONSTANT_SLOTS];
+		Dxbc_ConstantSizes(bytecode, length, sizes);
+		for (u32 slot = 0; slot < GFXVK_CONSTANT_SLOTS; slot++)
+			if (shader->constantSizes[slot] && sizes[slot])
+				shader->constantSizes[slot] = sizes[slot];
+	}
 	if (shader && !kept)
 		GfxVkDiskCache_KeepShader(&key, &converted);  // takes the words
 	else

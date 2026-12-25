@@ -32,9 +32,10 @@ static bool Near(float a, float b)
 
 // A shader's constants are only written for the shaders that use them, so the buffer also holds matrices of whatever was drawn
 // before (shadows, the 2D pass). The view's are known by their contents: its axes, wherever it is seen from.
-static u32 Matrices(const float *constants, const float *view)
+static u32 Matrices(const float *constants, u32 size, const float *view)
 {
-	bool isView = true, isProjected = true, isInverse = true;
+	// the copy ends with what the shaders read
+	bool isView = size >= (SCENE_VIEW + 16) * 4, isProjected = size >= (SCENE_VIEW_PROJECTION + 16) * 4, isInverse = size >= (SCENE_INVERSE_VIEW + 12) * 4;
 	for (int row = 0; row < 3; row++)
 	{
 		isProjected = isProjected && Near(constants[SCENE_VIEW_PROJECTION + row * 4 + 3], view[row * 4 + 2]);  // the distance ahead
@@ -47,10 +48,10 @@ static u32 Matrices(const float *constants, const float *view)
 	return (isView ? GFXVK_LATCH_VIEW : 0) | (isProjected ? GFXVK_LATCH_VIEW_PROJECTION : 0) | (isInverse ? GFXVK_LATCH_INVERSE_VIEW : 0);
 }
 
-void LateLatch_Note(GfxContext *context, const void *constants)
+void LateLatch_Note(GfxContext *context, u32, const void *constants, u32 size)
 {
 	const LateLatchGpuView *view = RB_LateLatchGpuView();
-	const u32 what = Matrices((const float *)constants, (const float *)view->viewInfo);
+	const u32 what = Matrices((const float *)constants, size, (const float *)view->viewInfo);
 	if (!what)
 		return;
 	const bool first = !GfxVkLatch_Turned();

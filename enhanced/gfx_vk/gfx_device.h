@@ -43,6 +43,17 @@ enum
 	GFXVK_VERTEX_ATTRIBUTES = 16,
 };
 
+enum { GFXVK_CONSTANTS_ALL = 0xFFFF };
+
+// The constant buffers the engine gives new contents for almost every draw (its shared ones, 1, 3 and 8): a descriptor set gets
+// their place as it is bound, so that it isn't made again for each. Every GPU allows 8 of these in a pipeline, which this is.
+inline bool GfxVkConstants_AreDynamic(GfxVkStage stage, u32 slot)
+{
+	const u32 slots = stage == GFXVK_VS || stage == GFXVK_PS || stage == GFXVK_CS ? 1u << 1 | 1u << 3 | 1u << 8
+		: stage == GFXVK_DS || stage == GFXVK_GS ? 1u << 1 : 0;
+	return slots >> slot & 1;
+}
+
 struct GfxVkShaderBinding
 {
 	u32 binding;
@@ -59,6 +70,8 @@ struct GfxVkShader
 	u32 bindingCount;
 	GfxVkShaderBinding bindings[GFXVK_BINDINGS];
 	u32 patchControlPoints;        // hull shaders
+	// How much of the constant buffer in each slot it can read, in bytes: 0 none, GFXVK_CONSTANTS_ALL as much as there is.
+	u16 constantSizes[GFXVK_CONSTANT_SLOTS];
 	VkPipelineLayout computeLayout;  // compute shaders: made with the shader
 	VkPipeline computePipeline;
 };
@@ -135,7 +148,10 @@ struct GfxVkStageBindings
 	VkSampler samplers[GFXVK_SAMPLER_SLOTS];
 	GfxVkView resources[GFXVK_RESOURCE_SLOTS];
 	GfxVkView unordered[GFXVK_UNORDERED_SLOTS];
-	bool dirty;
+	VkDescriptorSet set;           // made of these, for the stage's shader
+	VkDeviceSize written[GFXVK_CONSTANT_SLOTS];  // the ranges it has of the dynamic constant buffers
+	bool dirty;                    // it has to be made again
+	bool rebind;                   // it only has to be bound again
 };
 
 // What a colour or depth-stencil slot draws to: one mip level and some slices of an image, in the view's own format (which
@@ -182,6 +198,8 @@ public:
 	// Copies constants into the frame's upload ring and binds them to a slot of every stage (the game's constant
 	// buffers are shared by all stages: R_SetConstantBuffer, R_FlushConstantBuffers).
 	bool UploadConstants(u32 slot, const void *data, u32 size);
+	// How much of the buffer in a slot the stage's shader reads (GfxVkShader::constantSizes)
+	u32 ConstantsRead(GfxVkStage stage, u32 slot) const { return shaders[stage] ? shaders[stage]->constantSizes[slot] : 0; }
 	void SetSampler(GfxVkStage stage, u32 slot, VkSampler sampler);
 	// Everything a slot can hold, at once; null empties it. A buffer's view can carry both a range and texels: the
 	// shader's declaration decides which is used.

@@ -84,7 +84,7 @@ added to the system.
 | --- | --- |
 | State set piece by piece, combined by the driver at each draw | State changes only mark what changed. A draw looks up a **pipeline** by the identities of what is in force (shaders, vertex layout, blend, depth-stencil and rasterizer state objects, target formats) and builds it the first time. Viewport, scissor, stencil reference, exact topology and vertex strides stay out of the pipeline (dynamic). |
 | Slots per stage: `b#`, `s#`, `t#`, `u#` | One **descriptor set per shader stage**, laid out from what that shader uses: constants at bindings 0-15, samplers at 16-31, textures and read-only buffers at 32-95, read-write at 96-103, the hidden counters of read-write buffers at 104-111. A set is written only for a stage whose bindings changed. The engine's own tables (`GfxCmdBufState` +0x23F0 and +0x31F0, by shader type and slot) are the source. |
-| `Map(WRITE_DISCARD)`: the driver renames the buffer | The engine's shared constant buffers go into **per-frame upload memory**, mapped once, and are bound by offset. It grows in 32 MB pieces. A dynamic buffer keeps **several copies**: a discard moves on to one the GPU is done with. |
+| `Map(WRITE_DISCARD)`: the driver renames the buffer | The engine's shared constant buffers go into **per-frame upload memory**, mapped once, and are bound by offset ("The shared constants" below). It grows in 32 MB pieces. A dynamic buffer keeps **several copies**: a discard moves on to one the GPU is done with. |
 | Render targets bound and left bound | **Dynamic rendering**: a pass begins at the first draw after the targets change and ends when they change, or when a clear, copy or dispatch has to happen outside it. |
 | The driver tracks what each texture is being used as | **Image layouts** are tracked per image and changed where a use needs it. What shaders write is ordered by one barrier before the next work, left out between passes the engine marks as overlapping. A texture that is also a current target reads as unbound, as in Direct3D. |
 | An unbound slot reads zero | An empty slot is a **null descriptor** (`VK_EXT_robustness2`, required): it reads zero whatever the shader declares there, and drops what is written. Samplers have none, so an empty one gets a default sampler. |
@@ -102,6 +102,29 @@ draws. They take at most an eighth of the card's memory; past that, or if the dr
 before. Without Resizable BAR nothing changes: the small window is left to the driver. The CPU never reads this memory
 back, which would be slow. There is no setting: `GfxVkMemory_UploadRoom` decides from the memory the driver lists. The gain
 hasn't been measured, for want of a real GPU here.
+
+**The shared constants (P0110, B0054).** The original uploads a constant buffer whole whenever anything in it was set: 3,024 bytes
+for the scene's, for nearly every draw. No shader found so far reads more than 1,488 of them, and half the vertex shaders at most 400.
+
+- The context keeps the contents in the computer's memory and notes from where on they differ from the last copy the GPU got.
+  The engine often sets a value to what it was, so there may be no difference at all.
+- At the draw it looks how far the bound shaders read (`Dxbc_ConstantSizes`, from what their bytecode declares; a buffer
+  indexed by a register counts as read whole). If nothing up to there has changed, the last copy serves again. Otherwise a new one
+  is made, up to there.
+- The place of the scene's, the generic and the post effects' constants (slots 1, 3 and 8) is a **dynamic offset** of the
+  descriptor set. Before, each new copy meant a new set, with every texture and sampler of the shader written again. These are at
+  most 8 to a pipeline, which every GPU allows. A set is also kept when only another stage's shader changes, or when a frame is
+  sent in parts.
+
+| | Before | Now |
+| --- | --- | --- |
+| Main menu, a frame (171 draws, 79 dispatches): copied | 225 KB | 51 KB |
+| Copies | 129 | 115 |
+| Descriptor sets | 372 | 280 |
+| 3,000 dispatches with new constants each, recorded by the software driver | 9.8 ms | 0.7 ms |
+
+The last row is a test of its own, not the game, and that driver is slow at making sets: expect less from a real one. A map would
+show more than the menu does.
 
 Engine structures don't change shape. Where the original stores an `ID3D11...` pointer (a texture's view, a state
 object, the device at state +0x40B8), the Vulkan build stores its own object in the same field; only device-layer
@@ -202,7 +225,7 @@ In borderless and windowed mode nothing is asked of the driver.
   `DrawIndexedInstancedIndirect` (one site, rebuilt; 20-byte arguments), always with 16-bit indices in the rebuilt
   ones, and dispatches with `Dispatch` and `DispatchIndirect`.
 - Twenty-four things worth fixing are in the ledger, B0053-B0076. The ones the Vulkan device removes by how it is
-  built: whole constant buffers uploaded on every flush (B0054), six binds per constant buffer (B0055), three
+  built: six binds per constant buffer (B0055), three
   lock round trips and two buffer maps per 2D quad (B0063). The ones to fix on the way: the dynamic vertex buffer
   filled without a check that the vertices fit (B0065), a geometry shader that stays bound (B0060),
   `R_BeginUpdateBatchedQuadMesh` returning a value it never set (B0062), 64-entry state arrays with no bound

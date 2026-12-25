@@ -16,28 +16,21 @@ extern const unsigned int s_constantBufferSize[12] __asm__("t7s@gfx_d3d/r_init.c
 namespace gfxvk
 {
 // ---- constants -----------------------------------------------------------------------------------------------
-// The engine's twelve constant buffers are written here for the draw about to be made: into the frame's upload space, with
-// the slots they are bound to pointed at the new copy. The memory is only good for the frame, so a buffer that didn't change
-// is still written once in each.
+// The engine's twelve constant buffers are handed over here for the draw about to be made. The original uploads each changed one
+// whole; here the context works out what the GPU needs of it (GfxContext::PrepareShared).
 static void FlushConstants(char *state)
 {
 	GfxContext *context = Context(state);
 	if (!context)
 		return;
+	// P0106: the gun and the world may have the same constants, but only the world's copy is turned
+	context->shared[SCENE_CONSTANTS].latched = LateLatch_Applies(state);
+	context->onLatchedCopy = LateLatch_Note;
 	for (unsigned int i = 0; i < CONSTANT_BUFFER_COUNT; i++)
 	{
 		char *dirty = state + STATE_CONSTANT_DIRTY + i;
-		// P0106: the gun and the world may have the same constants, but only the world's copy is turned
-		const bool latched = i == SCENE_CONSTANTS && LateLatch_Applies(state);
-		if (!*dirty && (!context->shared[i].frame || context->shared[i].frame == gfxVk.frameNumber) && context->shared[i].latched == latched)
-			continue;
-		const void *data = STATE_FIELD(state, STATE_CONSTANT_DATA + i * 8);
-		if (!context->WriteSharedConstants(i, data, s_constantBufferSize[i]))
-			continue;
-		*dirty = 0;
-		context->shared[i].latched = latched;
-		if (latched)
-			LateLatch_Note(context, data);
+		if (*dirty && context->WriteSharedConstants(i, STATE_FIELD(state, STATE_CONSTANT_DATA + i * 8), s_constantBufferSize[i]))
+			*dirty = 0;
 	}
 }
 

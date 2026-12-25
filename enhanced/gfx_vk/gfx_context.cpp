@@ -2,6 +2,7 @@
 
 #include "gfx_context.h"
 #include "gfx_format.h"
+#include "vk_platform.h"
 
 #include <string.h>
 
@@ -26,6 +27,8 @@ void GfxContext::BeginFrame()
 	else
 		device.Continue(commands);
 	begun = true;
+	constantCopies = 0;
+	constantBytes = 0;
 }
 
 bool GfxContext::EndFrame(GfxTextureObject *present, bool vsync)
@@ -122,7 +125,7 @@ void GfxContext::BindConstants(GfxVkStage stage, u32 slot)
 		if (shared[buffer->constantSlot].frame == gfxVk.frameNumber)
 			device.SetConstants(stage, slot, shared[buffer->constantSlot].at.buffer, shared[buffer->constantSlot].at.offset,
 				shared[buffer->constantSlot].size);
-		return;  // otherwise when it is next written, which is before the draw that needs it
+		return;  // otherwise before the next draw that reads it
 	}
 	GfxVkBuffer *copy = GfxBufferObject_Use(buffer);
 	const u32 most = gfxVk.properties.limits.maxUniformBufferRange;
@@ -145,14 +148,66 @@ void GfxContext::SetConstantBuffer(GfxVkStage stage, u32 slot, GfxBufferObject *
 
 bool GfxContext::WriteSharedConstants(u32 index, const void *data, u32 size)
 {
-	if (!GfxVkUpload_Alloc(size, gfxVk.properties.limits.minUniformBufferOffsetAlignment, &shared[index].at))
-		return false;
-	memcpy(shared[index].at.data, data, size);
-	shared[index].size = size;
-	shared[index].frame = gfxVk.frameNumber;
-	for (u32 stage = 0; stage < GFXVK_STAGES; stage++)
-		for (u32 slots = shared[index].slots[stage]; slots; slots &= slots - 1)
-			device.SetConstants((GfxVkStage)stage, (u32)__builtin_ctz(slots), shared[index].at.buffer, shared[index].at.offset, size);
+	auto &buffer = shared[index];
+	size &= ~15u;  // constant buffers are whole registers
+	if (buffer.contentSize != size)
+	{
+		u8 *contents = (u8 *)GfxVkPlatform_Realloc(buffer.contents, size);
+		if (!contents)
+			return false;
+		buffer.contents = contents;
+		buffer.contentSize = size;
+		buffer.changedFrom = 0;
+		memcpy(contents, data, size);
+		return true;
+	}
+	// the engine marks a buffer changed whenever it sets something in it, often to what it was
+	const u64 *from = (const u64 *)data, *old = (const u64 *)buffer.contents;
+	u32 at = 0;
+	while (at < size && !((from[at / 8] ^ old[at / 8]) | (from[at / 8 + 1] ^ old[at / 8 + 1])))
+		at += 16;
+	if (at == size)
+		return true;
+	memcpy(buffer.contents + at, (const u8 *)data + at, size - at);
+	if (at < buffer.changedFrom)
+		buffer.changedFrom = at;
+	return true;
+}
+
+// Before a draw or dispatch: a copy for the GPU of each shared constant buffer its shaders read, unless the last one will do.
+bool GfxContext::PrepareShared(u32 firstStage, u32 stageCount)
+{
+	for (u32 index = 0; index < GFXCTX_SHARED_CONSTANTS; index++)
+	{
+		auto &buffer = shared[index];
+		if (!buffer.contents)
+			continue;
+		u32 needed = 0;
+		for (u32 stage = firstStage; stage < firstStage + stageCount; stage++)
+			for (u32 slots = buffer.slots[stage]; slots; slots &= slots - 1)
+			{
+				const u32 read = device.ConstantsRead((GfxVkStage)stage, (u32)__builtin_ctz(slots));
+				needed = read > needed ? read : needed;
+			}
+		if (needed > buffer.contentSize)
+			needed = buffer.contentSize;
+		if (!needed || (buffer.frame == gfxVk.frameNumber && buffer.size >= needed && buffer.changedFrom >= needed && buffer.copyLatched == buffer.latched))
+			continue;
+		if (!GfxVkUpload_Alloc(needed, gfxVk.properties.limits.minUniformBufferOffsetAlignment, &buffer.at))
+			return false;
+		memcpy(buffer.at.data, buffer.contents, needed);
+		buffer.size = needed;
+		buffer.frame = gfxVk.frameNumber;
+		buffer.changedFrom = buffer.contentSize;
+		buffer.copyLatched = buffer.latched;
+		constantCopies++;
+		constantBytes += needed;
+		for (u32 stage = 0; stage < GFXVK_STAGES; stage++)
+			for (u32 slots = buffer.slots[stage]; slots; slots &= slots - 1)
+				device.SetConstants((GfxVkStage)stage, (u32)__builtin_ctz(slots), buffer.at.buffer, buffer.at.offset, needed);
+		if (buffer.latched && onLatchedCopy)
+			onLatchedCopy(this, index, buffer.contents, needed);
+	}
 	return true;
 }
 
@@ -196,7 +251,7 @@ void GfxContext::SetIndexBuffer(GfxBufferObject *buffer)
 }
 
 // Settles which copy of each buffer the stages read, and notes that this frame reads it.
-void GfxContext::PrepareBuffers(u32 firstStage, u32 stageCount)
+bool GfxContext::PrepareBuffers(u32 firstStage, u32 stageCount)
 {
 	for (u32 stage = firstStage; stage < firstStage + stageCount; stage++)
 	{
@@ -213,20 +268,24 @@ void GfxContext::PrepareBuffers(u32 firstStage, u32 stageCount)
 			if (constants[stage][slot] && constants[stage][slot]->constantSlot < 0)
 				BindConstants((GfxVkStage)stage, slot);
 	}
+	return PrepareShared(firstStage, stageCount);
 }
 
-void GfxContext::PrepareDraw()
+bool GfxContext::PrepareDraw()
 {
-	PrepareBuffers(0, GFXVK_GRAPHICS_STAGES);
+	if (!PrepareBuffers(0, GFXVK_GRAPHICS_STAGES))
+		return false;
 	for (u32 stream = 0; stream < GFXCTX_STREAMS; stream++)
 		device.SetVertexBuffer(stream, streams[stream] ? GfxBufferObject_Use(streams[stream])->buffer : VK_NULL_HANDLE,
 			streamOffsets[stream], streamStrides[stream]);
 	device.SetIndexBuffer(indexBuffer ? GfxBufferObject_Use(indexBuffer)->buffer : VK_NULL_HANDLE, 0, VK_INDEX_TYPE_UINT16);
+	return true;
 }
 
 bool GfxContext::DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, int baseVertex, u32 firstInstance)
 {
-	PrepareDraw();
+	if (!PrepareDraw())
+		return false;
 	return device.DrawIndexed(indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
 }
 
@@ -234,13 +293,15 @@ bool GfxContext::DrawIndexedIndirect(GfxBufferObject *arguments, u32 offset)
 {
 	if (!arguments)
 		return false;
-	PrepareDraw();
+	if (!PrepareDraw())
+		return false;
 	return device.DrawIndexedIndirect(GfxBufferObject_Use(arguments)->buffer, offset);
 }
 
 bool GfxContext::Dispatch(u32 x, u32 y, u32 z)
 {
-	PrepareBuffers(GFXVK_CS, 1);
+	if (!PrepareBuffers(GFXVK_CS, 1))
+		return false;
 	return device.Dispatch(x, y, z);
 }
 
@@ -248,7 +309,8 @@ bool GfxContext::DispatchIndirect(GfxBufferObject *arguments, u32 offset)
 {
 	if (!arguments)
 		return false;
-	PrepareBuffers(GFXVK_CS, 1);
+	if (!PrepareBuffers(GFXVK_CS, 1))
+		return false;
 	return device.DispatchIndirect(GfxBufferObject_Use(arguments)->buffer, offset);
 }
 

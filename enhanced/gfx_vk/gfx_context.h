@@ -32,8 +32,11 @@ struct GfxContext : GfxObject
 	void SetReadWriteView(GfxVkStage stage, u32 slot, GfxViewObject *view, u32 initialCount);  // ~0: the counter stays
 	void SetSampler(GfxVkStage stage, u32 slot, GfxSamplerObject *sampler);
 	void SetConstantBuffer(GfxVkStage stage, u32 slot, GfxBufferObject *buffer);
-	// New contents for a shared constant buffer, for what is drawn through this context from now on.
+	// New contents for a shared constant buffer, for what is drawn through this context from now on. The GPU gets them with the
+	// first draw that reads something of them that changed, and only as much as its shaders read (P0110).
 	bool WriteSharedConstants(u32 index, const void *data, u32 size);
+	// Called with each copy for the GPU of a buffer marked `latched`, before the draw is recorded (layer_latch.cpp).
+	void (*onLatchedCopy)(GfxContext *context, u32 index, const void *contents, u32 size);
 	void SetShader(GfxVkStage stage, GfxShaderObject *shader);
 	void SetVertexLayout(GfxVertexLayoutObject *layout);
 	void SetStates(GfxBlendObject *blend, GfxDepthStencilObject *depthStencil, GfxRasterizerObject *rasterizer, u8 stencilRef);
@@ -62,16 +65,23 @@ struct GfxContext : GfxObject
 	u8 readWriteBufferViews[GFXVK_STAGES];
 	struct
 	{
-		GfxVkUpload at;                // this frame's copy
-		u32 size;
+		u8 *contents;                  // in the computer's memory
+		u32 contentSize;
+		u32 changedFrom;               // the first byte that isn't as in the copy
+		GfxVkUpload at;                // this frame's copy for the GPU,
+		u32 size;                      // as far as it goes
 		u64 frame;                     // the frame it was written in
-		bool latched;                  // drawn with the view the late latch turns (layer_latch.cpp)
+		bool latched, copyLatched;     // drawn with the view the late latch turns; the copy is one for that
 		u16 slots[GFXVK_STAGES];       // where it is bound
 	} shared[GFXCTX_SHARED_CONSTANTS];
 
+	u32 constantCopies, constantBytes;  // of the shared ones, this frame
+
+	bool PrepareShared(u32 firstStage, u32 stageCount);  // part of each draw and dispatch
+
 private:
-	void PrepareBuffers(u32 firstStage, u32 stageCount);
-	void PrepareDraw();
+	bool PrepareBuffers(u32 firstStage, u32 stageCount);
+	bool PrepareDraw();
 	void BindConstants(GfxVkStage stage, u32 slot);
 	bool begun;
 };

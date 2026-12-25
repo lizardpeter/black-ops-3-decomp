@@ -2800,3 +2800,37 @@ u32 Dxbc_InputCount(const void *container, u32 size)
 	}
 	return given;
 }
+
+void Dxbc_ConstantSizes(const void *data, u32 size, u16 *sizes)
+{
+	const u8 *container = (const u8 *)data;
+	const auto Word = [&](u32 at) { u32 w; memcpy(&w, container + at, 4); return w; };
+	memset(sizes, 0, GFXVK_CONSTANT_SLOTS * sizeof(*sizes));
+	if (size < 32)
+		return;
+	const u32 chunks = Word(28);
+	for (u32 i = 0; i < chunks && 32 + i * 4 + 4 <= size; i++)
+	{
+		const u32 at = Word(32 + i * 4);
+		if (at > size || size - at < 16 || (memcmp(container + at, "SHEX", 4) && memcmp(container + at, "SHDR", 4)))
+			continue;
+		u32 end = at + 8 + Word(at + 4);
+		if (end > size)
+			end = size;
+		for (u32 token = at + 16; token + 16 <= end;)
+		{
+			const u32 op = Word(token), code = op & 0x7FF;
+			const u32 length = code == OP_CUSTOMDATA ? Word(token + 4) : op >> 24 & 0x7F;
+			if (code == OP_DCL_CONSTANTBUFFER)
+			{
+				const u32 slot = Word(token + 8), registers = Word(token + 12);
+				if (slot < GFXVK_CONSTANT_SLOTS)
+					sizes[slot] = (u16)(op >> 11 & 1 || !registers || registers >= 4096 ? GFXVK_CONSTANTS_ALL : registers * 16);
+			}
+			if (!length || length > (end - token) / 4)
+				break;
+			token += length * 4;
+		}
+		return;
+	}
+}

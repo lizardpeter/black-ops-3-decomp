@@ -65,7 +65,13 @@ GfxVkShader *GfxVkShader_Create(GfxVkStage stage, const u32 *spirv, u32 wordCoun
 		shader->bindings[i] = bindings[i];
 		shader->writes |= bindings[i].binding >= GFXVK_BINDING_UNORDERED;
 		layoutBindings[i].binding = bindings[i].binding;
-		layoutBindings[i].descriptorType = bindings[i].type;
+		if (bindings[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+		{
+			shader->constantSizes[bindings[i].binding] = GFXVK_CONSTANTS_ALL;  // until told better
+			if (GfxVkConstants_AreDynamic(stage, bindings[i].binding))
+				shader->bindings[i].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+		}
+		layoutBindings[i].descriptorType = shader->bindings[i].type;
 		layoutBindings[i].descriptorCount = 1;
 		layoutBindings[i].stageFlags = StageBit(stage);
 		layoutBindings[i].pImmutableSamplers = nullptr;

@@ -376,7 +376,7 @@ static int Offscreen()
 		CHECK(GfxVkPipelines_Count() == pipelinesBefore + BLENDS, "%u pipelines", GfxVkPipelines_Count() - pipelinesBefore);
 	}
 	for (const GfxVkFrame &frame : gfxVk.frames)
-		CHECK(frame.descriptorPoolCount == 4, "%u descriptor pools", frame.descriptorPoolCount);
+		CHECK(frame.descriptorPoolCount == 2, "%u descriptor pools", frame.descriptorPoolCount);  // a set for the pixel shader (slot 2) in each draw, none for slot 1
 	vk.AllocateDescriptorSets = s_allocateSets, vk.ResetDescriptorPool = s_resetPool;
 
 	CHECK(pipelinesAfterFirst == 2, "pipelines after the first frame: %u, expected 2", pipelinesAfterFirst);

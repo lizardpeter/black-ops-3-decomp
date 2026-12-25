@@ -32,3 +32,7 @@ bool Dxbc_Convert(const void *container, u32 size, DxbcShader *out);
 // how many the vertex buffers must give, not counting the ones the hardware makes (vertex id, ...).
 int Dxbc_InputRegister(const void *container, u32 size, const char *name, u32 index);
 u32 Dxbc_InputCount(const void *container, u32 size);
+
+// How much of the constant buffer in each slot a shader can read, in bytes (GfxVkShader::constantSizes): what its container
+// declares. A buffer it indexes by a register is GFXVK_CONSTANTS_ALL.
+void Dxbc_ConstantSizes(const void *container, u32 size, u16 *sizes);
