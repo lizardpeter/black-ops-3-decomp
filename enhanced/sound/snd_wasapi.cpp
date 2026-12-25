@@ -12,6 +12,7 @@
 // snd_lowLatency 0 fills the whole buffer again. sub_142345010, which closes the device, is the original.
 
 #include "sound/snd_wasapi.h"
+#include "sound/snd_quit.h"
 
 #include <mmsystem.h>
 #include <string.h>
@@ -212,6 +213,9 @@ bool sub_142345BE0()
 {
 	if (!unk_14D7FA978)
 	{
+		// P0109: the mixer only sees that it is to stop once it has made as many blocks as it should, and here that was never
+		if (!unk_14C767694)
+			return false;
 		if (unk_14D7FA920)
 		{
 			Sleep(10);

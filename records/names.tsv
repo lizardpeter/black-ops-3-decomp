@@ -3957,7 +3957,7 @@ BlackOps3_MSStore	14233A0C0	function		SD_Free		boiii-free symbols+match:string	0
 BlackOps3_MSStore	1423470D0	function		SNDL_SetMusicState	sound/snd_music.cpp	PS4_Beta_Ship symbols+match:string	0.85	matched to PS4_Beta_Ship 000E578D0 (SNDL_SetMusicState, named by PS4_Beta_Ship symbols) by string: 1 unique string(s): 'zm_%s'
 BlackOps3_MSStore	142348CB0	function		CG_ScriptSndLengthNotify	cgame/cg_sound.cpp	PS4_Beta_Release symbols+match:string	0.85	matched to PS4_Beta_Release 000206250 (CG_ScriptSndLengthNotify, named by PS4_Beta_Release symbols) by string: 1 unique string(s): 'sl %i %i'
 BlackOps3_MSStore	142348F10	function		SND_CommandCG		boiii-free symbols+match:caller	0.75	matched to BlackOps3_Steam 142270780 (SND_CommandCG, named by boiii-free symbols) by caller: only unmatched caller of FUN_141039030
-BlackOps3_MSStore	14234AF20	function		SND_ProcessCLQueue		boiii-free symbols+match:caller	0.75	matched to BlackOps3_Steam 142271410 (SND_ProcessCLQueue, named by boiii-free symbols) by caller: only unmatched caller of FUN_142270780
+BlackOps3_MSStore	14234AF20	function		sub_14234AF20	sound/snd_quit.cpp	behaviour	0	name unknown: stops the sound system on the way out (142219A10, its only caller): runs what is queued, then command 0x2F, and waits for it. Not SND_ProcessCLQueue, which only its shape suggested
 BlackOps3_MSStore	14234AF50	function		SND_ProcessSNDQueue	sound/snd_async.cpp	PS4_Beta_Ship symbols+match:callee	0.75	matched to PS4_Beta_Ship 000E55590 (SND_ProcessSNDQueue, named by PS4_Beta_Ship symbols) by callee: only unmatched callee of updatesound_workerCallback
 BlackOps3_MSStore	14234B110	function		updatesound_workerCallback	sound/snd_public.cpp	PS4_Beta_Ship symbols+match:named	0.89	matched to PS4_Beta_Ship 000E5A660 (updatesound_workerCallback, named by PS4_Beta_Ship symbols) by named: registered/tabled under 1 name(s): 'updatesound_worker'
 BlackOps3_MSStore	14234B370	function		SND_UpdateWait	sound/snd_public.cpp	PS4_Beta_Ship symbols+match:callee	0.85	matched to PS4_Beta_Ship 000E58DD0 (SND_UpdateWait, named by PS4_Beta_Ship symbols) by callee: callee of DB_LoadXFile with the same 1 matched callees and 2 matched callers
@@ -13055,3 +13055,10 @@ BlackOps3_MSStore	14D802A20	data		unk_14D802A20	sound/snd_wasapi.h	behaviour	0	n
 BlackOps3_MSStore	14D802A80	data		unk_14D802A80	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
 BlackOps3_MSStore	14C76769C	data		unk_14C76769C	sound/snd_wasapi.h	behaviour	0	name unknown: turns of the mixer
 BlackOps3_MSStore	15A122CF8	data		unk_15A122CF8	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14358CE38	data		unk_14358CE38	sound/snd_quit.h	behaviour	0	name unknown: the sound system's queue of commands; its lock is destroyed at exit (142DA1960)
+BlackOps3_MSStore	159804780	data		unk_159804780	sound/snd_quit.h	behaviour	0	name unknown: the mixer thread's handle (thread 0xE of the table at 159804710)
+BlackOps3_MSStore	159804790	data		unk_159804790	sound/snd_quit.h	behaviour	0	name unknown: the handle of the thread that reads and decodes streamed sounds (thread 0x10)
+BlackOps3_MSStore	14D509780	data		unk_14D509780	sound/snd_quit.h	behaviour	0	name unknown: the streamed sounds' thread goes on while this is set; the original never clears it
+BlackOps3_MSStore	14D509790	data		unk_14D509790	sound/snd_quit.h	behaviour	0	name unknown: the event that wakes the streamed sounds' thread
+BlackOps3_MSStore	14C767694	data		unk_14C767694	sound/snd_quit.h	behaviour	0	name unknown: the mixer's thread goes on while this is set
+BlackOps3_MSStore	14C767698	data		unk_14C767698	sound/snd_quit.h	behaviour	0	name unknown: the mixer's thread has ended

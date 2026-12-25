@@ -22,6 +22,7 @@ FORMAT = SCRATCH + 0x100
 DEVICE, CLIENT, EVENT, FORMAT_AT, FRAMES = 0x14D7FA978, 0x14D7FA980, 0x14D7FA940, 0x14D7FA948, 0x14D7FA938
 FAIL, LOCKED = 0x88890008, 0x88890028
 DVAR = 0x6300_0000_0200
+RUNNING = 0x14C767694
 
 
 def regs(mu):
@@ -32,6 +33,7 @@ class Device:
     """`periods`: usual, step, shortest, longest; `size`: the buffer Windows makes for a short period."""
     def __init__(self, periods=(480, 32, 128, 480), size=lambda period: period * 8, rate=48000, newer=True, fails=None, theirs=None, setting=1):
         self.periods, self.size, self.rate, self.newer, self.fails, self.theirs, self.setting = periods, size, rate, newer, fails, theirs, setting
+        self.running = 1
         self.chosen, self.frames, self.started, self.silence, self.waiting, self.now = None, 0, False, None, 0, 1000
         self.tried, self.initialized, self.model, self.known, self.released, self.freed = [], {}, None, {}, [], []
 
@@ -130,6 +132,7 @@ class Device:
             for at in (DEVICE, CLIENT, FORMAT_AT, 0x14D7FA990):  # as the mixer's thread does first (14265A120)
                 w.u64(at, 0)
             w.u64(EVENT, 0x5EE0)
+            w.u32(RUNNING, self.running)
             w.u64(env.data("snd_lowLatency"), DVAR)
             for a, v in sorted(dict(writes).items()):
                 w.write(a, v)
@@ -263,3 +266,15 @@ def test_sound_opens_again_with_a_longer_period(env):
         assert not isinstance(value, str), value
         device.writes = {**writes, **more}
     assert chosen == [128, 256, "usual"], chosen
+
+
+def test_sound_mixer_stops_without_a_device(env):
+    """P0109: without a device the mixer goes on by the clock, but not once it is told to stop (B0159)."""
+    device = Device(fails="endpoint").open(env)
+    assert not device.word(DEVICE) and device.room(env)
+    device.running = 0
+    assert not device.room(env)
+    device = Device().open(env)  # with one, telling it is enough: the buffer fills up
+    device.running = 0
+    device.waiting = device.frames
+    assert not device.room(env)

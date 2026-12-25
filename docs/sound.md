@@ -44,6 +44,18 @@ the mixer was held up for longer than the buffer lasts, the original would have 
 
 Exclusive mode would save a little more, but silences every other program on the device, so it isn't used.
 
+## Quitting (P0109)
+
+On the way out `14234AF20` runs what is queued and a last command (0x2F) that clears the mixer's flag (`14C767694`). The
+original then gives the thread 50 ms and goes on whether it has ended or not, and never stops the one that reads and decodes
+streamed sounds (`14265A350`). Without a sound device the mixer didn't stop at all: `142345BE0` paced it by the clock and always
+asked for more, so its inner loop never ended. It hands work to the worker threads every fourth block, and work done while the C
+runtime destroyed the queue's lock crashed (B0159).
+
+Now `142345BE0` asks for nothing more once the flag is cleared, and `enhanced/sound/snd_quit.cpp` waits for both threads, and for
+the work the mixer handed out last, before the quit goes on. Two seconds each at most, so that a stuck driver can't keep the game
+from closing.
+
 ## What was tested
 
 - The rebuilt originals against the exe: every kind of format, every step failing (tests/differential/test_snd_wasapi.py).
