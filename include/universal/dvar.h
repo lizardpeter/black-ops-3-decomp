@@ -6,7 +6,9 @@ struct dvar_t;
 // Dvar flags seen so far (meanings from use, not from symbols).
 enum
 {
-	DVAR_LATCH = 0x10,  // a change waits for a restart (Dvar_SetVariant: "will be changed upon restarting")
+	DVAR_CONSOLE = 0x1,         // on the list of what the console may set and complete (sub_1413E6130)
+	DVAR_LATCH = 0x10,          // a change waits for a restart (Dvar_SetVariant: "will be changed upon restarting")
+	DVAR_NOT_LISTED = 0x8000,   // left out of the console's completion
 };
 
 // Registration. Names are hashed (Dvar_GenerateHash, 1413DF170): the Store build passes the hash and an empty
@@ -165,6 +167,13 @@ inline const dvar_t *OfSessionMode(const dvar_t *dvar)
 		return Dvar_GetSessionModeSpecificDvarInternal(dvar, (int)(com_sessionModeState << 28) >> 28);
 	return dvar;
 }
+
+extern dvar_t s_dvarPool[];  // 159A00D30
+extern int s_dvarCount;      // 149106664
+extern char dvar_hashName[]; // 15A3F7490: the text of a hash, for a dvar without a name
+
+// Calls `callback` for every dvar on the console's list, with its name, or its hash as text where it has none
+void Dvar_ForEachName(int localClientNum, void (*callback)(int localClientNum, const char *name));
 
 dvar_t *Dvar_FindVar(unsigned int hash);
 void Dvar_SetVariant(const dvar_t *dvar, DvarValue value, DvarSetSource source);

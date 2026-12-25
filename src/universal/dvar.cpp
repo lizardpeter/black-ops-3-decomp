@@ -6,6 +6,8 @@
 
 #include "universal/dvar.h"
 
+#include <stdio.h>
+
 // The dvar_t pointers it fills (r_cmdbuf_worker, snd_losOcclusion, cg_fov_default, cg_fov_default_thirdperson,
 // cg_chatHeight, sv_cheats) are the original's globals, declared in universal/dvar.h (hybrid link).
 
@@ -29,4 +31,24 @@ void Dvar_Init()
 	sv_cheats = Dvar_RegisterBool(0xF70E34E1, "", false, 0x84, "", false);              // sv_cheats
 	Dvar_RegisterBool(0xBFA02692, "", false, 0x1000, "", false);                       // allClientDvarsEnabled
 	Dvar_AddCommands();
+}
+
+// 1423AC6E0  universal/dvar.cpp
+void Dvar_ForEachName(int localClientNum, void (*callback)(int localClientNum, const char *name))
+{
+	for (int i = 0; i < s_dvarCount; i++)
+	{
+		const dvar_t *dvar = &s_dvarPool[i];
+		if ((com_sessionModeState & 0xF) == 3 && dvar->type == DVAR_TYPE_SESSIONMODE_BASE_DVAR)
+			continue;
+		if ((dvar->flags & DVAR_NOT_LISTED) || !(dvar->flags & DVAR_CONSOLE))
+			continue;
+		const char *name = dvar->debugName;
+		if (!name)
+		{
+			sprintf(dvar_hashName, "0x%08X", dvar->name);
+			name = dvar_hashName;
+		}
+		callback(localClientNum, name);
+	}
 }

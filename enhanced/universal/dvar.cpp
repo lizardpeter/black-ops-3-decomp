@@ -11,6 +11,8 @@
 //
 // P0052: also registers ui_showBuildNumber (default false): the menus' version number is drawn only when it is set
 // (enhanced/ui/ui_main.cpp).
+//
+// P0101: Dvar_ForEachName gives the console every dvar with a known name.
 
 #include "universal/dvar.h"
 
@@ -48,4 +50,52 @@ const dvar_t *cg_fovUserScale;
 float CG_GetFovUserScale()
 {
 	return cg_fovUserScale ? Dvar_GetFloat(cg_fovUserScale) : 1.0f;
+}
+
+// ---- P0101: the console's completion ------------------------------------------------------------------------------
+namespace
+{
+struct DvarName
+{
+	unsigned int hash;
+	const char *name;
+};
+
+// By hash. The Store build registers these without their names.
+const DvarName kDvarNames[] = {
+#include "dvar_names.inc"
+};
+
+const char *NameOfHash(unsigned int hash)
+{
+	int low = 0, high = sizeof(kDvarNames) / sizeof(kDvarNames[0]) - 1;
+	while (low <= high)
+	{
+		const int middle = (low + high) / 2;
+		if (kDvarNames[middle].hash == hash)
+			return kDvarNames[middle].name;
+		if (kDvarNames[middle].hash < hash)
+			low = middle + 1;
+		else
+			high = middle - 1;
+	}
+	return nullptr;
+}
+}  // namespace
+
+// Every dvar that has a name, its own or a known one, where the original has only those on the console's list. One whose
+// name isn't known is left out instead of being offered as a number; typing its name still finds it.
+void Dvar_ForEachName(int localClientNum, void (*callback)(int localClientNum, const char *name))
+{
+	for (int i = 0; i < s_dvarCount; i++)
+	{
+		const dvar_t *dvar = &s_dvarPool[i];
+		if ((com_sessionModeState & 0xF) == 3 && dvar->type == DVAR_TYPE_SESSIONMODE_BASE_DVAR)
+			continue;
+		if (dvar->flags & DVAR_NOT_LISTED)
+			continue;
+		const char *name = dvar->debugName && dvar->debugName[0] ? dvar->debugName : NameOfHash(dvar->name);
+		if (name)
+			callback(localClientNum, name);
+	}
 }

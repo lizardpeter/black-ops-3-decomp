@@ -12972,3 +12972,17 @@ BlackOps3_MSStore	14292B550	function		af_cjk_metrics_check_digits	external/freet
 BlackOps3_MSStore	142940150	function		cff_cmap_encoding_char_index	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142941200	function		cff_ps_has_glyph_names	external/freetype-2.5.0/src/cff/cff.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
 BlackOps3_MSStore	142961920	function		tt_face_load_bhed	external/freetype-2.5.0/src/sfnt/sfnt.c	library behaviour	0.97	does what the compiled one does in the workload of tests/external
+BlackOps3_MSStore	1413DF2A0	function		Con_ToggleConsole	client/cl_console.cpp	PS4 symbols	0.95	PS4_Beta_Release 000314620's body, plus the console's list and closing without a mod; CL_KeyEvent calls it for ~
+BlackOps3_MSStore	1413E6580	function		sub_1413E6580	client/cl_console.cpp	behaviour	0.5	(localClientNum, text): adds each line to the command buffer behind #dcr#; called by Console_Key and Com_EventLoop; name unknown
+BlackOps3_MSStore	1413E6130	function		sub_1413E6130	client/cl_console.cpp	behaviour	0.5	marks the commands (+0x28) and dvars (flag 1) on the console's list and names those dvars; name unknown
+BlackOps3_MSStore	1413E63A0	function		sub_1413E63A0	client/cl_console.cpp	behaviour	0.5	(text, start, size, line): the next line with #dcr# before each command; name unknown
+BlackOps3_MSStore	1440ABEB0	data		g_consoleField	client/cl_console.cpp	PS4 symbols	0.95	field_t cleared by Con_ToggleConsole
+BlackOps3_MSStore	14F2E0DD0	data		conDrawInputGlob	client/cl_console.cpp	PS4 symbols	0.9	autoCompleteChoice, matchIndex at +0x40, reset by Con_ToggleConsole
+BlackOps3_MSStore	1430F7E74	data		g_console_field_width	client/cl_console.cpp	PS4 symbols	0.9	int stored in g_consoleField.widthInPixels
+BlackOps3_MSStore	14F2F3F44	data		con_outputVisible	client/cl_console.cpp	PS4 symbols	0.9	con.outputVisible: cleared by Con_ToggleConsole, toggled by CL_KeyEvent with shift
+BlackOps3_MSStore	158AE2B88	data		cmd_functions	qcommon/cmd.cpp	PS4 symbols	0.95	the list Cmd_ExecuteSingleCommand walks and reorders
+BlackOps3_MSStore	1423AC6E0	function		Dvar_ForEachName	universal/dvar.cpp	PS4 symbols	0.9	PS4 (LocalClientNum_t, callback) form, limited to dvars with flag 1
+BlackOps3_MSStore	159A00D30	data		s_dvarPool	universal/dvar.cpp	PS4 symbols	0.9	dvar_t[], stride 0xA0, walked by Dvar_ForEachName
+BlackOps3_MSStore	149106664	data		s_dvarCount	universal/dvar.cpp	PS4 symbols	0.9	int: how many of s_dvarPool are in use
+BlackOps3_MSStore	15A3F7490	data		dvar_hashName	universal/dvar.cpp	behaviour	0.5	char[]: receives the text of a nameless dvar's hash; name unknown
+BlackOps3_MSStore	14F3B0A90	data		con_channelFilters	client/con_channels.cpp	PS4 symbols	0.9	pcGlob.filters: unsigned int [dest][8], tested by Con_IsChannelVisible, set by con_channelshow

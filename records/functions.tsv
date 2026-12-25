@@ -1987,3 +1987,6 @@ BlackOps3_MSStore	14009DC10	matches	external/lzma-15.06/C/LzmaDec.c
 BlackOps3_MSStore	14009DEB0	matches	external/lzma-15.06/C/LzmaDec.c	
 BlackOps3_MSStore	1400BE9A0	matches	external/xxhash-r40/xxhash.c	
 BlackOps3_MSStore	1400BEAF0	matches	external/xxhash-r40/xxhash.c	
+BlackOps3_MSStore	1413DF2A0	matches	src/client/cl_console.cpp	
+BlackOps3_MSStore	1413E6580	matches	src/client/cl_console.cpp	
+BlackOps3_MSStore	1423AC6E0	matches	src/universal/dvar.cpp	
