@@ -452,21 +452,16 @@ def test_gpu_turn(env):
         armed = []
 
         def configure(frame, case=case):
-            regions, fakes = frame.regions, frame.fakes
-
-            def with_dvar(w):
-                regions(w)
-                if case != 7:
-                    w.u64(env.data("r_lateLatchGpu"), LATE_DVAR)
+            fakes = frame.fakes
 
             def with_gpu():
                 return dict(fakes(), **{
-                    "?GfxVkLatch_Ready@@YA_NXZ": lambda mu: 1,
+                    "?GfxVkLatch_Ready@@YA_NXZ": lambda mu: case != 7,  # Direct3D, or a GPU that can't
                     "?GfxVkLatch_LastTurned@@YA_NXZ": lambda mu: 1,
                     "?GfxVkLatch_Arm@@YAXPEBUGfxVkLatchParms@@@Z":
                         lambda mu: armed.append(bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RCX), 68)))})
 
-            frame.regions, frame.fakes = with_dvar, with_gpu
+            frame.fakes = with_gpu
 
         frame, counts, writes, view_info, _ = latch_case(env, r, configure=configure)
         if case == 7:

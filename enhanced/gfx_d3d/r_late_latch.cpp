@@ -30,7 +30,6 @@
 #include "../gfx_vk/vk_latch.h"
 
 const dvar_t *r_lateLatch;
-const dvar_t *r_lateLatchGpu;
 
 extern char *frontEndDataOut;            // 1486C3A78: the frontend data the main thread is filling
 extern int dword_14A333F74;              // 14A333F74: R_RenderScene's next scene index, 0 at R_BeginFrame
@@ -323,7 +322,7 @@ static void RB_LateLatchArmGpu(LateLatchFrame *frame, long long x, long long y, 
 {
 	const char *parms = frame->viewInfo;
 	const float *projection = (const float *)(parms + VIEW_PARMS_PROJECTION);
-	if (!GfxVkLatch_Ready() || !r_lateLatchGpu || !Dvar_GetBool(r_lateLatchGpu) || projection[11] != 1.0f)
+	if (!GfxVkLatch_Ready() || projection[11] != 1.0f)
 		return;
 	const float *forward = (const float *)(parms + VIEW_PARMS_AXIS);
 	float yawNow, pitchNow;

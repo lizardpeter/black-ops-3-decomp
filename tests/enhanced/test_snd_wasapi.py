@@ -21,7 +21,6 @@ for kind in (OLD, NEW):
 FORMAT = SCRATCH + 0x100
 DEVICE, CLIENT, EVENT, FORMAT_AT, FRAMES = 0x14D7FA978, 0x14D7FA980, 0x14D7FA940, 0x14D7FA948, 0x14D7FA938
 FAIL, LOCKED = 0x88890008, 0x88890028
-DVAR = 0x6300_0000_0200
 RUNNING = 0x14C767694
 
 
@@ -31,8 +30,8 @@ def regs(mu):
 
 class Device:
     """`periods`: usual, step, shortest, longest; `size`: the buffer Windows makes for a short period."""
-    def __init__(self, periods=(480, 32, 128, 480), size=lambda period: period * 8, rate=48000, newer=True, fails=None, theirs=None, setting=1):
-        self.periods, self.size, self.rate, self.newer, self.fails, self.theirs, self.setting = periods, size, rate, newer, fails, theirs, setting
+    def __init__(self, periods=(480, 32, 128, 480), size=lambda period: period * 8, rate=48000, newer=True, fails=None, theirs=None):
+        self.periods, self.size, self.rate, self.newer, self.fails, self.theirs = periods, size, rate, newer, fails, theirs
         self.running = 1
         self.chosen, self.frames, self.started, self.silence, self.waiting, self.now = None, 0, False, None, 0, 1000
         self.tried, self.initialized, self.model, self.known, self.released, self.freed = [], {}, None, {}, [], []
@@ -118,7 +117,7 @@ class Device:
             mu.mem_write(at, struct.pack("<Q", self.model.new(ENUM, mu)))
             return 0
         return {"ole32.dll!CoCreateInstance": create, "ole32.dll!CoTaskMemFree": lambda mu: self.freed.append(regs(mu)[0]),
-                "WINMM.dll!timeGetTime": lambda mu: int(self.now), "KERNEL32.dll!Sleep": lambda mu: 0, "Dvar_GetBool": lambda mu: self.setting,
+                "WINMM.dll!timeGetTime": lambda mu: int(self.now), "KERNEL32.dll!Sleep": lambda mu: 0,
                 "KERNEL32.dll!LoadLibraryA": lambda mu: 0}
 
     def setup(self, env, writes=()):
@@ -133,7 +132,6 @@ class Device:
                 w.u64(at, 0)
             w.u64(EVENT, 0x5EE0)
             w.u32(RUNNING, self.running)
-            w.u64(env.data("snd_lowLatency"), DVAR)
             for a, v in sorted(dict(writes).items()):
                 w.write(a, v)
         return fn
@@ -168,7 +166,6 @@ def test_sound_period_chosen(env):
             (Device(newer=False), [], "usual", 864),                           # Windows before 10
             (Device(fails="periods"), [], "usual", 864), (Device(fails="short"), [], "usual", 864),
             (Device(fails="times"), [128], 128, 512), (Device(newer=False, fails="times"), [], "usual", 864),
-            (Device(setting=0), [], "usual", 1200),                            # as the original
             (Device(rate=96000, periods=(960, 32, 256, 960)), [256], 256, 1024),
             (Device(rate=192000, periods=(1920, 4, 192, 1920)), [512], 512, 2048),
             (Device(rate=44100, periods=(441, 1, 118, 441), size=lambda p: 1000), [128], 128, 256 + 128 + 117)):
@@ -223,9 +220,6 @@ def test_sound_keeps_little_waiting(env):
         device.open(env)
         waited, dry = play(env, device, lambda i: 0, 60, most)
         assert not dry
-    device = Device(setting=0).open(env)
-    waited, _ = play(env, device, lambda i: 0, 20)
-    assert min(waited[2:]) > 1200 - 256  # the original's way: nearly full all the time
 
 
 def test_sound_gives_more_when_late(env):

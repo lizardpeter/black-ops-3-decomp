@@ -19,7 +19,6 @@ void RB_LateLatch(char *frontEnd);
 const char *RB_LateLatchGunParms(const char *source);
 
 // P0106, on Vulkan: what the GPU turns once more (enhanced/gfx_vk/layer_latch.cpp), while GfxVkLatch_Armed().
-extern const dvar_t *r_lateLatchGpu;
 struct LateLatchGpuView
 {
 	const char *viewInfo;       // the scene; its view parms, which start with the view matrix, are the CPU's turned ones

@@ -40,7 +40,7 @@ the mixer was held up for longer than the buffer lasts, the original would have 
 
 **The thread** joins Windows' "Pro Audio" class, so that other programs' work doesn't delay it.
 
-`snd_lowLatency 0` in the console fills the whole buffer again, at once; the period stays until the device is next opened.
+There is no setting: it is better in every case, and looks after itself where a device can't keep up.
 
 Exclusive mode would save a little more, but silences every other program on the device, so it isn't used.
 

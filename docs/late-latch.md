@@ -209,7 +209,7 @@ turn, the current one by this frame's.
 **Not turned:** the gun (view-model mode, as above), other cameras, shadow maps and the 2D pass. Things the CPU places on
 the screen (name tags, lens flares) follow the CPU's turn, not the GPU's.
 
-`r_lateLatchGpu 0` in the console leaves only the CPU's turn. A GPU without buffer addresses (every Vulkan 1.3 driver has
+It is part of the late latch (`r_lateLatch`), with no setting of its own. A GPU without buffer addresses (every Vulkan 1.3 driver has
 them) does without too, and so does Direct3D.
 
 ## What was tested

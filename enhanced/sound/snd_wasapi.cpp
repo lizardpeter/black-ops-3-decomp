@@ -9,7 +9,7 @@
 //   device is opened again with a period twice as long, up to the usual one and the original's buffer.
 // - The mixer's thread is known to Windows as an audio thread, so that other work doesn't hold it up.
 //
-// snd_lowLatency 0 fills the whole buffer again. sub_142345010, which closes the device, is the original.
+// sub_142345010, which closes the device, is the original.
 
 #include "sound/snd_wasapi.h"
 #include "sound/snd_quit.h"
@@ -18,10 +18,6 @@
 #include <string.h>
 
 #include "gfx_d3d/com_call.h"
-#include "../sound/snd_wasapi.h"
-#include "universal/dvar.h"
-
-const dvar_t *snd_lowLatency;
 
 static const GUID IID_IAudioClient3_ = {0x7ED4EE07, 0x8E67, 0x4CD4, {0x8C, 0x1A, 0x2B, 0x7A, 0x59, 0x87, 0xAD, 0x42}};
 static const int PERIODICITY_LOCKED = (int)0x88890028;  // AUDCLNT_E_ENGINE_PERIODICITY_LOCKED: another program chose the period
@@ -32,11 +28,6 @@ static unsigned int s_margin;        // frames kept waiting beyond a block and a
 static bool s_short;                 // that is less than the usual
 static bool s_empty;                 // the device had nothing left when last asked
 static DWORD s_asked;                // when that was
-
-static bool LowLatency()
-{
-	return !snd_lowLatency || Dvar_GetBool(snd_lowLatency);  // the device may be opened before the dvars are there
-}
 
 static unsigned int PerMixedFrames(const SndWaveFormat *format, unsigned int frames)
 {
@@ -151,12 +142,12 @@ static unsigned int QueueFrames()
 {
 	const unsigned int block = BlockFrames(unk_14D7FA948);
 	const unsigned int queue = block + s_period + s_margin;
-	return !LowLatency() || queue > unk_14D7FA938 ? unk_14D7FA938 : queue;
+	return queue > unk_14D7FA938 ? unk_14D7FA938 : queue;
 }
 
 static bool OpenClient()
 {
-	const bool newer = LowLatency() && Activate(IID_IAudioClient3_);
+	const bool newer = Activate(IID_IAudioClient3_);
 	if (!newer && !Activate(IID_IAudioClient))
 		return false;
 	if (ComCall<int>(unk_14D7FA980, CLIENT_GetMixFormat, &unk_14D7FA948) < 0 || !KnownFormat(unk_14D7FA948))
