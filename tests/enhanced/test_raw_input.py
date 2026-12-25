@@ -200,4 +200,9 @@ def test_window_thread_waits_for_messages_and_is_otherwise_original(env):
             fakes = thread_fakes_with_wait(inp["fakes"], (0, 0, 1, QS_ALLINPUT, 0), present)
             enhanced = env.call(WINDOW, inp["args"], "void", inp["setup"], fakes)
             assert [c for c in enhanced[3] if c[0] != "GetProcAddress"] == original[3]
-            assert enhanced[2] == original[2]
+            # P0105: a message's time is left at 0, so what it queues is timed as it is queued
+            time = range(syms.va("win_lastMessageTime"), syms.va("win_lastMessageTime") + 4)
+            assert not any(enhanced[2].get(at, b"\0") != b"\0" for at in time)
+            qword = range(time[0] & ~7, (time[0] & ~7) + 8)
+            left = [{at: v for at, v in r[2].items() if at not in qword} for r in (enhanced, original)]
+            assert left[0] == left[1]
