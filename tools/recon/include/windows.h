@@ -209,6 +209,7 @@ BOOL PeekMessageA(MSG *lpMsg, HWND hWnd, UINT wMsgFilterMin, UINT wMsgFilterMax,
 BOOL TranslateMessage(const MSG *lpMsg);
 long long DispatchMessageA(const MSG *lpMsg);
 BOOL SetEvent(HANDLE hEvent);
+BOOL ResetEvent(HANDLE hEvent);
 DWORD GetCurrentThreadId(void);
 DWORD GetModuleFileNameW(HMODULE hModule, wchar_t *lpFilename, DWORD nSize);
 BOOL CreateDirectoryW(const wchar_t *lpPathName, void *lpSecurityAttributes);

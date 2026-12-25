@@ -242,11 +242,11 @@ static DWORD RunThread(void *run)
 	return 0;
 }
 
-GfxVkThread *GfxVkPlatform_StartThread(void (*run)())
+GfxVkThread *GfxVkPlatform_StartThread(void (*run)(), bool urgent)
 {
 	const HANDLE thread = CreateThread(nullptr, 0, RunThread, (void *)run, 0, nullptr);
 	if (thread)
-		SetThreadPriority(thread, -1);  // below normal
+		SetThreadPriority(thread, urgent ? 2 : -1);  // highest, or below normal
 	return (GfxVkThread *)thread;
 }
 

@@ -2,15 +2,15 @@ interface	slot	method	calls	functions
 context	2	Release	1	1
 context	7	VSSetConstantBuffers	6	3
 context	8	PSSetShaderResources	5	5
-context	9	PSSetShader	3	1
+context	9	PSSetShader	4	2
 context	10	PSSetSamplers	4	3
-context	11	VSSetShader	3	1
+context	11	VSSetShader	4	2
 context	14	Map	16	16
 context	15	Unmap	19	17
 context	16	PSSetConstantBuffers	6	3
-context	17	IASetInputLayout	1	1
+context	17	IASetInputLayout	2	2
 context	18	IASetVertexBuffers	2	1
-context	19	IASetIndexBuffer	9	7
+context	19	IASetIndexBuffer	10	8
 context	20	DrawIndexedInstanced	5	5
 context	22	GSSetConstantBuffers	2	2
 context	23	GSSetShader	3	2
@@ -30,7 +30,7 @@ context	42	DispatchIndirect	6	4
 context	43	RSSetState	2	2
 context	44	RSSetViewports	2	2
 context	45	RSSetScissorRects	8	5
-context	46	CopySubresourceRegion	5	4
+context	46	CopySubresourceRegion	6	5
 context	47	CopyResource	5	5
 context	50	ClearRenderTargetView	3	2
 context	51	ClearUnorderedAccessViewUint	1	1
@@ -95,6 +95,4 @@ unknown	10	slot10	6	4
 unknown	12	slot12	3	2
 unknown	13	slot13	1	1
 unknown	14	slot14	1	1
-unknown	19	slot19	1	1
 unknown	25	slot25	1	1
-unknown	46	slot46	1	1

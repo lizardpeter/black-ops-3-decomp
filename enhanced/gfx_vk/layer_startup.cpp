@@ -5,6 +5,7 @@
 
 #include "disk_cache.h"
 #include "layer.h"
+#include "r_latency.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -137,6 +138,7 @@ HRESULT sub_141DAB250(const GfxWindowParms *wndParms)
 	if (!GfxVk_AttachWindow(wndParms->hwnd))
 		sub_141DA7670(va("Vulkan could not use the window: %s", gfxVk.error));
 	dx_swapChain = GfxSwapChainObject_Create();
+	R_VkInitLatency();
 	MONITORINFOEXA info;
 	if (WindowMonitor(wndParms->hwnd, &info))
 	{

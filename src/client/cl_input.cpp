@@ -13,6 +13,7 @@
 #include "universal/dvar.h"
 #include "client/client.h"
 #include "qcommon/com_clients.h"
+#include "qcommon/common.h"
 
 #define T7_SOURCE "client/cl_input.cpp"
 #include <t7_static.h>
@@ -270,4 +271,23 @@ void CL_MouseMove(int localClientNum, usercmd_s *cmd)
 	cl->viewangles[1] = output.yaw;
 	cmd->meleeChargeEnt = output.meleeChargeEnt;
 	cmd->meleeChargeDist = output.meleeChargeDist;
+}
+
+// 141397820  client/cl_input.cpp
+// How much of the last frame a key was down, 0 to 1, and starts counting anew. A key that went down in this frame has not been
+// down for any of it yet (B0157).
+float CL_KeyState(kbutton_t *key)
+{
+	int msec = (int)key->msec;
+	key->msec = 0;
+	if (key->active)
+	{
+		msec = key->downtime ? msec + (com_frameTime - (int)key->downtime) : com_frameTime;
+		key->downtime = (unsigned int)com_frameTime;
+	}
+	if (msec <= 0)
+		return 0.0f;
+	if ((unsigned int)msec >= (unsigned int)cls_frametime)
+		return 1.0f;
+	return (float)msec / (float)(unsigned int)cls_frametime;
 }

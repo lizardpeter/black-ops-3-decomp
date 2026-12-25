@@ -8,7 +8,6 @@
 #include "game/g_cmds.h"
 #include "qcommon/common.h"
 
-enum { KEYCATCH_CONSOLE = 1 };
 
 // 1413DF2A0  client/cl_console.cpp:286
 // The PS4's opens in any case. This one only with a mod loaded; without, it closes.

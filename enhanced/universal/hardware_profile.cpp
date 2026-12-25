@@ -13,7 +13,7 @@ using namespace hardware_profile;
 
 // The enhanced build's settings, by their dvars' name hashes (Dvar_GenerateHash: 0x4113CAB2 is r_lateLatch, registered
 // by P0021 in enhanced/gfx_d3d/r_dvars.cpp; 0xC0434030 is cg_fovUserScale, registered by P0051 in
-// enhanced/universal/dvar.cpp; 0xB2A86D9D is r_vulkan, registered by P0092 in enhanced/gfx_d3d/r_dvars.cpp. The loader has
+// enhanced/universal/dvar.cpp; 0xB2A86D9D is r_vulkan, registered by P0092 in enhanced/gfx_d3d/r_dvars.cpp, and 0xF6613118 r_lowLatency, by P0103. The loader has
 // read "Vulkan" from the file by itself before the game does: enhanced/gfx_vk/renderer_choice.cpp).
 const HardwareProfileSetting s_enhancedProfileSettings[] = {
 	{"LateLatch", 0x4113CAB2,
@@ -23,6 +23,9 @@ const HardwareProfileSetting s_enhancedProfileSettings[] = {
 	{"Vulkan", 0xB2A86D9D,
 	 "Vulkan: draw with Vulkan instead of Direct3D 11, from the next start of the game; Direct3D is used where Vulkan can't "
 	 "be started"},
+	{"LowLatency", 0xF6613118,
+	 "Low latency mode, with Vulkan: frames don't wait in the GPU's queue. 0 off, 1 the best this GPU has, 2 built-in (any GPU), "
+	 "3 NVIDIA Reflex, 4 NVIDIA Reflex + Boost, 5 AMD Radeon Anti-Lag 2"},
 };
 constexpr int kEnhancedCount = sizeof(s_enhancedProfileSettings) / sizeof(s_enhancedProfileSettings[0]);
 constexpr int kTotalCount = HARDWARE_PROFILE_SETTING_COUNT + kEnhancedCount;

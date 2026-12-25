@@ -149,6 +149,7 @@ void Dvar_SetVec2(const dvar_t *dvar, float x, float y);
 const dvar_t *Dvar_GetSessionModeSpecificDvarInternal(const dvar_t *dvar, int sessionMode);
 extern unsigned int com_sessionModeState;  // 158AE65C4; the low 4 bits, sign-extended, are the session mode
 
+float CL_KeyState(kbutton_t *key);        // 141397820
 void CL_MouseMove(int localClientNum, usercmd_s *cmd);
 void CL_GetMouseMovement(int localClientNum, float *mx, float *my, bool consume);
 void sub_1413ACDF0(int localClientNum, float *mx, float *my);

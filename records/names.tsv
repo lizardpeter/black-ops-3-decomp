@@ -12986,3 +12986,48 @@ BlackOps3_MSStore	159A00D30	data		s_dvarPool	universal/dvar.cpp	PS4 symbols	0.9	
 BlackOps3_MSStore	149106664	data		s_dvarCount	universal/dvar.cpp	PS4 symbols	0.9	int: how many of s_dvarPool are in use
 BlackOps3_MSStore	15A3F7490	data		dvar_hashName	universal/dvar.cpp	behaviour	0.5	char[]: receives the text of a nameless dvar's hash; name unknown
 BlackOps3_MSStore	14F3B0A90	data		con_channelFilters	client/con_channels.cpp	PS4 symbols	0.9	pcGlob.filters: unsigned int [dest][8], tested by Con_IsChannelVisible, set by con_channelshow
+BlackOps3_MSStore	141DA9620	function		sub_141DA9620	gfx_d3d/r_autodetect.cpp	behaviour	0.5	(megabytes, processor class, card class, half scale, source): first-run r_mode, r_refreshRate, r_monitor, com_maxfps, r_sceneResolutionMultiplier, r_fullscreen; name unknown
+BlackOps3_MSStore	141DAC2B0	function		sub_141DAC2B0	gfx_d3d/r_autodetect.cpp	behaviour	0.5	(quality 0-2, source): sets the five r_volumetric_lighting dvars from a table; name unknown
+BlackOps3_MSStore	1431633A0	data		qword_1431633A0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	1431632E0	data		qword_1431632E0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143163100	data		qword_143163100	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143141240	data		qword_143141240	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143141420	data		qword_143141420	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143141180	data		qword_143141180	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	1431412A0	data		qword_1431412A0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	1431413A0	data		qword_1431413A0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	1431630A0	data		qword_1431630A0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143163340	data		qword_143163340	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	14A32C268	data		qword_14A32C268	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143163160	data		qword_143163160	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143163450	data		qword_143163450	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143163280	data		qword_143163280	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143388760	data		qword_143388760	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143162680	data		qword_143162680	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143162320	data		qword_143162320	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143162380	data		qword_143162380	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143141590	data		qword_143141590	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143162620	data		qword_143162620	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143141320	data		qword_143141320	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	1431633F0	data		qword_1431633F0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143162C20	data		qword_143162C20	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	143163220	data		qword_143163220	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	1431631C0	data		qword_1431631C0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: a count 141DCAD40 waits to reach zero before a frame is handed to the render thread
+BlackOps3_MSStore	1598047C8	data		s_renderThreadDone	gfx_d3d/r_rendercmds.h	behaviour	0.5	name descriptive: event reset when a frame is handed over (141DCAD40) and set when the render thread is done with it (141D470F0)
+BlackOps3_MSStore	159804D20	data		s_renderThreadIdle	gfx_d3d/r_rendercmds.h	behaviour	0.5	name descriptive: event the render thread resets and sets each time round its loop (141D47510)
+BlackOps3_MSStore	1598048A0	data		unk_1598048A0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: event set with 1598048A8 at the hand-over and again when the frame is done
+BlackOps3_MSStore	1598046C0	data		s_publishedFrontEnd	gfx_d3d/r_rendercmds.h	behaviour	0.5	name descriptive: the frontend data handed to the render thread, which swaps it for 0 (141D47510)
+BlackOps3_MSStore	159B46820	data		flt_159B46820	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: 32 floats, the last frames' waits for their jobs in ms (141DCAD40)
+BlackOps3_MSStore	159B468A0	data		flt_159B468A0	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: the sum of the 32 floats before it
+BlackOps3_MSStore	159B468A4	data		dword_159B468A4	gfx_d3d/r_rendercmds.h	behaviour	0.5	name unknown: the next of the 32 to replace
+BlackOps3_MSStore	1598047E8	data		s_renderThreadId	gfx_d3d/r_rendercmds.h	behaviour	0.5	name descriptive: compared with the current thread's id where the render thread must not wait for itself (141DCAC80, 141DCAFC0)
+BlackOps3_MSStore	141DCAD40	function		sub_141DCAD40	gfx_d3d/r_rendercmds.cpp	behaviour	0	name unknown: hands the frame to the render thread and begins the next
+BlackOps3_MSStore	1414E03E0	function		sub_1414E03E0	gfx_d3d/rb_backend.cpp	behaviour	0	name unknown: before a zone's assets are freed, waits for the render thread and unbinds what it drew with last
+BlackOps3_MSStore	1413EA6C0	function		Field_CharEvent	client/cl_keys.cpp	behaviour	0.6	engine lineage: (client, placement, field, character) types a character into a field_t; Com_EventLoop gives it the chat's and the console's
+BlackOps3_MSStore	141397820	function		CL_KeyState	client/cl_input.cpp	behaviour	0.8	engine lineage: a kbutton's msec as a fraction of the frame, reset as it is read; the key movement (1413AC5D0) multiplies it by 127
+BlackOps3_MSStore	14203C9A0	function		sub_14203C9A0	qcommon/common.h	behaviour	0	name unknown: gives a character (with 0x400) to the menus
+BlackOps3_MSStore	142211E70	function		sub_142211E70	qcommon/common.h	behaviour	0	name unknown: called when Com_EventLoop has no event left; reads packets into a large buffer
+BlackOps3_MSStore	1440ACFE0	data		unk_1440ACFE0	qcommon/common.h	behaviour	0.5	name unknown: per client, 0x1940 bytes, a field_t first: what the chat is typed in (Com_EventLoop)
+BlackOps3_MSStore	1440E5CA0	data		unk_1440E5CA0	qcommon/common.h	behaviour	0.5	name unknown: the ScreenPlacement Com_EventLoop types into the console with
+BlackOps3_MSStore	1490E7A30	data		byte_1490E7A30	qcommon/common.h	behaviour	0.5	name unknown: set while the menus take characters (Com_EventLoop)
+BlackOps3_MSStore	14F2E0E25	data		byte_14F2E0E25	qcommon/common.h	behaviour	0.5	name unknown: set by Com_EventLoop when a character changed the console's field

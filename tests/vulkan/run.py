@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / "build" / "vulkan-tests"
-SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp"]
+SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_latency.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp"]
 
 
 def main():
@@ -27,16 +27,19 @@ def main():
         name = shader.name.replace(".", "_")
         subprocess.run(["glslangValidator", "-V", "--quiet", "--vn", name, "-o", OUT / f"{shader.name}.h", shader],
                        check=True)
-    exe = OUT / "test_device"
-    subprocess.run(["clang++", "-std=c++17", "-O1", "-g", "-Wall", "-Werror", "-fno-exceptions",
-                    f"-I{ROOT / 'include'}", f"-I{ROOT / 'enhanced' / 'gfx_vk'}", f"-I{OUT}",
-                    *[ROOT / "enhanced" / "gfx_vk" / s for s in SOURCES],
-                    HERE / "platform_host.cpp", HERE / "test_device.cpp", "-ldl", "-o", exe], check=True)
+    for test in ("test_device", "test_latency"):
+        exe = OUT / test
+        subprocess.run(["clang++", "-std=c++17", "-O1", "-g", "-Wall", "-Werror", "-fno-exceptions",
+                        f"-I{ROOT / 'include'}", f"-I{ROOT / 'enhanced' / 'gfx_vk'}", f"-I{OUT}",
+                        *[ROOT / "enhanced" / "gfx_vk" / s for s in SOURCES],
+                        HERE / "platform_host.cpp", HERE / f"{test}.cpp", "-ldl", "-o", exe], check=True)
     if validation:
         layers = subprocess.run(["vulkaninfo", "--summary"], capture_output=True, text=True).stdout
         if "VK_LAYER_KHRONOS_validation" not in layers:
             sys.exit("the Khronos validation layer is not installed (vulkan-validationlayers), or pass --no-validation")
-    failed = False
+    # a driver played by the test: the validation layer doesn't know what it says it has
+    failed = subprocess.run([OUT / "test_latency"]).returncode != 0
+    exe = OUT / "test_device"
     for mode in ("offscreen", "swapchain"):
         # with the check that work reading what other work wrote waits for it, which a software driver would not show
         env = {**os.environ, "VK_LAYER_VALIDATE_SYNC": "1"}

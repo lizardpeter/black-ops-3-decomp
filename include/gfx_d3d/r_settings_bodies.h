@@ -20,6 +20,7 @@
 #include "gfx_d3d/r_videomode_bodies.h"
 #include "gfx_d3d/rb_backend_bodies.h"
 #include "universal/dvar.h"
+#include "universal/sys_thread.h"
 
 // Settings that wait to be applied (they are latched). Without a name of their own.
 extern const dvar_t *unk_1486BF710;
@@ -41,7 +42,6 @@ extern bool unk_1486EFA80;                // the materials changed: they are to 
 extern bool unk_1486EFA81;                // they may be
 extern HANDLE unk_1598046E8;
 extern int unk_1486EFA84;                 // how many materials there are
-extern __declspec(thread) unsigned long long t_currentThreadId;
 
 void sub_141DCCEF0(bool *renderThreadRuns);  // waits for the render thread the first time, and clears the flag
 void sub_1414DA910(int type, void (*callback)(void *asset, void *data), void *data, int unknown);  // calls it for every asset of a type
@@ -77,17 +77,6 @@ enum
 	SURFACE_FLAGS = 0x50,
 	SURFACE_SORT_KEY = 0x51,
 };
-
-inline bool OnMainThread()
-{
-	unsigned long long id = t_currentThreadId;
-	if (!id)
-	{
-		id = GetCurrentThreadId();
-		t_currentThreadId = id;
-	}
-	return id == s_mainThreadId;
-}
 
 inline bool AnyHasNewValue(const dvar_t *const *dvars, int count)
 {
@@ -265,12 +254,12 @@ inline bool Apply()  // 141DCC390
 		sub_141D86C50();
 		sub_141DB5010();
 	}
-	if (OnMainThread())
+	if (Sys_IsMainThread())
 		Dvar_GetInt(r_forceLod);  // what it says is not used
 	if (unk_1486EFDA0 && unk_1486EFA80 && WaitForSingleObject(unk_1598046E8, 0) == 0 && unk_1486EFA81)
 	{
 		unk_1486EFA80 = false;
-		if (OnMainThread())
+		if (Sys_IsMainThread())
 			sub_141DCAC80();
 		R_SyncRenderThread();
 		SortMaterials();

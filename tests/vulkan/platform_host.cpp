@@ -190,7 +190,7 @@ struct GfxVkThread
 	void (*run)();
 };
 
-GfxVkThread *GfxVkPlatform_StartThread(void (*run)())
+GfxVkThread *GfxVkPlatform_StartThread(void (*run)(), bool)
 {
 	GfxVkThread *thread = new GfxVkThread{{}, run};
 	pthread_create(&thread->thread, nullptr, [](void *self) -> void * { ((GfxVkThread *)self)->run(); return nullptr; }, thread);

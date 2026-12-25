@@ -1,6 +1,6 @@
 """P0015, P0016 and P0051: the FOV setting in MW2019's unit, shown exactly, and the FOV user scale (docs/fov.md).
 
-P0015: the enhanced Dvar_Init registers cg_fov_default with the range 60-120 (original 65-120), default 80, and
+P0015: the enhanced Dvar_Init registers cg_fov_default with the range 60-120 (original 65-120), default 81 (P0102; original 80), and
 makes every other registration exactly as the original (same calls, order, arguments and stored globals).
 
 P0016: CG_CalcFov runs with the real CG_CalcFOVfromLens and the real decoders. A cg_t, a cgs_t and a lens table
@@ -53,7 +53,7 @@ def test_fov_minimum_60(env):
         for i, c in enumerate(want):
             if c[0] == "Dvar_RegisterFloat" and c[2] == b"cg_fov_default":
                 assert c[3:6] == [f32bits(80.0), f32bits(65.0), f32bits(120.0)], c
-                c[4] = f32bits(60.0)
+                c[3], c[4] = f32bits(81.0), f32bits(60.0)                      # P0102, P0015
                 changed += 1
                 at = i + 1
         assert changed == 1

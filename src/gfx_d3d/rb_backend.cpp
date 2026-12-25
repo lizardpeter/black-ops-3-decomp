@@ -57,6 +57,18 @@ struct Direct3DDevice
 	{
 		ComCall<void>(*(void **)(state + STATE_DEVICE), CTX_IASetIndexBuffer, (void *)nullptr, (unsigned int)DXGI_FORMAT_R16_UINT, 0u);
 	}
+	static void UnbindPixelShader(char *state)
+	{
+		ComCall<void>(*(void **)(state + STATE_DEVICE), CTX_PSSetShader, (void *)nullptr, (void *)nullptr, 0u);
+	}
+	static void UnbindVertexShader(char *state)
+	{
+		ComCall<void>(*(void **)(state + STATE_DEVICE), CTX_VSSetShader, (void *)nullptr, (void *)nullptr, 0u);
+	}
+	static void UnbindInputLayout(char *state)
+	{
+		ComCall<void>(*(void **)(state + STATE_DEVICE), CTX_IASetInputLayout, (void *)nullptr);
+	}
 	static void CopyCapture(void *targetView)
 	{
 		void *texture;
@@ -107,4 +119,13 @@ void sub_141D469A0(void *, unsigned int flags, void *)
 bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef)
 {
 	return backend::SetUIStencilState<Direct3DDevice>(state, write, stencilRef);
+}
+
+// 1414E03E0  database/db_registry.cpp (file assumed from its neighbours)
+// Called before a zone's assets are freed (1414DE130, 1414E0180): waits for the render thread, a loading screen it may be
+// drawing by itself included, and takes the vertex buffers, the shaders and the input layout it drew with last off the
+// device, since they may be the zone's.
+void sub_1414E03E0()
+{
+	backend::UnbindAssets<Direct3DDevice>();
 }

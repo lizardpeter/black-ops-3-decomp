@@ -18,6 +18,8 @@
 #include "win32/win_input.h"
 #include "win32/win_wndproc.h"
 
+void Sys_FocusChanged(bool focused);  // part of it
+
 namespace wndproc
 {
 inline void QueueKey(int key, bool down)
@@ -186,7 +188,7 @@ long long WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lPara
 		break;
 	case WM_SETFOCUS:
 	case WM_KILLFOCUS:
-		SetPriorityClass(GetCurrentProcess(), message == WM_SETFOCUS ? NORMAL_PRIORITY_CLASS : IDLE_PRIORITY_CLASS);
+		Sys_FocusChanged(message == WM_SETFOCUS);
 		return 0;
 	case WM_CLOSE:
 		Cbuf_AddText(0, "quit\n");

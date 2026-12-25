@@ -19,7 +19,7 @@ unsigned long long unk_1490FFD78, unk_1490FFD88;
 GfxCodeImage *unk_1490FFD90[THUMBNAIL_SLOTS];
 static volatile bool s_frameReady;
 static u32 s_synced;
-void R_SyncRenderThread() { s_synced++, Log("sync;"); }
+int R_SyncRenderThread() { return s_synced++, Log("sync;"), 0; }
 DWORD WaitForSingleObject(HANDLE handle, DWORD)
 {
 	if (handle == (HANDLE)0x808)
@@ -401,6 +401,10 @@ unsigned int unk_1546836B0, unk_1546790BC, unk_15465FC60;
 HANDLE unk_1598046E8;
 int unk_1486EFA84;
 unsigned long long s_mainThreadId;
+int dx_remoteScreenUpdateNesting;
+static bool s_wasNested;
+void R_EndRemoteScreenUpdate() { s_wasNested = true, dx_remoteScreenUpdateNesting--, Log("end;"); }
+void R_BeginRemoteScreenUpdate() { s_wasNested = false, dx_remoteScreenUpdateNesting++, Log("begin;"); }
 unsigned long long t_currentThreadId = 1;
 DWORD GetCurrentThreadId() { return 1; }
 void sub_141DCCEF0(bool *runs) { Log("stop %d;", *runs), *runs = false; }
@@ -411,7 +415,7 @@ void sub_141D63660() { Log("3660;"); }
 void sub_141DD1F90() { Log("1F90;"); }
 void sub_141DD1DB0(unsigned int a, unsigned int b) { Log("1DB0 %u %u;", a, b); }
 void sub_141DC8770(unsigned int i, unsigned int width, unsigned int height) { Log("8770 %u %u %u;", i, width, height); }
-void sub_141DCAC80() {}
+void sub_141DCAC80() { if (dx_remoteScreenUpdateNesting || s_wasNested) Log("idle;"); }
 int sub_14238CB50(int, void **) { return 0; }
 bool sub_141DC5A10(const void *, const void *) { return false; }
 void sub_141DC5C00(void **, void **, long long, bool (*)(const void *, const void *)) {}

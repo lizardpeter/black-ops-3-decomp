@@ -60,6 +60,25 @@ What's wrong:
   from its `Sleep(1)` before it can run. That adds up to a millisecond to every Present and makes the render thread's
   frame time uneven.
 
+### When a key counts (B0157)
+
+A movement key gives the part of the last frame it was down: `CL_KeyState` (141397820) returns the button's milliseconds over
+`cls_frametime`, and the key movement (1413AC5D0) multiplies that by 127. The bindings (1413C0020, 141397550) note when a button went down
+and up, but as `com_frameTime`, the start of the frame that hands the event out. `CL_KeyState` runs in that same frame and measures up to
+the same moment. So a key pressed since the last frame has been down for 0 ms, and the player starts to move one whole frame
+late; one let go of counts for the whole frame, so he stops one frame late. The event has a time of its own, which `Com_EventLoop`
+(142212190) passes to `CL_KeyEvent` and nothing uses for this: Windows' message time, in steps of 15.6 ms, on another clock.
+
+**P0105** (`enhanced/client/cl_keytime.cpp`, `enhanced/win32/win_input.cpp`):
+- an event is timed when the window's thread takes it, which since P0043's wait is as soon as it arrives, on the game's
+  clock to the millisecond;
+- after `CL_KeyEvent` has run a key's bindings, the buttons that went down or up with it get that time;
+- what happens after the frame's start (while the main thread waits for the display or in a low latency mode) counts for the next
+  frame.
+
+A key held for 23 ms now moves the player for 23 ms, from the frame that follows the press. `tests/enhanced/test_key_time.py` plays presses of
+all lengths at 30 to 250 frames a second through both ways.
+
 ## Enhanced build
 
 - **P0013** (`enhanced/win32/win_input.cpp`, B0040-B0042): the raw input thread waits for raw input

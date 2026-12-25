@@ -56,6 +56,21 @@ These take effect once the reconstruction is hosted in the running game (docs/na
 verified in the emulator only. A config written by the original keeps whatever `r_refreshRate` it saved (60 after a
 refused detection): set it once in the menu, or with `r_refreshRate <rate>` in the console (it is latched: the video-mode check, 141DAC790, applies it).
 
+- **P0102** (`enhanced/gfx_d3d/r_autodetect.cpp`): the first start takes the monitor's native size at its highest rate, not the
+  largest mode listed (docs/defaults.md).
+
+## Other display fixes (P0104)
+
+- **No usable mode (B0117).** A monitor whose modes are all under 800 x 600, or can't be read, crashed the start. It now gets one: the
+  desktop's size and rate. (`R_NoModes`, `enhanced/gfx_d3d/r_device.cpp`; the Vulkan version always had this.)
+- **White (B0116).** The gamma curve given to the monitor in exclusive fullscreen ended at (n - 1) / n; it ends at 1.
+- **Out of the focus (B0119).** The game went to Windows' idle priority class, so anything busy on another monitor took the
+  processor from it, loading screens included. Its priority stays (`enhanced/win32/win_wndproc.cpp`).
+- **Scaling per monitor (B0158).** The game asked for the system's scaling only. The loader asks for each monitor's own before the
+  game makes a window (`SeeMonitorsAsTheyAre`, `runtime/loader/xinput_proxy.c`). Not tried on a PC with two monitors.
+- **Another monitor in fullscreen (B0118).** The original sleeps a second in between. With Vulkan it doesn't; with Direct3D the
+  wait stays, since what it waits for can't be seen here.
+
 ## Not done yet
 
 - **Follow the desktop.** A "0 = use the monitor's current or highest rate" setting would need the present path

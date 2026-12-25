@@ -5,6 +5,9 @@
 // everything else Dvar_Init does is unchanged. The settings menu's slider is Lua in the game's fastfiles and keeps its
 // own range; 60-64 can be set in config.ini ("FOV") or the console.
 //
+// P0102: the default is 81 instead of 80. Times the scale of 1.6 that is 120 degrees at 16:9 (119.7), what BO2's 65 x 1.6 gives
+// (119.3): BO2's 65 is the FOV at 4:3, which is 80.2 here (docs/fov.md).
+//
 // P0051: also registers cg_fovUserScale (default 1.6, 0.2-2), BO2's cg_fovScale: the gameplay view's FOV, in hip
 // fire and aimed down sights alike, is multiplied by it (enhanced/cgame/cg_camera.cpp). The game's own cg_fovScale
 // can't be used: 14095AE50 resets it to 1.0 or 0.75 as a mode preset whenever the mode changes, and nothing reads it.
@@ -24,8 +27,8 @@ void Dvar_Init()
 	                                    "Process command buffer in a separate thread", false);
 	snd_losOcclusion = Dvar_RegisterBool(Dvar_GenerateHash("snd_losOcclusion"), "snd_losOcclusion", true, 0x4400,
 	                                     "occlusion based off of LOS", false);
-	// P0015: the minimum was 65
-	cg_fov_default = Dvar_RegisterFloat(Dvar_GenerateHash("cg_fov_default"), "cg_fov_default", 80.0f, 60.0f, 120.0f,
+	// P0015: the minimum was 65; P0102: the default was 80
+	cg_fov_default = Dvar_RegisterFloat(Dvar_GenerateHash("cg_fov_default"), "cg_fov_default", 81.0f, 60.0f, 120.0f,
 	                                    0x4400, "User default field of view angle in degrees", false);
 	// P0051
 	cg_fovUserScale = Dvar_RegisterFloat(Dvar_GenerateHash("cg_fovUserScale"), "cg_fovUserScale", 1.6f, 0.2f, 2.0f,

@@ -467,6 +467,12 @@ void sub_141DAC020()
 	sub_141D46220();
 }
 
+// Part of 141D46220.
+float R_GammaStep(unsigned int points)
+{
+	return 1.0f / (float)points;
+}
+
 // 141D46220  gfx_d3d (file unknown)
 // Gives the monitor the swap chain is on a straight gamma curve: point i of n is i / n, so the last one falls short of 1
 // (B0116).
@@ -481,7 +487,7 @@ void sub_141D46220()
 		DXGI_GAMMA_CONTROL gamma;
 		gamma.Scale = {1.0f, 1.0f, 1.0f};
 		gamma.Offset = {0.0f, 0.0f, 0.0f};
-		const float step = 1.0f / (float)caps.NumGammaControlPoints;
+		const float step = R_GammaStep(caps.NumGammaControlPoints);
 		for (unsigned int i = 0; i < caps.NumGammaControlPoints; i++)
 		{
 			float value = (float)i * step;

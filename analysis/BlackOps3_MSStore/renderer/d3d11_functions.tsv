@@ -11,6 +11,7 @@ function	name	calls	typed_calls	interfaces	methods
 1414A7330	FUN_1414a7330	1	1	device	device.CreateGeometryShader:1
 1414A7400	FUN_1414a7400	1	1	device	device.CreateComputeShader:1
 1414A86A0	FUN_1414a86a0	1	1	device	device.CreateBuffer:1
+1414E03E0	FUN_1414e03e0	3	3	context	context.IASetInputLayout:1 context.PSSetShader:1 context.VSSetShader:1
 14156BDA0	FUN_14156bda0	1	1	device	device.CreateUnorderedAccessView:1
 14156C5B0	FUN_14156c5b0	13	13	context	context.CSSetSamplers:2 context.CSSetShader:1 context.CSSetShaderResources:7 context.CSSetUnorderedAccessViews:2 context.Unmap:1
 14156CD10	FUN_14156cd10	42	42	context	context.CSSetSamplers:7 context.CSSetShader:4 context.CSSetShaderResources:13 context.CSSetUnorderedAccessViews:15 context.Unmap:3
@@ -25,7 +26,7 @@ function	name	calls	typed_calls	interfaces	methods
 141D46220	FUN_141d46220	5	1	swapchain,unknown	swapchain.GetContainingOutput:1 unknown.Release:2 unknown.slot13:1 unknown.slot14:1
 141D46720	FUN_141d46720	1	1	device	device.GetDeviceRemovedReason:1
 141D469A0	FUN_141d469a0	3	1	context,unknown	context.CopyResource:1 unknown.Release:1 unknown.slot7:1
-141D46E40	FUN_141d46e40	1	0	unknown	unknown.slot19:1
+141D46E40	FUN_141d46e40	1	1	context	context.IASetIndexBuffer:1
 141D4A2E0	FUN_141d4a2e0	1	1	context	context.FinishCommandList:1
 141D4A500	FUN_141d4a500	1	1	device	device.CreateSamplerState:1
 141D4A790	FUN_141d4a790	1	1	context	context.RSSetViewports:1
@@ -85,7 +86,7 @@ function	name	calls	typed_calls	interfaces	methods
 141DA5F90	FUN_141da5f90	2	1	device,unknown	device.CreateShaderResourceView:1 unknown.Release:1
 141DA60E0	FUN_141da60e0	4	0	unknown	unknown.AddRef:2 unknown.Release:2
 141DA6290	FUN_141da6290	2	1	device,unknown	device.CreateShaderResourceView:1 unknown.Release:1
-141DA7180	FUN_141da7180	5	0	unknown	unknown.Release:2 unknown.slot46:1 unknown.slot7:2
+141DA7180	FUN_141da7180	5	1	context,unknown	context.CopySubresourceRegion:1 unknown.Release:2 unknown.slot7:2
 141DA7EB0	FUN_141da7eb0	7	3	device,unknown	device.CreateQuery:2 device.CreateUnorderedAccessView:1 unknown.Release:3 unknown.slot7:1
 141DA8620	FUN_141da8620	14	1	swapchain,unknown	swapchain.Release:1 unknown.Release:13
 141DA8B40	FUN_141da8b40	2	1	device,unknown	device.CreateTexture2D:1 unknown.slot7:1

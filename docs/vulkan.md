@@ -4,7 +4,7 @@ The enhanced build gets a native Vulkan renderer: the renderer's own functions c
 calls Direct3D 11. There is no translation layer (no DXVK or anything like it), no Direct3D interface implemented on
 top of Vulkan, and nothing converted while the game runs. The faithful build stays Direct3D 11, as the original.
 
-Nothing is switched over yet: the game still draws with Direct3D. This page says where Vulkan goes in, what exists, what has been tested and how, and
+The game draws with Direct3D unless Vulkan is chosen (docs/menus.md). This page says where Vulkan goes in, what exists, what has been tested and how, and
 what is left, in order.
 
 ## The seam
@@ -99,7 +99,7 @@ Engine structures don't change shape. Where the original stores an `ID3D11...` p
 object, the device at state +0x40B8), the Vulkan build stores its own object in the same field; only device-layer
 functions look inside.
 
-Reflex goes through `VK_NV_low_latency2`, which the device already enables when the GPU has it. The late latch
+Reflex goes through `VK_NV_low_latency2`, Anti-Lag 2 through `VK_AMD_anti_lag` (docs/low-latency.md). The late latch
 (docs/late-latch.md) is above the device layer and carries over as it is.
 
 ### Shaders
@@ -441,6 +441,10 @@ What only the game showed, each fixed:
   linker tied 72 calls inside `recon.dll` to the Direct3D one, so on Vulkan nothing was ever presented. These calls now go to the exe's entry,
   where the loader has put the jump to the version in use (`through_exe_asm` in `tools/build_recon.py`). The Vulkan tests compile the
   same code as one program and could not see it.
+- **Unloading a zone.** Before a fastfile's assets go, `1414E03E0` takes the shaders and the input layout off the device, by the render
+  state's own global, which the scan for Direct3D calls didn't know as a context. On Vulkan it stopped the game: at the end of
+  every session drawn with a shader still bound (first seen quitting from fullscreen, which lost the settings), and it would have at the
+  end of every match. The scan knows that global now; this was the only function it had missed.
 - **Memory.** With no frame ever ending, each start on the dynamic vertex buffer (17.5 MB) took a new copy: 8 GB in half a minute. A
   consequence of the first one; copies are used again once frames end.
 - **Shaders at any address.** The converter wanted a shader on a 4-byte boundary, which files have and fastfile memory doesn't. The

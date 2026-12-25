@@ -1,4 +1,5 @@
-"""P0060: the enhanced build's settings (LateLatch: r_lateLatch, FieldOfViewScale: cg_fovUserScale, Vulkan: r_vulkan) are kept in
+"""P0060: the enhanced build's settings (LateLatch: r_lateLatch, FieldOfViewScale: cg_fovUserScale, Vulkan: r_vulkan,
+LowLatency: r_lowLatency) are kept in
 players/config.ini with the game's 58.
 
 The functions run on the faithful test's models (tests/differential/test_hardware_profile.py: dvars, config.ini text,
@@ -13,7 +14,8 @@ import struct
 import test_hardware_profile as faithful  # tests/differential's
 
 M = faithful.M
-ENHANCED = {"LateLatch": 0x4113CAB2, "FieldOfViewScale": faithful.fnv("cg_fovUserScale"), "Vulkan": faithful.fnv("r_vulkan")}
+ENHANCED = {"LateLatch": 0x4113CAB2, "FieldOfViewScale": faithful.fnv("cg_fovUserScale"), "Vulkan": faithful.fnv("r_vulkan"),
+            "LowLatency": faithful.fnv("r_lowLatency")}
 READ = "?HardwareProfile_ReadFile@@YA_NPEAXPEAUHardwareProfile@@@Z"
 LOAD = "?HardwareProfile_Load@@YA_NPEAUHardwareProfile@@@Z"
 WRITE = "?HardwareProfile_Write@@YAXPEBUHardwareProfile@@@Z"

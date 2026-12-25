@@ -14,6 +14,7 @@ depend on.
 - sub_141D469A0: capturing or not, the target with one size and several, filters 0 to 3 and negative, textures to pack, each
   way the gamma table comes to be set or not (no dvar, one per session mode, modified or not).
 - RB_SetUIStencilState: every flag, stencil bits at random, states that match what is remembered, and don't.
+- sub_1414E03E0: on the main thread and others, a loading screen nested or not, each of the three left bound or not, no device.
 - sub_141D6F000: not streaming; step -1, 0 and others; no old texture; 0 to 6 levels on each side; a new level or none.
 - sub_141DA7180: no image on either side; sizes down to under four texels; several slices; negative counts; first levels.
 - R_InitLightingTextures / R_InitLitFog / FxComputeRender_Init_Size: sizes from 0 up and past 31 bits, each index; views there already or not, no resource;
@@ -24,7 +25,7 @@ import struct
 
 import syms
 from com import ComModel
-from harness import _MACHINES
+from harness import TLS_BLOCK, _MACHINES
 from test_r_cmdbuf import big, low, note, reg
 from test_r_device_layer import lock_fakes
 from test_r_startup import GFX_BUFFER, allocator, make_buffer, mem, noted, returns, stack
@@ -33,6 +34,7 @@ from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RCX, UC_X
 RCX, RDX, R8, R9 = UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9
 CTX, DEV, VIEW, RES = "ID3D11DeviceContext", "ID3D11Device", "ID3D11View", "ID3D11Resource"
 SIGS = {(CTX, 0x70): "piiip", (CTX, 0x78): "pi", (CTX, 0x98): "pii", (CTX, 0x168): "ip", (CTX, 0x170): "piiiipip", (CTX, 0x178): "pp",
+        (CTX, 0x48): "ppi", (CTX, 0x58): "ppi", (CTX, 0x88): "p",
         (CTX, 0x118): "ppi", (CTX, 0x120): "pi", (VIEW, 0x38): "p", (VIEW, 0x40): "p", (VIEW, 0x10): "", (RES, 0x50): "p", (RES, 0x10): "",
         (DEV, 0x40): "ppp", (DEV, 0x38): "ppp"}
 DUMPS = {(CTX, 0x168): {1: 16}, (CTX, 0x170): {7: 24}, (DEV, 0x40): {1: 20}, (DEV, 0x38): {1: 24}}
@@ -491,7 +493,45 @@ CREATE_FAKES = {RW_TEXTURE: make_texture(), "?R_CreateGfxBuffer@@YAXPEAUGfxBuffe
                 "?R_ReleaseGfxBuffer@@YAXPEAUGfxBuffer@@@Z": noted("R_ReleaseGfxBuffer", "q"),
                 "?R_CreateBufferEx@@YAXPEBX0PEAPEAXH@Z": make_buffer, "sub_141DD34C0": noted("sub_141DD34C0", "q", 24, "i")}
 
+# ---- before a zone's assets go --------------------------------------------------------------------------------
+UNBIND = "?sub_1414E03E0@@YAXXZ"
+MAIN = 0x1234
+
+
+def unbind_inputs():
+    r = random.Random(0x1414E03E0)
+    out = []
+    for _ in range(80):
+        bound = {at: struct.pack("<Q", r.choice([0, 0x5550])) for at in ("x1DA0", "x1DA8", "x4110")}
+        state = bytes(state_bytes(r, CONTEXT, **bound))
+        nesting, cached, device = r.choice([0, 0, 1, 3]), r.choice([0, MAIN, MAIN, 0x99]), r.choice([0, 0x7770, 0x7770])
+
+        def setup(w, state=state, nesting=nesting, cached=cached, device=device):
+            world(w)
+            w.write(syms.va(STATE), state)
+            w.write(TLS_BLOCK + 0x2B0, struct.pack("<Q", cached))
+            w.u64(syms.va("s_mainThreadId"), MAIN)
+            w.u64(syms.va("dx_device"), device)
+            w.write(syms.va("dx_remoteScreenUpdateNesting"), struct.pack("<i", nesting))
+
+        out.append({"args": [], "setup": setup})
+    return out
+
+
+def end_screen(mu):
+    note(mu, "end")
+    at = syms.va("dx_remoteScreenUpdateNesting")
+    mu.mem_write(at, struct.pack("<i", struct.unpack("<i", mu.mem_read(at, 4))[0] - 1))
+
+
+UNBIND_FAKES = {
+    **lock_fakes(), "KERNEL32.dll!GetCurrentThreadId": lambda mu: MAIN, "?R_EndRemoteScreenUpdate@@YAXXZ": end_screen,
+    "?R_BeginRemoteScreenUpdate@@YAXXZ": noted("begin"), "?sub_141DCAC80@@YAXXZ": noted("sub_141DCAC80"),
+    "?sub_141D45120@@YAXPEADPEAX_KH12H12H@Z": lambda mu: note(mu, "streams", reg(mu, RCX), reg(mu, RDX), low(mu, R9), stack(mu, 4)),
+}
+
 CASES = [
+    {"symbol": UNBIND, "ret": "void", "inputs": unbind_inputs(), "fakes": UNBIND_FAKES},
     {"symbol": "?RB_EndTessSurface@@YAXPEAD@Z", "ret": "void", "inputs": end_tess_inputs(), "fakes": {
         **lock_fakes(), MEMCPY: copy, "?R_FlushViewportAndScissorUnconditional@@YAXPEAD@Z": lambda mu: note(mu, "flush", tess_counts(mu)),
         "?R_DrawTessTechnique@@YAXPEADPEBUGfxDrawPrimArgs@@@Z": draw_tess}},

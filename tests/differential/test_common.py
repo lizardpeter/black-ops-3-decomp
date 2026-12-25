@@ -29,7 +29,7 @@ RECORDED = ["?R_BeginRemoteScreenUpdate@@YAXXZ", "?R_EndRemoteScreenUpdate@@YAXX
             "Demo_Frame", "Com_Shutdown", "sub_142325D00", "SV_WaitServer", "SV_FrameInternal", "?SV_Frame@@YAHH@Z",
             "?sub_1413ED0D0@@YAXXZ", "?NetStats_Frame@@YAXXZ", "BG_Cache_CheckForChecksumMismatchForClient", "?sub_1422170E0@@YAXXZ",
             "SCR_UpdateScreen", "?GPad_UpdateRumbles@@YAXH@Z", "?GPad_StopRumbles@@YAXH@Z", "StatMon_Warning", "ScopedCriticalSection_Construct",
-            "ScopedCriticalSection_Destruct", "Com_EventLoop"]
+            "ScopedCriticalSection_Destruct", "?Com_EventLoop@@YAX_N@Z"]
 
 
 def regs(mu):
@@ -55,7 +55,7 @@ def int_args(name, *which):
 
 # the arguments each recorded function takes (stack addresses, such as the scoped lock's, are left out)
 ARGS = {
-    "Com_EventLoop": byte_arg,
+    "?Com_EventLoop@@YAX_N@Z": byte_arg,
     "ScopedCriticalSection_Construct": lambda n: int_args(n, 1, 2),
     "ScopedCriticalSection_Destruct": lambda n: int_args(n),
     "TaskManager2_ProcessTasks": lambda n: int_args(n, 0),

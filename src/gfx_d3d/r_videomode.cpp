@@ -17,6 +17,10 @@ struct Direct3DDisplay
 	{
 		ComCall<HRESULT>(dx_swapChain, SWAPCHAIN_ResizeTarget, &desc->BufferDesc);
 	}
+	static void WaitForDesktop()
+	{
+		Sleep(1000);
+	}
 	static void WindowCloses()
 	{
 	}

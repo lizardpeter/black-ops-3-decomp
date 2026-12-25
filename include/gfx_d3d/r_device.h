@@ -62,6 +62,7 @@ int sub_140007FF0();                                  // lets go of it
 
 void sub_141DA8F50();               // asks to update the driver; yes ends the game
 int sub_141DAA730(const void *a, const void *b);
+void R_NoModes(unsigned int monitor);                  // part of 141DAA790
 void sub_141DD2FF0();
 void sub_141DAA490();               // every setting low, 800 x 600 in a window
 void sub_141DA9940(bool unknown);   // settings chosen by the card

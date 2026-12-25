@@ -61,8 +61,8 @@ Weapon zooms go through the same lens and are narrowed the same way, but those a
 
 ## Enhanced build
 
-- **P0015** (`enhanced/universal/dvar.cpp`): `cg_fov_default` accepts **60–120**, MW2019's range (B0021). Default
-  stays 80. The settings menu's slider is Lua inside the fastfiles and keeps its own range; 60–64 is reachable through
+- **P0015** (`enhanced/universal/dvar.cpp`): `cg_fov_default` accepts **60–120**, MW2019's range (B0021). The default
+  was 80 and is 81 since P0102 (below). The settings menu's slider is Lua inside the fastfiles and keeps its own range; 60–64 is reachable through
   config.ini (`FOV`) or the console.
 - **P0016** (`enhanced/cgame/cg_camera.cpp`): hip fire shows exactly the set FOV. After `CG_CalcFOVfromLens`, for the
   lens view with depth of field off, `tanHalfFovY` gets `(1 − fWeaponPosFrac) · 7/500` back (focus at infinity when
@@ -77,8 +77,9 @@ Weapon zooms go through the same lens and are narrowed the same way, but those a
   `cg_fovScale` (default 1.0, 0.2–2) can't be used: nothing in the exe reads it, and 14095AE50 resets it to 1.0 or 0.75
   as part of a mode preset. It is in the graphics options and saved in `config.ini` (P0090, docs/menus.md).
 
-  With the defaults (FOV 80, scale 1.6) hip fire is 103.0° at 4:3. BO2's `cg_fov` 65 × 1.6 is 104°: that is BO3's FOV
-  at 80.24, since BO3's FOV is the horizontal FOV at 16:9 and 80.24 at 16:9 is 65 at 4:3.
+  BO2's `cg_fov` 65 is BO3's 80.24, since BO3's FOV is the horizontal FOV at 16:9 and BO2's at 4:3. The default is 81 (P0102):
+  with the scale of 1.6 hip fire is 104.8° at 4:3, **119.7° at 16:9**. BO2's 65 × 1.6 is 104° and 119.3°; 80 × 1.6 would be
+  103.0° and 118.3°.
 
   **MW2019's "Affected" ADS FOV is the same model.** Read from the PC build (1.67; the symbol build's
   `CG_View_GetFovUserScale` is a constant 1.0 for console): every frame 1456454F0 sets a user scale of
@@ -92,7 +93,7 @@ Tests: `tests/enhanced/test_fov.py` runs the real `CG_CalcFOVfromLens` against b
 `Dvar_Init` and `CG_CalcFov` pass their differential tests (`tests/differential/test_dvar.py`, `test_cg_camera.py`).
 
 Sensitivity no longer depends on FOV in the enhanced build (the mouse work); in the original, hip-fire sensitivity
-is scaled by tanHalfFovY / 0.4778, so the narrowing of B0020 also lowers it by about 4% at the default 80.
+is scaled by tanHalfFovY / 0.4778, so the narrowing of B0020 also lowers it by about 4% at the original's default 80.
 
 ## Obfuscated pointers: calling the game's code from recon.dll
 

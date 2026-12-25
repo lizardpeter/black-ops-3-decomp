@@ -8,6 +8,7 @@
 
 #include "disk_cache.h"
 #include "layer.h"
+#include "r_latency.h"
 
 #include <string.h>
 
@@ -216,12 +217,17 @@ struct VulkanDisplay
 		if (s_display.held)
 			gfxvk::sub_141DAC020();
 	}
+	// Windows has changed the mode by the time it says so: nothing to wait for (B0118).
+	static void WaitForDesktop()
+	{
+	}
 	static void WindowCloses()
 	{
 		GfxVk_DetachWindow();
 	}
 	static void Shutdown()
 	{
+		R_VkShutdownLatency();
 		GfxObject_Release((GfxObject *)dx_context);
 		dx_context = nullptr;
 		GfxObject_Release((GfxObject *)dx_device);

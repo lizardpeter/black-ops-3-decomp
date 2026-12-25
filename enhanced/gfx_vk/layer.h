@@ -161,6 +161,7 @@ void sub_141DAD0C0();
 // rb_backend.cpp: the 2D, and the end of a frame
 void sub_141E0A690(char *state, const char *commands, const char *parts, int which, unsigned short renderTarget);
 void sub_141D46E40();
+void sub_1414E03E0();
 void sub_141D469A0(void *unused, unsigned int flags, void *unused2);
 bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef);
 void RB_DrawOcclusionQuerySprite(char *state, OcclusionQuery *occlusionQuery);  // rb_query.cpp

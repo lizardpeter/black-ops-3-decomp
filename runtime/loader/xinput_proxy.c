@@ -295,6 +295,17 @@ static BOOL UseVulkan(void)
 	return choice == 1;
 }
 
+// Sizes and positions in each monitor's own pixels (P0104). The game only calls SetProcessDPIAware, with which Windows scales the
+// window, and what it says of a monitor, on every monitor whose scaling differs from the main one's: a blurred picture of
+// the wrong size. Before Windows 10 1703 there is no such function, and the game's own call counts.
+static void SeeMonitorsAsTheyAre(void)
+{
+	HMODULE user32 = GetModuleHandleW(L"user32.dll");
+	BOOL (*set)(HANDLE) = user32 ? (BOOL (*)(HANDLE))GetProcAddress(user32, "SetProcessDpiAwarenessContext") : 0;
+	if (set)
+		set((HANDLE)(ULONG_PTR)-4);  // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+}
+
 // Called once by the offline GDK runtime (xgameruntime.dll InitializeApiImpl), from the exe's WinMain. Returns 0 on
 // success; any failure ends the process.
 __declspec(dllexport) int T7LoaderInstallRedirects(void)
@@ -303,6 +314,7 @@ __declspec(dllexport) int T7LoaderInstallRedirects(void)
 		return 0;  // not the supported exe: forwarding only
 	if (__sync_lock_test_and_set(&s_installed, 1))
 		return 0;
+	SeeMonitorsAsTheyAre();
 	const struct Redirects *vulkan = UseVulkan() ? s_vulkanTable : 0;
 	if (vulkan)
 	{

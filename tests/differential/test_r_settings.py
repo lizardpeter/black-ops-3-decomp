@@ -188,7 +188,7 @@ PLAIN = {name: noted(name, *which) for name, which in {
     "sub_141DA93E0": ("b",), "sub_1414DA910": ("i", "q", 8, "i"), "sub_141E08740": ("i",), "sub_141DC86D0": (), "sub_14156BF50": ("b",),
     "sub_141D63660": (), "R_ReleaseGfxBuffer": ("q",), "sub_141DCA670": (), "sub_141DB2310": (), "sub_141DD3730": ("q", "i"),
     "R_ShutDownSingleRenderTargetPart": ("q", "i"), "sub_141DCDA90": ("i", "i", "i", "i", "b", "b"), "sub_141DD1F90": (), "sub_141DD1DB0": ("i", "i"),
-    "sub_141D86C50": (), "sub_141DB5010": (), "sub_141DC8770": ("i", "i", "i"), "sub_141DCAC80": ()}.items()}
+    "sub_141D86C50": (), "sub_141DB5010": (), "sub_141DC8770": ("i", "i", "i"), "?sub_141DCAC80@@YAXXZ": ()}.items()}
 
 CASES = [{"symbol": "?sub_141DCC390@@YA_NXZ", "ret": "char", "inputs": inputs(), "limit": 5_000_000,
           "fakes": {**lock_fakes(), **PLAIN, "sub_141DCCEF0": sync}}]

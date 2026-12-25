@@ -1,5 +1,5 @@
 function	name	offset	interface	slot	method	argc	typed_by	arity_fits	object
-141361CA0	FUN_141361ca0	786	context	29	GetData	4	arg<-1413951E0	yes	
+141361CA0	FUN_141361ca0	786	context	29	GetData	4	arg<-141362DE0	yes	
 141363B90	FUN_141363b90	1153	device	7	CreateShaderResourceView	3	global		
 141364C90	FUN_141364c90	232	context	14	Map	5	global	yes	
 141364C90	FUN_141364c90	611	context	15	Unmap	2	global	yes	
@@ -13,6 +13,9 @@ function	name	offset	interface	slot	method	argc	typed_by	arity_fits	object
 1414A7330	FUN_1414a7330	809	device	13	CreateGeometryShader		global		
 1414A7400	FUN_1414a7400	809	device	18	CreateComputeShader		global		
 1414A86A0	FUN_1414a86a0	859	device	3	CreateBuffer	3	global		
+1414E03E0	FUN_1414e03e0	1160	context	9	PSSetShader	3	global	yes	
+1414E03E0	FUN_1414e03e0	1276	context	11	VSSetShader	3	global	yes	
+1414E03E0	FUN_1414e03e0	1392	context	17	IASetInputLayout	1	global	yes	
 14156BDA0	FUN_14156bda0	1389	device	8	CreateUnorderedAccessView	3	local<-global		
 14156C5B0	FUN_14156c5b0	2805	context	15	Unmap	2	local<-state+0x40B8	yes	
 14156C5B0	FUN_14156c5b0	4987	context	69	CSSetShader	3	state+0x40B8	yes	
@@ -103,7 +106,7 @@ function	name	offset	interface	slot	method	argc	typed_by	arity_fits	object
 141D469A0	FUN_141d469a0	3300	unknown	7	slot7	1			
 141D469A0	FUN_141d469a0	3355	context	47	CopyResource	2	global	yes	
 141D469A0	FUN_141d469a0	3442	unknown	2	Release				
-141D46E40	FUN_141d46e40	2097	unknown	19	slot19	2			DAT_14a328188
+141D46E40	FUN_141d46e40	2097	context	19	IASetIndexBuffer	2	global	no	
 141D4A2E0	FUN_141d4a2e0	2568	context	114	FinishCommandList	2	slots	yes	
 141D4A500	FUN_141d4a500	3511	device	23	CreateSamplerState	2	global		
 141D4A790	FUN_141d4a790	604	context	44	RSSetViewports	2	arg<-141D4A810	yes	
@@ -442,7 +445,7 @@ function	name	offset	interface	slot	method	argc	typed_by	arity_fits	object
 141DA6290	FUN_141da6290	4117	unknown	2	Release				
 141DA7180	FUN_141da7180	1820	unknown	7	slot7	1			
 141DA7180	FUN_141da7180	1921	unknown	7	slot7	1			
-141DA7180	FUN_141da7180	2748	unknown	46	slot46	3			
+141DA7180	FUN_141da7180	2748	context	46	CopySubresourceRegion	3	local<-local<-global	no	
 141DA7180	FUN_141da7180	3414	unknown	2	Release				
 141DA7180	FUN_141da7180	3453	unknown	2	Release				
 141DA7EB0	FUN_141da7eb0	1244	unknown	2	Release				DAT_14feb3ad8

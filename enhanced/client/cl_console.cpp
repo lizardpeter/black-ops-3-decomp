@@ -17,7 +17,7 @@
 #include "game/g_cmds.h"
 #include "qcommon/common.h"
 
-enum { KEYCATCH_CONSOLE = 1, CHANNEL_INFO = 9 };
+enum { CHANNEL_INFO = 9 };
 
 static bool s_opened;
 

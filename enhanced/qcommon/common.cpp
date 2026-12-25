@@ -54,8 +54,9 @@ static void Com_CreateFrameTimer()
 }
 
 // Sleeps about `ticks`: on the timer for all but the last half millisecond, which is spun through; without the timer,
-// Sleep(1) while a millisecond or more is left beyond that.
-static void Com_SleepTicks(long long ticks)
+// Sleep(1) while a millisecond or more is left beyond that. The low latency modes wait with it too
+// (enhanced/gfx_vk/r_latency.cpp).
+void Com_SleepTicks(long long ticks)
 {
 	long long spin = s_qpcFrequency / 2000;
 	if (ticks > spin)

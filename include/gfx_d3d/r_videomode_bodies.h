@@ -4,6 +4,7 @@
 // src/gfx_d3d/r_videomode.cpp, Vulkan's in enhanced/gfx_vk/layer_window.cpp. What a Device has:
 //
 //   static void ResizeTarget(const DXGI_SWAP_CHAIN_DESC *desc);  the window's size, or in fullscreen the monitor's mode
+//   static void WaitForDesktop();                                after leaving fullscreen, before the window goes to another monitor
 //   static void WindowCloses();                                  before the window's thread is ended
 //   static void Shutdown();                                      the device and its context, last of all
 #pragma once
@@ -116,7 +117,7 @@ void CheckVideoMode()  // 141DAC790
 	{
 		sub_141DAD010(&renderThreadRuns);
 		LeaveFullscreen();
-		Sleep(1000);
+		Device::WaitForDesktop();
 		sub_141DAB810(&wndParms);
 		Device::ResizeTarget(&desc);
 		sub_141DAC020();

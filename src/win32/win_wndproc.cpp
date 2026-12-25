@@ -21,6 +21,12 @@ struct Direct3DWindow
 	}
 };
 
+// Part of 1423F3CE0: out of the focus the game only gets the processor when nothing else wants it (B0119).
+void Sys_FocusChanged(bool focused)
+{
+	SetPriorityClass(GetCurrentProcess(), focused ? NORMAL_PRIORITY_CLASS : IDLE_PRIORITY_CLASS);
+}
+
 // 1423F3CE0  win32 (file unknown)
 // Runs on the window's own thread (1423F49B0). Keys, characters and the mouse's buttons and wheel become events or go to the
 // input code; a new size becomes r_mode; losing the focus in exclusive fullscreen turns to a window, and getting it back

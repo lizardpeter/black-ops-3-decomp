@@ -85,17 +85,18 @@ values to telemetry, which is cut anyway, so it keeps the original list.
 
 The enhanced build adds its own settings after the game's 58 (`enhanced/universal/hardware_profile.cpp`). Its
 entries and values live in the DLL, numbered from 58, and the seven functions that walk the list go up to the end of
-it. The game's 58 entries and values stay where the exe has them. So far there are three:
+it. The game's 58 entries and values stay where the exe has them. So far there are four:
 
 | Key | Dvar | Default |
 | --- | --- | --- |
 | `LateLatch` | `r_lateLatch` | on |
 | `FieldOfViewScale` | `cg_fovUserScale` | 1.6 |
 | `Vulkan` | `r_vulkan` | off |
+| `LowLatency` | `r_lowLatency` | 1, the best the GPU has |
 
 `config.ini` gets them at the end, under an "Enhanced build" heading, written the way the game writes its own:
 `Key = "value" // domain`. The renderer's dvars are registered before the profile loads (the 21st and 27th calls of
-the startup function), so both are applied from the file at start-up. Reflex will be one more entry.
+the startup function), so all are applied from the file at start-up.
 
 ### 2. Putting it on the page (P0090, done)
 
@@ -118,7 +119,7 @@ checked: Windows, Direct3D, and the menu that opens during a match.
 
 ### 3. A choice of renderer (P0092, done)
 
-"Vulkan Renderer" is the last item of the Advanced tab (`PC.OptionGraphicsAdvanced`; the Video tab has no row left). It is the
+"Vulkan Renderer" is on the Advanced tab (`PC.OptionGraphicsAdvanced`; the Video tab has no row left), with "Low Latency Mode" (P0103) below it. It is the
 `Vulkan` setting of `config.ini` (dvar `r_vulkan`, off by default) and counts from the next start.
 
 The two renderers are two sets of redirects, and one of them is written before the game runs. So the loader asks

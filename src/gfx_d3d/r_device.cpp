@@ -250,6 +250,11 @@ static bool SecondIsBetter(const DXGI_MODE_DESC *first, const DXGI_MODE_DESC *se
 	return (unsigned int)first->ScanlineOrdering > 1 && second->ScanlineOrdering == 0;
 }
 
+// Part of 141DAA790: a monitor has no mode left. The original doesn't look.
+void R_NoModes(unsigned int)
+{
+}
+
 // Drops a monitor's modes under 800 x 600, sorts the rest, and keeps one of each size and rate. A monitor left without any
 // makes the original read before its list (B0117).
 static void TidyModes(unsigned int monitor)
@@ -267,6 +272,8 @@ static void TidyModes(unsigned int monitor)
 		}
 	}
 	dx_modeCount[monitor] = (unsigned int)(out - dx_modes[monitor]);
+	if (!dx_modeCount[monitor])
+		R_NoModes(monitor);
 	qsort(dx_modes[monitor], dx_modeCount[monitor], sizeof(DXGI_MODE_DESC), sub_141DAA730);
 	unsigned int i = 0;
 	if (dx_modeCount[monitor] == 1)

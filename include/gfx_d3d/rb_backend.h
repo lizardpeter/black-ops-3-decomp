@@ -25,4 +25,5 @@ void sub_141D46D30();
 void sub_141E0A690(char *state, const char *commands, const char *parts, int which, unsigned short renderTarget);
 void sub_141D46E40();
 void sub_141D469A0(void *unused, unsigned int flags, void *unused2);
+void sub_1414E03E0();                     // before a zone's assets go
 bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef);  // 141D52690

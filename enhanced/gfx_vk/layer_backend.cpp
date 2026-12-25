@@ -2,6 +2,7 @@
 // (gfx_d3d/rb_backend_bodies.h, rb_query_bodies.h).
 
 #include "layer.h"
+#include "r_latency.h"
 
 #include "gfx_d3d/rb_backend_bodies.h"
 #include "gfx_d3d/rb_query_bodies.h"
@@ -19,6 +20,21 @@ struct VulkanBackend
 	{
 		if (GfxContext *context = Context(state))
 			context->SetIndexBuffer(nullptr);
+	}
+	static void UnbindPixelShader(char *state)
+	{
+		if (GfxContext *context = Context(state))
+			context->SetShader(GFXVK_PS, nullptr);
+	}
+	static void UnbindVertexShader(char *state)
+	{
+		if (GfxContext *context = Context(state))
+			context->SetShader(GFXVK_VS, nullptr);
+	}
+	static void UnbindInputLayout(char *state)
+	{
+		if (GfxContext *context = Context(state))
+			context->SetVertexLayout(nullptr);
 	}
 	static void CopyCapture(void *targetView)
 	{
@@ -43,12 +59,18 @@ void sub_141E0A690(char *state, const char *commands, const char *parts, int whi
 
 void sub_141D46E40()
 {
+	R_VkFrameDrawn(backEndData);
 	backend::DrawFrontend2D<VulkanBackend>();
 }
 
 void sub_141D469A0(void *, unsigned int flags, void *)
 {
 	backend::FinishFrame<VulkanBackend>(flags);
+}
+
+void sub_1414E03E0()
+{
+	backend::UnbindAssets<VulkanBackend>();
 }
 
 bool RB_SetUIStencilState(char *state, unsigned char write, unsigned char stencilRef)

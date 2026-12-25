@@ -110,15 +110,15 @@ def test_item_fields(env):
 
 
 def test_advanced_page(env):
-    """P0092: the renderer, at the end of the other tab and only there."""
+    """P0092, P0103: the renderer and the low latency mode, at the end of the other tab and only there."""
     page = """
         list = DataSources.Advanced.prepare(7)
         a = show(list) .. show(DataSources.Advanced.prepare(7))
-        item = list[#list].models
+        item = list[#list - 1].models
         b = item.label .. "|" .. item.profileVarName .. "|" .. item.widgetType .. "|" .. item.lowValue .. "|" .. item.highValue
-        c = list[#list].properties.name .. "|" .. item.description"""
+        c = list[#list - 1].properties.name .. "|" .. item.description"""
     (a, b, c), _ = run(env, page, values=("a", "b", "c"))
-    assert a == (GAME + "r_vulkan ") * 2, a
+    assert a == (GAME + "r_vulkan r_lowLatency ") * 2, a
     assert b == "Vulkan Renderer|r_vulkan|checkbox|0|1" and c.startswith("box|Draws with Vulkan"), (b, c)
 
 
@@ -219,7 +219,7 @@ def test_scoreboard_models_unchanged(env):
 def test_reset_to_default(env):
     """P0091: the page's reset also resets ours, after the game's and before the values are stored in the profile."""
     import test_hardware_profile as P
-    ours = {P.fnv("r_lateLatch"): 0x1111, P.fnv("cg_fovUserScale"): 0x2222, P.fnv("r_vulkan"): 0x3333}
+    ours = {P.fnv("r_lateLatch"): 0x1111, P.fnv("cg_fovUserScale"): 0x2222, P.fnv("r_vulkan"): 0x3333, P.fnv("r_lowLatency"): 0x4444}
     sync = "?HardwareProfile_SyncWithDvars@@YAX_N@Z"
     observe = {"Dvar_Reset": "qi", "sub_141DA9940": "b", sync: "b"}
     for inp in P.reset_cases():

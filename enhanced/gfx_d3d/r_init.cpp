@@ -27,6 +27,7 @@
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_rendertarget.h"
 
+#include "../gfx_vk/r_latency.h"
 #include "../gfx_vk/vk_device.h"
 #include "r_flip.h"
 
@@ -179,6 +180,7 @@ void R_WaitForFrameLatency()
 		const int latency = T7ExeCall(Dvar_GetInt, r_maxFrameLatency);
 		if (latency > 0)
 			GfxVk_WaitForDisplay((unsigned int)latency, R_FrameLatencyTimeout());
+		R_VkFrameStart();
 		return;
 	}
 	void *waitable = s_frameLatencyWaitable;

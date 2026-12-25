@@ -1,21 +1,27 @@
-// qcommon/common.cpp (reconstructed: Com_Frame). Source path from the engine lineage (IW's qcommon/common.cpp holds
+// qcommon/common.cpp (reconstructed: Com_Frame and the event loop). Source path from the engine lineage (IW's qcommon/common.cpp holds
 // Com_Frame); most names here are descriptive, see include/qcommon/common.h.
 //
 // Com_Frame (1422174C0) is one function in the Store build. The reconstruction splits off two parts, the frame rate
 // limit (Com_FrameMaxFps) and the wait for it (Com_FrameWait), so the enhanced build can replace the wait alone
 // (enhanced/qcommon/common.cpp); the behaviour is the original's, verified as one function.
 
+#include <stdlib.h>
+#include <string.h>
 #include <windows.h>
 
+#include "client/cl_console.h"
 #include "client/client.h"
 #include "database/db_registry.h"
 #include "gfx_d3d/r_stream_read.h"
 #include "lui/lui_cod.h"
 #include "lui/ui_datamodel.h"
+#include "ui/ui_main.h"
 #include "qcommon/com_clients.h"
 #include "qcommon/common.h"
+#include "qcommon/qcommon.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
+#include "win32/sys_event.h"
 #include "win32/win_input.h"
 
 // The frame rate limit: com_maxfps, lowered to the server's sv_clientFpsLimit when that is set and lower. 0 or less:
@@ -69,6 +75,98 @@ static void Com_AddFrameTime(FrameTimeHistory *history, float msec)
 	history->index = index + 1;
 	if ((unsigned int)history->index >= 32)
 		history->index = 0;
+}
+
+// The local client a controller belongs to (the keyboard and mouse are one), -1 for none.
+static inline int Com_ControllerToLocalClientNum(int controllerIndex)
+{
+	for (int i = 0; i < 2; i++)
+		if (clientGameStates[i].controllerIndex == controllerIndex)
+			return clientGameStates[i].localClientNum;
+	return -1;
+}
+
+// The part of Com_EventLoop that gives a key to the client; the enhanced build does more with the time.
+void Com_KeyEvent(int localClientNum, int key, int down, int time)
+{
+	CL_KeyEvent(localClientNum, key, down, time);
+}
+
+// A character typed: to the console when it is open, a menu's text field, the menus, or the chat. Part of Com_EventLoop.
+static inline void Com_CharEvent(int localClientNum, int character)
+{
+	if (character == '`' || character == '~')
+		return;
+	const clientUIActive_t *active = &clientUIActives[localClientNum];
+	const int catchers = active->keyCatchers;
+	if (catchers & KEYCATCH_CONSOLE)
+	{
+		if (character == 8 && conDrawInputGlob.matchIndex >= 0 && conDrawInputGlob.autoCompleteChoice[0])
+		{
+			conDrawInputGlob.matchIndex = -1;
+			conDrawInputGlob.autoCompleteChoice[0] = 0;
+			return;
+		}
+	}
+	else
+	{
+		if (catchers & KEYCATCH_CHAT)
+		{
+			const ClientGameState *state = &clientGameStates[localClientNum];
+			const int context = state->localClientNum == localClientNum ? state->uiContextIndex : -1;
+			Field_CharEvent(localClientNum, &scrPlaceView[context], (field_t *)unk_1440ACFE0[localClientNum], character);
+			return;
+		}
+		if ((catchers & KEYCATCH_UI) && Dvar_GetBool(ui_enabled) && byte_1490E7A30)
+			sub_14203C9A0(localClientNum, character | 0x400);
+		if ((active->keyCatchers & KEYCATCH_LUI) || active->connectionState)
+			return;
+	}
+	if (Field_CharEvent(localClientNum, &unk_1440E5CA0, &g_consoleField, character))
+		byte_14F2E0E25 = 1;
+}
+
+// 142212190  qcommon/common.cpp
+// Hands out the events the window's thread queued, until there are none. `commandsAllowed` false: the wait between two frames.
+// With a dvar set the queue is left alone (a journal is played back; there is none in this build).
+void Com_EventLoop(bool commandsAllowed)
+{
+	int localClientNum = primaryLocalClient;
+	const bool journal = commandsAllowed && Dvar_GetInt(dvar_DC3DB9C4) == 1;
+	for (;;)
+	{
+		sysEvent_t event;
+		if (journal)
+		{
+			memset(&event, 0, sizeof(event));
+			event.time = Sys_Milliseconds();
+		}
+		else
+		{
+			sysEvent_t next;
+			event = *Sys_GetEvent(&next);
+		}
+		switch (event.type)
+		{
+		case SE_NONE:
+			sub_142211E70();
+			return;
+		case SE_KEY:
+			localClientNum = Com_ControllerToLocalClientNum(event.controllerIndex);
+			Com_KeyEvent(localClientNum, event.value, event.value2, event.time);
+			break;
+		case SE_CHAR:
+			localClientNum = Com_ControllerToLocalClientNum(event.controllerIndex);
+			Com_CharEvent(localClientNum, event.value);
+			break;
+		case SE_CONSOLE:
+			sub_1413E6580(localClientNum, (const char *)event.ptr);
+			free(event.ptr);
+			break;
+		default:
+			Com_Error_("", 0, ERR_DROP, "\x15" "Com_EventLoop: bad event type %i", event.type);
+		}
+	}
 }
 
 // 1422174C0  qcommon/common.cpp

@@ -9,22 +9,6 @@
 GfxVkContext gfxVk;
 
 // ---- small things ------------------------------------------------------------------------------------------
-struct GfxVkLock
-{
-	volatile char held;
-};
-
-static void Lock(GfxVkLock *lock)
-{
-	while (__atomic_test_and_set(&lock->held, __ATOMIC_ACQUIRE))
-		;
-}
-
-static void Unlock(GfxVkLock *lock)
-{
-	__atomic_clear(&lock->held, __ATOMIC_RELEASE);
-}
-
 void GfxVk_SetError(const char *what, int result)
 {
 	char *out = gfxVk.error;
@@ -479,6 +463,9 @@ static u64 Submit(VkCommandBuffer commands, GfxVkTimeline *timeline, VkSemaphore
 	submit.pCommandBufferInfos = &cmd;
 	submit.signalSemaphoreInfoCount = signal ? 2 : 1;
 	submit.pSignalSemaphoreInfos = signals;
+	VkLatencySubmissionPresentIdNV frame = {VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV, nullptr, gfxVk.latency.drawn};
+	if (gfxVk.latency.reflex && timeline == &gfxVk.frameTimeline && frame.presentID)
+		submit.pNext = &frame;
 	Lock(&s_queueLock);
 	const VkResult result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, VK_NULL_HANDLE);
 	Unlock(&s_queueLock);
@@ -898,7 +885,7 @@ static bool CreateDevice(bool withSwapChain)
 	u32 availableCount = 512;
 	if (vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available) < 0)
 		availableCount = 0;
-	const char *extensions[8];
+	const char *extensions[12];
 	u32 extensionCount = 0;
 	if (withSwapChain)
 	{
@@ -906,15 +893,14 @@ static bool CreateDevice(bool withSwapChain)
 			return Fail("the GPU has no VK_KHR_swapchain");
 		extensions[extensionCount++] = "VK_KHR_swapchain";
 	}
-	// Reflex needs the swap chain it paces
-	gfxVk.lowLatency2 = withSwapChain && HasName("VK_NV_low_latency2", available, availableCount);
-	if (gfxVk.lowLatency2)
-		extensions[extensionCount++] = "VK_NV_low_latency2";
 	gfxVk.canBeExclusive = withSwapChain && gfxVk.canBeExclusive && HasName("VK_EXT_full_screen_exclusive", available, availableCount);
 	if (gfxVk.canBeExclusive)
 		extensions[extensionCount++] = "VK_EXT_full_screen_exclusive";
-	gfxVk.presentWait = withSwapChain && HasName("VK_KHR_present_id", available, availableCount) &&
-		HasName("VK_KHR_present_wait", available, availableCount);
+	// what a present is waited for by, and what Reflex knows a frame by
+	const bool presentIds = withSwapChain && HasName("VK_KHR_present_id", available, availableCount);
+	gfxVk.presentWait = presentIds && HasName("VK_KHR_present_wait", available, availableCount);
+	gfxVk.latency.reflex = presentIds && HasName("VK_NV_low_latency2", available, availableCount);
+	gfxVk.latency.antiLag = withSwapChain && HasName("VK_AMD_anti_lag", available, availableCount);
 	gfxVk.memoryBudget = HasName("VK_EXT_memory_budget", available, availableCount);
 	if (gfxVk.memoryBudget)
 		extensions[extensionCount++] = "VK_EXT_memory_budget";
@@ -931,18 +917,35 @@ static bool CreateDevice(bool withSwapChain)
 	VkPhysicalDeviceVulkan13Features has13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
 	has13.pNext = &has11;
 	VkPhysicalDevicePresentIdFeaturesKHR presentId = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
-	VkPhysicalDevicePresentWaitFeaturesKHR presentWait = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, &presentId};
-	if (gfxVk.presentWait)
-		hasRobust.pNext = &presentWait;
+	VkPhysicalDevicePresentWaitFeaturesKHR presentWait = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
+	AmdAntiLagFeatures antiLag = {(VkStructureType)AMD_STRUCTURE_ANTI_LAG_FEATURES};
+	// what a window wants of the device, first to ask for, then to enable
+	const auto windowFeatures = [&](bool ids) -> void *
+	{
+		void *chain = nullptr;
+		if (ids)
+			presentId.pNext = chain, chain = &presentId;
+		if (gfxVk.presentWait)
+			presentWait.pNext = chain, chain = &presentWait;
+		if (gfxVk.latency.antiLag)
+			antiLag.pNext = chain, chain = &antiLag;
+		return chain;
+	};
+	hasRobust.pNext = windowFeatures(presentIds);
 	VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
 	gfxVk.presentWait = gfxVk.presentWait && presentId.presentId && presentWait.presentWait;
-	if (gfxVk.presentWait)
-	{
+	gfxVk.latency.reflex = gfxVk.latency.reflex && presentId.presentId;
+	gfxVk.latency.antiLag = gfxVk.latency.antiLag && antiLag.antiLag;
+	if (gfxVk.presentWait || gfxVk.latency.reflex)
 		extensions[extensionCount++] = "VK_KHR_present_id";
+	if (gfxVk.presentWait)
 		extensions[extensionCount++] = "VK_KHR_present_wait";
-	}
+	if (gfxVk.latency.reflex)
+		extensions[extensionCount++] = "VK_NV_low_latency2";
+	if (gfxVk.latency.antiLag)
+		extensions[extensionCount++] = "VK_AMD_anti_lag";
 	if (!has13.dynamicRendering || !has13.synchronization2)
 		return Fail("the GPU lacks dynamic rendering or synchronization2");
 	// what the converted shaders are written with (dxbc_convert.cpp)
@@ -994,8 +997,7 @@ static bool CreateDevice(bool withSwapChain)
 	wantRobust.robustBufferAccess2 = wantRobust.robustImageAccess2 = wantRobust.nullDescriptor = VK_TRUE;
 	want11.pNext = &wantRobust;
 	wantRobust.pNext = &wantTimeline;
-	if (gfxVk.presentWait)
-		wantTimeline.pNext = &presentWait;
+	wantTimeline.pNext = windowFeatures(gfxVk.presentWait || gfxVk.latency.reflex);
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
 	want.features = gfxVk.enabled;
@@ -1106,16 +1108,9 @@ static bool CreateFrames()
 // ---- the swap chain ----------------------------------------------------------------------------------------
 // Held while a thread waits for a picture on the swap chain, and to replace that.
 static GfxVkLock s_displayLock;
-struct HeldLock
-{
-	GfxVkLock *lock;
-
-	explicit HeldLock(GfxVkLock *l) : lock(l) { Lock(l); }
-	~HeldLock() { Unlock(lock); }
-};
-
 static void DestroySwapChain(VkSwapchainKHR swapchain)
 {
+	GfxVkLatency_SwapChainGone();
 	gfxVk.swap.presented = 0;
 	memset(gfxVk.swap.presents, 0, sizeof(gfxVk.swap.presents));
 	for (u32 i = 0; i < gfxVk.swap.imageCount; i++)
@@ -1232,6 +1227,7 @@ static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 	swap->sizedByUs = caps.currentExtent.width == 0xFFFFFFFF;
 	swap->extent = swap->sizedByUs ? VkExtent2D{width, height} : caps.currentExtent;
 	swap->vsync = vsync;
+	GfxVkLatency_SwapChainGone();
 	const VkSwapchainKHR old = swap->swapchain;
 	swap->swapchain = VK_NULL_HANDLE;
 	if (!swap->extent.width || !swap->extent.height)
@@ -1269,6 +1265,9 @@ static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 	const bool canBeOurs = monitor && gfxVk.canBeExclusive && MonitorCanBeOurs(&exclusive);
 	if (canBeOurs)
 		info.pNext = &exclusive.info;
+	VkSwapchainLatencyCreateInfoNV latency = {VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV, info.pNext, VK_TRUE};
+	if (gfxVk.latency.reflex)
+		info.pNext = &latency;  // it may be put in a low latency mode, not that it is
 	swap->fullscreenMonitor = monitor;
 	VkSwapchainKHR created = VK_NULL_HANDLE;
 	result = vk.CreateSwapchainKHR(gfxVk.device, &info, nullptr, &created);
@@ -1306,6 +1305,7 @@ static bool MakeSwapChain(u32 width, u32 height, bool vsync)
 	if (canBeOurs)
 		TakeMonitor();
 	swap->stale = false;
+	GfxVkLatency_SwapChainMade();
 	return true;
 }
 
@@ -1367,7 +1367,7 @@ bool GfxVk_Init(const GfxVkInitParms *parms)
 {
 	memset(&gfxVk, 0, sizeof(gfxVk));
 	if (!CreateInstance(parms, parms->presents ? GfxVkPlatform_SurfaceExtension() : nullptr) || !PickGpu() ||
-		!CreateDevice(parms->presents) || !CreateFrames() || !CreateLoads())
+		!CreateDevice(parms->presents) || !CreateFrames() || !CreateLoads() || !GfxVkLatency_Create())
 		return false;
 	gfxVk.frame = GFXVK_FRAMES - 1;  // the first BeginFrame moves to frame 0
 	return CreateNullResources();
@@ -1415,6 +1415,7 @@ void GfxVk_Shutdown()
 	}
 	vk.DestroySemaphore(gfxVk.device, gfxVk.frameTimeline.semaphore, nullptr);
 	vk.DestroySemaphore(gfxVk.device, gfxVk.loadTimeline.semaphore, nullptr);
+	vk.DestroySemaphore(gfxVk.device, gfxVk.latency.sleep, nullptr);
 	vk.DestroyDevice(gfxVk.device, nullptr);
 	vk.DestroyInstance(gfxVk.instance, nullptr);
 	Forget();
@@ -1481,6 +1482,8 @@ VkCommandBuffer GfxVk_BeginFrame()
 	OpenPart(frame);
 	gfxVk.recordingThread = GfxVkPlatform_ThreadId();
 	gfxVk.recording = true;
+	if (gfxVk.latency.onReady)
+		gfxVk.latency.onReady();
 	return frame->cmd;
 }
 
@@ -1570,14 +1573,17 @@ static bool Present(GfxVkFrame *frame, GfxVkImage *shown, bool vsync)
 	present.swapchainCount = 1;
 	present.pSwapchains = &swap->swapchain;
 	present.pImageIndices = &index;
-	static uint64_t s_presentId;
-	VkPresentIdKHR presentId = {VK_STRUCTURE_TYPE_PRESENT_ID_KHR, nullptr, 1, &s_presentId};
+	GfxVkLatency_Mark(gfxVk.latency.drawn, VK_LATENCY_MARKER_RENDERSUBMIT_END_NV);
+	static u64 s_presentId;
 	s_presentId++;
-	if (gfxVk.presentWait)
+	const uint64_t number = GfxVkLatency_BeforePresent();
+	VkPresentIdKHR presentId = {VK_STRUCTURE_TYPE_PRESENT_ID_KHR, nullptr, 1, &number};
+	if (gfxVk.presentWait || gfxVk.latency.reflex)
 		present.pNext = &presentId;
 	Lock(&s_queueLock);
 	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
 	Unlock(&s_queueLock);
+	GfxVkLatency_AfterPresent();
 	const bool monitorLost = result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT;
 	if (monitorLost)
 		swap->exclusive = false;
@@ -1591,7 +1597,7 @@ static bool Present(GfxVkFrame *frame, GfxVkImage *shown, bool vsync)
 	s_presented = result != VK_ERROR_OUT_OF_DATE_KHR && !monitorLost;
 	if (s_presented)
 	{
-		swap->presents[s_presentId % GFXVK_PRESENTS] = {s_presentId, frame->done};
+		swap->presents[s_presentId % GFXVK_PRESENTS] = {s_presentId, number, frame->done};
 		__atomic_store_n(&swap->presented, s_presentId, __ATOMIC_RELEASE);
 	}
 	return true;
@@ -1613,7 +1619,7 @@ bool GfxVk_WaitForDisplay(u32 ahead, u32 timeout)
 	VkResult result;
 	if (gfxVk.presentWait && swap->presentMode == VK_PRESENT_MODE_FIFO_KHR)
 	{
-		result = vk.WaitForPresentKHR(gfxVk.device, swap->swapchain, id, time);
+		result = vk.WaitForPresentKHR(gfxVk.device, swap->swapchain, present.number, time);
 	}
 	else
 	{
@@ -1632,10 +1638,18 @@ bool GfxVk_WaitForDisplay(u32 ahead, u32 timeout)
 bool GfxVk_EndFrame(GfxVkImage *shown, bool vsync)
 {
 	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	GfxVkLatency &latency = gfxVk.latency;
 	s_presented = false;
+	if (latency.drawn <= latency.presented)
+		latency.drawn = 0;  // presents' ids go up: this frame goes without a number
+	GfxVkLatency_Mark(latency.drawn, VK_LATENCY_MARKER_RENDERSUBMIT_START_NV);
 	const bool sent = SendPart(frame);
+	if (sent && latency.onSubmit)
+		latency.onSubmit(frame->done);
 	gfxVk.recording = false;
-	return sent && (!shown || !gfxVk.swap.surface || Present(frame, shown, vsync));
+	const bool done = sent && (!shown || !gfxVk.swap.surface || Present(frame, shown, vsync));
+	latency.drawn = 0;
+	return done;
 }
 
 u64 GfxVk_Point()

@@ -54,6 +54,38 @@ struct clientUIActive_t
 };
 static_assert(sizeof(clientUIActive_t) == 0x1078, "clientUIActive_t");
 extern clientUIActive_t clientUIActives[2];
+enum                                // keyCatchers: who takes the keys and characters
+{
+	KEYCATCH_CONSOLE = 0x1,
+	KEYCATCH_LUI = 0x8,
+	KEYCATCH_UI = 0x10,
+	KEYCATCH_CHAT = 0x20,
+};
+
+// What Sys_QueEvent queues and Sys_GetEvent hands out (IW's sysEvent_t, with the controller).
+struct sysEvent_t
+{
+	int controllerIndex;
+	int time;                       // when, on the game's millisecond clock or Windows' (B0157)
+	int type;                       // SE_*
+	int value;
+	int value2;
+	int ptrLength;
+	void *ptr;                      // allocated by whoever queued it, freed by Com_EventLoop
+};
+static_assert(sizeof(sysEvent_t) == 0x20, "sysEvent_t");
+sysEvent_t *Sys_GetEvent(sysEvent_t *event);  // 1423BF460: returns `event`
+struct field_t;
+struct ScreenPlacement;
+void CL_KeyEvent(int localClientNum, int key, int down, int time);  // 1413EFC50
+bool Field_CharEvent(int localClientNum, const ScreenPlacement *placement, field_t *field, int character);  // 1413EA6C0
+void sub_14203C9A0(int localClientNum, int key);     // a key for the menus
+void sub_142211E70();                                // the packets that came over the loopback
+void Com_KeyEvent(int localClientNum, int key, int down, int time);  // part of Com_EventLoop
+extern char unk_1440ACFE0[][0x1940];                 // per client, the field its chat is typed in first
+extern ScreenPlacement unk_1440E5CA0;                // where the console is drawn
+extern bool byte_1490E7A30;                          // the menus take characters
+extern bool byte_14F2E0E25;                          // the console's text changed
 
 extern const dvar_t *com_maxfps;
 extern const dvar_t *com_smoothFrames;

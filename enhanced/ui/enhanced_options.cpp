@@ -44,6 +44,9 @@ const OptionItem kItems[] = {
 	{kAdvancedPage, nullptr, "r_vulkan", "Vulkan Renderer",
 	 "Draws with Vulkan instead of Direct3D 11. Takes effect the next time the game starts. If Vulkan can't be started, "
 	 "Direct3D 11 is used.", "checkbox", "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
+	{kAdvancedPage, nullptr, "r_lowLatency", "Low Latency Mode",
+	 "Starts each frame just in time for the GPU, so that it is drawn with newer input: NVIDIA Reflex or AMD Anti-Lag 2 where "
+	 "the GPU has it. Needs the Vulkan renderer.", "checkbox", "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
 };
 const int kItemCount = sizeof(kItems) / sizeof(kItems[0]);
 

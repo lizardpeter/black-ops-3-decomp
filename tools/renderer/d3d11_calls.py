@@ -5,7 +5,7 @@ Reads the Ghidra pseudocode (analysis/<build>/pseudocode), finds every COM-shape
 `(**(code **)(*obj + slot))(obj, ...)`, and works out which interface `obj` is:
 
   1. seeds: the device, immediate context and swap chain globals (records/names.tsv, by name), and the context a
-     backend state draws with (state + STATE_CONTEXT_OFFSET);
+     backend state draws with (state + STATE_CONTEXT_OFFSET, the render thread's global state's included);
   2. a local assigned from a typed expression is typed;
   3. a parameter is typed when a caller passes a typed expression in that position (repeated to a fixed point);
   4. an out-parameter of a creation method (CreateBuffer, CreateDeferredContext, ...) types what it is stored to,
@@ -89,6 +89,8 @@ RENDERER_RANGE = {"BlackOps3_MSStore": (0x141D40000, 0x141E20000)}
 STATE_CONTEXT_OFFSET = {"BlackOps3_MSStore": 0x40B8}
 # Globals by the name records/names.tsv gives them.
 SEED_NAMES = {"dx_device": "device", "dx_context": "context", "dx_swapChain": "swapchain"}
+# A backend state that is a global itself: its context is a global too, at STATE_CONTEXT_OFFSET into it.
+SEED_STATE = "gfxCmdBufSourceState"
 
 HEADER = re.compile(r"^// ([0-9A-F]{9})  (\S+)", re.M)
 VCALL = re.compile(r"\(\*\*\(code \*\*\)")
@@ -237,6 +239,8 @@ def seeds(build):
     for row in csv.DictReader(open(path), delimiter="\t"):
         if row.get("build") == build and row.get("name") in SEED_NAMES:
             out["DAT_%x" % int(row["va"], 16)] = SEED_NAMES[row["name"]]
+        elif row.get("build") == build and row.get("name") == SEED_STATE:
+            out["DAT_%x" % (int(row["va"], 16) + STATE_CONTEXT_OFFSET[build])] = "context"
     return out
 
 

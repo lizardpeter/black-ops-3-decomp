@@ -41,7 +41,7 @@ void GfxVkPlatform_DeleteFile(const char *name);
 // A thread that does not get in the way of the game's own, and what wakes it.
 struct GfxVkThread;
 struct GfxVkSignal;
-GfxVkThread *GfxVkPlatform_StartThread(void (*run)());
+GfxVkThread *GfxVkPlatform_StartThread(void (*run)(), bool urgent = false);  // urgent: one that mostly sleeps, and times what wakes it
 void GfxVkPlatform_JoinThread(GfxVkThread *thread);  // waits for its end
 GfxVkSignal *GfxVkPlatform_CreateSignal();
 void GfxVkPlatform_DestroySignal(GfxVkSignal *signal);

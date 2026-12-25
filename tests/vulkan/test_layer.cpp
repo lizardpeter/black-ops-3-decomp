@@ -47,7 +47,10 @@
 #include "gfx_d3d/r_settings.h"
 #include "glass/glass_renderer.h"
 #define private public  // the test compares what the device was told
+#include <pthread.h>
+#include <semaphore.h>
 #include "layer.h"
+#include "r_latency.h"
 #include "gfx_format.h"
 #undef private
 #include "qcommon/qcommon.h"
@@ -131,6 +134,22 @@ bool Load_Stream(bool, const void *, int) { return true; }
 static int s_vsync;
 const dvar_t *r_vsync = (const dvar_t *)&s_vsync;
 // a dvar here is a pointer to its value
+static bool s_realClock;
+static long long Nanoseconds()
+{
+	timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return now.tv_sec * 1000000000ll + now.tv_nsec;
+}
+BOOL QueryPerformanceCounter(LARGE_INTEGER *out) { out->QuadPart = s_realClock ? Nanoseconds() : 0x123456789; return 1; }
+BOOL QueryPerformanceFrequency(LARGE_INTEGER *out) { out->QuadPart = 1000000000; return 1; }
+static u32 s_paced;                       // waits before a frame, in the built-in low latency mode
+void Com_SleepTicks(long long ticks)
+{
+	const timespec wait = {0, ticks};
+	s_paced++;
+	nanosleep(&wait, nullptr);
+}
 int Dvar_GetInt(const dvar_t *dvar) { return dvar ? *(const int *)dvar : 0; }
 bool Dvar_GetBool(const dvar_t *dvar) { return Dvar_GetInt(dvar) != 0; }
 static bool s_overlap;
@@ -365,7 +384,7 @@ struct Redirect
 	X(sub_141DD2200) X(sub_141DD24F0) X(sub_141DD26A0) X(sub_141DD27B0) X(sub_141DF0CF0) X(sub_141D457F0) X(sub_141D452C0) \
 	X(sub_141D45380) X(sub_141393620) X(sub_141361CA0) X(sub_141DC9850) X(FontCache_Init) X(sub_141DA7EB0) X(sub_141DAB5A0) \
 	X(sub_141DC9950) X(R_InitLightingData) X(sub_141E07710) X(sub_141DA94D0) X(sub_141DA9270) X(sub_141DAC020) X(sub_1423F3CE0) X(sub_141DAC790) X(sub_141DAD310) \
-	X(RB_EndTessSurface) X(sub_141D9C510) X(sub_141E0A690) X(sub_141D46E40) X(sub_141D469A0) X(RB_SetUIStencilState) X(sub_141D6F000) \
+	X(RB_EndTessSurface) X(sub_141D9C510) X(sub_141E0A690) X(sub_141D46E40) X(sub_141D469A0) X(sub_1414E03E0) X(RB_SetUIStencilState) X(sub_141D6F000) \
 	X(sub_141DA7180) X(R_InitLightingTextures) X(R_InitLitFog) X(FxComputeRender_Init_Size) X(sub_141D46720) \
 	X(sub_141D45D40) X(RB_DrawOcclusionQuerySprite) X(R_CodeImage_Create) X(sub_141D6F310) X(sub_1414A86A0) X(sub_141363B90) X(sub_141364C90) \
 	X(RB_RenderVolumetricLights) X(RB_RenderDownsampledDepthForVolumetricsAfterOIT) X(RB_PrepareVolumetricLightingData) X(RB_ApplyVolumetricLights) \
@@ -2363,6 +2382,83 @@ static void ResizeTest()
 	dx_swapChain = swapChain;
 }
 
+// The built-in low latency mode around frames the GPU is slow with, handed to a render thread as the game's are
+// (r_latency.cpp): each keeps its number to its present, the pacer hears of every one, and the main thread comes to wait before
+// it begins a frame instead of at the hand-over.
+static char s_frontEnds[2];
+static sem_t s_handed, s_ready;
+static u64 s_numbers[2];                  // the frame in each, 0 for a picture without a number
+static const char *s_published;           // null: the end
+static void *RenderThread(void *)
+{
+	const float color[4] = {0, 1, 0, 1};
+	for (;;)
+	{
+		sem_wait(&s_handed);
+		const char *frontEnd = s_published;
+		if (!frontEnd)
+			return nullptr;
+		const u32 which = (u32)(frontEnd - s_frontEnds);
+		R_VkFrameDrawn(&s_frontEnds[!which]);
+		CHECK(!gfxVk.latency.drawn, "the other buffer's frame is this one");
+		R_VkFrameDrawn(frontEnd);
+		R_VkFrameDrawn(frontEnd);  // from each part of the frame
+		const u64 number = s_numbers[which], before = gfxVk.latency.presented;
+		CHECK(gfxVk.latency.drawn == number, "frame %llu drawn as %llu", number, gfxVk.latency.drawn);
+		for (u32 k = 0; k < 12; k++)
+			s_context->device.ClearColor(&((GfxTextureObject *)dx_backBuffer)->image, color);
+		gfxvk::sub_141D46720();
+		CHECK(number ? gfxVk.latency.presented == number : gfxVk.latency.presented > before, "frame %llu presented as %llu", number, gfxVk.latency.presented);
+		CHECK(!gfxVk.latency.drawn, "a frame's number stays");
+		sem_post(&s_ready);
+	}
+}
+
+static void HandOver(u32 which, u64 number)
+{
+	R_VkRenderThreadWait(false);
+	sem_wait(&s_ready);
+	R_VkRenderThreadWait(true);
+	R_VkFrameHandedOver(&s_frontEnds[which]);
+	s_numbers[which] = number;
+	s_published = &s_frontEnds[which];
+	sem_post(&s_handed);
+}
+
+static void LatencyTest()
+{
+	static const int s_mode = 1, s_off = 0;
+	s_realClock = true;
+	r_lowLatency = (const dvar_t *)&s_mode;
+	R_VkFrameStart();  // before it is started: nothing
+	CHECK(!gfxVk.latency.mode, "a mode without the renderer");
+	R_VkInitLatency();
+	sem_init(&s_handed, 0, 0);
+	sem_init(&s_ready, 0, 1);
+	pthread_t thread;
+	pthread_create(&thread, nullptr, RenderThread, nullptr);
+	u32 which = 0;
+	for (u32 i = 0; i < 120; i++)
+	{
+		R_VkFrameStart();
+		CHECK(gfxVk.latency.mode == GFXVK_LATENCY_BUILT_IN, "mode %u", gfxVk.latency.mode);
+		HandOver(which ^= 1, gfxVk.latency.number);
+		for (u32 k = 0; i % 40 == 39 && k < 3; k++)
+			HandOver(which ^= 1, 0);  // more pictures in the same frame, as a loading screen's
+	}
+	CHECK(s_paced > 60, "the pacer waited %u times", s_paced);
+	r_lowLatency = (const dvar_t *)&s_off;
+	const u32 paced = s_paced;
+	R_VkFrameStart();
+	CHECK(!gfxVk.latency.mode && s_paced == paced, "off, but it waits");
+	sem_wait(&s_ready);
+	s_published = nullptr;
+	sem_post(&s_handed);
+	pthread_join(thread, nullptr);
+	R_VkShutdownLatency();
+	s_realClock = false;
+}
+
 static int PresentTest(u64 seed)
 {
 	s_random = seed * 104729 + 3;
@@ -2438,6 +2534,12 @@ static int PresentTest(u64 seed)
 		gfxvk::sub_141D46720();
 	}
 	s_vsync = 0;
+	ResizeBackBuffer(2048, 2048);
+	s_surfaceSize = {512, 512};
+	LatencyTest();
+	ResizeBackBuffer(64, 48);
+	s_surfaceSize = {64, 48};
+	s_outOfDate = 1;
 	CHECK(ShowPicture("V-Sync off at last", 64, 48), "not shown");
 	// everything let go of comes back, however the frames were cut up
 	const u64 inUse = GfxVkMemory_BytesInUse();

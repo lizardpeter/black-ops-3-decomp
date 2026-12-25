@@ -12,6 +12,7 @@
 #include "universal/dvar.h"
 #include "gfx_d3d/r_dvars.h"
 #include "r_late_latch.h"
+#include "../gfx_vk/r_latency.h"
 
 #define T7_SOURCE "gfx_d3d/r_dvars.cpp"
 #include <t7_static.h>
@@ -104,6 +105,8 @@ void R_RegisterDvars7()
 	r_lateLatch = Dvar_RegisterBool(0x4113CAB2, "", true, 0x0, "", false);
 	// P0092: the renderer of the next start; read from config.ini before the game runs (enhanced/gfx_vk/renderer_choice.cpp)
 	Dvar_RegisterBool(0xB2A86D9D, "", false, 0x0, "", false);  // r_vulkan
+	// P0103: the low latency modes (enhanced/gfx_vk/r_latency.cpp). 1: the best the GPU has
+	r_lowLatency = Dvar_RegisterInt(0xF6613118, "", 1, 0, 5, 0x0, "", false);
 }
 
 // P0033: r_vsync defaults to off. The original registers it on, so a first start (no profile yet) presents with sync

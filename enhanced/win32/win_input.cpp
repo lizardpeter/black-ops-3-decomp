@@ -278,7 +278,7 @@ void sub_1423F49B0(unsigned int threadContext)
 				quit = true;
 				SetEvent(sys_quitEvent);
 			}
-			win_lastMessageTime = msg.time;
+			win_lastMessageTime = 0;  // P0105: Sys_QueEvent gives what is queued for this message the time it is now, on the game's clock
 			TranslateMessage(&msg);
 			DispatchMessageA(&msg);
 			hWnd = win_hWnd;

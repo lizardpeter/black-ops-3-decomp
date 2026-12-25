@@ -526,6 +526,18 @@ static void Frame2DTest(GfxContext *context)
 		MaskTest(context, state);
 		TextTwice(context, state);
 	}
+	// a zone goes, with the shaders and buffers the last frame was drawn with: nothing of it stays, and no Direct3D is called
+	CHECK(STATE_FIELD(state, STATE_PIXEL_SHADER) && STATE_FIELD(state, STATE_VERTEX_SHADER) && STATE_FIELD(state, STATE_INPUT_LAYOUT), "nothing was bound");
+	s_log[0] = 0;
+	dx_remoteScreenUpdateNesting = 2;
+	const unsigned long long mainThread = s_mainThreadId;
+	s_mainThreadId = t_currentThreadId;
+	sub_1414E03E0();
+	CHECK(!strcmp(s_log, "end;end;idle;begin;begin;") && dx_remoteScreenUpdateNesting == 2, "before a zone goes: %s", s_log);
+	dx_remoteScreenUpdateNesting = 0;
+	s_mainThreadId = mainThread;
+	CHECK(!STATE_FIELD(state, STATE_PIXEL_SHADER) && !STATE_FIELD(state, STATE_VERTEX_SHADER) && !STATE_FIELD(state, STATE_INPUT_LAYOUT) &&
+		!context->streams[0], "what a zone may own stays bound");
 	vk.CmdCopyBufferToImage = s_copyToImage;
 	s_run = nullptr;
 }

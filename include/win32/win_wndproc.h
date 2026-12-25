@@ -8,11 +8,7 @@ struct dvar_t;
 
 long long sub_1423F3CE0(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
-enum SysEventType
-{
-	SE_KEY = 1,
-	SE_CHAR = 2,
-};
+#include "win32/sys_event.h"
 enum
 {
 	K_MWHEELDOWN = 0xCD,

@@ -149,7 +149,6 @@ void Sleep(DWORD milliseconds)
 }
 HANDLE CreateEventA(void *, BOOL manual, BOOL set, const char *) { Log("event %d %d;", manual, set); return (HANDLE)0x808; }
 DWORD ResumeThread(HANDLE thread) { Log("resume %p;", thread); return 1; }
-BOOL QueryPerformanceCounter(LARGE_INTEGER *out) { out->QuadPart = 0x123456789; return 1; }
 
 // ---- the engine --------------------------------------------------------------------------------------------------
 HWND win_hWnd = (HWND)0x10010, win_hRawInputWnd = (HWND)0x20020;

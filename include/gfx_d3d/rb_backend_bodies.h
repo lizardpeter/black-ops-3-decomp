@@ -1,6 +1,6 @@
 // gfx_d3d/rb_backend_bodies.h (reconstructed): the 2D part of a frame and its end. File name descriptive.
 //
-// The bodies of 141E0A690, 141D46E40, 141D469A0 and 141D52690, with the calls to the device in a class, `Device`: Direct3D's in
+// The bodies of 141E0A690, 141D46E40, 141D469A0, 141D52690 and 1414E03E0, with the calls to the device in a class, `Device`: Direct3D's in
 // src/gfx_d3d/rb_backend.cpp, Vulkan's in enhanced/gfx_vk/layer_backend.cpp. What a Device has:
 //
 //   static void SetScissor(char *state, const int *rect);               x, y, width, height
@@ -8,6 +8,7 @@
 //   static void CopyCapture(void *targetView);                          the finished frame, to where the video capture reads it
 //   static void SetBlend(char *state, void *blendState);
 //   static void SetDepthStencil(char *state, void *depthStencilState, unsigned char stencilRef);
+//   static void UnbindPixelShader(char *state);  UnbindVertexShader, UnbindInputLayout
 #pragma once
 
 #include <string.h>
@@ -18,12 +19,16 @@
 #include "gfx_d3d/r_fence.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_present.h"
+#include "gfx_d3d/r_rendercmds.h"
 #include "gfx_d3d/r_rendertarget.h"
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/rb_backend.h"
 #include "gfx_d3d/rb_shade.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
+#include "universal/sys_thread.h"
+
+void sub_141DCAC80();  // gfx_d3d/r_rendercmds.cpp
 
 // A frame's 2D is drawn in parts, each of which can go to a rectangle of a texture first, to be drawn from there: up to 126
 // rectangles in the frontend's data and in each scene's. Names descriptive.
@@ -234,6 +239,42 @@ void DrawFrontend2D()  // 141D46E40
 		sub_141D45120(state, nullptr, 0, 0, nullptr, 0, 0, nullptr, 0, 0);
 	}
 	sub_141393620(*(void **)(state + STATE_DEVICE), (void **)(backEndData + FRONTEND_FENCE));
+}
+
+// Before a zone's assets go: the render thread stops, and nothing of theirs stays bound for vertices or as a shader.
+template <typename Device>
+void UnbindAssets()  // 1414E03E0
+{
+	int nesting = 0;
+	if (Sys_IsMainThread())
+	{
+		nesting = dx_remoteScreenUpdateNesting;
+		while (dx_remoteScreenUpdateNesting)
+			R_EndRemoteScreenUpdate();
+	}
+	sub_141DCAC80();
+	{
+		ScopedCriticalSection lock;
+		ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
+		char *state = gfxCmdBufSourceState;
+		if (dx_device)
+			sub_141D45120(state, nullptr, 0, 0, nullptr, 0, 0, nullptr, 0, 0);
+		if (*(void **)(state + STATE_PIXEL_SHADER))
+			Device::UnbindPixelShader(state);
+		*(void **)(state + STATE_PIXEL_SHADER) = nullptr;
+		if (*(void **)(state + STATE_VERTEX_SHADER))
+			Device::UnbindVertexShader(state);
+		*(void **)(state + STATE_VERTEX_SHADER) = nullptr;
+		if (*(void **)(state + STATE_INPUT_LAYOUT))
+		{
+			Device::UnbindInputLayout(state);
+			*(void **)(state + STATE_INPUT_LAYOUT) = nullptr;
+		}
+		ScopedCriticalSection_Destruct(&lock);
+	}
+	if (Sys_IsMainThread())
+		for (; nesting; nesting--)
+			R_BeginRemoteScreenUpdate();
 }
 
 template <typename Device>

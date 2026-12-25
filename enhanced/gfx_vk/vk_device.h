@@ -3,6 +3,7 @@
 #pragma once
 
 #include "vk_api.h"
+#include "vk_latency.h"
 
 typedef unsigned char u8;
 typedef unsigned short u16;
@@ -178,6 +179,7 @@ struct GfxVkTimeline
 struct GfxVkPresent
 {
 	u64 id;                        // counted up from 1 over all swap chains
+	u64 number;                    // what the driver knows it by (vk_latency.h)
 	u64 point;                     // the GPU has drawn it once it is past this
 };
 
@@ -221,7 +223,6 @@ struct GfxVkContext
 	VkPhysicalDeviceProperties properties;
 	VkPhysicalDeviceMemoryProperties memory;
 	VkPhysicalDeviceFeatures enabled;
-	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
 	bool presentWait;             // VK_KHR_present_wait: it says when a picture is on screen
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
 	VkFormat depth24Stencil8;     // the GPU's format for it: AMD's have no 24-bit depth, and use 32 bits
@@ -235,6 +236,7 @@ struct GfxVkContext
 	void *volatile monitorWanted;  // the monitor the window is to have to itself, or null (GfxVk_SetFullscreen)
 	bool lost;                    // the GPU is gone (removed, reset or hung): nothing works any more
 	GfxVkSwapChain swap;
+	GfxVkLatency latency;
 	VkSampler nullSampler;         // for an empty sampler slot: samplers have no null descriptor
 	VkDescriptorSetLayout emptySetLayout;
 	VkPipelineCache pipelineCache;  // the driver's compiled pipelines (disk_cache.h), or null
