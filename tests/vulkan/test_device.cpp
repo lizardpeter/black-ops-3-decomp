@@ -5,7 +5,8 @@
 //   offscreen:  a compute dispatch fills a texture and a buffer; three draws with different constants, depth and
 //               blend states read that texture; the result is read back and compared pixel for pixel. It checks
 //               Direct3D's conventions hold (clip-space y up, clockwise front faces), that state is taken from what
-//               is bound at the draw, that a second frame builds no new pipeline, and that freed memory comes back.
+//               is bound at the draw, that a second frame builds no new pipeline, that freed memory comes back, and where
+//               what the CPU writes for each frame goes with and without Resizable BAR.
 //   swapchain:  a window (a headless surface): frames sent in one piece or several are shown in it, its size and V-Sync
 //               change, and everything is torn down again. test_layer.cpp looks at what arrives.
 #include <pthread.h>
@@ -70,6 +71,43 @@ static VkResult VKAPI_PTR ResetPool(VkDevice device, VkDescriptorPool pool, VkDe
 	return s_resetPool(device, pool, flags);
 }
 
+// Where what the CPU writes for each frame goes (P0107), for the memory real GPUs report, and when there is no room there
+static void UploadMemory()
+{
+	const VkMemoryPropertyFlags gpu = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+	const VkMemoryPropertyFlags mapped = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+	const VkDeviceSize mb = 1 << 20;
+	VkPhysicalDeviceMemoryProperties memory = {};
+	memory.memoryHeapCount = 3;
+	memory.memoryHeaps[0] = {12288 * mb, VK_MEMORY_HEAP_DEVICE_LOCAL_BIT};
+	memory.memoryHeaps[1] = {16000 * mb, 0};
+	memory.memoryHeaps[2] = {246 * mb, VK_MEMORY_HEAP_DEVICE_LOCAL_BIT};
+	memory.memoryTypeCount = 4;
+	memory.memoryTypes[0] = {gpu, 0};
+	memory.memoryTypes[1] = {mapped, 1};
+	memory.memoryTypes[2] = {mapped | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 1};
+	memory.memoryTypes[3] = {gpu | mapped, 2};
+	CHECK(GfxVkMemory_UploadRoom(&memory) == 0, "the small window of a card without Resizable BAR is used");
+	memory.memoryHeaps[2].size = 256 * mb;
+	CHECK(GfxVkMemory_UploadRoom(&memory) == 0, "a 256 MB window is used");
+	memory.memoryTypes[3].heapIndex = 0;
+	CHECK(GfxVkMemory_UploadRoom(&memory) == 1536 * mb, "Resizable BAR: %llu MB", (unsigned long long)(GfxVkMemory_UploadRoom(&memory) / mb));
+
+	const VkDeviceSize room = gfxVk.uploadRoom;
+	CHECK(room, "this driver's memory is the computer's: all of it can be written");
+	GfxVkBuffer buffers[2];
+	for (u32 i = 0; i < 2; i++)
+	{
+		gfxVk.uploadRoom = i ? 1 : room;  // no room: the computer's memory, without an error
+		gfxVk.error[0] = 0;
+		CHECK(GfxVkBuffer_Create(&buffers[i], 100 << 20, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, GFXVK_MEMORY_UPLOAD) && buffers[i].allocation.mapped && !gfxVk.error[0],
+			"an upload buffer, %s room: %s", i ? "no" : "with", gfxVk.error);
+	}
+	gfxVk.uploadRoom = room;
+	for (GfxVkBuffer &buffer : buffers)
+		GfxVkBuffer_Destroy(&buffer);
+}
+
 static int Offscreen()
 {
 	GfxVkInitParms parms = {};
@@ -81,6 +119,7 @@ static int Offscreen()
 	}
 	printf("device: %s, Vulkan %u.%u.%u\n", gfxVk.properties.deviceName, VK_API_VERSION_MAJOR(gfxVk.properties.apiVersion),
 		VK_API_VERSION_MINOR(gfxVk.properties.apiVersion), VK_API_VERSION_PATCH(gfxVk.properties.apiVersion));
+	UploadMemory();
 	// a frame's uploads take another chunk when one is full, and the frames after it use them again
 	u64 baseline = 0;
 	for (u32 i = 0; i < GFXVK_FRAMES * 3; i++)
@@ -115,9 +154,9 @@ static int Offscreen()
 	CHECK(GfxVkImage_Create(&texture, &image), "texture: %s", gfxVk.error);
 
 	GfxVkBuffer input, output, readback;
-	CHECK(GfxVkBuffer_Create(&input, 64 * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true), "input: %s", gfxVk.error);
-	CHECK(GfxVkBuffer_Create(&output, 64 * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true), "output: %s", gfxVk.error);
-	CHECK(GfxVkBuffer_Create(&readback, 64 * 64 * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback: %s",
+	CHECK(GfxVkBuffer_Create(&input, 64 * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, GFXVK_MEMORY_SHARED), "input: %s", gfxVk.error);
+	CHECK(GfxVkBuffer_Create(&output, 64 * 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, GFXVK_MEMORY_SHARED), "output: %s", gfxVk.error);
+	CHECK(GfxVkBuffer_Create(&readback, 64 * 64 * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, GFXVK_MEMORY_SHARED), "readback: %s",
 		gfxVk.error);
 	for (u32 i = 0; i < 64; i++)
 		((u32 *)input.allocation.mapped)[i] = i * 7;

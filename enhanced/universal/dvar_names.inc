@@ -1,4 +1,4 @@
-// Written by tools/console/dvar_names.py: 2310 of the 3167 dvars registered by hash, by hash.
+// Written by tools/console/dvar_names.py: 2311 of the 3168 dvars registered by hash, by hash.
 {0x00188D81, "ui_error_report_delay"},
 {0x003F3018, "ui_enableAllHeroes"},
 {0x0051F154, "lobbymigrate_HostWaitMS"},
@@ -1931,6 +1931,7 @@
 {0xD616D4EB, "g_logTimeStampInSeconds"},
 {0xD6180AD5, "demo_streamingAdjustmentFactor"},
 {0xD64B174A, "r_showPenetration"},
+{0xD64E5FAC, "r_lateLatchGpu"},
 {0xD6610244, "cg_weaponHeat"},
 {0xD69C48EA, "com_desiredMenu"},
 {0xD6C21FF3, "r_waterFogTest"},

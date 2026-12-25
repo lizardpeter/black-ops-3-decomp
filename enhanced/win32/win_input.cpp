@@ -23,6 +23,7 @@
 #include "win32/win_input.h"
 
 #include "../gfx_d3d/r_flip.h"
+#include "../gfx_vk/vk_latch.h"
 
 extern const dvar_t *r_fullscreen;
 
@@ -90,6 +91,7 @@ void IN_ReadRawInput()
 			}
 			raw = (RAWINPUT *)(((unsigned long long)raw + raw->header.dwSize + 7) & ~7ull);
 		}
+		GfxVkLatch_Report((int)s_readTotalX, (int)s_readTotalY);  // P0106: for the GPU to read; only this thread writes the totals
 	}
 }
 

@@ -162,12 +162,12 @@ def main():
     exe = build()
     shaders()
     seeds = sys.argv[sys.argv.index("--seeds") + 1].split(",") if "--seeds" in sys.argv else ["1", "2", "3"]
-    runs = [("state", s) for s in seeds] + [("create", s) for s in seeds] + [("present", seeds[0])] + [("start", n) for n in "012"] + [("draw", str(OUT))] * 2
+    runs = [("state", s) for s in seeds] + [("create", s) for s in seeds] + [("present", seeds[0]), ("latch", "0")] + [("start", n) for n in "012"] + [("draw", str(OUT))] * 2
     failed = False
     shutil.rmtree(OUT / "cache", ignore_errors=True)
     drawn = []
     for mode, argument in runs:
-        if any(a in ("state", "create", "present", "start", "draw") for a in sys.argv[1:]) and mode not in sys.argv[1:]:
+        if any(a in ("state", "create", "present", "start", "draw", "latch") for a in sys.argv[1:]) and mode not in sys.argv[1:]:
             continue
         result = subprocess.run([exe, mode, argument], capture_output=True, text=True, timeout=600,
                                 env={**asm.SYNC, "VK_INSTANCE_LAYERS": "VK_LAYER_KHRONOS_validation"} if mode == "start" else asm.SYNC)

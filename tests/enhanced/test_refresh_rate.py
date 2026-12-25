@@ -2,7 +2,7 @@
 
 P0009: the enhanced registration must register r_refreshRate with the domain [1, 1000] and default 60, and make every
 other registration exactly as the original does (same calls, same order, same arguments, same globals stored); P0021
-adds r_lateLatch after them all, P0092 r_vulkan and P0103 r_lowLatency.
+adds r_lateLatch after them all, P0106 r_lateLatchGpu, P0092 r_vulkan and P0103 r_lowLatency.
 
 P0010: GetAvailableRefreshRates must list the rates of modes past the first 128 of a monitor's list, highest first,
 at most 128 of them; on every list of up to 128 modes, and on every faithful input whose answer lies in the first 128,
@@ -39,12 +39,14 @@ def test_refresh_rate_domain(env):
                 c[5] = f32(1000.0)
         # P0021: r_lateLatch (new) is registered after them, default on, and stored in the enhanced DLL's own global
         want.append(["Dvar_RegisterBool", 0x4113CAB2, b"", 1, 0, b"", 0])
+        want.append(["Dvar_RegisterBool", 0xD64E5FAC, b"", 1, 0, b"", 0])  # P0106: r_lateLatchGpu
         want.append(["Dvar_RegisterBool", 0xB2A86D9D, b"", 0, 0, b"", 0])  # P0092: r_vulkan, off
         want.append(["Dvar_RegisterInt", 0xF6613118, b"", 1, 0, 5, 0, b"", 0])  # P0103: r_lowLatency
         assert [list(c) for c in enhanced[3]] == want
         late = env.data("r_lateLatch")
         low = env.data("r_lowLatency")
-        exe = {a: v for a, v in enhanced[2].items() if not (late <= a < late + 8 or low <= a < low + 8)}
+        gpu = env.data("r_lateLatchGpu")
+        exe = {a: v for a, v in enhanced[2].items() if not any(own <= a < own + 8 for own in (late, low, gpu))}
         assert exe == original[2]
         stored = struct.unpack("<Q", b"".join(enhanced[2][late + i] for i in range(8)))[0]
         assert stored & ~0xFF_0000_0000 == 0x7F00_4113_CAB2, hex(stored)   # the fake's handle for it

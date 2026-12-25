@@ -515,7 +515,7 @@ def build():
     gfx = ROOT / "enhanced" / "gfx_vk"
     common = ["clang++", "-std=c++17", "-O1", "-g", "-Wall", "-Werror", "-fno-exceptions", f"-I{ROOT / 'include'}", f"-I{gfx}",
               gfx / "dxbc_convert.cpp", gfx / "spirv_pack.cpp", gfx / "vk_api.cpp", HERE / "platform_host.cpp"]
-    device = [gfx / n for n in ("vk_device.cpp", "vk_latency.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp")]
+    device = [gfx / n for n in ("vk_device.cpp", "vk_latency.cpp", "vk_latch.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp")]
     subprocess.run([*common, HERE / "convert_shaders.cpp", "-ldl", "-o", OUT / "convert_shaders"], check=True)
     subprocess.run([*common, *device, HERE / "run_converted.cpp", "-ldl", "-o", OUT / "run_converted"], check=True)
 

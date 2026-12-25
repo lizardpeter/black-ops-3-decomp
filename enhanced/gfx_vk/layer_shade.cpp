@@ -2,6 +2,7 @@
 // r_constantbuffers.cpp and r_init.cpp that call the device (layer.h).
 
 #include "layer.h"
+#include "layer_latch.h"
 
 #include <string.h>
 
@@ -26,10 +27,17 @@ static void FlushConstants(char *state)
 	for (unsigned int i = 0; i < CONSTANT_BUFFER_COUNT; i++)
 	{
 		char *dirty = state + STATE_CONSTANT_DIRTY + i;
-		if (!*dirty && (!context->shared[i].frame || context->shared[i].frame == gfxVk.frameNumber))
+		// P0106: the gun and the world may have the same constants, but only the world's copy is turned
+		const bool latched = i == SCENE_CONSTANTS && LateLatch_Applies(state);
+		if (!*dirty && (!context->shared[i].frame || context->shared[i].frame == gfxVk.frameNumber) && context->shared[i].latched == latched)
 			continue;
-		if (context->WriteSharedConstants(i, STATE_FIELD(state, STATE_CONSTANT_DATA + i * 8), s_constantBufferSize[i]))
-			*dirty = 0;
+		const void *data = STATE_FIELD(state, STATE_CONSTANT_DATA + i * 8);
+		if (!context->WriteSharedConstants(i, data, s_constantBufferSize[i]))
+			continue;
+		*dirty = 0;
+		context->shared[i].latched = latched;
+		if (latched)
+			LateLatch_Note(context, data);
 	}
 }
 

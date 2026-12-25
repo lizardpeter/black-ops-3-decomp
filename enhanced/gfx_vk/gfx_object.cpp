@@ -314,7 +314,7 @@ static bool AddCopy(GfxBufferObject *buffer)
 		| VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT
 		| VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT
 		| VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-	if (!GfxVkBuffer_Create(&copy->buffer, (buffer->size + 3) & ~3u, usage, buffer->dynamic))
+	if (!GfxVkBuffer_Create(&copy->buffer, (buffer->size + 3) & ~3u, usage, buffer->dynamic ? GFXVK_MEMORY_UPLOAD : GFXVK_MEMORY_GPU))
 	{
 		GfxVkPlatform_Free(copy);
 		return false;
@@ -462,7 +462,7 @@ GfxViewObject *GfxViewObject_CreateBuffer(GfxBufferObject *buffer, VkFormat texe
 	if (ok && counter)
 	{
 		static const u32 zero = 0;
-		ok = GfxVkBuffer_Create(&view->counter, 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, false)
+		ok = GfxVkBuffer_Create(&view->counter, 4, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, GFXVK_MEMORY_GPU)
 			&& GfxVkBuffer_Load(&view->counter, &zero, 4);
 		view->view.counter = &view->counter;
 	}

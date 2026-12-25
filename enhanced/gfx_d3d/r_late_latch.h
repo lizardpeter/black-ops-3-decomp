@@ -18,6 +18,15 @@ void RB_LateLatch(char *frontEnd);
 // For a source state drawing the latched view's gun lists: the view parms as the frame made them, else null.
 const char *RB_LateLatchGunParms(const char *source);
 
+// P0106, on Vulkan: what the GPU turns once more (enhanced/gfx_vk/layer_latch.cpp), while GfxVkLatch_Armed().
+extern const dvar_t *r_lateLatchGpu;
+struct LateLatchGpuView
+{
+	const char *viewInfo;       // the scene; its view parms, which start with the view matrix, are the CPU's turned ones
+	void *const *motion[2];     // the scene's two motion vector blocks (GfxBuffer), or null when it has none
+};
+const LateLatchGpuView *RB_LateLatchGpuView();
+
 // Helpers, exported for tests/enhanced/test_late_latch.py.
 void R_LateLatchTurnAxis(float (*axis)[3], float yawDegrees, float pitchDegrees);
 void R_LateLatchRebuildViewParms(char *parms);

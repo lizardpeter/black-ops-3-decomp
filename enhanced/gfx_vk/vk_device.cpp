@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "vk_device.h"
+#include "vk_latch.h"
 #include "gfx_format.h"
 #include "vk_platform.h"
 
@@ -147,8 +148,33 @@ static bool TakeFromBlock(MemoryBlock *block, u32 index, VkDeviceSize size, VkDe
 	return false;
 }
 
+// P0107: Resizable BAR. The CPU can always write to a 256 MB window of a graphics card's memory; with Resizable BAR (or on a
+// GPU that shares the computer's) to all of it. Then what is written for every frame goes straight there, instead of the
+// GPU fetching it over the bus while it draws. The small window stays the driver's.
+static const VkMemoryPropertyFlags UPLOAD_MEMORY = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+	| VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+static VkDeviceSize s_uploadReserved;  // in such memory
+
+static bool IsUploadMemory(u32 type)
+{
+	return gfxVk.uploadRoom && (gfxVk.memory.memoryTypes[type].propertyFlags & UPLOAD_MEMORY) == UPLOAD_MEMORY;
+}
+
+VkDeviceSize GfxVkMemory_UploadRoom(const VkPhysicalDeviceMemoryProperties *memory)
+{
+	for (u32 i = 0; i < memory->memoryTypeCount; i++)
+	{
+		const VkMemoryType *type = &memory->memoryTypes[i];
+		const VkDeviceSize size = memory->memoryHeaps[type->heapIndex].size;
+		if ((type->propertyFlags & UPLOAD_MEMORY) == UPLOAD_MEMORY && size > (VkDeviceSize)256 << 20)
+			return size / 8;
+	}
+	return 0;
+}
+
+// `optional`: the caller has other memory to fall back on, so that there is none like this is no error.
 static bool MemoryAllocLocked(const VkMemoryRequirements *requirements, VkMemoryPropertyFlags properties,
-	GfxVkAllocation *out)
+	GfxVkAllocation *out, bool optional)
 {
 	u32 type = VK_MAX_MEMORY_TYPES;
 	for (u32 i = 0; i < gfxVk.memory.memoryTypeCount; i++)
@@ -161,7 +187,7 @@ static bool MemoryAllocLocked(const VkMemoryRequirements *requirements, VkMemory
 		}
 	}
 	if (type == VK_MAX_MEMORY_TYPES)
-		return Fail("no memory type for an allocation");
+		return optional ? false : Fail("no memory type for an allocation");
 	// buffers and images share blocks, so everything keeps the granularity the device asks between the two
 	VkDeviceSize alignment = requirements->alignment;
 	if (alignment < gfxVk.properties.limits.bufferImageGranularity)
@@ -181,14 +207,24 @@ static bool MemoryAllocLocked(const VkMemoryRequirements *requirements, VkMemory
 			return true;
 	}
 	if (empty == GFXVK_MAX_BLOCKS)
-		return Fail("out of device memory blocks");
+		return optional ? false : Fail("out of device memory blocks");
 	MemoryBlock *block = &s_blocks[empty];
 	VkMemoryAllocateInfo info = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
 	info.allocationSize = size > GFXVK_MEMORY_BLOCK ? size : (VkDeviceSize)GFXVK_MEMORY_BLOCK;
 	info.memoryTypeIndex = type;
+	const bool upload = IsUploadMemory(type);
+	if (upload && s_uploadReserved + info.allocationSize > gfxVk.uploadRoom && optional)
+		return false;  // the rest of it is for what the game draws with
+	VkMemoryAllocateFlagsInfo flags = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO};
+	flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+	if (gfxVk.bufferAddresses)
+		info.pNext = &flags;
 	VkResult result = vk.AllocateMemory(gfxVk.device, &info, nullptr, &block->memory);
 	if (result != VK_SUCCESS)
-		return Fail("vkAllocateMemory", result);
+	{
+		block->memory = VK_NULL_HANDLE;
+		return optional ? false : Fail("vkAllocateMemory", result);
+	}
 	block->size = info.allocationSize;
 	block->type = type;
 	block->mapped = nullptr;
@@ -201,20 +237,22 @@ static bool MemoryAllocLocked(const VkMemoryRequirements *requirements, VkMemory
 		{
 			vk.FreeMemory(gfxVk.device, block->memory, nullptr);
 			block->memory = VK_NULL_HANDLE;
-			return Fail("vkMapMemory", result);
+			return optional ? false : Fail("vkMapMemory", result);
 		}
 	}
 	s_bytesReserved += block->size;
+	if (upload)
+		s_uploadReserved += block->size;
 	if (!AddFree(block, 0, block->size) || !TakeFromBlock(block, empty, size, alignment, out))
 		return Fail("device memory bookkeeping");
 	return true;
 }
 
 bool GfxVkMemory_Alloc(const VkMemoryRequirements *requirements, VkMemoryPropertyFlags properties,
-	GfxVkAllocation *out)
+	GfxVkAllocation *out, bool optional)
 {
 	Lock(&s_memoryLock);
-	bool ok = MemoryAllocLocked(requirements, properties, out);
+	bool ok = MemoryAllocLocked(requirements, properties, out, optional);
 	Unlock(&s_memoryLock);
 	return ok;
 }
@@ -231,6 +269,8 @@ void GfxVkMemory_Free(GfxVkAllocation *allocation)
 	{
 		vk.FreeMemory(gfxVk.device, block->memory, nullptr);  // unmaps it too
 		s_bytesReserved -= block->size;
+		if (IsUploadMemory(block->type))
+			s_uploadReserved -= block->size;
 		GfxVkPlatform_Free(block->free);
 		memset(block, 0, sizeof(*block));
 	}
@@ -364,9 +404,9 @@ bool GfxVkUpload_Alloc(VkDeviceSize size, VkDeviceSize alignment, GfxVkUpload *o
 		if (frame->upload[frame->uploadChunk].buffer)
 			continue;  // from an earlier frame
 		const VkBufferUsageFlags usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
-			| VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+			| VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
 		if (!GfxVkBuffer_Create(&frame->upload[frame->uploadChunk],
-			size > GFXVK_UPLOAD_CHUNK ? size : (VkDeviceSize)GFXVK_UPLOAD_CHUNK, usage, true))
+			size > GFXVK_UPLOAD_CHUNK ? size : (VkDeviceSize)GFXVK_UPLOAD_CHUNK, usage, GFXVK_MEMORY_UPLOAD))
 		{
 			Unlock(&s_uploadLock);
 			return false;
@@ -563,7 +603,8 @@ static LoadBatch *LoadSpace(VkDeviceSize size, VkDeviceSize alignment, GfxVkUplo
 			batch->stagingCapacity = capacity;
 		}
 		if (!GfxVkBuffer_Create(&batch->staging[batch->stagingCount],
-			size > LOAD_STAGING ? size : (VkDeviceSize)LOAD_STAGING, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true))
+			size > LOAD_STAGING ? size : (VkDeviceSize)LOAD_STAGING, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+			GFXVK_MEMORY_STAGING))
 			return nullptr;
 		batch->stagingCount++;
 		start = 0;
@@ -931,7 +972,9 @@ static bool CreateDevice(bool withSwapChain)
 			antiLag.pNext = chain, chain = &antiLag;
 		return chain;
 	};
-	hasRobust.pNext = windowFeatures(presentIds);
+	VkPhysicalDeviceBufferDeviceAddressFeatures hasAddresses = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES};
+	hasRobust.pNext = &hasAddresses;
+	hasAddresses.pNext = windowFeatures(presentIds);
 	VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
@@ -993,11 +1036,14 @@ static bool CreateDevice(bool withSwapChain)
 	want13.pNext = &want11;
 	VkPhysicalDeviceTimelineSemaphoreFeatures wantTimeline = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES};
 	wantTimeline.timelineSemaphore = VK_TRUE;  // every Vulkan 1.2 device has it
+	VkPhysicalDeviceBufferDeviceAddressFeatures wantAddresses = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES};
+	wantAddresses.bufferDeviceAddress = gfxVk.bufferAddresses = hasAddresses.bufferDeviceAddress;
 	VkPhysicalDeviceRobustness2FeaturesEXT wantRobust = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
 	wantRobust.robustBufferAccess2 = wantRobust.robustImageAccess2 = wantRobust.nullDescriptor = VK_TRUE;
 	want11.pNext = &wantRobust;
 	wantRobust.pNext = &wantTimeline;
-	wantTimeline.pNext = windowFeatures(gfxVk.presentWait || gfxVk.latency.reflex);
+	wantTimeline.pNext = &wantAddresses;
+	wantAddresses.pNext = windowFeatures(gfxVk.presentWait || gfxVk.latency.reflex);
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
 	want.features = gfxVk.enabled;
@@ -1037,6 +1083,8 @@ static bool CreateDevice(bool withSwapChain)
 	gfxVk.depth24Stencil8 = depth24.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT
 		? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_D32_SFLOAT_S8_UINT;
 	vk.GetPhysicalDeviceMemoryProperties(gfxVk.gpu, &gfxVk.memory);
+	s_uploadReserved = 0;
+	gfxVk.uploadRoom = GfxVkMemory_UploadRoom(&gfxVk.memory);
 	return true;
 }
 
@@ -1369,6 +1417,7 @@ bool GfxVk_Init(const GfxVkInitParms *parms)
 	if (!CreateInstance(parms, parms->presents ? GfxVkPlatform_SurfaceExtension() : nullptr) || !PickGpu() ||
 		!CreateDevice(parms->presents) || !CreateFrames() || !CreateLoads() || !GfxVkLatency_Create())
 		return false;
+	GfxVkLatch_Create();
 	gfxVk.frame = GFXVK_FRAMES - 1;  // the first BeginFrame moves to frame 0
 	return CreateNullResources();
 }
@@ -1402,6 +1451,7 @@ void GfxVk_Shutdown()
 			GfxVkBuffer_Destroy(&chunk);
 	GfxVk_DetachWindow();
 	DestroyLoads();
+	GfxVkLatch_Destroy();
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 	{
 		GfxVkFrame *frame = &gfxVk.frames[i];
@@ -1453,6 +1503,7 @@ static bool SendPart(GfxVkFrame *frame, VkSemaphore wait = VK_NULL_HANDLE, VkSem
 	const VkResult result = vk.EndCommandBuffer(frame->cmd);
 	if (result != VK_SUCCESS)
 		return Fail("vkEndCommandBuffer", result);
+	GfxVkLatch_BeforeSend();
 	// what it draws with was loaded before it
 	if (!GfxVk_FlushLoads())
 		return false;
@@ -1479,6 +1530,7 @@ VkCommandBuffer GfxVk_BeginFrame()
 	frame->uploadChunk = 0;
 	frame->uploadUsed = 0;
 	frame->partCount = 0;
+	GfxVkLatch_BeginFrame();
 	OpenPart(frame);
 	gfxVk.recordingThread = GfxVkPlatform_ThreadId();
 	gfxVk.recording = true;

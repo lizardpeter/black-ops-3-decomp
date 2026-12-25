@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / "build" / "vulkan-tests"
-SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_latency.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp"]
+SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_latency.cpp", "vk_latch.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_format.cpp", "gfx_device.cpp"]
 
 
 def main():
@@ -27,7 +27,8 @@ def main():
         name = shader.name.replace(".", "_")
         subprocess.run(["glslangValidator", "-V", "--quiet", "--vn", name, "-o", OUT / f"{shader.name}.h", shader],
                        check=True)
-    for test in ("test_device", "test_latency"):
+    subprocess.run([sys.executable, ROOT / "tools" / "shaders" / "compile_latch.py", "--check"], check=True)
+    for test in ("test_device", "test_latency", "test_latch"):
         exe = OUT / test
         subprocess.run(["clang++", "-std=c++17", "-O1", "-g", "-Wall", "-Werror", "-fno-exceptions",
                         f"-I{ROOT / 'include'}", f"-I{ROOT / 'enhanced' / 'gfx_vk'}", f"-I{OUT}",
@@ -39,11 +40,10 @@ def main():
             sys.exit("the Khronos validation layer is not installed (vulkan-validationlayers), or pass --no-validation")
     # a driver played by the test: the validation layer doesn't know what it says it has
     failed = subprocess.run([OUT / "test_latency"]).returncode != 0
-    exe = OUT / "test_device"
-    for mode in ("offscreen", "swapchain"):
+    for test, mode in (("test_device", "offscreen"), ("test_device", "swapchain"), ("test_latch", "latch")):
         # with the check that work reading what other work wrote waits for it, which a software driver would not show
         env = {**os.environ, "VK_LAYER_VALIDATE_SYNC": "1"}
-        r = subprocess.run([exe, mode], capture_output=True, text=True, env=env)
+        r = subprocess.run([OUT / test, mode], capture_output=True, text=True, env=env)
         out = r.stdout + r.stderr
         print(out.rstrip())
         messages = [l for l in out.splitlines() if "VUID" in l or "SYNC-HAZARD" in l or "Validation Error" in l or "Validation Warning" in l]

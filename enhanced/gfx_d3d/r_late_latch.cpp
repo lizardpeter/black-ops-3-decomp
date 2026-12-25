@@ -27,8 +27,10 @@
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/rb_backend.h"
 #include "r_late_latch.h"
+#include "../gfx_vk/vk_latch.h"
 
 const dvar_t *r_lateLatch;
+const dvar_t *r_lateLatchGpu;
 
 extern char *frontEndDataOut;            // 1486C3A78: the frontend data the main thread is filling
 extern int dword_14A333F74;              // 14A333F74: R_RenderScene's next scene index, 0 at R_BeginFrame
@@ -99,6 +101,11 @@ static float s_lastViewYaw, s_lastViewPitch, s_lastClientYaw, s_lastClientPitch;
 static float s_lastTurn;             // the largest turn of the last latch, degrees (render thread -> main thread)
 static char *s_gunViewInfo;          // the viewInfo turned this frame (render thread, read by the draw jobs)
 static char s_unlatched[VIEW_PARMS_SIZE];
+static char s_shownFrom[VIEW_PARMS_SIZE];  // the last turned view as its frame made it, and as it was turned
+static char s_shown[VIEW_PARMS_SIZE];
+static LateLatchGpuView s_gpuView;
+static float s_gpuViewMatrix[16];    // of the last view the GPU was given to turn
+static LateLatchFrame *s_gpuFrame;
 static char s_fakeRefdef[REFDEF_SIZE];
 
 // a - b in (-180, 180]
@@ -186,6 +193,15 @@ void R_LateLatchWidenParms(char *parms, float marginDegrees)
 		m[5] *= scale[1];
 	}
 	R_LateLatchRebuildViewParms(parms);
+}
+
+// Notes how far the mouse's totals now turn the frame's view: the next frames' margin.
+static void RB_LateLatchNoteTurn(const LateLatchFrame *frame, long long x, long long y)
+{
+	float yaw = fabsf((float)(x - frame->takenX) * frame->yawPerCount);
+	float pitch = fabsf((float)(y - frame->takenY) * frame->pitchPerCount);
+	float turn = Clamp(yaw > pitch ? yaw : pitch, 0.0f, frame->margin);
+	__atomic_store_n((int *)&s_lastTurn, *(int *)&turn, __ATOMIC_RELAXED);
 }
 
 static bool R_LateLatchEnabled()
@@ -286,6 +302,57 @@ static void RB_LateLatchFixJitter(char *frontEnd, int renderTarget)
 			}
 }
 
+const LateLatchGpuView *RB_LateLatchGpuView()
+{
+	return &s_gpuView;
+}
+
+// As the frame is sent to the GPU
+static void RB_LateLatchMouseNow(int *x, int *y)
+{
+	long long readX, readY, takenX, takenY;
+	IN_RawMouseTotals(&readX, &readY, &takenX, &takenY);
+	RB_LateLatchNoteTurn(s_gpuFrame, readX, readY);
+	*x = (int)readX;
+	*y = (int)readY;
+}
+
+// P0106: on Vulkan the GPU turns the view once more as it gets to it, by what the mouse did since `x`, `y`. `yaw` and
+// `pitch` of the margin are used up.
+static void RB_LateLatchArmGpu(LateLatchFrame *frame, long long x, long long y, float yaw, float pitch)
+{
+	const char *parms = frame->viewInfo;
+	const float *projection = (const float *)(parms + VIEW_PARMS_PROJECTION);
+	if (!GfxVkLatch_Ready() || !r_lateLatchGpu || !Dvar_GetBool(r_lateLatchGpu) || projection[11] != 1.0f)
+		return;
+	const float *forward = (const float *)(parms + VIEW_PARMS_AXIS);
+	float yawNow, pitchNow;
+	ForwardAngles(forward, &yawNow, &pitchNow);
+	GfxVkLatchParms latch;
+	latch.base[0] = (int)x;
+	latch.base[1] = (int)y;
+	latch.perCount[0] = frame->yawPerCount * RADIANS;
+	latch.perCount[1] = frame->pitchPerCount * RADIANS;
+	const float lo = pitchNow < -PITCH_LIMIT ? 0.0f : -PITCH_LIMIT - pitchNow;
+	const float hi = pitchNow > PITCH_LIMIT ? 0.0f : PITCH_LIMIT - pitchNow;
+	latch.least[0] = (-frame->margin - yaw) * RADIANS;
+	latch.most[0] = (frame->margin - yaw) * RADIANS;
+	latch.least[1] = (-frame->margin - pitch > lo ? -frame->margin - pitch : lo) * RADIANS;
+	latch.most[1] = (frame->margin - pitch < hi ? frame->margin - pitch : hi) * RADIANS;
+	GfxVkLatchParms_SetAxes(&latch, (const float *)parms, -sinf(yawNow * RADIANS), cosf(yawNow * RADIANS));
+	// what the last frame showed is on the GPU alone; this one's reprojection has that view as the CPU turned it
+	latch.previousTurned = GfxVkLatch_LastTurned() && !memcmp(frame->previous, s_gpuViewMatrix, sizeof(s_gpuViewMatrix));
+	memcpy(s_gpuViewMatrix, parms, sizeof(s_gpuViewMatrix));
+
+	s_gpuFrame = frame;
+	s_gpuView.viewInfo = parms;
+	const bool moving = *(*(char **)(frame->viewInfo + VIEW_INFO_CODE_INPUT) + CODE_INPUT_REPROJECTION) != 0;
+	s_gpuView.motion[0] = moving ? *(void *const **)(frame->frontEnd + FRONTEND_REPROJECTION + 8) : nullptr;
+	s_gpuView.motion[1] = moving ? *(void *const **)(frame->frontEnd + FRONTEND_REPROJECTION_VIEW + 8) : nullptr;
+	gfxVkLatch_mouseNow = RB_LateLatchMouseNow;
+	GfxVkLatch_Arm(&latch);
+}
+
 void RB_LateLatch(char *frontEnd)
 {
 	s_gunViewInfo = nullptr;
@@ -303,16 +370,26 @@ void RB_LateLatch(char *frontEnd)
 	IN_RawMouseTotals(&readX, &readY, &takenX, &takenY);
 	float yaw = Clamp((float)(readX - frame->takenX) * frame->yawPerCount, -frame->margin, frame->margin);
 	float pitch = Clamp((float)(readY - frame->takenY) * frame->pitchPerCount, -frame->margin, frame->margin);
-	float turn = fabsf(yaw) > fabsf(pitch) ? fabsf(yaw) : fabsf(pitch);
-	__atomic_store_n((int *)&s_lastTurn, *(int *)&turn, __ATOMIC_RELAXED);
-	if (yaw == 0.0f && pitch == 0.0f)
-		return;
+	RB_LateLatchNoteTurn(frame, readX, readY);
+	const bool turned = yaw != 0.0f || pitch != 0.0f;
+	// the main thread may have taken the last view for this frame's reprojection before it was turned
+	const bool lastTurned = !memcmp(frame->previous, s_shownFrom, VIEW_PARMS_SIZE) && memcmp(s_shownFrom, s_shown, VIEW_PARMS_SIZE);
+	if (lastTurned)
+		memcpy(frame->previous, s_shown, VIEW_PARMS_SIZE);
 
 	char *parms = frame->viewInfo;  // the viewInfo starts with its view parms
-	memcpy(s_unlatched, parms, VIEW_PARMS_SIZE);
-	R_LateLatchTurnAxis((float(*)[3])(parms + VIEW_PARMS_AXIS), yaw, pitch);
-	R_LateLatchRebuildViewParms(parms);
-	memcpy(frame->viewSlot, parms, VIEW_PARMS_SIZE);
+	if (turned)
+	{
+		memcpy(s_unlatched, parms, VIEW_PARMS_SIZE);
+		R_LateLatchTurnAxis((float(*)[3])(parms + VIEW_PARMS_AXIS), yaw, pitch);
+		R_LateLatchRebuildViewParms(parms);
+		memcpy(frame->viewSlot, parms, VIEW_PARMS_SIZE);
+		memcpy(s_shownFrom, s_unlatched, VIEW_PARMS_SIZE);
+		memcpy(s_shown, parms, VIEW_PARMS_SIZE);
+	}
+	RB_LateLatchArmGpu(frame, readX, readY, yaw, pitch);
+	if (!turned && !lastTurned)
+		return;
 
 	// the reprojection (TAA, motion vectors) from the turned view, as 141DDDC20 made it from the frame's
 	// only these fields are read (141DDC6C0, 141DDC5A0); the rest stays zero
@@ -325,6 +402,9 @@ void RB_LateLatch(char *frontEnd)
 	              parms, frame->previous);
 	if (reprojected)
 		RB_LateLatchFixJitter(frontEnd, frame->refdefRenderTarget);
+
+	if (!turned)
+		return;
 
 	// the next frame reprojects from the view shown, if the main thread hasn't moved on past this one
 	char *previous = r_previousViewParms + (long long)frame->localClientNum * VIEW_PARMS_SIZE;

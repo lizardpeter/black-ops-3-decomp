@@ -815,7 +815,7 @@ static int StartTest(u64 number)
 	const int fullscreen = Value(s_r_fullscreen);
 	SetNow(s_r_fullscreen, 0);  // the borderless size was asked for above; the original asks DXGI for it
 	RememberDirect3D();
-	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
+	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, GFXVK_MEMORY_SHARED), "readback");
 	MakeTarget(&s_targets[0], 1, 64, 1, 1, true);
 	MakeTarget(&s_targets[RENDER_TARGET_BACK_BUFFER], 1, 64, 1, 1, true);
 	parms.displayWidth = 64, parms.displayHeight = 48;

@@ -5,12 +5,12 @@
 #include "vk_device.h"
 #include "gfx_format.h"
 
-bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible)
+bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, GfxVkMemoryKind kind)
 {
 	memset(buffer, 0, sizeof(*buffer));
 	VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
 	info.size = size;
-	info.usage = usage;
+	info.usage = usage | (gfxVk.bufferAddresses ? VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT : 0);
 	info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	VkResult result = vk.CreateBuffer(gfxVk.device, &info, nullptr, &buffer->buffer);
 	if (result != VK_SUCCESS)
@@ -20,10 +20,13 @@ bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFla
 	}
 	VkMemoryRequirements requirements;
 	vk.GetBufferMemoryRequirements(gfxVk.device, buffer->buffer, &requirements);
-	const VkMemoryPropertyFlags properties = hostVisible
-		? VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-		: (VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-	if (!GfxVkMemory_Alloc(&requirements, properties, &buffer->allocation))
+	const VkMemoryPropertyFlags mapped = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+	const VkMemoryPropertyFlags properties = kind == GFXVK_MEMORY_GPU ? (VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT : mapped;
+	const VkMemoryPropertyFlags better = kind == GFXVK_MEMORY_UPLOAD && gfxVk.uploadRoom
+		? mapped | VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT
+		: kind == GFXVK_MEMORY_SHARED ? mapped | VK_MEMORY_PROPERTY_HOST_CACHED_BIT : 0;
+	if (!(better && GfxVkMemory_Alloc(&requirements, better, &buffer->allocation, true)) &&
+		!GfxVkMemory_Alloc(&requirements, properties, &buffer->allocation))
 	{
 		vk.DestroyBuffer(gfxVk.device, buffer->buffer, nullptr);
 		buffer->buffer = VK_NULL_HANDLE;

@@ -27,7 +27,7 @@
 	X(DestroyDevice) X(GetDeviceQueue) X(DeviceWaitIdle) X(QueueSubmit2) \
 	X(AllocateMemory) X(FreeMemory) X(MapMemory) \
 	X(CreateBuffer) X(DestroyBuffer) X(GetBufferMemoryRequirements) X(BindBufferMemory) \
-	X(CreateBufferView) X(DestroyBufferView) \
+	X(CreateBufferView) X(DestroyBufferView) X(GetBufferDeviceAddress) \
 	X(CreateImage) X(DestroyImage) X(GetImageMemoryRequirements) X(BindImageMemory) \
 	X(CreateImageView) X(DestroyImageView) X(CreateSampler) X(DestroySampler) \
 	X(CreateShaderModule) X(DestroyShaderModule) \
@@ -46,7 +46,7 @@
 	X(CmdDispatch) X(CmdDispatchIndirect) \
 	X(CmdCopyBuffer) X(CmdCopyImage) X(CmdCopyBufferToImage) X(CmdCopyImageToBuffer) X(CmdBlitImage) \
 	X(CmdResolveImage) X(CmdClearColorImage) X(CmdClearDepthStencilImage) X(CmdClearAttachments) \
-	X(CmdFillBuffer) \
+	X(CmdFillBuffer) X(CmdPushConstants) \
 	X(CreateQueryPool) X(DestroyQueryPool) X(CmdBeginQuery) X(CmdEndQuery) X(CmdResetQueryPool) \
 	X(GetQueryPoolResults)
 

@@ -103,6 +103,8 @@ void R_RegisterDvars7()
 	r_fog_disable = Dvar_RegisterBool(0xC690B1E9, "", false, 0x100, "", false);
 	// P0021: the late latch, on unless turned off (r_lateLatch 0); a new dvar, after all of the original's
 	r_lateLatch = Dvar_RegisterBool(0x4113CAB2, "", true, 0x0, "", false);
+	// P0106: on Vulkan, turned once more by the GPU as it gets to the view (0: only as the frame is recorded)
+	r_lateLatchGpu = Dvar_RegisterBool(0xD64E5FAC, "", true, 0x0, "", false);
 	// P0092: the renderer of the next start; read from config.ini before the game runs (enhanced/gfx_vk/renderer_choice.cpp)
 	Dvar_RegisterBool(0xB2A86D9D, "", false, 0x0, "", false);  // r_vulkan
 	// P0103: the low latency modes (enhanced/gfx_vk/r_latency.cpp). 1: the best the GPU has

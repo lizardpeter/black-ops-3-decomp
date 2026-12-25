@@ -16,7 +16,7 @@ the settings of someone who has played already.
 | Field of view | 80 | 81 × 1.6: 119.7° at 16:9 | P0102, P0051, docs/fov.md |
 | Mouse sensitivity | 2, in the game's own unit | 1.5 in MW2019's: 29 cm for a full turn at 3200 DPI | P0011, docs/input-sensitivity.md |
 | Mouse filter, acceleration | off | off | |
-| Late latch, low latency mode | | on, the best the GPU has | P0021, P0103 |
+| Late latch, low latency mode | | on (with Vulkan on the GPU too), the best the GPU has | P0021, P0106, P0103 |
 
 - **Native size:** what the monitor's own data prefers (`DisplayConfigGetDeviceInfo`), if Windows lists a mode of that size; else the
   desktop's size; else the original's choice.

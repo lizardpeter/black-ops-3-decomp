@@ -1,0 +1,144 @@
+#version 460
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+// The late latch on the GPU (P0106; docs/late-latch.md, enhanced/gfx_vk/vk_latch.h). Turning: the mouse is read as the GPU
+// gets to the frame's view, and what arrived since the CPU turned it becomes one more turn. Applying: that turn goes into the
+// matrices of the constants the frame's draws are about to read.
+// Compiled into enhanced/gfx_vk/camera_latch_spv.h by tools/shaders/compile_latch.py.
+layout(local_size_x = 64) in;
+
+// The turned camera's right, up and forward in the unturned camera's space: columns of a rotation, so turn[j] is axis j
+layout(buffer_reference, std430, buffer_reference_align = 16) coherent buffer State
+{
+	vec4 turn[3];
+	vec4 previous[3];              // the last frame's
+};
+
+// written by the raw input thread at any moment, also after the frame was sent
+layout(buffer_reference, std430, buffer_reference_align = 16) coherent volatile readonly buffer Mouse
+{
+	uvec4 record;                  // x, y, sequence, check
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Patches
+{
+	uvec4 patches[];               // the constants' address, what is in them
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 16) buffer Constants
+{
+	vec4 row[];
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Job
+{
+	uvec3 groups;                  // of the indirect dispatch
+	uint count;
+	uvec2 patches, state;
+	uvec2 mouse;
+	uint previousTurned, pad;
+	ivec2 base, fallback;          // the mouse's totals the CPU used, and those when the frame was sent
+	vec2 perCount;                 // radians: yaw to the left, pitch down
+	vec2 least, most;              // how far each may still turn
+	vec2 pad2;
+	vec4 up, side;                 // the axes of the two in the camera's space
+};
+
+layout(push_constant) uniform Push
+{
+	uvec2 job;
+	uint applying;
+};
+
+const uint VIEW = 1, VIEW_PROJECTION = 2, INVERSE_VIEW = 4, MOTION = 8;
+
+// Vulkan lets a GPU's own sine be wrong by half a thousandth; these are exact over the turns allowed
+vec2 SinCos(float a)
+{
+	const float q = a * a;
+	return vec2(a * (1.0 - q * (1.0 / 6.0 - q * (1.0 / 120.0 - q * (1.0 / 5040.0)))),
+	            1.0 - q * (0.5 - q * (1.0 / 24.0 - q * (1.0 / 720.0 - q * (1.0 / 40320.0)))));
+}
+
+vec3 Rotate(vec3 v, vec3 axis, vec2 sc)
+{
+	return v * sc.y + cross(axis, v) * sc.x + axis * (dot(axis, v) * (1.0 - sc.y));
+}
+
+void Turn(Job j)
+{
+	State state = State(j.state);
+	for (int i = 0; i < 3; i++)
+		state.previous[i] = j.previousTurned != 0 ? state.turn[i] : vec4(i == 0, i == 1, i == 2, 0.0);
+	const uvec4 record = Mouse(j.mouse).record;
+	const uint check = record.x ^ (record.y << 16 | record.y >> 16) ^ record.z ^ 0x9E3779B9u;
+	const ivec2 mouse = check == record.w ? ivec2(record.xy) : j.fallback;
+	const vec2 angles = clamp(vec2(mouse - j.base) * j.perCount, j.least, j.most);
+	const vec2 yaw = SinCos(angles.x), pitch = SinCos(angles.y);
+	for (int i = 0; i < 3; i++)
+		state.turn[i] = vec4(Rotate(Rotate(vec3(i == 0, i == 1, i == 2), j.side.xyz, pitch), j.up.xyz, yaw), 0.0);
+}
+
+// Four rows that take a point to the camera's space: to the turned camera's.
+void TurnView(Constants to, uint at, mat3 turn)
+{
+	for (uint i = at; i < at + 4; i++)
+		to.row[i].xyz = to.row[i].xyz * turn;
+}
+
+// Four rows that take a point to clip space. The projection (scales, an offset that jitters the picture, depth from the
+// distance ahead) is read off the matrix itself: the columns of a rotation are at right angles.
+void TurnToClip(Constants to, uint at, mat3 turn)
+{
+	const mat4x3 axes = mat4x3(vec3(to.row[at].x, to.row[at + 1].x, to.row[at + 2].x), vec3(to.row[at].y, to.row[at + 1].y, to.row[at + 2].y),
+		vec3(to.row[at].z, to.row[at + 1].z, to.row[at + 2].z), vec3(to.row[at].w, to.row[at + 1].w, to.row[at + 2].w));
+	const float size = dot(axes[3], axes[3]);
+	if (size < 0.5)
+		return;                    // nothing there
+	const vec3 along = vec3(dot(axes[0], axes[3]), dot(axes[1], axes[3]), dot(axes[2], axes[3])) / size;
+	const vec2 scale = vec2(length(axes[0] - axes[3] * along.x), length(axes[1] - axes[3] * along.y));
+	for (uint i = at; i < at + 4; i++)
+	{
+		const vec4 row = to.row[i];
+		const vec3 turned = vec3((row.xy - row.w * along.xy) / scale, row.w) * turn;
+		to.row[i] = vec4(turned.xy * scale + turned.z * along.xy, row.z + (turned.z - row.w) * along.z, turned.z);
+	}
+}
+
+// Rows that take a direction from the camera's space
+void TurnInverse(Constants to, uint at, mat3 turn)
+{
+	const vec4 rows[3] = {to.row[at], to.row[at + 1], to.row[at + 2]};
+	for (uint i = 0; i < 3; i++)
+		to.row[at + i] = rows[0] * turn[i].x + rows[1] * turn[i].y + rows[2] * turn[i].z;
+}
+
+void main()
+{
+	Job j = Job(job);
+	if (applying == 0)
+	{
+		if (gl_GlobalInvocationID.x == 0)
+			Turn(j);
+		return;
+	}
+	if (gl_GlobalInvocationID.x >= j.count)
+		return;
+	State state = State(j.state);
+	const mat3 turn = mat3(state.turn[0].xyz, state.turn[1].xyz, state.turn[2].xyz);
+	const uvec4 patched = Patches(j.patches).patches[gl_GlobalInvocationID.x];
+	Constants to = Constants(patched.xy);
+	if ((patched.z & VIEW) != 0)
+		TurnView(to, 4, turn);
+	if ((patched.z & VIEW_PROJECTION) != 0)
+		TurnToClip(to, 8, turn);
+	if ((patched.z & INVERSE_VIEW) != 0)
+		TurnInverse(to, 16, turn);
+	if ((patched.z & MOTION) != 0)
+	{
+		const mat3 previous = mat3(state.previous[0].xyz, state.previous[1].xyz, state.previous[2].xyz);
+		TurnToClip(to, 0, previous);
+		TurnToClip(to, 4, previous);
+		TurnInverse(to, 8, turn);
+	}
+}

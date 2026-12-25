@@ -65,6 +65,7 @@ struct GfxContext : GfxObject
 		GfxVkUpload at;                // this frame's copy
 		u32 size;
 		u64 frame;                     // the frame it was written in
+		bool latched;                  // drawn with the view the late latch turns (layer_latch.cpp)
 		u16 slots[GFXVK_STAGES];       // where it is bound
 	} shared[GFXCTX_SHARED_CONSTANTS];
 

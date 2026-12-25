@@ -34,8 +34,11 @@ struct GfxVkAllocation
 	u32 block;         // index + 1 of the block it was cut from
 };
 
+// `optional`: that there is none like this is no error.
 bool GfxVkMemory_Alloc(const VkMemoryRequirements *requirements, VkMemoryPropertyFlags properties,
-	GfxVkAllocation *out);
+	GfxVkAllocation *out, bool optional = false);
+// How much of the GPU's memory what the CPU writes for each frame may take: an eighth where the CPU reaches all of it, else none.
+VkDeviceSize GfxVkMemory_UploadRoom(const VkPhysicalDeviceMemoryProperties *memory);
 void GfxVkMemory_Free(GfxVkAllocation *allocation);
 u64 GfxVkMemory_BytesInUse();
 u64 GfxVkMemory_BytesReserved();
@@ -90,7 +93,16 @@ struct GfxVkView
 	GfxVkBuffer *counter;          // a read-write structured buffer's hidden counter (Direct3D's append and consume)
 };
 
-bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible);
+// Where a buffer lives. All but the first can be written by the CPU, and are mapped for as long as they live.
+enum GfxVkMemoryKind : u32
+{
+	GFXVK_MEMORY_GPU,              // the GPU's own memory
+	GFXVK_MEMORY_UPLOAD,           // written by the CPU, never read by it: the GPU's own memory where the CPU can reach all of it
+	                               // (Resizable BAR; P0107), else the computer's
+	GFXVK_MEMORY_STAGING,          // the computer's: what the GPU copies from once
+	GFXVK_MEMORY_SHARED,           // the computer's, in the CPU's caches: what both look at
+};
+bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, GfxVkMemoryKind kind);
 void GfxVkBuffer_Destroy(GfxVkBuffer *buffer);       // deferred until the GPU is done with it
 // A view of a buffer as texels: the buffer needs a texel-buffer usage, and the caller destroys the view after the GPU is
 // done with it.
@@ -225,6 +237,8 @@ struct GfxVkContext
 	VkPhysicalDeviceFeatures enabled;
 	bool presentWait;             // VK_KHR_present_wait: it says when a picture is on screen
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
+	bool bufferAddresses;         // shaders can be given a buffer's address
+	VkDeviceSize uploadRoom;      // how much of the GPU's memory uploads may take, 0 without Resizable BAR
 	VkFormat depth24Stencil8;     // the GPU's format for it: AMD's have no 24-bit depth, and use 32 bits
 	GfxVkFrame frames[GFXVK_FRAMES];
 	u32 frame;                    // the frame being recorded

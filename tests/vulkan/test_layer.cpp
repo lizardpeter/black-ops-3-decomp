@@ -1731,7 +1731,7 @@ static int CreateTest(u64 seed)
 	static const void *swapMethods[32], *swapChain = swapMethods;
 	swapMethods[SWAPCHAIN_GetBuffer] = (const void *)FakeGetBuffer;
 	dx_swapChain = &swapChain;
-	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
+	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, GFXVK_MEMORY_SHARED), "readback");
 	s_context = GfxContext_Create();
 	s_context->BeginFrame();
 	if (seed % 2 == 0)
@@ -2472,7 +2472,7 @@ static int PresentTest(u64 seed)
 	UseVulkan(true);
 	dx_device = dx_context = s_context = GfxContext_Create();
 	s_context->BeginFrame();
-	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
+	CHECK(GfxVkBuffer_Create(&s_readback, 1 << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT, GFXVK_MEMORY_SHARED), "readback");
 	ResizeBackBuffer(64, 48);
 	CHECK(!ShowPicture("before there is a window", 0, 0), "shown without a window");
 	CHECK(GfxVk_AttachWindow(nullptr), "the window: %s", gfxVk.error);
@@ -2707,7 +2707,7 @@ static int DrawTest(const char *folder)
 	GfxContext *context = GfxContext_Create();
 	dx_device = dx_context = context;
 	context->BeginFrame();
-	CHECK(GfxVkBuffer_Create(&s_readback, sizeof(s_pixels), VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
+	CHECK(GfxVkBuffer_Create(&s_readback, sizeof(s_pixels), VK_BUFFER_USAGE_TRANSFER_DST_BIT, GFXVK_MEMORY_SHARED), "readback");
 	const u64 start = GfxVkMemory_BytesInUse();
 	(void)start;
 
@@ -3135,6 +3135,7 @@ extern const char *g_cacheFolder;
 #include "layer_lighting.h"
 #include "layer_effects.h"
 #include "layer_capture.h"
+#include "layer_latch.h"
 
 int main(int argc, char **argv)
 {
@@ -3170,7 +3171,7 @@ int main(int argc, char **argv)
 	if (!strcmp(argv[1], "draw"))
 		g_cacheFolder = folder;
 	GfxVkDiskCache_Open();
-	const int failures = !strcmp(argv[1], "state") ? StateTest(strtoull(argv[2], nullptr, 0))
+	const int failures = !strcmp(argv[1], "latch") ? LatchTest() : !strcmp(argv[1], "state") ? StateTest(strtoull(argv[2], nullptr, 0))
 		: !strcmp(argv[1], "create") ? CreateTest(strtoull(argv[2], nullptr, 0))
 		: !strcmp(argv[1], "present") ? PresentTest(strtoull(argv[2], nullptr, 0)) : DrawTest(argv[2]);
 	GfxVkDiskCache_Close();

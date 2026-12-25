@@ -58,7 +58,7 @@ static bool MakeTexture()
 	depth.width = depth.height = 4;
 	depth.mipLevels = 2;
 	depth.arrayLayers = 1;
-	return s_sampler && s_comparison && GfxVkImage_Create(&s_depth, &depth) && GfxVkImage_Create(&s_texture, &parms) && GfxVkBuffer_Create(&s_texels, 16 * 8 * 2 * 2 * 16 + 80, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, true);
+	return s_sampler && s_comparison && GfxVkImage_Create(&s_depth, &depth) && GfxVkImage_Create(&s_texture, &parms) && GfxVkBuffer_Create(&s_texels, 16 * 8 * 2 * 2 * 16 + 80, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, GFXVK_MEMORY_SHARED);
 }
 
 static void FillTexture(VkCommandBuffer cmd)
@@ -137,7 +137,7 @@ static int DrawQuad(const char *vertexPath, const char *pixelPath, const char *o
 	image.depth = image.mipLevels = image.arrayLayers = 1;
 	image.samples = VK_SAMPLE_COUNT_1_BIT;
 	image.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-	bool made = vs && ps && MakeTexture() && GfxVkBuffer_Create(&readback, 4096, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true);
+	bool made = vs && ps && MakeTexture() && GfxVkBuffer_Create(&readback, 4096, VK_BUFFER_USAGE_TRANSFER_DST_BIT, GFXVK_MEMORY_SHARED);
 	for (GfxVkImage &target : targets)
 		made = made && GfxVkImage_Create(&target, &image);
 	if (!made)
@@ -243,8 +243,8 @@ int main(int argc, char **argv)
 	GfxVkShader *cs = GfxVkShader_Create(shader.stage, shader.spirv, shader.wordCount, shader.bindings, shader.bindingCount, 0);
 	GfxVkBuffer input, output, second, counter;
 	const VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT;
-	if (!cs || !MakeTexture() || !GfxVkBuffer_Create(&input, 64, usage, true) || !GfxVkBuffer_Create(&output, 1024, usage, true) ||
-		!GfxVkBuffer_Create(&second, 256, usage, true) || !GfxVkBuffer_Create(&counter, 4, usage, true))
+	if (!cs || !MakeTexture() || !GfxVkBuffer_Create(&input, 64, usage, GFXVK_MEMORY_SHARED) || !GfxVkBuffer_Create(&output, 1024, usage, GFXVK_MEMORY_SHARED) ||
+		!GfxVkBuffer_Create(&second, 256, usage, GFXVK_MEMORY_SHARED) || !GfxVkBuffer_Create(&counter, 4, usage, GFXVK_MEMORY_SHARED))
 	{
 		printf("%s\n", gfxVk.error);
 		return 1;

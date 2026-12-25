@@ -22,6 +22,7 @@ import random
 import struct
 
 import syms
+from exe_callers import MEMCMP, memcmp
 from harness import SCRATCH, _MACHINES, program_write
 from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_RSP
 
@@ -242,6 +243,7 @@ class Frame:
             "sub_141DDC6C0": reprojection,
             AA_MODE: lambda mu: self.aa_mode,
             "RB_StandardDrawCommands": draw,
+            MEMCMP: memcmp,
             "_totals": totals,
         }
 
@@ -418,3 +420,82 @@ def test_reprojection_jitter_parity(env):
                         want[i + 1] = struct.unpack("<f", struct.pack("<f", want[i + 1] + want[i + 3] * (0.5 * (2.0 / 1440))))[0]
             for a, b in zip(got, want):
                 assert abs(a - b) < 1e-6, (aa_mode, reprojected, a, b)
+
+
+def test_reprojects_from_the_view_shown(env):
+    """The main thread took the last view for this frame's reprojection before the render thread turned it (P0106): the
+    reprojection is made from the turned one all the same, also when this frame isn't turned itself."""
+    r = random.Random(2109)
+    for still in (False, True):
+        while True:
+            first, _, writes, shown, _ = latch_case(env, r)
+            if shown != first.parms:
+                break
+        prev_va = syms.va("r_previousViewParms")
+        writes.update({prev_va + i: bytes([b]) for i, b in enumerate(first.parms)})
+        yaw, pitch, roll = first.angles
+        client = (first.client_angles[0] + 2.0, first.client_angles[1])
+        second = Frame(env, (yaw + 2.0, pitch, roll), first.origin, *first.tan, client)
+        TOTALS["taken"] = (5000, 6000)
+        TOTALS["read"] = (5000 + (0 if still else 20), 6000)
+        _, view_info, _ = second.run(writes)
+        assert (view_info == second.parms) == still
+        assert [c[0] for c in second.calls] == ["141DDC6C0", "141D4E220"], second.calls
+        assert second.calls[0][8] == view_info and second.calls[0][9] == shown
+
+
+def test_gpu_turn(env):
+    """P0106: what the GPU is given to turn the view once more: the counts the CPU had, what is left of the margin and before
+    the pitch's end, and two axes about which it turns as R_LateLatchTurnAxis does."""
+    r = random.Random(2110)
+    for case in range(8):
+        armed = []
+
+        def configure(frame, case=case):
+            regions, fakes = frame.regions, frame.fakes
+
+            def with_dvar(w):
+                regions(w)
+                if case != 7:
+                    w.u64(env.data("r_lateLatchGpu"), LATE_DVAR)
+
+            def with_gpu():
+                return dict(fakes(), **{
+                    "?GfxVkLatch_Ready@@YA_NXZ": lambda mu: 1,
+                    "?GfxVkLatch_LastTurned@@YA_NXZ": lambda mu: 1,
+                    "?GfxVkLatch_Arm@@YAXPEBUGfxVkLatchParms@@@Z":
+                        lambda mu: armed.append(bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RCX), 68)))})
+
+            frame.regions, frame.fakes = with_dvar, with_gpu
+
+        frame, counts, writes, view_info, _ = latch_case(env, r, configure=configure)
+        if case == 7:
+            assert not armed
+            continue
+        assert len(armed) == 1
+        base, rest = struct.unpack_from("<2i", armed[0]), floats(armed[0], 8, 12)
+        per, least, most, up, side = rest[:2], rest[2:4], rest[4:6], rest[6:9], rest[9:12]
+        assert base == TOTALS["read"]
+        assert armed[0][56] == 0  # the last frame's view isn't one the GPU turned: it never had one
+        rad = math.radians
+        assert all(abs(a - rad(b)) < 1e-7 for a, b in zip(per, frame.turn))
+        used = [max(-1.0, min(1.0, counts[i] * frame.turn[i])) for i in range(2)]
+        for i in range(2):
+            assert abs(least[i] - rad(-1.0 - used[i])) < 1e-6 and abs(most[i] - rad(1.0 - used[i])) < 1e-6, (least, most, used)
+        # turned about the two axes, in the view's space, against the game's axis turned by the same angles
+        yaw, pitch = r.uniform(-1, 1), r.uniform(-1, 1)
+        _, bufs, _, _ = env.call(TURN, [f32([v for row in axis_of(view_info) for v in row]), ("f", yaw), ("f", pitch)])
+        want = setup_parms(env, frame.origin, [floats(bufs[0], i * 12, 3) for i in range(3)], *frame.tan)
+
+        def rotate(v, axis, angle):
+            s, c = math.sin(angle), math.cos(angle)
+            cross = [axis[1] * v[2] - axis[2] * v[1], axis[2] * v[0] - axis[0] * v[2], axis[0] * v[1] - axis[1] * v[0]]
+            along = sum(a * b for a, b in zip(axis, v)) * (1 - c)
+            return [v[i] * c + cross[i] * s + axis[i] * along for i in range(3)]
+
+        turned = [rotate(rotate([float(i == j) for i in range(3)], side, rad(pitch)), up, rad(yaw)) for j in range(3)]
+        view, view_want = floats(view_info, 0, 12), floats(want, 0, 12)
+        for row in range(3):
+            for j in range(3):
+                got = sum(view[row * 4 + i] * turned[j][i] for i in range(3))
+                assert abs(got - view_want[row * 4 + j]) < 2e-5, (case, row, j, got, view_want[row * 4 + j])

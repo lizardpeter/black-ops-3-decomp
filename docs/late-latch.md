@@ -5,8 +5,9 @@ an enhanced late latch would go. Rust-test does this (`src/native_windows_input.
 render thread records the camera, it rereads the raw-input totals and turns the camera by the movement that arrived
 after the game frame read the mouse. Gameplay still takes that movement on its next frame.
 
-The enhanced build does it too: P0021, described under "The latch" below. It has run in the emulator only, not yet
-in the game. Addresses are the Store build's; the names are the IW names for functions of the same shape. They are in
+The enhanced build does it too: P0021, described under "The latch" below, and with Vulkan the GPU does it once more
+(P0106, "On the GPU"). Neither has turned a view in a map yet: the project has no map to load. What has been run is
+under "What was tested". Addresses are the Store build's; the names are the IW names for functions of the same shape. They are in
 `records/names.tsv` at confidence 0.5–0.6, and the rest are `sub_`.
 
 ## The path
@@ -161,6 +162,67 @@ thing to check in the game.
 - Shadows and sun cascades stay fitted to the view before the turn; a turn within the margin doesn't change them
   visibly.
 - The wider cull view may cost a little more drawing. Any LOD that reads its field of view sees the wider one.
+- A frame whose view doesn't follow the mouse (the first of a killcam, say) reprojects from the last one as the CPU
+  turned it, without the GPU's part.
+
+If the main thread takes the previous view for the next frame's reprojection before the render thread has turned it,
+that frame's reprojection is made again from the turned one (since P0106; P0021 left it).
+
+## On the GPU (P0106)
+
+After the CPU's turn the frame still has to be recorded and sent, and a GPU that is behind has to get to it. With Vulkan
+the GPU therefore turns the view once more, as it reaches it. This is black-ops-2-decomp's P0165, done another way.
+
+**The mouse.** The raw input thread writes its running totals to memory the GPU can read, at every report
+(`GfxVkLatch_Report`, enhanced/gfx_vk/vk_latch.cpp): one 16-byte store with a check, so half a record is never used. If
+the GPU does read half of one, it takes the totals from when the frame was sent.
+
+**The turn.** Just before the first draw or dispatch that uses the view, a small compute shader
+(tools/shaders/camera_latch.comp) waits for the work before it, reads the totals and works out the turn since the CPU's:
+yaw about the world's up, pitch about the level left, within what is left of the margin and of the 85 degrees. It keeps
+the turn of the frame before too.
+
+**What it changes.** Every shader of the game takes the camera from one constant buffer, `PerSceneConsts` in slot 1, whose
+matrices are in the same places in all 1,437 shaders that use it (the shaders' own reflection data says so):
+
+| Offset | Matrix | Turned |
+| --- | --- | --- |
+| 0x00, 0xC0 | projection and its inverse | they don't depend on where the camera looks |
+| 0x40 | view | yes |
+| 0x80 | view to clip space | yes |
+| 0x100 | inverse of the view | yes |
+
+Each draw has its own copy of that buffer in the frame's upload memory. The render thread notes the address of each copy
+that has the view's matrices in it, and the compute shader turns those copies in place. BO2's shaders each keep the camera
+somewhere else, so there every shader had to be converted differently; here the game's shaders and the shader cache stay
+as they are. The motion vectors' two blocks (`MotionVectorParams`) are turned too: the previous view by the last frame's
+turn, the current one by this frame's.
+
+- The list of copies grows while the frame is recorded, after the shader's place in it. So the shader takes its list,
+  its count (an indirect dispatch) and the mouse's fallback from memory that is filled in when the frame is sent.
+- A frame sent in several parts turns the later parts' copies by the first part's turn.
+- The buffer also holds matrices of whatever was drawn before, because the game writes only what the next shader uses. A
+  matrix is the view's when its axes are.
+- A matrix that ends in clip space is turned without knowing the projection: its columns are the camera's axes times
+  the scales, so scale, jitter and depth can be read off it.
+
+**Not turned:** the gun (view-model mode, as above), other cameras, shadow maps and the 2D pass. Things the CPU places on
+the screen (name tags, lens flares) follow the CPU's turn, not the GPU's.
+
+`r_lateLatchGpu 0` in the console leaves only the CPU's turn. A GPU without buffer addresses (every Vulkan 1.3 driver has
+them) does without too, and so does Direct3D.
+
+## What was tested
+
+- The CPU's turn, the gun and the reprojection in the emulator, against the game's own functions
+  (tests/enhanced/test_late_latch.py). So is what the GPU is given.
+- The GPU's turn on a software Vulkan driver, against views made anew from the turned angles in double precision:
+  leaning views, jitter, a torn mouse record, jumps past the margin, frames in two parts (tests/vulkan/test_latch.cpp).
+- Which copies are turned, through the engine's render state: world, gun, shadow map, another camera, leftovers
+  (tests/vulkan/layer_latch.h).
+- In the game, a build that turned the main menu's view on purpose: about seven copies a frame were found and turned, and
+  the menu stayed right. The menu shows no 3D picture, so the turn itself has not been seen on screen. **Not run yet:** a
+  map, a real GPU.
 
 ## Later: Reflex and Vulkan
 

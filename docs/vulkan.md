@@ -89,18 +89,26 @@ added to the system.
 | The driver tracks what each texture is being used as | **Image layouts** are tracked per image and changed where a use needs it. What shaders write is ordered by one barrier before the next work, left out between passes the engine marks as overlapping. A texture that is also a current target reads as unbound, as in Direct3D. |
 | An unbound slot reads zero | An empty slot is a **null descriptor** (`VK_EXT_robustness2`, required): it reads zero whatever the shader declares there, and drops what is written. Samplers have none, so an empty one gets a default sampler. |
 | The driver keeps a freed resource alive until the GPU is done | **Retire lists**: a freed buffer or image is destroyed when its frame slot comes round again, once the GPU is through that frame. |
-| The driver allocates | Device memory is taken in 64 MiB blocks and cut up (first fit, merged on free); a block goes back to the driver when its last allocation does. Bytes in use and reserved are counted. |
+| The driver allocates | Device memory is taken in 64 MiB blocks and cut up (first fit, merged on free); a block goes back to the driver when its last allocation does. Bytes in use and reserved are counted. What the CPU writes for each frame goes where "Resizable BAR" below says. |
 | Present by window message | **Presented from the thread that finished the frame.** The back buffer is an image of our own. The frame's work goes to the GPU first; only then is the window asked for an image, the back buffer copied to it (scaled if the sizes differ) and shown. So a wait for the display holds up no drawing, and a minimised window stops nothing. V-Sync off (the game's default) asks for the immediate mode, then mailbox, then FIFO. |
 | Event queries: has the GPU got this far? | One **timeline semaphore** counts what the GPU has finished; ending a query notes the count that the work recorded so far will reach. Asking about work the GPU hasn't been sent yet sends it, as Direct3D does, when the asking thread is the one recording; any other thread hears "not yet" until the frame ends. |
 | A context that is always there | A frame is always open on the render thread's context: presenting ends one and begins the next. A frame can go to the GPU in several parts, with everything that was bound still bound. |
 | Clip space y up, clockwise front | Kept: the viewport is flipped (negative height), so the game's geometry, winding and shaders' conventions are unchanged. |
+
+**Resizable BAR (P0107).** A CPU can always write to a 256 MB window of a graphics card's memory, and with Resizable BAR to
+all of it. Then the frame's upload memory and the dynamic buffers (constants, skinned and generated vertices, instance
+data) are put in the card's own memory, so the CPU's writes land there and the GPU doesn't fetch them over the bus as it
+draws. They take at most an eighth of the card's memory; past that, or if the driver refuses, they go to the computer's as
+before. Without Resizable BAR nothing changes: the small window is left to the driver. The CPU never reads this memory
+back, which would be slow. There is no setting: `GfxVkMemory_UploadRoom` decides from the memory the driver lists. The gain
+hasn't been measured, for want of a real GPU here.
 
 Engine structures don't change shape. Where the original stores an `ID3D11...` pointer (a texture's view, a state
 object, the device at state +0x40B8), the Vulkan build stores its own object in the same field; only device-layer
 functions look inside.
 
 Reflex goes through `VK_NV_low_latency2`, Anti-Lag 2 through `VK_AMD_anti_lag` (docs/low-latency.md). The late latch
-(docs/late-latch.md) is above the device layer and carries over as it is.
+(docs/late-latch.md) is above the device layer; its last step runs on the GPU here (P0106).
 
 ### Shaders
 
