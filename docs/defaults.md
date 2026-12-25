@@ -17,6 +17,7 @@ the settings of someone who has played already.
 | Mouse sensitivity | 2, in the game's own unit | 1.5 in MW2019's: 29 cm for a full turn at 3200 DPI | P0011, docs/input-sensitivity.md |
 | Mouse filter, acceleration | off | off | |
 | Late latch, low latency mode | | on (with Vulkan on the GPU too), the best the GPU has | P0021, P0106, P0103 |
+| Sound waiting for the device | 25 ms | as little as the device allows | P0108 |
 
 - **Native size:** what the monitor's own data prefers (`DisplayConfigGetDeviceInfo`), if Windows lists a mode of that size; else the
   desktop's size; else the original's choice.

@@ -11,6 +11,7 @@
 
 #include "universal/dvar.h"
 #include "gfx_d3d/r_dvars.h"
+#include "../sound/snd_wasapi.h"
 #include "r_late_latch.h"
 #include "../gfx_vk/r_latency.h"
 
@@ -109,6 +110,8 @@ void R_RegisterDvars7()
 	Dvar_RegisterBool(0xB2A86D9D, "", false, 0x0, "", false);  // r_vulkan
 	// P0103: the low latency modes (enhanced/gfx_vk/r_latency.cpp). 1: the best the GPU has
 	r_lowLatency = Dvar_RegisterInt(0xF6613118, "", 1, 0, 5, 0x0, "", false);
+	// P0108: only as much sound waits for the device as has to (enhanced/sound/snd_wasapi.cpp)
+	snd_lowLatency = Dvar_RegisterBool(0xFEAAA1A1, "", true, 0x0, "", false);
 }
 
 // P0033: r_vsync defaults to off. The original registers it on, so a first start (no profile yet) presents with sync

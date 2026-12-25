@@ -13031,3 +13031,27 @@ BlackOps3_MSStore	1440ACFE0	data		unk_1440ACFE0	qcommon/common.h	behaviour	0.5	n
 BlackOps3_MSStore	1440E5CA0	data		unk_1440E5CA0	qcommon/common.h	behaviour	0.5	name unknown: the ScreenPlacement Com_EventLoop types into the console with
 BlackOps3_MSStore	1490E7A30	data		byte_1490E7A30	qcommon/common.h	behaviour	0.5	name unknown: set while the menus take characters (Com_EventLoop)
 BlackOps3_MSStore	14F2E0E25	data		byte_14F2E0E25	qcommon/common.h	behaviour	0.5	name unknown: set by Com_EventLoop when a character changed the console's field
+BlackOps3_MSStore	1423450B0	function		sub_1423450B0	sound/snd_wasapi.cpp	behaviour	0	name unknown: opens the default sound device: MMDeviceEnumerator, IAudioClient (shared, event-driven, 25 ms), its buffer full of silence, started
+BlackOps3_MSStore	142345010	function		sub_142345010	sound/snd_wasapi.cpp	behaviour	0	name unknown: closes the sound device and frees its format
+BlackOps3_MSStore	142345BE0	function		sub_142345BE0	sound/snd_wasapi.cpp	behaviour	0	name unknown: whether the sound device has room for another block of the mixer's (GetCurrentPadding); opens the device again after a change
+BlackOps3_MSStore	14D7FA920	data		unk_14D7FA920	sound/snd_wasapi.h	behaviour	0	name unknown: the default device changed: open it again
+BlackOps3_MSStore	14D7FA924	data		unk_14D7FA924	sound/snd_wasapi.h	behaviour	0	name unknown: no device is to be opened
+BlackOps3_MSStore	14D7FA928	data		unk_14D7FA928	sound/snd_wasapi.h	behaviour	0	name unknown: a device was opened again
+BlackOps3_MSStore	14D7FA930	data		unk_14D7FA930	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14D7FA938	data		unk_14D7FA938	sound/snd_wasapi.h	behaviour	0	name unknown: the device's buffer, in frames
+BlackOps3_MSStore	14D7FA93C	data		unk_14D7FA93C	sound/snd_wasapi.h	behaviour	0	name unknown: the device takes 16-bit samples, not floats
+BlackOps3_MSStore	14D7FA940	data		unk_14D7FA940	sound/snd_wasapi.h	behaviour	0	name unknown: the event the device sets when it has taken a period of sound
+BlackOps3_MSStore	14D7FA948	data		unk_14D7FA948	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14D7FA968	data		unk_14D7FA968	sound/snd_wasapi.h	behaviour	0	name unknown: the session's notifications: an object whose vtable is here
+BlackOps3_MSStore	14D7FA978	data		unk_14D7FA978	sound/snd_wasapi.h	behaviour	0	name unknown: IMMDevice, null without a device
+BlackOps3_MSStore	14D7FA980	data		unk_14D7FA980	sound/snd_wasapi.h	behaviour	0	name unknown: IAudioClient
+BlackOps3_MSStore	14D7FA988	data		unk_14D7FA988	sound/snd_wasapi.h	behaviour	0	name unknown: IAudioRenderClient
+BlackOps3_MSStore	14D7FA990	data		unk_14D7FA990	sound/snd_wasapi.h	behaviour	0	name unknown: IAudioSessionControl
+BlackOps3_MSStore	14D7FA998	data		unk_14D7FA998	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14D7FAA00	data		unk_14D7FAA00	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14D802A04	data		unk_14D802A04	sound/snd_wasapi.h	behaviour	0	name unknown: the resampler's state, for devices of other rates
+BlackOps3_MSStore	14D802A10	data		unk_14D802A10	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14D802A20	data		unk_14D802A20	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14D802A80	data		unk_14D802A80	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)
+BlackOps3_MSStore	14C76769C	data		unk_14C76769C	sound/snd_wasapi.h	behaviour	0	name unknown: turns of the mixer
+BlackOps3_MSStore	15A122CF8	data		unk_15A122CF8	sound/snd_wasapi.h	behaviour	0	name unknown: zeroed or set when the sound device is opened (1423450B0)

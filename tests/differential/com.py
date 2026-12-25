@@ -30,7 +30,8 @@ MEMORY = REGION + 0x100000          # buffers handed out by methods (Map's pData
 OBJ_SIZE = 0x40
 KINDS = ("ID3D11Device", "ID3D11DeviceContext", "IDXGIFactory", "IDXGIAdapter", "IDXGIOutput", "IDXGISwapChain",
          "ID3D11Resource", "ID3D11View", "ID3D11State", "ID3D11Shader", "ID3D11InputLayout", "ID3D11Query",
-         "ID3D11CommandList", "IUnknown")
+         "ID3D11CommandList", "IUnknown", "IMMDeviceEnumerator", "IMMDevice", "IAudioClient", "IAudioClient3",
+         "IAudioRenderClient", "IAudioSessionControl")
 
 
 @dataclass

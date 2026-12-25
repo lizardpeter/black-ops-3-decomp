@@ -1997,3 +1997,6 @@ BlackOps3_MSStore	141DCAD40	matches	src/gfx_d3d/r_rendercmds.cpp
 BlackOps3_MSStore	141DA9620	matches	src/gfx_d3d/r_autodetect.cpp	
 BlackOps3_MSStore	142212190	matches	src/qcommon/common.cpp	
 BlackOps3_MSStore	141397820	matches	src/client/cl_input.cpp	
+BlackOps3_MSStore	1423450B0	matches	src/sound/snd_wasapi.cpp	
+BlackOps3_MSStore	142345010	matches	src/sound/snd_wasapi.cpp	
+BlackOps3_MSStore	142345BE0	matches	src/sound/snd_wasapi.cpp	
