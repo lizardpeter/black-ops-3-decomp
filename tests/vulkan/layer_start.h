@@ -627,13 +627,13 @@ static void MonitorsTest()
 	CHECK(Frame() && Exclusive() && s_monitorAsked == (void *)2 && Value(s_r_currentMonitor) == 2, "on monitor %d", Value(s_r_currentMonitor));
 	// to the first, whose desktop has that mode already
 	s_windowOn = 3;
-	CHANGED(Change(s_r_monitor, 1, s_r_mode, 2560 << 16 | 1440), "restore 1 0;sleep 1000;window 0 0 2560x1440;");
+	CHANGED(Change(s_r_monitor, 1, s_r_mode, 2560 << 16 | 1440), "restore 1 0;window 0 0 2560x1440;");
 	CHECK(Frame() && Exclusive() && s_monitorAsked == (void *)4 && Value(s_r_currentMonitor) == 1, "on monitor %d", Value(s_r_currentMonitor));
 	// one there isn't: where the window is
-	CHANGED(Change(s_r_monitor, 9), "sleep 1000;window 0 0 2560x1440;");
+	CHANGED(Change(s_r_monitor, 9), "window 0 0 2560x1440;");
 	CHECK(Value(s_r_currentMonitor) == 1, "on monitor %d", Value(s_r_currentMonitor));
 	s_windowOn = 1;
-	CHANGED(Change(s_r_monitor, 0, s_r_mode, 1280 << 16 | 960), "sleep 1000;mode 1 1280x960@75 4;window -1280 40 1280x960;");
+	CHANGED(Change(s_r_monitor, 0, s_r_mode, 1280 << 16 | 960), "mode 1 1280x960@75 4;window -1280 40 1280x960;");
 	CHECK(Value(s_r_currentMonitor) == 2, "on monitor %d", Value(s_r_currentMonitor));
 	// from one monitor straight to another, without leaving fullscreen between
 	SetNow(s_r_monitor, 1), SetNow(s_r_mode, 2560 << 16 | 1440);

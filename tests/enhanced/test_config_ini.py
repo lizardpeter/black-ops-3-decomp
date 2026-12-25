@@ -103,12 +103,12 @@ def model_with_enhanced(text, extra_lines=True):
 
 
 def test_reads_enhanced_settings(env):
-    text = b'Key0 = "1"\r\nlatelatch = "0" // 0 or 1\r\nKey5 = "2"\r\nFieldOfViewScale = "1.25"\r\nVulkan = "1" // 0 or 1\r\n'
+    text = b'Key0 = "1"\r\nlatelatch = "0" // 0 or 1\r\nKey5 = "2"\r\nFieldOfViewScale = "1.25"\r\nVulkan = "1" // 0 or 1\r\nLowLatency = "3"\r\n'
     names, values_, buf = model_with_enhanced(text)
     case = {"args": [0, buf], "setup": faithful.full_setup(names, values_)}
     value, buffers, writes = call(env, READ, case)
     assert value == 1
-    assert values(env, writes) == [b"0", b"1.25", b"1"], values(env, writes)
+    assert values(env, writes) == [b"0", b"1.25", b"1", b"3"], values(env, writes)
 
 
 def test_applies_and_syncs_enhanced_settings(env):
@@ -117,15 +117,15 @@ def test_applies_and_syncs_enhanced_settings(env):
     at = env.data("s_enhancedProfileValues")
 
     def stored(w):
-        w.write(at, b"0".ljust(64, b"\0") + b"1.25".ljust(64, b"\0") + b"1".ljust(64, b"\0"))
+        w.write(at, b"0".ljust(64, b"\0") + b"1.25".ljust(64, b"\0") + b"1".ljust(64, b"\0") + b"3".ljust(64, b"\0"))
     _, buffers, _ = call(env, APPLY, case, setup=stored)
     sets = [e for e in struct_log(buffers[-1]) if e[0] == faithful.CALLS.index("setstring")]
-    assert [s[2] for s in sets[-3:]] == [faithful.h(b"0"), faithful.h(b"1.25"), faithful.h(b"1")], sets[-3:]
+    assert [s[2] for s in sets[-4:]] == [faithful.h(b"0"), faithful.h(b"1.25"), faithful.h(b"1"), faithful.h(b"3")], sets[-4:]
     # sync stores what the dvars' current values print as
     case = {"args": [0, buf], "setup": faithful.full_setup(names, values_)}
     _, _, writes = call(env, SYNC, case)
     assert values(env, writes) == [bytes([0x11] * 8).hex().encode(), bytes([0x22] * 8).hex().encode(),
-                                   bytes([0x33] * 8).hex().encode()]
+                                   bytes([0x33] * 8).hex().encode(), bytes([0x44] * 8).hex().encode()]
 
 
 def struct_log(buffer):
@@ -141,7 +141,7 @@ def test_writes_enhanced_settings_last(env):
     at = env.data("s_enhancedProfileValues")
 
     def stored(w):
-        w.write(at, b"1".ljust(64, b"\0") + b"1.6".ljust(64, b"\0") + b"0".ljust(64, b"\0"))
+        w.write(at, b"1".ljust(64, b"\0") + b"1.6".ljust(64, b"\0") + b"0".ljust(64, b"\0") + b"1".ljust(64, b"\0"))
     want = output(call(env, WRITE, case, original=True)[1][-1])
     got = output(call(env, WRITE, case, setup=stored)[1][-1])
     assert got.startswith(want), "the game's settings aren't written as the original writes them"
@@ -150,6 +150,7 @@ def test_writes_enhanced_settings_last(env):
     assert '\r\nLateLatch = "1" // dom1-01010101\r\n' in extra, extra
     assert '//Field of view scale' in extra and 'FieldOfViewScale = "1.6" // dom2-02020202\r\n' in extra, extra
     assert '//Vulkan: ' in extra and '\r\nVulkan = "0" // dom1-03030303\r\n' in extra, extra
+    assert '//Low latency mode' in extra and '\r\nLowLatency = "1" // dom1-04040404\r\n' in extra, extra
 
 
 def test_menu_reaches_enhanced_settings(env):

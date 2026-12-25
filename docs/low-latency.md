@@ -12,7 +12,7 @@ reads the keys and the mouse, just long enough that the frame doesn't wait. `r_l
 | 3, 4 | NVIDIA Reflex; Reflex + Boost, which also keeps the GPU's clocks up when the CPU is the limit | `VK_NV_low_latency2` |
 | 5 | AMD Radeon Anti-Lag 2 | `VK_AMD_anti_lag` |
 
-"Low Latency Mode" on the Advanced tab turns it on (1) and off; the others are chosen in `config.ini` or the console. A mode the GPU
+"Low Latency Mode" (Options > Graphics > Advanced) turns it on (1) and off; the others are chosen in `config.ini` or the console. A mode the GPU
 lacks counts as 1. The debugger output says which is in use. Intel offers its own (XeLL) for Direct3D 12 alone; there 1 is the built-in mode.
 
 It works beside what is there already: `r_maxFrameLatency` (P0018) keeps the queue to one frame, this makes that wait the right length, and the

@@ -30,6 +30,7 @@ struct OptionItem
 	const char *properties;   // the field of CoD.PCUtil with what the widget does
 	float lowValue;
 	float highValue;
+	bool takesSpacer;         // in place of the page's last empty row: a page shows 14 rows, and those past them never
 };
 
 const char kVideoPage[] = "PC.OptionGraphicsVideo";
@@ -46,7 +47,7 @@ const OptionItem kItems[] = {
 	 "Direct3D 11 is used.", "checkbox", "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
 	{kAdvancedPage, nullptr, "r_lowLatency", "Low Latency Mode",
 	 "Starts each frame just in time for the GPU, so that it is drawn with newer input: NVIDIA Reflex or AMD Anti-Lag 2 where "
-	 "the GPU has it. Needs the Vulkan renderer.", "checkbox", "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
+	 "the GPU has it. Needs the Vulkan renderer.", "checkbox", "OptionsGenericCheckboxProperties", 0.0f, 1.0f, true},
 };
 const int kItemCount = sizeof(kItems) / sizeof(kItems[0]);
 
@@ -92,21 +93,21 @@ void SetNumber(lua_State *s, const char *key, float value)
 	lua_setfield(s, -2, key);
 }
 
-// The position of the item with this setting in the list at index 1, or 0. The stack is left as it was.
-float FindItem(lua_State *s, const char *setting)
+// The position of the last item with this in a field of its models in the list at index 1, or 0. The stack is left as it was.
+float FindItem(lua_State *s, const char *setting, const char *field = "profileVarName")
 {
 	const int top = lua_gettop(s);
 	float position = 0.0f;
 	lua_pushnil(s);
-	while (!position && lua_next(s, 1))
+	while (lua_next(s, 1))
 	{
 		if (lua_type(s, -2) == TNUMBER && lua_type(s, -1) == TTABLE)
 		{
 			lua_getfield(s, -1, "models");
 			if (lua_type(s, -1) == TTABLE)
 			{
-				lua_getfield(s, -1, "profileVarName");
-				if (Equal(StringAt(s, -1), setting))
+				lua_getfield(s, -1, field);
+				if (Equal(StringAt(s, -1), setting) && s->base[top].v.number > position)
 					position = s->base[top].v.number;
 			}
 		}
@@ -151,6 +152,16 @@ int InsertItem(lua_State *s)
 	lua_setfield(s, -2, "properties");
 
 	hksi_lua_call(s, after ? 3 : 2, 0, nullptr);
+
+	const float spacer = item->takesSpacer ? FindItem(s, "spacer", "widgetType") : 0.0f;
+	if (spacer)
+	{
+		lua_getfield(s, LUA_GLOBALSINDEX, "table");
+		lua_getfield(s, -1, "remove");
+		lua_pushvalue(s, 1);
+		lua_pushnumber(s, spacer);
+		hksi_lua_call(s, 2, 0, nullptr);
+	}
 	return 0;
 }
 

@@ -119,7 +119,9 @@ checked: Windows, Direct3D, and the menu that opens during a match.
 
 ### 3. A choice of renderer (P0092, done)
 
-"Vulkan Renderer" is on the Advanced tab (`PC.OptionGraphicsAdvanced`; the Video tab has no row left), with "Low Latency Mode" (P0103) below it. It is the
+"Vulkan Renderer" is on the Advanced tab (`PC.OptionGraphicsAdvanced`; the Video tab has no row left) and took its
+last row. "Low Latency Mode" (P0103) below it takes the place of the empty row over "Anti-Aliasing" (`takesSpacer`). The Game tab has rows left, but
+doesn't handle a click on a checkbox. It is the
 `Vulkan` setting of `config.ini` (dvar `r_vulkan`, off by default) and counts from the next start.
 
 The two renderers are two sets of redirects, and one of them is written before the game runs. So the loader asks

@@ -29,7 +29,7 @@ def test_monitor_without_modes(env):
         mode, = read(syms.va("dx_modes") + 8, "<Q")
         assert read(mode, "<7I") == (720, 480, want, 1, 28, 0, 0)
         counts, lists = (range(syms.va(name), syms.va(name) + size) for name, size in (("dx_modeCount", 32), ("dx_modes", 64)))
-        assert sorted(at for at in writes if at in counts or at in lists) == [*counts[:8], *lists[8:16]]  # noted by eight bytes
+        assert sorted(at for at in writes if at in counts or at in lists) == [*counts[4:12], *lists[8:16]]  # noted by aligned eight bytes
 
 
 def test_gamma_ends_at_one(env):

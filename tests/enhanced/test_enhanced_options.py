@@ -110,7 +110,7 @@ def test_item_fields(env):
 
 
 def test_advanced_page(env):
-    """P0092, P0103: the renderer and the low latency mode, at the end of the other tab and only there."""
+    """P0092, P0103: the renderer and the low latency mode, at the end of the other tab and only there. The page has 14 rows, all used: the second takes an empty one's place."""
     page = """
         list = DataSources.Advanced.prepare(7)
         a = show(list) .. show(DataSources.Advanced.prepare(7))
@@ -118,7 +118,7 @@ def test_advanced_page(env):
         b = item.label .. "|" .. item.profileVarName .. "|" .. item.widgetType .. "|" .. item.lowValue .. "|" .. item.highValue
         c = list[#list - 1].properties.name .. "|" .. item.description"""
     (a, b, c), _ = run(env, page, values=("a", "b", "c"))
-    assert a == (GAME + "r_vulkan r_lowLatency ") * 2, a
+    assert a == (GAME.replace("spacer ", "") + "r_vulkan r_lowLatency ") * 2, a
     assert b == "Vulkan Renderer|r_vulkan|checkbox|0|1" and c.startswith("box|Draws with Vulkan"), (b, c)
 
 
