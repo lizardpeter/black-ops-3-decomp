@@ -5,6 +5,7 @@
 #include <emmintrin.h>
 
 #include "gfx_d3d/r_wavewater.h"
+#include "gfx_d3d/r_worker_batch.h"
 #include "gfx_d3d/rb_postfx.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
@@ -227,55 +228,36 @@ void R_FreeNodeBranch(QNode *node)
 	ScopedCriticalSection_Destruct(&lock);
 }
 
-extern char unk_143112F50[];
 extern QNode *s_rootNodes[];
-void jqFreeBatchData(void *queue, void *input);
 void R_WaveWaterUpdateCmd(const char *cmd);
 void sub_141E0C1F0(QNode *node, const char *first, const char *second);
-
-// Small jobs store the command directly in the batch. The size is read again after executing it.
-static bool ExternalInput(const char *batch)
-{
-	return *(const unsigned int *)(*(const char *const *)(batch + 0x18) + 8) > 0xD0;
-}
-
-static char *Command(char *batch)
-{
-	return ExternalInput(batch) ? *(char **)batch : batch + 0x24;
-}
-
-static void Finish(char *batch)
-{
-	if (ExternalInput(batch))
-		jqFreeBatchData(unk_143112F50, *(void **)batch);
-}
 
 // 141E12C90
 int r_wavewater_updateCallback(char *batch)
 {
-	R_WaveWaterUpdateCmd(Command(batch));
-	Finish(batch);
+	R_WaveWaterUpdateCmd(worker_batch::Command(batch));
+	worker_batch::Finish(batch);
 	return 0;
 }
 
 // 141E12CE0
 int r_wavewater_grid_updateCallback(char *batch)
 {
-	const char *cmd = Command(batch);
+	const char *cmd = worker_batch::Command(batch);
 	float result[40 * 40];
 	sub_141E0F8B0(*(WaveWaterGrid *const *)cmd, *(const float *const *)(cmd + 8), result);
 	const float *params = (const float *)(cmd + 0x10);
 	sub_141E0FA80(*(WaveWaterGrid *const *)cmd, result, params[0], params[1], params[2], params[3]);
-	Finish(batch);
+	worker_batch::Finish(batch);
 	return 0;
 }
 
 // 141E12DA0
 int r_wavewater_draw_nodeCallback(char *batch)
 {
-	const char *cmd = Command(batch);
+	const char *cmd = worker_batch::Command(batch);
 	sub_141E0C1F0(*(QNode *const *)cmd, cmd + 8, cmd + 0x38);
-	Finish(batch);
+	worker_batch::Finish(batch);
 	return 0;
 }
 

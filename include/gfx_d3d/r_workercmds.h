@@ -72,3 +72,13 @@ void R_DrawGBuffer(const char *viewInfo, const char *drawList, char *state, int 
 void R_DrawOIT(const char *viewInfo, const char *drawList, char *state, int list);
 void R_DrawSonar(const char *viewInfo, const char *drawList, char *state, int list);
 void R_DrawTrans(const char *viewInfo, const char *drawList, char *state, int list);
+
+int r_draw_litCallback(char *batch);
+int r_draw_depthCallback(char *batch);
+int fx_updateCallback(char *batch);
+int fx_update_remainingCallback(char *batch);
+int fx_update_portalledCallback(char *batch);
+int fx_post_updateCallback(char *batch);
+int fx_set_shadow_cameraCallback(char *batch);
+int fx_update_shadowingCallback(char *batch);
+int fx_update_nonspriteCallback(char *batch);
