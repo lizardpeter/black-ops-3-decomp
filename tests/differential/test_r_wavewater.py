@@ -1,10 +1,11 @@
 """Water quadtree traversal and 40 by 40 simulation grids."""
 import itertools
+import math
 import random
 import struct
 
 import syms
-from harness import SCRATCH, TLS_BLOCK, _MACHINES
+from harness import SCRATCH, TLS_BLOCK, _MACHINES, _unary
 from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8
 
 NODES = SCRATCH + 0x800
@@ -215,3 +216,24 @@ def convolution_case(tap):
 
 CASES.append({"symbol": "?sub_141E0F8B0@@YAXPEAUWaveWaterGrid@@PEBMPEAM@Z", "ret": "void",
               "inputs": [convolution_case(tap) for tap in range(-2, 16)]})
+
+
+def wave_pass(enabled, seed, delta, damping, cell, depth):
+    def setup(w):
+        rng = random.Random(seed)
+        w.u64(syms.va("unk_1486BF270"), 0x100200300)
+        w.write(syms.va("unk_14C752A00"), struct.pack("<4f", 1, 1, 1, 1))
+        w.write(grid(0), struct.pack("<3200f", *(rng.uniform(-20, 15) for _ in range(3200))))
+        w.write(grid(1), struct.pack("<1600f", *(rng.uniform(-15, 20) for _ in range(1600))))
+        w.write(grid(0) + 0x3200, bytes(rng.choice((0, 0, 1, 127, 255)) for _ in range(1600)))
+
+    return {"args": [grid(0), grid(1), ("f", delta), ("f", damping), ("f", cell), ("f", depth)],
+            "setup": setup, "fakes": {"Dvar_GetBool": lambda mu: enabled, TANHF: _unary(math.tanh, True)}}
+
+
+TANHF = "api-ms-win-crt-math-l1-1-0.dll!tanhf"
+CASES.append({"symbol": "?sub_141E0FA80@@YAXPEAUWaveWaterGrid@@PEBMMMMM@Z", "ret": "void",
+              "observe": {"Dvar_GetBool": "q", TANHF: "f"},
+              "inputs": [wave_pass(enabled, seed, *params)
+                         for enabled, seed, params in itertools.product((0, 1), range(3),
+                             ((0.0, 2.0, 5.0, 30.0), (0.016, 0, 1.25, 10), (0.02, 2, 8, 0), (0.03, 1.2, 2.34, 0.82)))]})

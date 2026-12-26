@@ -2,10 +2,11 @@
 
 #include <math.h>
 #include <string.h>
-#include <xmmintrin.h>
+#include <emmintrin.h>
 
 #include "gfx_d3d/r_wavewater.h"
 #include "gfx_d3d/rb_postfx.h"
+#include "universal/dvar.h"
 #include "universal/sys_critsect.h"
 
 // 141E0ABB0
@@ -231,7 +232,6 @@ extern QNode *s_rootNodes[];
 void jqFreeBatchData(void *queue, void *input);
 void R_WaveWaterUpdateCmd(const char *cmd);
 void sub_141E0C1F0(QNode *node, const char *first, const char *second);
-void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float a, float b, float c, float d);
 
 // Small jobs store the command directly in the batch. The size is read again after executing it.
 static bool ExternalInput(const char *batch)
@@ -384,4 +384,48 @@ void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result)
 			_mm_storeu_ps(result + index, sum);
 		}
 	}
+}
+
+extern const dvar_t *unk_1486BF270;
+extern const __m128 unk_14C752A00;
+
+// 141E0FA80  Advance the wave equation over the interior of the grid.
+void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float delta, float damping, float cell, float depth)
+{
+	const float k = 6.2831855f / (cell * 5.0f);
+	const float speedSq = tanhf(k * depth) * 386.22067f / k;
+	const float scale = speedSq * delta * delta / (cell * cell);
+	const float drag = delta * damping;
+	const float inv = 1.0f / (drag + 1.0f);
+	const float factor = Dvar_GetBool(unk_1486BF270) ? drag + 2.0f : 2.0f - drag;
+	const __m128 now = _mm_set1_ps(factor * inv - 1.0f);
+	const __m128 prev = _mm_set1_ps(inv);
+	const __m128 wave = _mm_set1_ps(inv * scale);
+	__m128 high = _mm_set1_ps(-100000.0f);
+	__m128 low = _mm_set1_ps(100000.0f);
+	for (int row = 4; row < 36; ++row)
+	{
+		for (int col = 4; col < 36; col += 4)
+		{
+			const int i = row * 40 + col;
+			__m128i mask = _mm_loadu_si128((const __m128i *)(grid->obstruction + i));
+			mask = _mm_unpacklo_epi8(_mm_setzero_si128(), mask);
+			mask = _mm_unpacklo_epi8(_mm_setzero_si128(), mask);
+			__m128 blocked = _mm_cvtepi32_ps(_mm_srai_epi32(mask, 24));
+			__m128 free = _mm_sub_ps(unk_14C752A00, _mm_min_ps(blocked, unk_14C752A00));
+			__m128 h = _mm_loadu_ps(grid->height + i);
+			__m128 old = _mm_loadu_ps(grid->lastHeight + i);
+			_mm_storeu_ps(grid->lastHeight + i, h);
+			__m128 change = _mm_sub_ps(_mm_mul_ps(now, h), _mm_mul_ps(prev, old));
+			change = _mm_sub_ps(change, _mm_mul_ps(wave, _mm_loadu_ps(result + i)));
+			__m128 next = _mm_add_ps(_mm_mul_ps(change, free), h);
+			_mm_storeu_ps(grid->height + i, next);
+			high = _mm_max_ps(high, next);
+			low = _mm_min_ps(low, next);
+		}
+	}
+	high = _mm_max_ps(high, _mm_movehl_ps(high, high));
+	low = _mm_min_ps(low, _mm_movehl_ps(low, low));
+	grid->minZ = _mm_cvtss_f32(_mm_min_ss(low, _mm_shuffle_ps(low, low, 0x55)));
+	grid->maxZ = _mm_cvtss_f32(_mm_max_ss(high, _mm_shuffle_ps(high, high, 0x55)));
 }

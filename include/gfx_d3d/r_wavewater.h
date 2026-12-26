@@ -17,6 +17,7 @@ struct WaveWaterGrid
 	unsigned char obstruction[40 * 40];
 	WaveWaterFillSet fillSets[1024];
 	int fillSetCount;
+	float minZ, maxZ;
 };
 static_assert(offsetof(WaveWaterGrid, fillSets) == 0x3840 && offsetof(WaveWaterGrid, fillSetCount) == 0x6040, "WaveWaterGrid");
 
@@ -60,3 +61,4 @@ void sub_141E12E00();
 bool R_WaveWaterGetHeight(const float *point, int index, float *height);
 bool sub_141E11320(QNode *node, const float *point, float *height);
 void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result);
+void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float delta, float damping, float cell, float depth);
