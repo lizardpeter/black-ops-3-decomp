@@ -42,7 +42,7 @@ static sd_stream *SD_StreamAllocate(const char *name, const SndAssetBankEntry *e
 		stream.entry = entry;
 		stream.readOffset = 0;
 		stream.lastBuffer = nullptr;
-		stream.primeData = data;
+		stream.primeData = const_cast<void *>(data);
 		stream.primeSize = dataSize;
 		return &stream;
 	}

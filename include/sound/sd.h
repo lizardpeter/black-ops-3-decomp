@@ -28,13 +28,13 @@ struct sd_stream
 	int used;
 	const char *filename;
 	unsigned int filenameHash;
-	char pad14[0x70 - 0x14];
+	sd_stream_buffer primeBuffer;
 	sd_stream_buffer *ioBuffer;
 	sd_stream_buffer *lastBuffer;
 	sd_stream_buffer *buffers[2];
 	int buffersSubmitted[2];
 	long long readOffset;
-	const void *primeData;
+	void *primeData;
 	int primeSize;
 	const SndAssetBankEntry *entry;
 	int fileHandle;
@@ -87,8 +87,10 @@ static_assert(__builtin_offsetof(sd_decoder, format) == 0x78, "decoder format");
 
 struct sd_decoder_interface
 {
-	char pad00[0x38];
-	void (*BufferSubmit)(sd_decoder *, const void *, unsigned int, bool);
+	char pad00[0x28];
+	bool (*BufferComplete)(sd_decoder *, const void *);
+	bool (*BufferReady)(sd_decoder *);
+	void (*BufferSubmit)(sd_decoder *, const void *, long long, bool);
 	char pad40[8];
 	int (*Free)(sd_decoder *);
 	void (*Create)(sd_decoder *, const SndAssetBankEntry *);

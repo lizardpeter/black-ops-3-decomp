@@ -40,7 +40,7 @@ def submit(format_id, eos, iterations):
 
     def step(mu):
         machine = _MACHINES[id(mu)]
-        return int(sum(call[0] == 0x14265B1B0 for call in machine.observed) <= iterations)
+        return int(len(machine.observed) <= iterations)
 
     return {"args": [source(iterations is not None), data],
             "setup": lambda w: w.u64(INTERFACES + format_id * 0x70 + 0x38, CALLBACK),
@@ -116,3 +116,63 @@ CASES.append({"symbol": "?SD_DecoderAllocate@@YAPEAUsd_decoder@@_NPEBUSndAssetBa
               + [allocate(False, 0, fmt=i) for i in (0, 5, 8, 10)]
               + [allocate(False, i) for i in (10, 287, None)]
               + [allocate(True, 0, delay=delay) for delay in (1, 3, 4)]})
+
+COMPLETE, READY, SUBMIT = 0x14234AD90, 0x14234ADC0, 0x14234AEE0
+ENTRY = STREAM + 0x1000
+CHUNK = 0x40000
+
+
+def streaming(*, primed=True, prime=0, io=0, first=False, second=False, submitted=0, size=CHUNK + 3,
+              offset=0, loop=False, read=True, complete=False, ready=True, eos=False, error=0, channels=2,
+              second_size=CHUNK):
+    src = bytearray(0x48)
+    src[0x1A] = int(loop)
+    struct.pack_into("<QIII", src, 0x30, STREAM, int(primed), int(error == 1), int(eos))
+    decoder = bytearray(0x80)
+    struct.pack_into("<I", decoder, 0x6C, int(error == 2))
+    struct.pack_into("<II", decoder, 0x74, int(error == 3), 8)
+
+    def setup(w):
+        w.write(INTERFACES + 8 * 0x70 + 0x28, struct.pack("<QQQ", COMPLETE, READY, SUBMIT))
+        w.u32(ENTRY + 4, size)
+        w.u64(ENTRY + 0x10, 0x100009000)
+        w.write(ENTRY + 0x19, bytes([channels]))
+        w.u64(STREAM + 8, 0x11223344)
+        w.u64(STREAM + 0x70, BUFFERS if io else 0)
+        w.u64(STREAM + 0x78, BUFFERS + 0xB0)
+        w.u64(STREAM + 0x80, BUFFERS + 0x58 if first else 0)
+        w.u64(STREAM + 0x88, BUFFERS + 0xB0 if second else 0)
+        w.u32(STREAM + 0x90, submitted & 1)
+        w.u32(STREAM + 0x94, submitted >> 1)
+        w.u64(STREAM + 0x98, offset)
+        w.u64(STREAM + 0xA0, 0x44556677 if prime else 0)
+        w.u32(STREAM + 0xA8, prime)
+        w.u64(STREAM + 0xB0, ENTRY)
+        w.u32(STREAM + 0xB8, 123)
+        for i, length in enumerate((min(CHUNK, size - offset), 500, second_size)):
+            b = BUFFERS + 0x58 * i
+            w.u32(b, 1)
+            w.u64(b + 0x20, length)
+            w.u64(b + 0x38, 0x1122334455 + i)
+            w.u32(b + 0x40, int(i != 0 or io == 1))
+            w.u32(b + 0x44, int(i == 0 and io == 2))
+
+    return {"args": [src, decoder], "setup": setup,
+            "fakes": {COMPLETE: lambda mu: int(complete), READY: lambda mu: int(ready),
+                      SUBMIT: lambda mu: None, "SD_StreamBufferRead": lambda mu: BUFFERS if read else 0}}
+
+
+CASES.append({
+    "symbol": "?sub_14265B1B0@@YA_NPEAUsd_source@@PEAUsd_decoder@@@Z", "ret": "char",
+    "observe": {COMPLETE: "qq", READY: "q", SUBMIT: "qqqb", "SD_StreamBufferRead": "qiqqi"},
+    "inputs": [streaming(primed=False, prime=p, size=n, loop=loop)
+               for p, n in ((5, 7), (7, 7), (CHUNK, CHUNK), (CHUNK + 1, CHUNK + 1)) for loop in (False, True)]
+    + [streaming(io=i, primed=primed, error=err) for i in range(4) for primed in (True, False) for err in (0, 1, 3)]
+    + [streaming(first=True, second=True, submitted=n, ready=r, complete=c, error=err)
+       for n in range(4) for r in (False, True) for c in (False, True) for err in (0, 2)]
+    + [streaming(offset=o, size=n, loop=loop, read=read, channels=6)
+       for o, n in ((0, 128), (0, CHUNK), (CHUNK, CHUNK + 3), (5, 2 * CHUNK))
+       for loop in (True, False) for read in (True, False)]
+    + [streaming(first=True, second=True, second_size=12), streaming(first=True, eos=True),
+       streaming(second=True, submitted=2), streaming(first=True, submitted=1, complete=True)],
+})
