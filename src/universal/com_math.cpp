@@ -22,6 +22,14 @@ void MatrixMultiply44(const float *in1, const float *in2, float *out)
 		out[i] = product[i];
 }
 
+// 1423889B0
+void MatrixTranspose33(const float in[3][3], float out[3][3])
+{
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			out[i][j] = in[j][i];
+}
+
 // 1423889F0
 void MatrixInverse33(const float in[3][3], float out[3][3])
 {
@@ -40,6 +48,18 @@ void MatrixInverse33(const float in[3][3], float out[3][3])
 	out[2][0] = (c[1] * b[0] - c[0] * b[1]) * scale;
 	out[2][1] = -(c[1] * a[0] - c[0] * a[1]) * scale;
 	out[2][2] = (b[1] * a[0] - b[0] * a[1]) * scale;
+}
+
+// 142388BA0
+void MatrixInverseOrthogonal43(const float in[4][3], float out[4][3])
+{
+	MatrixTranspose33(in, out);
+	// Subtraction from positive zero keeps a zero translation positive.
+	const float x = 0.0f - in[3][0];
+	const float y = 0.0f - in[3][1];
+	const float z = 0.0f - in[3][2];
+	for (int j = 0; j < 3; j++)
+		out[3][j] = x * out[0][j] + y * out[1][j] + z * out[2][j];
 }
 
 static inline __m128 SwapPairs(__m128 v)
@@ -110,6 +130,33 @@ void MatrixInverse44(const float *in, float *out)
 	_mm_storeu_ps(out + 4, _mm_mul_ps(row1, scale));
 	_mm_storeu_ps(out + 8, _mm_mul_ps(row2, scale));
 	_mm_storeu_ps(out + 12, _mm_mul_ps(row3, scale));
+}
+
+// 142388F40
+void MatrixTransformVector43(const float *in, const float matrix[4][3], float *out)
+{
+	for (int j = 0; j < 3; j++)
+		out[j] = matrix[0][j] * in[0] + matrix[1][j] * in[1] + matrix[2][j] * in[2] + matrix[3][j];
+}
+
+// 142388FD0
+void QuatToAxis(const float *quat, float axis[3][3])
+{
+	const float x = quat[0], y = quat[1], z = quat[2], w = quat[3];
+	const float x2 = x + x, y2 = y + y, z2 = z + z;
+	const float xx = x * x2, xy = y * x2, xz = z * x2, xw = w * x2;
+	const float yy = y * y2, yz = z * y2, yw = w * y2;
+	const float zz = z * z2, zw = w * z2;
+
+	axis[0][0] = 1.0f - (zz + yy);
+	axis[0][1] = zw + xy;
+	axis[0][2] = xz - yw;
+	axis[1][0] = xy - zw;
+	axis[1][1] = 1.0f - (zz + xx);
+	axis[1][2] = yz + xw;
+	axis[2][0] = yw + xz;
+	axis[2][1] = yz - xw;
+	axis[2][2] = 1.0f - (yy + xx);
 }
 
 // 1423899C0

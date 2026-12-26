@@ -47,6 +47,28 @@ def inverses():
     return cases + [[floats(r), OUT] for _ in range(120)]
 
 
+def transforms():
+    r = random.Random(0x142388BA0)
+    for axis in axes():
+        yield axis + bytes(12)
+        yield axis + floats(r, 3)
+
+
+def points():
+    r = random.Random(0x142388F40)
+    return [[floats(r, 3), transform, OUT] for transform in transforms()]
+
+
+def quats():
+    r = random.Random(0x142388FD0)
+    # Unit quaternions, a quarter turn around Z and non-unit inputs (there is no normalization).
+    for i in range(4):
+        yield [struct.pack("<4f", *(float(i == j) for j in range(4))), OUT]
+    yield [struct.pack("<4f", 0, 0, 0.5**0.5, 0.5**0.5), OUT]
+    for _ in range(120):
+        yield [floats(r, 4), OUT]
+
+
 def views():
     r = random.Random(0x1423899C0)
     return [[origin, axis, OUT] for axis in axes() for origin in (bytes(12), floats(r, 3))]
@@ -54,7 +76,12 @@ def views():
 
 CASES = [
     {"symbol": "?MatrixMultiply44@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": products()},
+    {"symbol": "?MatrixTranspose33@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
     {"symbol": "?MatrixInverse33@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
+    {"symbol": "?MatrixInverseOrthogonal43@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void",
+     "inputs": [[m, OUT] for m in transforms()]},
     {"symbol": "?MatrixInverse44@@YAXPEBMPEAM@Z", "ret": "void", "inputs": inverses()},
+    {"symbol": "?MatrixTransformVector43@@YAXPEBMQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": points()},
+    {"symbol": "?QuatToAxis@@YAXPEBMQEAY02M@Z", "ret": "void", "inputs": list(quats())},
     {"symbol": "?MatrixForViewer@@YAXPEBMPEAY02$$CBMPEAM@Z", "ret": "void", "inputs": views()},
 ]
