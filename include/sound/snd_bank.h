@@ -160,3 +160,5 @@ static Row *FindBankRow(unsigned int id, Row *SndBank::*rows, unsigned int SndBa
 	ScopedCriticalSection_Destruct(&lock);
 	return result;
 }
+
+int SND_EntryCompare(const void *a, const void *b);

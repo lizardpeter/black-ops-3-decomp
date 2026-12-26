@@ -260,3 +260,7 @@ for symbol in ("?SND_GetDuckById@@YAPEAUSndDuck@@I@Z", "?SND_GetReverb@@YAPEAUSn
     CASES.append({"symbol": symbol, "ret": "int64", "observe": BANK_LOCK, "fakes": LOCK_FAKES, "inputs": [
         effect_bank(key, inactive, last) for key in (0, 7, 8, 0xFFFFFFFF)
         for inactive in (0, 1, 0x100) for last in (False, True)]})
+
+
+CASES.append({"symbol": "?SND_EntryCompare@@YAHPEBX0@Z", "ret": "int", "inputs": [
+    [struct.pack("<I", a) + b"\xFF" * 32, struct.pack("<I", b) + bytes(32)] for a in KEYS for b in KEYS]})
