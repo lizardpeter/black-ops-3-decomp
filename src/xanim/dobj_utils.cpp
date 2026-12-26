@@ -1,6 +1,27 @@
 // xanim/dobj_utils.cpp (reconstructed)
+#include <math.h>
 #include "universal/q_shared.h"
 #include "xanim/dobj.h"
+
+// 1423FCC90
+void DObjGetBoneInfo(const DObj *obj, XBoneInfo **boneInfo)
+{
+    if (obj->numModels == 1 && obj->numSiegeAnimations)
+    {
+        const GfxSiegeAnimState *state = obj->siegeAnimations[0];
+        if (state && state->anims[state->animNow].anim)
+        {
+            *boneInfo = &state->anims[state->animNow].anim->bonesBounds;
+            return;
+        }
+    }
+    for (int i = 0; i < obj->numModels; ++i)
+    {
+        const XModel *model = obj->models[i];
+        for (int j = 0; j < model->numBones; ++j)
+            *boneInfo++ = &model->boneInfo[j];
+    }
+}
 
 // 1423FCD50
 int DObjGetModelBoneIndex(const DObj *obj, int modelIndex, unsigned int name, short *index)
@@ -25,6 +46,43 @@ int DObjGetModelBoneIndex(const DObj *obj, int modelIndex, unsigned int name, sh
     }
     *index = -1;
     return 0;
+}
+
+// 1423FCDF0
+void DObjSetLocalTagInternal(DObj *obj, const float *trans, const float *angles, short boneIndex)
+{
+    DObjAnimMat *mats = (obj->flags & 0x400) ? obj->altMat : obj->mat;
+    if (!mats)
+        return;
+
+    DObjAnimMat *mat = mats + boneIndex;
+    if (angles)
+        DObjSetAngles(mat, angles);
+    else
+    {
+        mat->quat[0] = mat->quat[1] = mat->quat[2] = 0.0f;
+        mat->quat[3] = 1.0f;
+    }
+    mat->transWeight = 0.0f;
+    for (int i = 0; i < 3; ++i)
+        mat->trans[i] = trans[i];
+}
+
+// 1423FCE70
+void DObjSetAngles(DObjAnimMat *rotTrans, const float *angles)
+{
+    const float halfRadians = 0.008726646f;
+    float yaw = angles[1] * halfRadians;
+    float pitch = angles[0] * halfRadians;
+    float roll = angles[2] * halfRadians;
+    float sy = sinf(yaw), cy = cosf(yaw);
+    float sp = sinf(pitch), cp = cosf(pitch);
+    float sr = sinf(roll), cr = cosf(roll);
+
+    rotTrans->quat[0] = cp * cy * sr + -sp * sy * cr;
+    rotTrans->quat[1] = cp * sy * sr + sp * cy * cr;
+    rotTrans->quat[2] = cp * sy * cr - sp * cy * sr;
+    rotTrans->quat[3] = cp * cy * cr - -sp * sy * sr;
 }
 
 // 1423FD180

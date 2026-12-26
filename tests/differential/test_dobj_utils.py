@@ -1,5 +1,8 @@
 """Store DObj bone lookups and traversal of models with one or more roots."""
-from struct import pack
+import random
+from struct import pack, pack_into
+
+from harness import HEAP
 
 from dobj_fixture import dobj
 
@@ -27,7 +30,41 @@ def descendants():
             for limit, model in ((1, 0), (3, b"paRT2\0"), (16, 0), (16, b"Part0\0"))]
 
 
+def bone_info():
+    for i in range(80):
+        obj = bytearray(dobj(i, [8, 5, 0, 9][:i % 5]))
+        pack_into("<Q", obj, 0x10, HEAP + 0x138)
+        pack_into("<H", obj, 0x11C, int(i % 7 != 0))
+        if i % 3:
+            pack_into("<Q", obj, 0x138, HEAP + 0x140)
+            pack_into("<i", obj, 0x1C0, i % 4)
+            if i % 8:
+                pack_into("<Q", obj, 0x140 + 0x20 * (i % 4), HEAP + 0x240)
+        yield [bytes(obj), b"\xcc" * 200]
+
+
+def angles():
+    r = random.Random(0x1423FCE70)
+    yield bytes(12)
+    yield pack("<3f", -0.0, 0, -0.0)
+    yield pack("<3f", 90, 180, -90)
+    for _ in range(120):
+        yield pack("<3f", *(r.uniform(-720, 720) for _ in range(3)))
+
+
+def local_tags():
+    for i, rotation in enumerate(angles()):
+        obj = bytearray(b"\xcc" * 0x400)
+        pack_into("<QQ", obj, 0x58, HEAP + 0x200 if i % 5 else 0, HEAP + 0x300 if i % 7 else 0)
+        pack_into("<H", obj, 0x124, 0x410 if i % 2 else 0x800)
+        yield [bytes(obj), pack("<3f", -0.0, i, -i), rotation if i % 3 else 0, i % 8]
+
+
 CASES = [
+    {"symbol": "?DObjGetBoneInfo@@YAXPEBUDObj@@PEAPEAUXBoneInfo@@@Z", "ret": "void", "inputs": list(bone_info())},
+    {"symbol": "?DObjSetLocalTagInternal@@YAXPEAUDObj@@PEBM1F@Z", "ret": "void", "inputs": list(local_tags())},
+    {"symbol": "?DObjSetAngles@@YAXPEAUDObjAnimMat@@PEBM@Z", "ret": "void",
+     "inputs": [[b"\xcc" * 32, rotation] for rotation in angles()]},
     {"symbol": "?DObjGetModelBoneIndex@@YAHPEBUDObj@@HIPEAF@Z", "ret": "int", "inputs": by_index()},
     {"symbol": "?DObjGetBoneIndex@@YAHPEBUDObj@@IPEAFI@Z", "ret": "int", "inputs": by_mask()},
     {"symbol": "?DObjGetModelIndexFromBoneIndex@@YAHPEBUDObj@@FPEAH@Z", "ret": "int",

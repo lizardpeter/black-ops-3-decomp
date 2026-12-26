@@ -48,19 +48,53 @@ struct XModel
     Collmap *collmaps;
 };
 
-struct DObj
+struct DObjAnimMat
 {
-    char pad0[0x18];
-    const XModel **models;
-    unsigned int hidePartBits[12];
-    char pad50[0xB8];
-    unsigned int ignoreCollision;
-    float radius;
-    char pad110[0x10];
-    short numBones;
-    unsigned char numModels;
+    float quat[4];
+    float trans[3];
+    float transWeight;
 };
 
+struct GfxSiegeAnim
+{
+    char pad0[0x28];
+    XBoneInfo bonesBounds;
+};
+
+struct GfxSiegeAnimState
+{
+    struct
+    {
+        GfxSiegeAnim *anim;
+        char pad8[0x18];
+    } anims[4];
+    int animNow;
+};
+
+struct DObj
+{
+    char pad0[0x10];
+    GfxSiegeAnimState **siegeAnimations;
+    const XModel **models;
+    unsigned int hidePartBits[12];
+    char pad50[8];
+    DObjAnimMat *mat;
+    DObjAnimMat *altMat;
+    char pad68[0xA0];
+    unsigned int ignoreCollision;
+    float radius;
+    char pad110[0xC];
+    unsigned short numSiegeAnimations;
+    char pad11E[2];
+    short numBones;
+    unsigned char numModels;
+    char pad123;
+    unsigned short flags;
+};
+
+static_assert(sizeof(DObjAnimMat) == 0x20);
+static_assert(__builtin_offsetof(GfxSiegeAnimState, animNow) == 0x80);
+static_assert(__builtin_offsetof(DObj, flags) == 0x124);
 static_assert(sizeof(Collmap) == 0x10);
 static_assert(sizeof(XModelCollSurf) == 0x30);
 static_assert(sizeof(XBoneInfo) == 0x2C);
@@ -83,3 +117,7 @@ int DObjGetModelIndexFromBoneIndex(const DObj *obj, short boneIndex, int *outMod
 short DObjGetParentBone(const DObj *obj, short childBoneIndex);
 int DObjGetChildBones(const DObj *obj, short parentBone, short *children, int maxChildren, const char *modelName, int offset);
 int DObjGetAllChildBones(const DObj *obj, short parentBone, short *children, int maxChildren, const char *modelName, int offset);
+
+void DObjGetBoneInfo(const DObj *obj, XBoneInfo **boneInfo);
+void DObjSetLocalTagInternal(DObj *obj, const float *trans, const float *angles, short boneIndex);
+void DObjSetAngles(DObjAnimMat *rotTrans, const float *angles);
