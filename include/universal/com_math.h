@@ -71,3 +71,6 @@ double I_normCDF(double x);
 double I_invNormCDF(double probability);
 
 void VectorRotateAngles(const float *in, const float *angles, float *out);
+
+void colorTempToXYZ(float temperature, float *xyz);
+void colorTempMatrix(float *matrix, float temperature);

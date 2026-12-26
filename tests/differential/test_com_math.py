@@ -138,7 +138,15 @@ def normals():
     return [[("d", x)] for x in data + [r.uniform(-6, 6) for _ in range(100)]]
 
 
+def temperatures():
+    r = random.Random(0x14238AFA0)
+    values = [0, 1200, 2700, 4500, 6499, 6500, 6501, 9300, 10000, 20000]
+    return [("f", t) for t in values + [r.uniform(1000, 25000) for _ in range(120)]]
+
+
 CASES = [
+    {"symbol": "?colorTempToXYZ@@YAXMPEAM@Z", "ret": "void", "inputs": [[t, OUT] for t in temperatures()]},
+    {"symbol": "?colorTempMatrix@@YAXPEAMM@Z", "ret": "void", "inputs": [[OUT, t] for t in temperatures()]},
     {"symbol": "?I_normCDF@@YANN@Z", "ret": "double", "inputs": normals()},
     {"symbol": "?I_invNormCDF@@YANN@Z", "ret": "double", "inputs": probabilities()},
     {"symbol": "?MatrixDeterminant@@YAMQEAY02$$CBM@Z", "ret": "float", "inputs": [[a] for a in axes()]},

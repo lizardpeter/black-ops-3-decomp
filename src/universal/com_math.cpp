@@ -738,6 +738,75 @@ void QuatLerp(const float *qa, const float *qb, float frac, float *out)
 		out[i] = (qb[i] - qa[i]) * frac + qa[i];
 }
 
+// 14238AE70
+void colorTempToXYZ(float temperature, float *xyz)
+{
+	// Approximate the Planckian locus in CIE 1960 (u,v), then convert to XYZ with Y = 1.
+	const double t = temperature;
+	const double t2 = t * t;
+	const double u = (t * 1e-4 * 1.54118254 + 0.860117757 + t2 * 1e-7 * 1.28641212) /
+	                 (t * 1e-4 * 8.42420235 + 1.0 + t2 * 1e-7 * 7.08145163);
+	const double v = (t2 * 1e-8 * 4.20481691 + (t * 1e-5 * 4.22806245 + 0.317398726)) /
+	                 (1.0 - t * 1e-5 * 2.89741816 + t2 * 1e-7 * 1.61456053);
+	const double denominator = u + u - v * 8.0 + 4.0;
+	const double x = u * 3.0 / denominator;
+	const double y = (v + v) / denominator;
+	xyz[0] = (float)(x / y);
+	xyz[1] = 1.0f;
+	xyz[2] = (float)((1.0 - x - y) / y);
+	xyz[3] = 0.0f;
+}
+
+// 14238AFA0
+void colorTempMatrix(float *matrix, float temperature)
+{
+	// Bradford chromatic adaptation. The Store coefficients are row-major (143387FB0..1433880AF).
+	static const float xyzToRGB[16] = {
+		3.24071f, -0.969258f, 0.0556352f, 0,
+		-1.53726f, 1.87599f, -0.203996f, 0,
+		-0.498571f, 0.0415557f, 1.05707f, 0,
+		0, 0, 0, 1
+	};
+	static const float invBradford[16] = {
+		0.986993f, 0.432305f, -0.008529f, 0,
+		-0.147054f, 0.51836f, 0.040043f, 0,
+		0.159963f, 0.049291f, 0.968487f, 0,
+		0, 0, 0, 1
+	};
+	static const float bradford[16] = {
+		0.8951f, -0.7502f, 0.0389f, 0,
+		0.2664f, 1.7135f, -0.0685f, 0,
+		-0.1614f, 0.0367f, 1.0296f, 0,
+		0, 0, 0, 1
+	};
+	static const float rgbToXYZ[16] = {
+		0.4124f, 0.2126f, 0.0193f, 0,
+		0.3576f, 0.7152f, 0.1192f, 0,
+		0.1805f, 0.0722f, 0.9505f, 0,
+		0, 0, 0, 1
+	};
+
+	float reference[4], target[4], adaptation[16] = {};
+	colorTempToXYZ(6500.0f, reference);
+	colorTempToXYZ(temperature, target);
+	for (int i = 0; i < 3; i++)
+	{
+		const float ref = bradford[4 + i] + (reference[0] * bradford[i] + reference[2] * bradford[8 + i]);
+		const float dst = bradford[4 + i] + (target[0] * bradford[i] + target[2] * bradford[8 + i]);
+		adaptation[i * 5] = dst / ref;
+	}
+	adaptation[15] = 1.0f;
+
+	float a[16], b[16];
+	MatrixMultiply44(bradford, adaptation, a);
+	MatrixMultiply44(a, invBradford, b);
+	MatrixMultiply44(rgbToXYZ, b, a);
+	MatrixMultiply44(a, xyzToRGB, matrix);
+	for (int i = 0; i < 12; i += 4)
+		for (int j = 0; j < 3; j++)
+			matrix[i + j] = floorf((matrix[i + j] + 0.5f / 1024.0f) * 1024.0f) / 1024.0f;
+}
+
 // 14238B2B0
 int IntersectLineSegments2D(const float *a0, const float *a1, const float *b0, const float *b1, float *point)
 {
