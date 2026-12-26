@@ -2658,6 +2658,7 @@
 {"path": "sound/snd_local.cpp", "subsystem": "sound"}
 {"path": "sound/snd_log.cpp", "subsystem": "sound"}
 {"path": "sound/snd_music.cpp", "subsystem": "sound"}
+{"path": "sound/snd_notifications.cpp", "subsystem": "sound"}
 {"path": "sound/snd_occlusion.cpp", "subsystem": "sound"}
 {"path": "sound/snd_patch.cpp", "subsystem": "sound"}
 {"path": "sound/snd_public.cpp", "subsystem": "sound"}
