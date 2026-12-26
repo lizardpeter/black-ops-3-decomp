@@ -19,6 +19,12 @@
 
 namespace
 {
+struct OptionChoice
+{
+	float value;
+	const char *label;        // null after the last
+};
+
 struct OptionItem
 {
 	const char *page;         // the name the page's list is made with
@@ -31,7 +37,12 @@ struct OptionItem
 	float lowValue;
 	float highValue;
 	bool takesSpacer;         // in place of the page's last empty row: a page shows 14 rows, and those past them never
+	const char *dataSource;   // a dropdown's: the name its choices get among the game's data sources
+	const char *dataSourcePath;  // and the UI model they are kept in, as the game's own are named
+	const OptionChoice *choices;
 };
+
+const OptionChoice kLateLatchChoices[] = {{0.0f, "Off"}, {1.0f, "CPU"}, {2.0f, "GPU (Vulkan)"}, {}};
 
 const char kVideoPage[] = "PC.OptionGraphicsVideo";
 const char kAdvancedPage[] = "PC.OptionGraphicsAdvanced";
@@ -40,8 +51,9 @@ const OptionItem kItems[] = {
 	 "Multiplies the field of view, when aiming down the sights too.", "slider", "OptionsGenericSliderProperties", 0.2f,
 	 2.0f},
 	{kVideoPage, "r_vsync", "r_lateLatch", "Late Latch",
-	 "Turns the view with the mouse input read just before each frame is drawn, for lower input latency.", "checkbox",
-	 "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
+	 "Turns the view with newer mouse input, for lower input latency. CPU: as the frame starts to be prepared. GPU: once more as "
+	 "the GPU starts to draw it, which is the lowest. With Direct3D 11, GPU works as CPU.", "dropdown",
+	 "OptionsGenericDropdownProperties", 0.0f, 0.0f, false, "EnhancedLateLatch", "PC.EnhancedLateLatch", kLateLatchChoices},
 	{kAdvancedPage, nullptr, "r_vulkan", "Vulkan Renderer",
 	 "Draws with Vulkan instead of Direct3D 11. Takes effect the next time the game starts. If Vulkan can't be started, "
 	 "Direct3D 11 is used.", "checkbox", "OptionsGenericCheckboxProperties", 0.0f, 1.0f},
@@ -117,12 +129,58 @@ float FindItem(lua_State *s, const char *setting, const char *field = "profileVa
 	return position;
 }
 
+// A dropdown's choices as a list, as the game's own: {models = {value = , valueDisplay = }} each. Upvalue 1: number of the item
+int Choices(lua_State *s)
+{
+	lua_pushupvalue(s, 1);
+	const OptionItem *item = &kItems[(int)s->top[-1].v.number];
+	lua_pop(s, 1);
+	lua_newtable(s);
+	const int list = lua_gettop(s);
+	for (const OptionChoice *choice = item->choices; choice->label; choice++)
+	{
+		lua_getfield(s, LUA_GLOBALSINDEX, "table");
+		lua_getfield(s, -1, "insert");
+		lua_pushvalue(s, list);
+		lua_newtable(s);
+		lua_newtable(s);
+		SetNumber(s, "value", choice->value);
+		SetString(s, "valueDisplay", choice->label);
+		lua_setfield(s, -2, "models");
+		hksi_lua_call(s, 2, 0, nullptr);
+		lua_pop(s, lua_gettop(s) - list);
+	}
+	return 1;
+}
+
+// Makes the data source of a dropdown's choices, once: DataSources[name] = DataSourceHelpers.ListSetup(path, Choices, true)
+void MakeDataSource(lua_State *s, const OptionItem *item)
+{
+	const int top = lua_gettop(s);
+	lua_getfield(s, LUA_GLOBALSINDEX, "DataSources");
+	lua_getfield(s, -1, item->dataSource);
+	if (lua_type(s, -1) == TNIL)
+	{
+		lua_getfield(s, LUA_GLOBALSINDEX, "DataSourceHelpers");
+		lua_getfield(s, -1, "ListSetup");
+		lua_pushstring(s, item->dataSourcePath);
+		lua_pushnumber(s, (float)(item - kItems));
+		hks_pushnamedcclosure(s, Choices, 1, "Enhanced_Choices", 0);
+		lua_pushboolean(s, 1);
+		hksi_lua_call(s, 3, 1, nullptr);
+		lua_setfield(s, top + 1, item->dataSource);
+	}
+	lua_pop(s, lua_gettop(s) - top);
+}
+
 // (list, number of the item): inserts one item. The item is whole before the list is touched.
 int InsertItem(lua_State *s)
 {
 	const OptionItem *item = &kItems[(int)s->base[1].v.number];
 	if (FindItem(s, item->setting))
 		return 0;
+	if (item->choices)
+		MakeDataSource(s, item);
 	const float after = item->after ? FindItem(s, item->after) : 0.0f;
 
 	lua_getfield(s, LUA_GLOBALSINDEX, "table");
@@ -137,8 +195,15 @@ int InsertItem(lua_State *s)
 	SetString(s, "description", item->description);
 	SetString(s, "profileVarName", item->setting);
 	SetString(s, "widgetType", item->widgetType);
-	SetNumber(s, "lowValue", item->lowValue);
-	SetNumber(s, "highValue", item->highValue);
+	if (item->choices)
+	{
+		SetString(s, "datasource", item->dataSource);
+	}
+	else
+	{
+		SetNumber(s, "lowValue", item->lowValue);
+		SetNumber(s, "highValue", item->highValue);
+	}
 	lua_setfield(s, -2, "models");
 
 	lua_getfield(s, LUA_GLOBALSINDEX, "CoD");

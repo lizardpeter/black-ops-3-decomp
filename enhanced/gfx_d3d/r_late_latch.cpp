@@ -14,7 +14,7 @@
 // - The gun is placed in the world from the view as the frame made it, so its draw lists keep that view
 //   (enhanced/gfx_d3d/r_state.cpp): it stays where the game put it on screen while the world turns.
 //
-// Nothing happens unless r_lateLatch is on (the default), there is one local client, and this frame's mouse turned
+// Nothing happens unless r_lateLatch isn't 0 (2 by default), there is one local client, and this frame's mouse turned
 // the view freely (CL_MouseMove: mouse look on, no strafe, no turn cap) and the view followed it (the view turned as
 // the client's angles did since the last frame: not a killcam, vehicle or scripted camera).
 
@@ -205,7 +205,7 @@ static void RB_LateLatchNoteTurn(const LateLatchFrame *frame, long long x, long 
 
 static bool R_LateLatchEnabled()
 {
-	return r_lateLatch && Dvar_GetBool(r_lateLatch);
+	return r_lateLatch && Dvar_GetInt(r_lateLatch) != LATE_LATCH_OFF;
 }
 
 const void *R_LateLatchBeginScene(const char *refdef, const void *viewParms, const void *cullParms)
@@ -322,7 +322,7 @@ static void RB_LateLatchArmGpu(LateLatchFrame *frame, long long x, long long y, 
 {
 	const char *parms = frame->viewInfo;
 	const float *projection = (const float *)(parms + VIEW_PARMS_PROJECTION);
-	if (!GfxVkLatch_Ready() || projection[11] != 1.0f)
+	if (!GfxVkLatch_Ready() || Dvar_GetInt(r_lateLatch) != LATE_LATCH_GPU || projection[11] != 1.0f)
 		return;
 	const float *forward = (const float *)(parms + VIEW_PARMS_AXIS);
 	float yawNow, pitchNow;

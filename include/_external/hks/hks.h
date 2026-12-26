@@ -7,6 +7,7 @@
 enum HksObjectType
 {
 	TNIL = 0,
+	TBOOLEAN = 1,
 	TNUMBER = 3,
 	TSTRING = 4,
 	TTABLE = 5,
@@ -21,6 +22,7 @@ struct HksObject
 	union
 	{
 		float number;
+		int boolean;
 		void *ptr;
 	} v;
 };
@@ -127,6 +129,14 @@ inline void lua_pushnil(lua_State *s)
 {
 	HksObject *top = s->top;
 	top->t = TNIL;
+	s->top = top + 1;
+}
+
+inline void lua_pushboolean(lua_State *s, int b)
+{
+	HksObject *top = s->top;
+	top->t = TBOOLEAN;
+	top->v.boolean = b;
 	s->top = top + 1;
 }
 

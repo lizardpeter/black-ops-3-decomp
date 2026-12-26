@@ -155,7 +155,7 @@ def test_widen(env):
 # ---- a frame end to end ------------------------------------------------------------------------------------------
 
 class Frame:
-    def __init__(self, env, angles, origin, tan_x, tan_y, client_angles, enabled=True, turn=(-0.02, 0.015)):
+    def __init__(self, env, angles, origin, tan_x, tan_y, client_angles, enabled=2, turn=(-0.02, 0.015)):
         self.env = env
         self.parms = setup_parms(env, origin, angles_to_axis(*angles), tan_x, tan_y)
         self.angles, self.origin, self.tan = angles, origin, (tan_x, tan_y)
@@ -194,8 +194,12 @@ class Frame:
         w.write(syms.va("r_previousViewParms"), bytes(0x290))
 
     def fakes(self):
+        def get_int(mu):
+            assert mu.reg_read(UC_X86_REG_RCX) == LATE_DVAR
+            return int(self.enabled)
+
         def get_bool(mu):
-            return int(self.enabled and mu.reg_read(UC_X86_REG_RCX) == LATE_DVAR)
+            return 0
 
         def totals(phase):
             def fn(mu):
@@ -235,7 +239,7 @@ class Frame:
             self.calls.append(("141D4E220", mu.reg_read(UC_X86_REG_R8)))
 
         return {
-            "Dvar_GetBool": get_bool,
+            "Dvar_GetBool": get_bool, "Dvar_GetInt": get_int,
             "?IN_RawMouseTotals@@YAXPEA_J000@Z": None,  # replaced per phase
             "?CL_LateLatchTurn@@YA_NHPEAM0@Z": turn,
             "CL_GetLocalClientGlobals": lambda mu: CL,
@@ -302,7 +306,7 @@ def previous_frame_writes(env, angles, origin, tan_x, tan_y, client_angles):
     return writes
 
 
-def latch_case(env, r, enabled=True, configure=None):
+def latch_case(env, r, enabled=2, configure=None):
     yaw, pitch = r.uniform(-170, 170), r.uniform(-60, 60)
     origin = [r.uniform(-2000, 2000) for _ in range(3)]
     tan_x = math.tan(math.radians(r.uniform(35, 55)))
@@ -356,7 +360,7 @@ def test_frame_latched(env):
 def test_frame_disabled(env):
     r = random.Random(2106)
     for _ in range(4):
-        frame, counts, writes, view_info, slot = latch_case(env, r, enabled=False)
+        frame, counts, writes, view_info, slot = latch_case(env, r, enabled=0)
         assert view_info == frame.parms and slot == frame.parms
         assert frame.calls == [("141D4E220", VIEW_INFO)]
         assert frame.cull_seen == frame.parms
@@ -463,8 +467,8 @@ def test_gpu_turn(env):
 
             frame.fakes = with_gpu
 
-        frame, counts, writes, view_info, _ = latch_case(env, r, configure=configure)
-        if case == 7:
+        frame, counts, writes, view_info, _ = latch_case(env, r, 1 if case == 6 else 2, configure)  # r_lateLatch 1: by the CPU only
+        if case >= 6:
             assert not armed
             continue
         assert len(armed) == 1

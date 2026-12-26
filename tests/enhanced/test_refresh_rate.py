@@ -37,8 +37,8 @@ def test_refresh_rate_domain(env):
             if c[0] == "Dvar_RegisterFloat" and c[1] == R_REFRESH_RATE:
                 assert c[3:6] == [f32(60.0), f32(1.0), f32(240.0)], c
                 c[5] = f32(1000.0)
-        # P0021: r_lateLatch (new) is registered after them, default on, and stored in the enhanced DLL's own global
-        want.append(["Dvar_RegisterBool", 0x4113CAB2, b"", 1, 0, b"", 0])
+        # P0021: r_lateLatch (new) is registered after them and stored in the enhanced DLL's own global
+        want.append(["Dvar_RegisterInt", 0x4113CAB2, b"", 2, 0, 2, 0, b"", 0])  # P0111: 0 off, 1 CPU, 2 GPU
         want.append(["Dvar_RegisterBool", 0xB2A86D9D, b"", 0, 0, b"", 0])  # P0092: r_vulkan, off
         want.append(["Dvar_RegisterInt", 0xF6613118, b"", 1, 0, 5, 0, b"", 0])  # P0103: r_lowLatency
         assert [list(c) for c in enhanced[3]] == want

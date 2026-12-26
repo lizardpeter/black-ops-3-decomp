@@ -4,6 +4,12 @@
 #pragma once
 
 struct dvar_t;
+enum
+{
+	LATE_LATCH_OFF,
+	LATE_LATCH_CPU,             // the render thread turns the view as it starts on the frame
+	LATE_LATCH_GPU,             // and with Vulkan the GPU once more as it gets to it
+};
 extern const dvar_t *r_lateLatch;  // registered by the enhanced 141D976E0 (enhanced/gfx_d3d/r_dvars.cpp)
 
 // Main thread, around the main view's R_RenderScene: notes what the render thread needs to turn this frame's view

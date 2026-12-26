@@ -19,7 +19,8 @@ GET = "UI_Model_GetModelFromPath"
 ENTER, LEAVE = "Sys_EnterCriticalSection", "Sys_LeaveCriticalSection"
 
 SOURCES = """
-CoD = {PCUtil = {OptionsGenericCheckboxProperties = {name = "box"}, OptionsGenericSliderProperties = {name = "slider"}}}
+CoD = {PCUtil = {OptionsGenericCheckboxProperties = {name = "box"}, OptionsGenericSliderProperties = {name = "slider"},
+              OptionsGenericDropdownProperties = {name = "drop"}}}
 DataSources = {}
 DataSourceHelpers = {}
 setups = ""
@@ -105,8 +106,24 @@ def test_item_fields(env):
     (slider, box, theirs), _ = run(env, page, values=("slider", "box", "theirs"))
     assert "profileVarName=cg_fovUserScale|widgetType=slider|slider" in slider, slider
     assert "highValue=2|" in slider and "lowValue=0.2" in slider and "label=Field of View Scale|" in slider, slider
-    assert "highValue=1|label=Late Latch|lowValue=0|profileVarName=r_lateLatch|widgetType=checkbox|box" in box, box
+    assert "|label=Late Latch|profileVarName=r_lateLatch|widgetType=dropdown|drop" in box, box
+    assert box.startswith("datasource=EnhancedLateLatch|") and "lowValue" not in box, box
     assert theirs == "label=r_vsync_label|profileVarName=r_vsync|widgetType=checkbox|own", theirs
+
+
+def test_dropdown_choices(env):
+    """P0111: the late latch's three choices are a data source of the game's kind, made once however often the page opens"""
+    page = """
+        DataSources.Video.prepare(7)
+        local first = DataSources.EnhancedLateLatch
+        DataSources.Video.prepare(7)
+        same = tostring(first == DataSources.EnhancedLateLatch)
+        out = ""
+        for i, v in ipairs(first.prepare(7)) do out = out .. v.models.value .. "=" .. v.models.valueDisplay .. "|" end
+        again = tostring(#first.prepare(7))"""
+    (same, out, again, setups), _ = run(env, page, values=("same", "out", "again", "setups"))
+    assert (same, out, again) == ("true", "0=Off|1=CPU|2=GPU (Vulkan)|", "3"), (same, out, again)
+    assert setups.count("PC.EnhancedLateLatch:1:true ") == 1, setups
 
 
 def test_advanced_page(env):
@@ -206,13 +223,17 @@ def test_scoreboard_models_unchanged(env):
     fakes = {ENTER: lambda mu: None, LEAVE: lambda mu: None, "hks_pushnamedcclosure": lambda mu: None,
              "hksi_lua_pcall": lambda mu: 0}
     observe = L.CASES[0]["observe"] | {"hksi_lua_pcall": "qiii"}
+    names = {va: name for name in observe for va in env.at(name)}  # a function may be the original's or, reconstructed, ours
+
+    def calls(result):
+        return [(names[c[0]], *c[1:]) for c in result[3]]
     for inp in L.inputs():
         def setup(w):
             inp["setup"](w)
             w.u64(syms.va("UI_luaVM"), w.alloc(b"\0" * 0x100))
         want = env.call(HOOK, [], "void", setup, inp["fakes"] | fakes, observe, original=True)
         got = env.call(HOOK, [], "void", setup, inp["fakes"] | fakes, observe)
-        assert got[3][:-1] == want[3] and got[3][-1][0] == env.original("hksi_lua_pcall"), inp
+        assert calls(got)[:-1] == calls(want) and calls(got)[-1][0] == "hksi_lua_pcall", inp
         assert {a: b for a, b in got[2].items() if 0x140000000 <= a < 0x180000000} == want[2]
 
 

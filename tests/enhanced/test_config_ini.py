@@ -103,7 +103,7 @@ def model_with_enhanced(text, extra_lines=True):
 
 
 def test_reads_enhanced_settings(env):
-    text = b'Key0 = "1"\r\nlatelatch = "0" // 0 or 1\r\nKey5 = "2"\r\nFieldOfViewScale = "1.25"\r\nVulkan = "1" // 0 or 1\r\nLowLatency = "3"\r\n'
+    text = b'Key0 = "1"\r\nlatelatch = "0" // 0 to 2\r\nKey5 = "2"\r\nFieldOfViewScale = "1.25"\r\nVulkan = "1" // 0 or 1\r\nLowLatency = "3"\r\n'
     names, values_, buf = model_with_enhanced(text)
     case = {"args": [0, buf], "setup": faithful.full_setup(names, values_)}
     value, buffers, writes = call(env, READ, case)

@@ -17,8 +17,8 @@ using namespace hardware_profile;
 // read "Vulkan" from the file by itself before the game does: enhanced/gfx_vk/renderer_choice.cpp).
 const HardwareProfileSetting s_enhancedProfileSettings[] = {
 	{"LateLatch", 0x4113CAB2,
-	 "\r\n//Enhanced build\r\n//\r\n\r\n//Late latch: the view uses the mouse input read just before the frame is drawn, "
-	 "for lower input latency"},
+	 "\r\n//Enhanced build\r\n//\r\n\r\n//Late latch: the view is turned with newer mouse input, for lower input "
+	 "latency. 0 off, 1 by the CPU as the frame starts to be prepared, 2 by the GPU too, as it starts to draw it (with Vulkan; as 1 with Direct3D 11)"},
 	{"FieldOfViewScale", 0xC0434030, "Field of view scale: the field of view above is multiplied by it (0.2 to 2)"},
 	{"Vulkan", 0xB2A86D9D,
 	 "Vulkan: draw with Vulkan instead of Direct3D 11, from the next start of the game; Direct3D is used where Vulkan can't "

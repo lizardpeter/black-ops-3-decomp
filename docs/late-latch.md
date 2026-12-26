@@ -113,7 +113,7 @@ The faithful versions of the hooked functions are in `src/` with differential te
     turn cap (cl +0xB7D0/+0xB7D4, or the limited mode).
   - The view's yaw and pitch must have turned with the client's angles (cl +0xB8C8/+0xB8CC) the last time those
     moved. That rules out killcams, vehicles and scripted cameras.
-  - There must be one local client and `r_lateLatch` (new, default 1) must be on.
+  - There must be one local client and `r_lateLatch` (new) must not be 0.
 - If so, it notes:
   - the mouse counts the frame took (running totals kept by the raw input thread, `IN_RawMouseTotals`);
   - the degrees per count (`m_yaw`/`m_pitch` × sensitivity × 0.0066/0.022; yaw negated, since the view turns left
@@ -209,7 +209,8 @@ turn, the current one by this frame's.
 **Not turned:** the gun (view-model mode, as above), other cameras, shadow maps and the 2D pass. Things the CPU places on
 the screen (name tags, lens flares) follow the CPU's turn, not the GPU's.
 
-It is part of the late latch (`r_lateLatch`), with no setting of its own. A GPU without buffer addresses (every Vulkan 1.3 driver has
+`r_lateLatch` chooses (P0111; "Late Latch" in the graphics options): 0 off, 1 the CPU's turn only, 2 (the default) the GPU's after it.
+With Direct3D 11, 2 does what 1 does. A GPU without buffer addresses (every Vulkan 1.3 driver has
 them) does without too, and so does Direct3D.
 
 ## What was tested

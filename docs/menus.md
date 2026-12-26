@@ -89,7 +89,7 @@ it. The game's 58 entries and values stay where the exe has them. So far there a
 
 | Key | Dvar | Default |
 | --- | --- | --- |
-| `LateLatch` | `r_lateLatch` | on |
+| `LateLatch` | `r_lateLatch` | 2: 0 off, 1 CPU, 2 GPU |
 | `FieldOfViewScale` | `cg_fovUserScale` | 1.6 |
 | `Vulkan` | `r_vulkan` | off |
 | `LowLatency` | `r_lowLatency` | 1, the best the GPU has |
@@ -109,10 +109,12 @@ menus. The enhanced version then replaces `ListSetup` with a function that, for 
 calls the game's and inserts our items. Each is added in a protected call of its own: when a script isn't as expected, the page shows
 the game's list.
 
-Two items on this page: a "Late Latch" checkbox below "Sync Every Frame" and a "Field of View Scale" slider below "Field of View". The page shows 14
+Two items on this page: a "Late Latch" dropdown (Off, CPU, GPU; P0111) below "Sync Every Frame" and a "Field of View Scale" slider below "Field of View". The page shows 14
 rows, and all are used now. "Reset To Default" resets our settings too (P0091). The labels are English only.
 
-A new setting needs an entry in `s_enhancedProfileSettings` (`enhanced/universal/hardware_profile.cpp`) and one in `kItems`.
+A new setting needs an entry in `s_enhancedProfileSettings` (`enhanced/universal/hardware_profile.cpp`) and one in `kItems`. A
+dropdown's choices go in an array there; they become a data source of their own (`DataSources.EnhancedLateLatch`), made with the game's
+`ListSetup` when the page opens, each choice `{models = {value = , valueDisplay = }}` as in the game's own.
 
 Checked in the game (Wine, Vulkan): the items show, their values are applied, saved in `config.ini`, loaded at the next start and reset. Not
 checked: Windows, Direct3D, and the menu that opens during a match.
