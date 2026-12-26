@@ -1,5 +1,6 @@
 #include "sound/snd_bank.h"
 #include "sound/snd_globals.h"
+#include "sound/snd_quit.h"
 #include "sound/snd_utils.h"
 #include "qcommon/common.h"
 #include "qcommon/qcommon.h"
@@ -315,4 +316,57 @@ void SND_StreamRead(SndBankLoad *load, int file, long long offset, long long siz
 		Stream_AddRequest(file, offset + done, bytes, (char *)data + done, 1000, 1, SND_BankReadCallback, load, &load->streamRequestId);
 	}
 	SND_BankGlobalsTest();
+}
+
+extern SndCommandQueue unk_14358CE00;
+void Stream_CloseFile(int file);
+
+// 142656D10
+void SND_BankLoadError(SndBankLoad *load)
+{
+	SND_BankGlobalsTest();
+	load->state = 8;
+	if (g_sb.sequentialReadInProgress == load)
+		g_sb.sequentialReadInProgress = nullptr;
+	if (load->streamAssetBank.file != -1)
+		Stream_CloseFile(load->streamAssetBank.file);
+	if (load->loadAssetBank.file != -1)
+		Stream_CloseFile(load->loadAssetBank.file);
+	load->loadAssetBank.file = load->streamAssetBank.file = -1;
+	load->streamAssetBank.indicesLoaded = load->loadAssetBank.indicesLoaded = 0;
+	SND_QueueAdd(&unk_14358CE00, 0x3A, 0, nullptr);
+	const SndBank *bank = load->bank;
+	Com_Error_("", 0, ERR_SERVERDISCONNECT,
+	           "ERROR: sound bank - name: %s, zone: %s, game lang: %s, sound lang: %s failed to load\n",
+	           bank->name, bank->zone, bank->gameLanguage, bank->soundLanguage);
+}
+
+const char *va(const char *format, ...);
+void *SD_Alloc(const char *name, unsigned int size, unsigned int alignment);
+
+// 142656E10
+bool SND_StartTocRead(SndBankLoad *load, SndAssetBankLoad *assetBank)
+{
+	SND_BankGlobalsTest();
+	assetBank->entries = nullptr;
+	assetBank->entryCount = 0;
+	if (!assetBank->filename[0] || !assetBank->headerEntryCount)
+		return false;
+
+	const unsigned int bytes = assetBank->headerEntryCount * assetBank->entrySize;
+	const unsigned int aligned = (bytes + 0x7FF) & ~0x7FFu;
+	assetBank->entries = (SndAssetBankEntry *)SD_Alloc(va("entries %s", assetBank->filename), aligned, 0x800);
+	assetBank->entryCount = assetBank->headerEntryCount;
+	if (!assetBank->entries)
+	{
+		SND_BankLoadError(load);
+		Com_PrintWarning(8, 28, "SOUND ERROR: unable to allocate sound bank entries for %s\n", assetBank->filename);
+		return false;
+	}
+
+	Com_PrintWarning(9, 28, "SOUND entry alloc %s %d\n", assetBank->filename, assetBank->entryCount);
+	assetBank->indicesAllocated = 1;
+	SND_StreamRead(load, assetBank->file, assetBank->entriesOffset, aligned, assetBank->entries);
+	SND_BankGlobalsTest();
+	return true;
 }

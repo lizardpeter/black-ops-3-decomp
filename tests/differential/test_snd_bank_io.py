@@ -1,7 +1,7 @@
 """Asynchronous sound bank requests, completion and cleanup."""
 import struct
 
-from harness import SCRATCH
+from harness import HEAP, SCRATCH
 
 G_SB = 0x149474E80
 MAGIC = 0x12233445
@@ -34,3 +34,46 @@ CASES = [
      "inputs": [read(size, pending) for size in (0, 1, CHUNK - 1, CHUNK, CHUNK + 1, 2 * CHUNK, 2 * CHUNK + 4096)
                 for pending in (0, 3)]},
 ]
+
+
+def load_error(stream_file, load_file, current):
+    buf = bytearray(load(1))
+    struct.pack_into("<Q", buf, 0, SCRATCH)
+    struct.pack_into("<iI", buf, 0x914, stream_file, 1)
+    struct.pack_into("<iI", buf, 0x122C, load_file, 1)
+
+    def setup(w):
+        ready(w)
+        w.u64(G_SB + 0x38F70, current)
+        for i, name in enumerate((b"bank", b"zone", b"game", b"sound")):
+            address = SCRATCH + 0x100 + i * 16
+            w.write(address, name + b"\0")
+            w.u64(SCRATCH + 8 * i, address)
+
+    return {"args": [bytes(buf)], "setup": setup}
+
+
+def read_toc(named, count, allocated):
+    bank = bytearray(0x918)
+    struct.pack_into("<I", bank, 8, 36)
+    struct.pack_into("<I", bank, 0x14, count)
+    struct.pack_into("<Q", bank, 0x28, 0x100004000)
+    if named:
+        bank[0x800:0x805] = b"audio"
+    struct.pack_into("<QII", bank, 0x900, 0xDEAD, 77, 9)
+    return {"args": [bytes(load(0)), bytes(bank)], "setup": ready,
+            "fakes": {"SD_Alloc": lambda mu: SCRATCH if allocated else 0}}
+
+
+ERROR_CALLS = {"Stream_CloseFile": "i", "SND_QueueAdd": "qiiq", "Com_Error_": "siisssss"}
+CASES.extend([
+    {"symbol": "?SND_BankLoadError@@YAXPEAUSndBankLoad@@@Z", "ret": "void",
+     "observe": ERROR_CALLS, "fakes": {name: (lambda mu: None) for name in ERROR_CALLS},
+     "inputs": [load_error(a, b, current) for a in (-1, 0, 2) for b in (-1, 3) for current in (0, HEAP, SCRATCH)]},
+    {"symbol": "?SND_StartTocRead@@YA_NPEAUSndBankLoad@@PEAUSndAssetBankLoad@@@Z", "ret": "char",
+     "observe": {"va": "ss", "SD_Alloc": "qii", "SND_BankLoadError": "q", "Com_PrintWarning": "iiss", "SND_StreamRead": "qiqqq"},
+     "fakes": {"va": lambda mu: SCRATCH + 0x7000, "SND_BankLoadError": lambda mu: None,
+               "Com_PrintWarning": lambda mu: None, "SND_StreamRead": lambda mu: None},
+     "inputs": [read_toc(named, count, allocated) for named in (True, False)
+                for count in (0, 1, 56, 57, 512, 513) for allocated in (False, True)]},
+])
