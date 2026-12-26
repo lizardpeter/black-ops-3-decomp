@@ -70,7 +70,23 @@ def quaternions():
     return [[struct.pack("<4f", *q), OUT] for q in values]
 
 
+def axis_inputs(padded=False):
+    r = random.Random(0x142389D90)
+    cases = []
+    for forward, left in [((1, 0, 0), (0, 1, 0)), ((0, 0, -1), (0, -1, 0)),
+                          ((1, 0, 0), (0, -1, 1)), ((1, 0, 0), (0, -1, -1))]:
+        data = b"".join(vector(*v) + (b"\xcc" * 4 if padded else b"") for v in (forward, left, (0, 0, 1)))
+        cases.append([data, OUT])
+    n = 12 if padded else 9
+    for _ in range(92):
+        cases.append([struct.pack(f"<{n}f", *(r.uniform(-1, 1) for _ in range(n))), OUT])
+    return cases
+
+
 CASES = [
+    {"symbol": "?AxisToAngles@@YAXQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs()},
+    {"symbol": "?Axis4ToAngles@@YAXQEAY03$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs(padded=True)},
+    {"symbol": "?AxisToSignedAngles@@YAXQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs()},
     {"symbol": "?vectoyaw@@YAMPEBM@Z", "ret": "float", "inputs": [[v[:8]] for v in directions()]},
     {"symbol": "?vectopitch@@YAMPEBM@Z", "ret": "float", "inputs": [[v] for v in directions()]},
     {"symbol": "?vectoangles@@YAXPEBMPEAM@Z", "ret": "void", "inputs": [[v, OUT] for v in directions()]},

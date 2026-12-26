@@ -6,6 +6,7 @@
 
 #include "universal/com_math.h"
 #include "universal/com_math_anglevectors.h"
+#include "universal/com_math_inline.h"
 
 // 142387070
 float LinearTrack(float tgt, float cur, float rate, float deltaTime)
@@ -375,4 +376,18 @@ void AxisCopy(const float in[3][3], float out[3][3])
 	for (int i = 0; i < 3; i++)
 		for (int j = 0; j < 3; j++)
 			out[i][j] = in[i][j];
+}
+
+// 142389D90
+void AxisToAngles(const float axis[3][3], float *angles)
+{
+	vectoangles(axis[0], angles);
+	angles[2] = AxisRoll(axis[1], angles);
+}
+
+// 142389F10
+void Axis4ToAngles(const float axis[3][4], float *angles)
+{
+	vectoangles(axis[0], angles);
+	angles[2] = AxisRoll(axis[1], angles);
 }

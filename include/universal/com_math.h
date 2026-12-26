@@ -34,3 +34,6 @@ float vectoyaw(const float *vec);
 float vectopitch(const float *vec);
 void vectoangles(const float *vec, float *angles);
 void YawVectors(float yaw, float *forward, float *right);
+
+void AxisToAngles(const float axis[3][3], float *angles);
+void Axis4ToAngles(const float axis[3][4], float *angles);

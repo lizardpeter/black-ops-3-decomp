@@ -3,6 +3,7 @@
 #include <math.h>
 
 #include "universal/com_math_anglevectors.h"
+#include "universal/com_math_inline.h"
 
 // 14238B820
 void AngleVectors(const float *angles, float *forward, float *right, float *up)
@@ -56,6 +57,13 @@ void QuatToAxis(const float *quat, float axis[3][3])
 	axis[2][0] = yw + xz;
 	axis[2][1] = yz - xw;
 	axis[2][2] = 1.0f - (yy + xx);
+}
+
+// 14238C030
+void AxisToSignedAngles(const float axis[3][3], float *angles)
+{
+	vectosignedangles(axis[0], angles);
+	angles[2] = AxisRoll(axis[1], angles);
 }
 
 // 14238C1B0
