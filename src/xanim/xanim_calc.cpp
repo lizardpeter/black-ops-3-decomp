@@ -1,4 +1,5 @@
 // xanim/xanim_calc.cpp (reconstructed)
+#include <math.h>
 #include <string.h>
 #include "xanim/xanim_calc.h"
 
@@ -149,6 +150,88 @@ static void PositionDelta(const XAnimPartTrans *trans, float time, int frameCoun
         }
     }
     out[3] = 0.0f;
+}
+
+static float QuatDot(const float *a, const float *b)
+{
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+}
+
+static void AccumulatePose(const DObjAnimMat &src, DObjAnimMat &dest, float weight)
+{
+    float dot = QuatDot(src.quat, dest.quat);
+    float lengthSq = QuatDot(src.quat, src.quat);
+    if (lengthSq != 0.0f)
+    {
+        int bits = 0x5F3759DF - (__builtin_bit_cast(int, lengthSq) >> 1);
+        float estimate = __builtin_bit_cast(float, bits);
+        float factor = (1.5f - lengthSq * 0.5f * estimate * estimate) * estimate * weight;
+        for (int i = 0; i < 4; ++i)
+            dest.quat[i] += (dot < 0.0f ? -src.quat[i] : src.quat[i]) * factor;
+    }
+    if (src.transWeight != 0.0f)
+    {
+        float factor = weight / src.transWeight;
+        for (int i = 0; i < 3; ++i)
+            dest.trans[i] += factor * src.trans[i];
+        dest.transWeight += weight;
+    }
+}
+
+// 142406ED0  Accumulate the pose for unmasked bones.
+void sub_142406ED0(int count, const XAnimCalcAnimInfo *info, float weight, const DObjAnimMat *src, DObjAnimMat *dest)
+{
+    for (int i = 0; i < count; ++i)
+        if (!(info->ignorePartBits[i >> 5] & (0x80000000u >> (i & 31))))
+            AccumulatePose(src[i], dest[i], weight);
+}
+
+// 142407170  Accumulate the entire cosmetic pose.
+void sub_142407170(int count, const XAnimCalcAnimInfo *info, float weight, const DObjAnimMat *src, DObjAnimMat *dest)
+{
+    for (int i = 0; i < count; ++i)
+        AccumulatePose(src[i], dest[i], weight);
+}
+
+static void ApplyAdditivePose(DObjAnimMat &base, DObjAnimMat &delta, float weight)
+{
+    float *q = delta.quat;
+    float lengthSq = QuatDot(q, q);
+    if (lengthSq != 0.0f)
+    {
+        // The weighted rotation is written back to the delta array before composition.
+        float length = sqrtf(lengthSq);
+        float inv = 1.0f / length;
+        float factor = length * weight;
+        for (int i = 0; i < 4; ++i)
+            q[i] *= inv;
+        for (int i = 0; i < 3; ++i)
+            q[i] *= factor;
+        q[3] = factor * q[3] + (1.0f - factor);
+
+        float x = base.quat[0], y = base.quat[1], z = base.quat[2], w = base.quat[3];
+        base.quat[0] = q[3] * x + q[0] * w + y * q[2] - z * q[1];
+        base.quat[1] = w * q[1] - x * q[2] + y * q[3] + q[0] * z;
+        base.quat[2] = x * q[1] + w * q[2] - q[0] * y + z * q[3];
+        base.quat[3] = w * q[3] - x * q[0] - y * q[1] - z * q[2];
+    }
+    for (int i = 0; i < 3; ++i)
+        base.trans[i] += weight * delta.trans[i];
+}
+
+// 1424073B0  Compose an additive layer on the unmasked bones.
+void sub_1424073B0(DObjAnimMat *base, DObjAnimMat *delta, float weight, int count, const XAnimCalcAnimInfo *info)
+{
+    for (int i = 0; i < count; ++i)
+        if (!(info->ignorePartBits[i >> 5] & (0x80000000u >> (i & 31))))
+            ApplyAdditivePose(base[i], delta[i], weight);
+}
+
+// 1424076D0  Compose the entire additive cosmetic layer.
+void sub_1424076D0(DObjAnimMat *base, DObjAnimMat *delta, float weight, int count)
+{
+    for (int i = 0; i < count; ++i)
+        ApplyAdditivePose(base[i], delta[i], weight);
 }
 
 // 1424079C0

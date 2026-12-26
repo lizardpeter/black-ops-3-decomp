@@ -57,7 +57,37 @@ def merges():
         yield [r.randbytes(64), r.randbytes(64) if i % 2 else HEAP + 4 * (i % 5)]
 
 
+def layered(additive, masked):
+    def setup(seed):
+        def init(w):
+            w.write(SCRATCH + 0x18030, random.Random(seed).randbytes(48))
+
+        return init
+
+    r = random.Random(0x142406ED0)
+    for i in range(96):
+        n = (0, 1, 2, 5, 9, 12, 31, 35)[i % 8]
+        source, dest = bytearray(32 * n + 16), bytearray(32 * n + 16)
+        for j in range(n):
+            for buf in (source, dest):
+                pack_into("<8f", buf, j * 32, *(r.uniform(-2, 2) for _ in range(8)))
+            if j % 7 == 3:
+                source[j * 32:j * 32 + 16] = bytes(16)
+            if j % 6 == 4:
+                pack_into("<f", source, j * 32 + 28, 0)
+        weight = ("f", (0, 1, 0.5, -1, 0.33)[i % 5])
+        if additive:
+            args = [bytes(dest), bytes(source), weight, n] + ([SCRATCH] if masked else [])
+        else:
+            args = [n, SCRATCH if masked else 0, weight, bytes(source), bytes(dest)]
+        yield {"args": args, "setup": setup(i)}
+
+
 CASES = [
+    {"symbol": "?sub_142406ED0@@YAXHPEBUXAnimCalcAnimInfo@@MPEBUDObjAnimMat@@PEAU2@@Z", "ret": "void", "inputs": list(layered(False, True))},
+    {"symbol": "?sub_142407170@@YAXHPEBUXAnimCalcAnimInfo@@MPEBUDObjAnimMat@@PEAU2@@Z", "ret": "void", "inputs": list(layered(False, False))},
+    {"symbol": "?sub_1424073B0@@YAXPEAUDObjAnimMat@@0MHPEBUXAnimCalcAnimInfo@@@Z", "ret": "void", "inputs": list(layered(True, True))},
+    {"symbol": "?sub_1424076D0@@YAXPEAUDObjAnimMat@@0MH@Z", "ret": "void", "inputs": list(layered(True, False))},
     {"symbol": "?XAnimClearRotTransArray@@YAXPEBUDObj@@PEAUDObjAnimMat@@PEBUXAnimCalcAnimInfo@@1@Z", "ret": "void", "inputs": list(clear())},
     {"symbol": "?DObjAnimHasExtraChannel_r@@YA_NPEBUXAnimInfo@@@Z", "ret": "char", "inputs": list(extra_channel())},
     {"symbol": "?XAnimMergePartBits@@YAXPEAIPEBI@Z", "ret": "void", "inputs": list(merges())},
