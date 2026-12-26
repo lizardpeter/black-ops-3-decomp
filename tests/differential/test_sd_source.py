@@ -2,6 +2,7 @@
 import struct
 
 from harness import _MACHINES
+from unicorn.x86_const import UC_X86_REG_RCX
 
 STREAM = 0x1494AEC40
 BUFFERS = STREAM + 48 * 0xC0
@@ -74,3 +75,44 @@ CASES = [
      "inputs": [free(i, state, streamed, inv) for i in (0, 8, 10) for state in (0, 3)
                 for streamed in (True, False) for inv in (0, 1)]},
 ]
+
+DECODERS = 0x14C767B80
+
+
+def allocate(streamed, slot, stream_slot=0, fmt=8, delay=None):
+    entry = bytearray(range(36))
+    entry[0x1B] = fmt
+
+    def setup(w):
+        w.u64(INTERFACES + 8 * 0x70 + 0x50, CALLBACK)
+        w.u64(0x14D7FA940, 0x12345)
+        for i in range(288 if delay or slot is None else slot):
+            w.u32(DECODERS + i * 0x8180, 2)
+        if slot is not None:
+            address = DECODERS + slot * 0x8180
+            w.write(address + 4, b"\xCC" * 124)
+            w.write(address + 0x8080, b"\xAA" * 0x90)
+        for i in range(stream_slot):
+            w.u32(STREAM + 0xC0 * i, 1)
+
+    def create(mu):
+        decoder = mu.reg_read(UC_X86_REG_RCX)
+        _MACHINES[id(mu)].observed.append(("creating", bytes(mu.mem_read(decoder, 0x80))))
+
+    def sleep(mu):
+        machine = _MACHINES[id(mu)]
+        machine.observed.append(("sleep", mu.reg_read(UC_X86_REG_RCX)))
+        if sum(c[0] == "sleep" for c in machine.observed) == delay:
+            machine._emulated_write(DECODERS + slot * 0x8180, bytes(4))
+
+    return {"args": [streamed, entry, 0xABCD12345678, 1234, b"asset\0", 22], "setup": setup,
+            "fakes": {CALLBACK: create, "KERNEL32.dll!Sleep": sleep}}
+
+
+CASES.append({"symbol": "?SD_DecoderAllocate@@YAPEAUsd_decoder@@_NPEBUSndAssetBankEntry@@PEBXHPEBDH@Z", "ret": "int64",
+              "observe": {CALLBACK: "qq", "SD_SourceUpdate": "qq", "KERNEL32.dll!SetEvent": "q"},
+              "fakes": {"SD_SourceUpdate": lambda mu: None},
+              "inputs": [allocate(True, 2, stream_slot=i) for i in (0, 29, 47, 48)]
+              + [allocate(False, 0, fmt=i) for i in (0, 5, 8, 10)]
+              + [allocate(False, i) for i in (10, 287, None)]
+              + [allocate(True, 0, delay=delay) for delay in (1, 3, 4)]})
