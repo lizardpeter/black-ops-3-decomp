@@ -140,3 +140,33 @@ bool sub_142345BE0()
 		return false;
 	return unk_14D7FA938 - padding >= (unsigned int)needed;
 }
+
+// 142344D10
+// The first interval bridges the block boundary. It advances the same index as the
+// rest, so the interval between input frames 0 and 1 is skipped.
+unsigned int sub_142344D10(unsigned int rate, float step, const float *input, float *output, float *phase, float *previous)
+{
+	float fraction = *phase;
+	unsigned int written = 0;
+	int frame = 0;
+	while (frame < SND_MIX_FRAMES - 1)
+	{
+		const float *start = frame ? input + 8 * frame : previous;
+		const float *end = frame ? start + 8 : input;
+		while (fraction < 1.0f)
+		{
+			for (int c = 0; c < 8; ++c)
+				output[8 * written + c] = (1.0f - fraction) * start[c] + fraction * end[c];
+			++written;
+			fraction += step;
+		}
+		while (fraction >= 1.0f)
+		{
+			fraction -= 1.0f;
+			++frame;
+		}
+	}
+	memcpy(previous, input + 8 * (SND_MIX_FRAMES - 1), 8 * sizeof(float));
+	*phase = fraction;
+	return written;
+}

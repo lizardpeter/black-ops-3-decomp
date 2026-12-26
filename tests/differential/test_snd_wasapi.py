@@ -152,3 +152,16 @@ CASES = [
     {"symbol": "?sub_142345010@@YAXXZ", "ret": "void", "inputs": close_inputs()},
     {"symbol": "?sub_142345BE0@@YA_NXZ", "ret": "char", "inputs": room_inputs()},
 ]
+
+
+def resample_inputs():
+    rng = random.Random(0x44D10)
+    source = struct.pack("<2048f", *(rng.uniform(-1, 1) for _ in range(2048)))
+    previous = struct.pack("<8f", *(rng.uniform(-1, 1) for _ in range(8)))
+    output = b"\xAA" * 0x8000
+    return [[rate, ("f", 48000 / rate), source, output, struct.pack("<f", phase), previous]
+            for rate in (44100, 48000, 88200, 96000, 120000, 176400, 191999, 192000)
+            for phase in (0.0, 0.25, 0.5, 0.875)]
+
+
+CASES.append({"symbol": "?sub_142344D10@@YAIIMPEBMPEAM11@Z", "ret": "int", "inputs": resample_inputs()})

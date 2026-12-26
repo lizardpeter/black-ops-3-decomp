@@ -78,3 +78,6 @@ extern "C" int CoCreateInstance(const GUID &clsid, void *outer, unsigned int con
 extern "C" void CoTaskMemFree(void *memory);
 
 extern const GUID CLSID_MMDeviceEnumerator, IID_IMMDeviceEnumerator, IID_IAudioClient, IID_IAudioRenderClient, IID_IAudioSessionControl;
+
+// Eight interleaved channels. The previous frame and fractional position carry between mixer blocks.
+unsigned int sub_142344D10(unsigned int rate, float step, const float *input, float *output, float *phase, float *previous);
