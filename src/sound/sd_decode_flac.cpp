@@ -207,3 +207,67 @@ int sub_14233A900(sd_decoder *decoder)
 	const sd_flac *flac = static_cast<sd_flac *>(decoder->instance);
 	return flac->frameCount & ~7u;
 }
+
+extern "C" int FLAC__stream_decoder_init_stream(FLAC__StreamDecoder *decoder, decltype(&sub_14233A550) read,
+                                                void *seek, void *tell, void *length, void *eof,
+                                                decltype(&sub_14233A660) write, void *metadata,
+                                                decltype(&sub_14233A720) error, sd_decoder *context);
+extern "C" int FLAC__stream_decoder_reset(FLAC__StreamDecoder *decoder);
+extern "C" int FLAC__stream_decoder_process_single(FLAC__StreamDecoder *decoder);
+extern "C" int FLAC__stream_decoder_get_state(const FLAC__StreamDecoder *decoder);
+
+// 14233A730
+// ThreadUpdate. Leave room for another 1024 frames in the sample ring.
+void sub_14233A730()
+{
+	for (sd_decoder &decoder : g_sd.decoderPool)
+	{
+		sd_flac *flac = static_cast<sd_flac *>(decoder.instance);
+		if (decoder.state == 3)
+		{
+			if (flac->initialized)
+				FLAC__stream_decoder_reset(flac->decoder);
+			flac->input[0] = flac->input[1] = nullptr;
+			flac->inputSize[0] = flac->inputSize[1] = 0;
+			memset(flac->samples, 0, sizeof(flac->samples));
+			flac->inputOffset = 0;
+			flac->readFrame = flac->writeFrame = 0;
+			flac->available = flac->framesWritten = 0;
+			flac->initialized = 0;
+			flac->eos = flac->looping = flac->singleBuffer = flac->ended = false;
+			flac->frameCount = flac->channels = 0;
+			decoder.state = 0;
+			continue;
+		}
+		if (decoder.state != 2)
+			continue;
+
+		while (flac->available + 1024 <= 8192 / flac->channels && !flac->ended)
+		{
+			if (!flac->initialized)
+			{
+				if (!flac->input[0])
+					break;
+				FLAC__stream_decoder_init_stream(flac->decoder, sub_14233A550, nullptr, nullptr, nullptr, nullptr,
+				                                 sub_14233A660, nullptr, sub_14233A720, &decoder);
+				flac->initialized = 1;
+			}
+
+			flac->bytesThisFrame = 0;
+			FLAC__stream_decoder_process_single(flac->decoder);
+			if (FLAC__stream_decoder_get_state(flac->decoder) == 4)  // FLAC__STREAM_DECODER_END_OF_STREAM
+			{
+				if (!flac->looping)
+				{
+					flac->ended = true;
+					break;
+				}
+				FLAC__stream_decoder_reset(flac->decoder);
+				flac->bytesRead = flac->framesWritten = 0;
+				if (flac->singleBuffer)
+					flac->inputOffset = 0;
+			}
+			flac = static_cast<sd_flac *>(decoder.instance);
+		}
+	}
+}

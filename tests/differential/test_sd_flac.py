@@ -112,3 +112,42 @@ CASES.extend([
      "inputs": [{"args": [decoder()], "setup": lambda w, n=n: w.u32(FLAC + 0x4038, n)}
                 for n in (0, 7, 8, 9, 255, 0xFFFFFFFF)]},
 ])
+
+INIT = "FLAC__stream_decoder_init_stream"
+RESET = "FLAC__stream_decoder_reset"
+PROCESS = "FLAC__stream_decoder_process_single"
+STATE = "FLAC__stream_decoder_get_state"
+
+
+def thread(slot, state=2, initialized=True, data=True, available=0, looping=False, single=False, eof=True, ended=False):
+    flac = FLAC + 0x4060 * slot
+
+    def setup(w):
+        w.u32(POOL + slot * 0x8180, state)
+        w.u64(POOL + slot * 0x8180 + 8, flac)
+        w.u32(flac, 9)
+        if data:
+            w.u64(flac + 8, SCRATCH)
+            w.u32(flac + 0x18, 1024)
+        w.write(flac + 0x20, b"\x88" * 32)
+        w.write(flac + 0x4020, struct.pack("<IIIII4B5I", 12, 15, available, 146, int(initialized),
+                                          1, int(looping), int(single), int(ended), 987, 2, 8192, 23, 30))
+        w.u64(flac + 0x4050, 0x12345678)
+
+    def process(mu):
+        machine = _MACHINES[id(mu)]
+        count = struct.unpack("<I", mu.mem_read(flac + 0x4028, 4))[0]
+        machine._emulated_write(flac + 0x4028, struct.pack("<I", count + 1024))
+        return 1
+
+    return {"args": [], "setup": setup,
+            "fakes": {INIT: lambda mu: 0, RESET: lambda mu: 1, PROCESS: process, STATE: lambda mu: 4 if eof else 0}}
+
+
+CASES.append({"symbol": "?sub_14233A730@@YAXXZ", "ret": "void",
+              "observe": {INIT: "qqqqqqqqqq", RESET: "q", PROCESS: "q", STATE: "q"},
+              "inputs": [thread(i, initialized=initialized, data=data, eof=eof)
+                         for i in (0, 287) for initialized in (True, False) for data in (True, False) for eof in (True, False)]
+              + [thread(2, looping=True, single=single, available=count)
+                 for single in (True, False) for count in (0, 3072, 3073)]
+              + [thread(3, state=1), thread(2, ended=True), thread(0, state=3), thread(287, state=3, initialized=False)]})
