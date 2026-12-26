@@ -9,6 +9,14 @@ struct tlAtomicMutex
 	tlAtomicMutex *ThisPtr;
 };
 
+struct SndCommandHeader
+{
+	unsigned short sequence;
+	unsigned short magic;
+	unsigned short command;
+	unsigned short size;
+};
+
 struct SndQueueBuffers;
 
 struct SndCommandBuffer
@@ -43,3 +51,12 @@ void sub_14009E1C0(tlAtomicMutex *mutex);
 void SND_QueueBuffersInit(SndQueueBuffers *buffers);
 void SND_QueueFlush(SndCommandQueue *queue);
 void SND_QueueAdd(SndCommandQueue *queue, unsigned int command, unsigned int size, const void *data);
+
+static inline void SND_QueueUnlock(tlAtomicMutex *mutex)
+{
+	if (--mutex->LockCount == 0)
+	{
+		__atomic_thread_fence(__ATOMIC_SEQ_CST);
+		mutex->ThreadId = 0;
+	}
+}

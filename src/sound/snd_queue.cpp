@@ -5,15 +5,6 @@
 #include <string.h>
 #include <windows.h>
 
-static void Unlock(tlAtomicMutex *mutex)
-{
-	if (--mutex->LockCount == 0)
-	{
-		__atomic_thread_fence(__ATOMIC_SEQ_CST);
-		mutex->ThreadId = 0;
-	}
-}
-
 // 14234B550
 // Store uses 32 buffers of 32 KiB each. The PS4 beta has 128 of 8 KiB.
 void SND_QueueBuffersInit(SndQueueBuffers *buffers)
@@ -28,7 +19,7 @@ void SND_QueueBuffersInit(SndQueueBuffers *buffers)
 		buffer.buffers = buffers;
 		memset(buffer.data, 0x11, sizeof(buffer.data));
 	}
-	Unlock(&buffers->mutex);
+	SND_QueueUnlock(&buffers->mutex);
 }
 
 // 14234BA20
@@ -42,19 +33,11 @@ void SND_QueueFlush(SndCommandQueue *queue)
 		queue->submitted = queue->active;
 		queue->active = nullptr;
 	}
-	Unlock(&queue->mutex);
+	SND_QueueUnlock(&queue->mutex);
 
 	if (hadData && queue->processNotify)
 		queue->processNotify(queue);
 }
-
-struct SndCommandHeader
-{
-	unsigned short sequence;
-	unsigned short magic;
-	unsigned short command;
-	unsigned short size;
-};
 
 static SndCommandBuffer *GetFreeBuffer(SndQueueBuffers *buffers)
 {
@@ -65,7 +48,7 @@ static SndCommandBuffer *GetFreeBuffer(SndQueueBuffers *buffers)
 		buffers->freeList = buffer->next;
 		buffer->next = nullptr;
 	}
-	Unlock(&buffers->mutex);
+	SND_QueueUnlock(&buffers->mutex);
 	return buffer;
 }
 
@@ -95,7 +78,7 @@ bool sub_14234BA90(SndCommandQueue *queue, unsigned int command, unsigned int si
 		memcpy(buffer->data + buffer->used, data, static_cast<int>(size));
 		buffer->used += size;
 	}
-	Unlock(&queue->mutex);
+	SND_QueueUnlock(&queue->mutex);
 	return buffer != nullptr;
 }
 

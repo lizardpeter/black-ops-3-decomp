@@ -1,0 +1,76 @@
+"""Sound and client command buffers, in FIFO order across the extra flush."""
+import struct
+
+from harness import _MACHINES
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_R8
+
+POOL = 0x14348C9E0
+FREE = POOL + 0x100418
+FIRST = POOL + 0x18
+SECOND = FIRST + 0x8020
+THIRD = SECOND + 0x8020
+CLIENT = 0x14358CE00
+SOUND = 0x14358CE38
+PROCESS = 0x14347D9E4
+
+
+def command(command_id, payload=b""):
+    return struct.pack("<4H", 42, 0x1539, command_id, len(payload)) + payload
+
+
+def buffer(w, address, payload, link=0):
+    w.write(address, struct.pack("<II8xQQ", 12, len(payload), link, POOL) + payload)
+
+
+def dispatch(mu):
+    # Store discards the size parameter entirely. Check the id and payload address.
+    _MACHINES[id(mu)].observed.append(("sound", mu.reg_read(UC_X86_REG_RCX), mu.reg_read(UC_X86_REG_R8)))
+
+
+def process(payload, enabled, depth):
+    def setup(w):
+        w.write(POOL, struct.pack("<QIIQ", 5 if depth else 0, depth, 0, POOL))
+        w.write(PROCESS, bytes([enabled]))
+        w.u64(FREE, SECOND)
+        buffer(w, FIRST, payload)
+    return {"args": [FIRST], "setup": setup}
+
+
+def clock(mu):
+    calls = _MACHINES[id(mu)].observed
+    ticks = 900000 if not calls else 901234
+    calls.append(("clock", ticks))
+    mu.mem_write(mu.reg_read(UC_X86_REG_RCX), struct.pack("<Q", ticks))
+    return 1
+
+
+def drain(queue, submitted, active, enabled, initialized):
+    def setup(w):
+        w.u64(POOL + 16, POOL)
+        w.u32(0x1433BFD84, int(initialized))
+        w.write(0x14930F080, struct.pack("<d", 0.00078))
+        w.write(PROCESS, bytes([enabled]))
+        w.u64(queue + 16, queue)
+        w.u64(queue + 24, THIRD if active is not None else 0)
+        w.u64(queue + 32, (0, FIRST, SECOND)[submitted])
+        w.u64(queue + 40, POOL)
+        buffer(w, FIRST, command(7, b"123"))
+        buffer(w, SECOND, command(8) + command(9, b"12345678"), FIRST)
+        buffer(w, THIRD, command(10) if active else b"")
+    return {"args": [], "setup": setup}
+
+
+LOCK = {"KERNEL32.dll!GetCurrentThreadId": lambda mu: 5}
+SOUND_FAKES = {**LOCK, "SND_CommandSND": dispatch}
+CASES = [
+    {"symbol": "?sub_142348C10@@YAXPEAUSndCommandBuffer@@@Z", "ret": "void", "fakes": SOUND_FAKES,
+     "inputs": [process(data, enabled, depth) for depth in (0, 2) for enabled in (False, True)
+                for data in (b"", command(1), command(3, b"hello"), command(7, b"abc") + command(0xFFFF))]},
+    {"symbol": "?SND_ProcessCLQueue@@YAXXZ", "ret": "void", "observe": {"sub_142348CB0": "q"},
+     "fakes": {**LOCK, "sub_142348CB0": lambda mu: None},
+     "inputs": [drain(CLIENT, n, active, False, False) for n in range(3) for active in (None, False, True)]},
+    {"symbol": "?SND_ProcessSNDQueue@@YAXXZ", "ret": "void", "observe": {"SNDL_Update": ""},
+     "fakes": {**SOUND_FAKES, "KERNEL32.dll!QueryPerformanceCounter": clock, "SNDL_Update": lambda mu: None},
+     "inputs": [drain(SOUND, n, active, enabled, initialized) for n in range(3) for active in (None, False, True)
+                for enabled in (False, True) for initialized in (False, True)]},
+]

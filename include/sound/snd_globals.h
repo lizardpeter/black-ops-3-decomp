@@ -11,7 +11,11 @@ struct SndGlobals
 	SndDriverGlobals *global_constants;   // +0x28
 	char pad30[0x14];
 	unsigned int defaultHash;             // +0x44
-	char pad48[0xBF7FC - 0x48];
+	char pad48[0xBDC64 - 0x48];
+	bool command_process_flag;            // +0xBDC64
+	char padBDC65[0xBF7A4 - 0xBDC65];
+	int queueTimeUs;                      // +0xBF7A4
+	char padBF7A8[0xBF7FC - 0xBF7A8];
 	bool bankUpdateStatus;                // +0xBF7FC
 };
 static_assert(__builtin_offsetof(SndGlobals, bankUpdateStatus) == 0xBF7FC, "bank status");
