@@ -3,6 +3,8 @@
 // DualShock through libScePad).
 
 #include <math.h>
+#include "client/client.h"
+#include "lui/ui_datamodel.h"
 #include "qcommon/com_clients.h"
 #include "universal/dvar.h"
 
@@ -45,7 +47,7 @@ static_assert(sizeof(GamePad) == 0x70, "GamePad");
 struct GamePadDevice
 {
 	int handle;
-	int unknown04;
+	int portIndex;  // -1 when unassigned
 };
 
 extern GamePad s_gamePads[];
@@ -237,4 +239,195 @@ void GPad_UpdateRumbles(int portIndex)
 bool GPad_InUse(int localClientNum)
 {
 	return clientGameStates[localClientNum].lastInput == LAST_INPUT_GAMEPAD;
+}
+
+struct ScePadData
+{
+	char unknown00[0x4C];
+	bool connected;
+	char unknown4D[0x33];
+};
+
+struct XINPUT_STATE
+{
+	unsigned int packet;
+	XINPUT_GAMEPAD state;
+};
+
+extern "C" unsigned long XInputGetState(unsigned long userIndex, XINPUT_STATE *state);
+extern "C" int scePadReadState(int handle, ScePadData *data);
+extern "C" int scePadOpen(int user, int type, int index, const void *options);
+extern "C" int scePadClose(int handle);
+
+using GamePadCallback = void (*)(int);
+extern GamePadCallback s_removedCB;
+extern GamePadCallback s_insertedCB;
+extern const dvar_t *unk_1493317F0;
+void sub_1413E79F0(int portIndex);
+void sub_1413F2130(int localClientNum);
+void sub_1423BBDD0();
+
+static void NotifyControllerModels()
+{
+	for (int i = 0; i < 2; ++i)
+		if (clientGameStates[i].controllerTypeModel)
+			UI_Model_NotifySubscriptions(clientGameStates[i].controllerTypeModel);
+}
+
+// 1423BB9A0. Reset a port and return the associated client to keyboard input.
+void sub_1423BB9A0(int portIndex)
+{
+	GamePad &pad = s_gamePads[portIndex];
+	pad = {};
+	pad.device = 8;
+	XInputSetState(portIndex, &pad.vibration);
+	XINPUT_GAMEPAD empty = {};
+	GPad_UpdateSticks(portIndex, &empty, 0, 0);
+	GPad_UpdateDigitals(portIndex, &empty);
+	GPad_UpdateAnalogs(portIndex, &empty);
+	sub_1413E79F0(portIndex);
+	int client = Com_ControllerIndex_GetLocalClientNum(portIndex);
+	sub_1413F2130(client);
+	Com_LocalClient_LastInput_Set(client, LAST_INPUT_KEYBOARD, true);
+}
+
+// 1423BBAB0. Report a transition only if its callback has been installed.
+void sub_1423BBAB0(int portIndex)
+{
+	GamePad &pad = s_gamePads[portIndex];
+	bool previous = pad.enabled;
+	pad.enabled = false;
+	unsigned int device = pad.device;
+	if (device < 4)
+	{
+		XINPUT_STATE state;
+		pad.enabled = XInputGetState(s_gamePadDevices[device].handle, &state) == 0;
+	}
+	else if (device < 8)
+	{
+		ScePadData data;
+		pad.enabled = scePadReadState(s_gamePadDevices[device].handle, &data) >= 0 && data.connected;
+	}
+	if (s_removedCB && previous && !pad.enabled)
+	{
+		sub_1423BBDD0();
+		s_removedCB(portIndex);
+		sub_1423BB9A0(portIndex);
+	}
+	else if (s_insertedCB && !previous && pad.enabled)
+	{
+		s_insertedCB(portIndex);
+		NotifyControllerModels();
+	}
+}
+
+static void UnassignDevice(int portIndex)
+{
+	GamePad &pad = s_gamePads[portIndex];
+	if (pad.device == 8)
+		return;
+	if ((unsigned int)pad.device < 8)
+		s_gamePadDevices[pad.device].portIndex = -1;
+	pad.device = 8;
+	sub_1423BBAB0(portIndex);
+}
+
+// 1423BBC00. Detach the old assignments on both ends first.
+void sub_1423BBC00(int portIndex, unsigned int device)
+{
+	UnassignDevice(portIndex);
+	if (device < 8)
+	{
+		GamePadDevice &target = s_gamePadDevices[device];
+		if (target.portIndex != -1)
+			UnassignDevice(target.portIndex);
+		if (target.handle >= 0)
+		{
+			target.portIndex = portIndex;
+			s_gamePads[portIndex].device = device;
+			sub_1423BBAB0(portIndex);
+		}
+	}
+}
+
+// 1423BBCF0
+void sub_1423BBCF0()
+{
+	int assigned = 8;
+	for (int port = 0; port < 2; ++port)
+	{
+		GamePad &pad = s_gamePads[port];
+		if (pad.device != 8 && s_gamePadDevices[pad.device].handle >= 0)
+			continue;
+		pad.device = 8;
+		for (int device = 0; device < 8; ++device)
+		{
+			if (s_gamePadDevices[device].handle >= 0 && s_gamePadDevices[device].portIndex == -1)
+			{
+				sub_1423BBC00(port, device);
+				assigned = device;
+				break;
+			}
+		}
+	}
+	if (assigned != 8 && splitscreen_playerCount && Dvar_GetInt(splitscreen_playerCount) > 1
+	    && s_gamePads[1].device == 8)
+		sub_1423BBC00(1, assigned);
+}
+
+// 1423BBDD0. Discover up to four devices from each input provider.
+void sub_1423BBDD0()
+{
+	if (!Dvar_GetBool(unk_1493317F0))
+		return;
+	for (int i = 0; i < 4; ++i)
+	{
+		XINPUT_STATE state;
+		if (XInputGetState(i, &state) == 0)
+			s_gamePadDevices[i].handle = i;
+		else
+			s_gamePadDevices[i] = {-1, -1};
+	}
+	for (int i = 4; i < 8; ++i)
+	{
+		int handle = s_gamePadDevices[i].handle;
+		if (handle == -1)
+		{
+			handle = scePadOpen(i - 3, 0, 0, nullptr);
+			if (handle < 0)
+				continue;
+		}
+		ScePadData data;
+		if (scePadReadState(handle, &data) < 0 || !data.connected)
+		{
+			s_gamePadDevices[i] = {-1, -1};
+			scePadClose(handle);
+		}
+		else
+			s_gamePadDevices[i].handle = handle;
+	}
+}
+
+// 1423BBF10
+void sub_1423BBF10()
+{
+	for (int i = 0; i < 2; ++i)
+		sub_1423BB9A0(i);
+	for (int i = 0; i < 8; ++i)
+	{
+		if (i >= 4 && s_gamePadDevices[i].handle >= 0)
+			scePadClose(s_gamePadDevices[i].handle);
+		s_gamePadDevices[i] = {-1, -1};
+	}
+	sub_1423BBDD0();
+	sub_1423BBCF0();
+	NotifyControllerModels();
+}
+
+// 1423BBFB0
+void sub_1423BBFB0()
+{
+	sub_1423BBDD0();
+	sub_1423BBCF0();
+	NotifyControllerModels();
 }
