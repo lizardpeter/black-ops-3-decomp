@@ -29,7 +29,9 @@ struct DObj
     char pad50[8];
     DObjAnimMat *mat;
     DObjAnimMat *altMat;
-    char pad68[0xA0];
+    char pad68[0x98];
+    volatile int locked;
+    unsigned int duplicatePartsRef;
     unsigned int ignoreCollision;
     float radius;
     char pad110[0xA];
@@ -64,3 +66,4 @@ int DObjGetAllChildBones(const DObj *obj, short parentBone, short *children, int
 void DObjGetBoneInfo(const DObj *obj, XBoneInfo **boneInfo);
 void DObjSetLocalTagInternal(DObj *obj, const float *trans, const float *angles, short boneIndex);
 void DObjSetAngles(DObjAnimMat *rotTrans, const float *angles);
+void DObjLock(DObj *obj);

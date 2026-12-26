@@ -1,5 +1,6 @@
 // xanim/dobj_utils.cpp (reconstructed)
 #include <math.h>
+#include <windows.h>
 #include "universal/q_shared.h"
 #include "xanim/dobj.h"
 
@@ -202,4 +203,16 @@ int DObjGetAllChildBones(const DObj *obj, short parentBone, short *children, int
     for (int i = 0; i < direct && count < maxChildren; ++i)
         count += DObjGetAllChildBones(obj, children[offset + i], children, maxChildren - count, modelName, offset + count);
     return count;
+}
+
+// 1423FD590
+void DObjLock(DObj *obj)
+{
+    for (;;)
+    {
+        int expected = 0;
+        if (!obj->locked && __atomic_compare_exchange_n(&obj->locked, &expected, 1, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+            return;
+        Sleep(0);
+    }
 }
