@@ -2010,3 +2010,11 @@ BlackOps3_MSStore	141DC5840	matches	src/gfx_d3d/r_state.cpp
 BlackOps3_MSStore	142661120	matches	src/sound/snd_utils.cpp	
 BlackOps3_MSStore	142654910	matches	src/sound/snd_bank.cpp	
 BlackOps3_MSStore	142388CA0	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	142655E70	matches	src/sound/snd_bank.cpp	
+BlackOps3_MSStore	1423889B0	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	142388BA0	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	142388F40	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	142388FD0	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	141DE9BE0	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	1423B4FA0	matches	src/universal/surfaceflags.cpp	
+BlackOps3_MSStore	1423B5100	matches	src/universal/surfaceflags.cpp	

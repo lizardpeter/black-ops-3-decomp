@@ -76,12 +76,12 @@ def views():
 
 CASES = [
     {"symbol": "?MatrixMultiply44@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": products()},
-    {"symbol": "?MatrixTranspose33@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
-    {"symbol": "?MatrixInverse33@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
+    {"symbol": "?MatrixTranspose@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
+    {"symbol": "?MatrixInverse@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
     {"symbol": "?MatrixInverseOrthogonal43@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void",
      "inputs": [[m, OUT] for m in transforms()]},
     {"symbol": "?MatrixInverse44@@YAXPEBMPEAM@Z", "ret": "void", "inputs": inverses()},
     {"symbol": "?MatrixTransformVector43@@YAXPEBMQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": points()},
-    {"symbol": "?QuatToAxis@@YAXPEBMQEAY02M@Z", "ret": "void", "inputs": list(quats())},
+    {"symbol": "?UnitQuatToAxis@@YAXPEBMQEAY02M@Z", "ret": "void", "inputs": list(quats())},
     {"symbol": "?MatrixForViewer@@YAXPEBMPEAY02$$CBMPEAM@Z", "ret": "void", "inputs": views()},
 ]

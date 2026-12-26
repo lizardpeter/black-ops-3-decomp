@@ -23,7 +23,7 @@ void MatrixMultiply44(const float *in1, const float *in2, float *out)
 }
 
 // 1423889B0
-void MatrixTranspose33(const float in[3][3], float out[3][3])
+void MatrixTranspose(const float in[3][3], float out[3][3])
 {
 	for (int i = 0; i < 3; i++)
 		for (int j = 0; j < 3; j++)
@@ -31,7 +31,7 @@ void MatrixTranspose33(const float in[3][3], float out[3][3])
 }
 
 // 1423889F0
-void MatrixInverse33(const float in[3][3], float out[3][3])
+void MatrixInverse(const float in[3][3], float out[3][3])
 {
 	const float *a = in[0], *b = in[1], *c = in[2];
 	const float minor00 = b[1] * c[2] - b[2] * c[1];
@@ -53,7 +53,7 @@ void MatrixInverse33(const float in[3][3], float out[3][3])
 // 142388BA0
 void MatrixInverseOrthogonal43(const float in[4][3], float out[4][3])
 {
-	MatrixTranspose33(in, out);
+	MatrixTranspose(in, out);
 	// Subtraction from positive zero keeps a zero translation positive.
 	const float x = 0.0f - in[3][0];
 	const float y = 0.0f - in[3][1];
@@ -140,7 +140,7 @@ void MatrixTransformVector43(const float *in, const float matrix[4][3], float *o
 }
 
 // 142388FD0
-void QuatToAxis(const float *quat, float axis[3][3])
+void UnitQuatToAxis(const float *quat, float axis[3][3])
 {
 	const float x = quat[0], y = quat[1], z = quat[2], w = quat[3];
 	const float x2 = x + x, y2 = y + y, z2 = z + z;
@@ -164,7 +164,7 @@ void MatrixForViewer(const float *origin, const float (*axis)[3], float *out)
 {
 	// Invert even when the axes are orthonormal. The columns of the view are right, up and forward.
 	float inverse[3][3];
-	MatrixInverse33(axis, inverse);
+	MatrixInverse(axis, inverse);
 	for (int j = 0; j < 3; j++)
 	{
 		const int column = (j + 1) % 3;
