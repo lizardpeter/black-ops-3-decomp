@@ -35,7 +35,10 @@ struct UIModelNode
 	unsigned short ancestor;
 	unsigned short firstChild;
 	unsigned short index;
-	char unknown1E[0x0A];
+	unsigned short nextSibling;
+	unsigned short firstSubscription;
+	bool persistent;
+	char unknown23[5];
 };
 static_assert(sizeof(UIModelNode) == 0x28, "UIModelNode");
 static_assert(__builtin_offsetof(UIModelNode, data) == 8, "UIModelNode::data");
@@ -43,8 +46,8 @@ static_assert(__builtin_offsetof(UIModelNode, data) == 8, "UIModelNode::data");
 extern UIModelNode s_modelNodePool[];  // 1586CD220
 extern unsigned short s_globalModel;   // 158835224: the root of the global models
 
-unsigned short UI_Model_GetModelFromPath(unsigned short parentNodeIndex, const char *path, bool ignoreNoLocal,
-                                         bool createIfMissing);
+unsigned short UI_Model_GetModelFromPath(unsigned short parentNodeIndex, const char *path, bool createIfMissing,
+                                         bool persistent);
 
 void UI_Model_NotifySubscriptions(unsigned short modelIndex);
 
@@ -53,3 +56,7 @@ bool UI_Model_SetInt(unsigned short nodeIndex, int newValue);
 bool UI_Model_SetReal(unsigned short nodeIndex, float newValue);
 bool UI_Model_SetString(unsigned short nodeIndex, const char *newValue);
 bool UI_Model_SetBool(unsigned short nodeIndex, bool newValue);
+
+unsigned short UI_Model_AllocateNode(unsigned short parent, const char *key, bool persistent);
+void sub_142134D10();
+void sub_1421355D0(unsigned short subscription);
