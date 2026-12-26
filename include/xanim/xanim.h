@@ -173,6 +173,8 @@ void XAnimClearGoalWeightKnobInternal(XAnimTree *tree, unsigned int infoIndex, f
 
 struct DObj;
 unsigned int XAnimGetAnimMap(const XAnimParts *parts, const XModelNameMap *modelMap);
+void XAnimResetAnimMap_r(XModelNameMap *modelMap, unsigned int infoIndex);
+void XAnimResetAnimMap(DObj *obj, unsigned int infoIndex);
 unsigned int XAnimAllocInfoWithParent(XAnimTree *tree, unsigned int animToModel, int animIndex, unsigned int parentIndex,
                                       int after, DObj *obj);
 void XAnimFreeInfo(XAnimTree *tree, unsigned int infoIndex, int dobjNum);

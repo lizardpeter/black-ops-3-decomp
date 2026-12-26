@@ -22,6 +22,8 @@ extern char *gScrMemTreeGlob;
 
 void *DB_FindXAssetHeader(int type, const char *name, bool errorIfMissing, int waitTime);
 unsigned int SL_GetLowercaseString(const char *name, unsigned int user, int len, int type);
+struct RefString;
+void SL_FreeString(unsigned int id, RefString *refStr, unsigned int len);
 unsigned int MT_AllocIndex(int size);
 void MT_FreeIndex(unsigned int index, int size);
 
@@ -405,6 +407,35 @@ static float DeltaWeight(unsigned int index, bool useGoalWeight)
 static float RotationLengthSq(const float *q)
 {
     return q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+}
+
+// 1423FFA60
+void XAnimResetAnimMap_r(XModelNameMap *modelMap, unsigned int infoIndex)
+{
+    XAnimInfo &info = g_xAnimInfo[infoIndex];
+    unsigned int oldMap = info.animToModel;
+    if (oldMap)
+    {
+        unsigned int offset = oldMap * 0x1Cu;
+        const char *oldRecord = gScrMemTreePub.mt_buffer + offset;
+        info.animToModel = XAnimGetAnimMap(info.parts, modelMap);
+        unsigned int *refs = (unsigned int *)(gScrMemTreePub.mt_buffer + offset);
+        unsigned short count = *(const unsigned short *)(oldRecord + 0x34);
+        if ((unsigned short)__atomic_sub_fetch(refs, 1u, __ATOMIC_SEQ_CST) == 0)
+            SL_FreeString(oldMap, (RefString *)refs, 0x34 + count * 2);
+        return;
+    }
+
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+        XAnimResetAnimMap_r(modelMap, i);
+}
+
+// 1423FFB20
+void XAnimResetAnimMap(DObj *obj, unsigned int infoIndex)
+{
+    XModelNameMap modelMap[2048];
+    XAnimInitModelMap(obj->models, obj->numModels, modelMap);
+    XAnimResetAnimMap_r(modelMap, infoIndex);
 }
 
 // 1423FFB80
