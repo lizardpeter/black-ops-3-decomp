@@ -1,22 +1,6 @@
-#include "sound/sd.h"
+#include "sound/sd_stream.h"
 
 #include <string.h>
-
-extern void Stream_FreeRequest(int requestId, bool freeRequest);
-
-static void ReleaseBuffer(sd_stream_buffer *buffer)
-{
-	if (!buffer)
-		return;
-	__atomic_sub_fetch(&buffer->refCount, 1, __ATOMIC_SEQ_CST);
-	if (!buffer->error && !buffer->valid && buffer->refCount == 1 && !buffer->primed)
-		Stream_FreeRequest(buffer->requestId, true);
-	if (!buffer->refCount && buffer->invalidateBuffer)
-	{
-		buffer->filenameHash = 0;
-		buffer->offset = 0;
-	}
-}
 
 static void SD_StreamFree(bool invalidateStreams, sd_stream *stream)
 {
@@ -41,11 +25,11 @@ static void SD_StreamFree(bool invalidateStreams, sd_stream *stream)
 
 	for (int i = 0; i < 2; ++i)
 	{
-		ReleaseBuffer(stream->buffers[i]);
+		SD_StreamBufferFree(stream->buffers[i]);
 		stream->buffers[i] = nullptr;
 		stream->buffersSubmitted[i] = 0;
 	}
-	ReleaseBuffer(stream->ioBuffer);
+	SD_StreamBufferFree(stream->ioBuffer);
 	stream->ioBuffer = nullptr;
 	stream->readOffset = 0;
 	stream->lastBuffer = nullptr;

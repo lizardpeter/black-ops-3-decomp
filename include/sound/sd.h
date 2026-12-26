@@ -6,16 +6,19 @@
 struct sd_stream_buffer
 {
 	volatile int refCount;
-	char pad04[12];
+	const char *filename;
 	unsigned int filenameHash;
 	long long offset;
-	char pad20[0x14];
+	long long readSize;
+	unsigned int requestLatency;
+	unsigned int requestStartTime;
+	unsigned int requestEndTime;
 	int requestId;
-	char pad38[8];
+	void *data;
 	int valid;
 	int error;
 	int primed;
-	char pad4C[4];
+	int preloadExpires;
 	int invalidateBuffer;
 };
 static_assert(sizeof(sd_stream_buffer) == 0x58, "stream buffer");
@@ -42,6 +45,10 @@ struct sd_stream_globals
 {
 	sd_stream streamPool[48];
 	sd_stream_buffer streamBufferPool[48];
+	char pad3480[8];
+	int streamIoActive;
+	char pad348C[12];
+	int streamStarvationCount;
 };
 extern sd_stream_globals g_sd_stream_globals;
 
