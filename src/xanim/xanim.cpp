@@ -343,10 +343,10 @@ static unsigned int CloneInfo(XAnimTree *tree, const XAnimInfo &from, unsigned i
     unsigned int index = XAnimAllocInfoWithParent(tree, from.animToModel, from.animIndex, parentIndex, after, nullptr);
     XAnimInfo &to = g_xAnimInfo[index];
     to.state = from.state;
-    to.notifyType = client ? 0 : from.notifyType;
+    to.notifyChild = client ? 0 : from.notifyChild;
     to.notifyIndex = client ? -1 : from.notifyIndex;
     to.notifyName = client ? 0 : from.notifyName;
-    to.notifyChild = from.notifyChild;
+    to.notifyType = from.notifyType;
     AddAnimReference(to.notifyName);
     return index;
 }
@@ -625,7 +625,7 @@ unsigned int XAnimEnsureGoalWeightParent(DObj *obj, int animIndex)
     unsigned int index = XAnimAllocInfoWithParent(tree, 0, animIndex, parent, 0, obj);
     XAnimInfo &info = g_xAnimInfo[index];
     memset(&info.state, 0, sizeof(info.state));
-    info.notifyName = info.notifyType = info.notifyChild = 0;
+    info.notifyName = info.notifyChild = info.notifyType = 0;
     info.notifyIndex = -1;
     if (!animIndex)
         info.state.goalWeight = info.state.weight = info.state.rate = 1.0f;
@@ -748,6 +748,19 @@ void XAnimClearGoalWeightKnobInternal(XAnimTree *tree, unsigned int infoIndex, f
     }
 }
 
+// 1424018B0
+int XAnimSetCompleteGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, float rate,
+                                   unsigned int notifyName, unsigned int notifyType)
+{
+    int status = XAnimSetGoalWeightNode(tree, infoIndex, goalWeight, goalTime, rate, notifyName, notifyType);
+    for (unsigned int i = g_xAnimInfo[infoIndex].parent; i; i = g_xAnimInfo[i].parent)
+    {
+        float weight = g_xAnimInfo[i].state.goalWeight;
+        if (weight == 1.0f || weight == 0.0f)
+            XAnimSetGoalWeightNode(tree, i, 1.0f, goalTime, 1.0f, 0, 0);
+    }
+    return status;
+}
 // 142401E20
 unsigned int XAnimGetDescendantWithGreatestWeight(const XAnimTree *tree, unsigned int infoIndex)
 {
@@ -773,6 +786,54 @@ unsigned int XAnimGetDescendantWithGreatestWeight(const XAnimTree *tree, unsigne
     return result;
 }
 
+// 142401EC0
+int XAnimSetGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, float rate,
+                           unsigned int notifyName, unsigned int notifyType)
+{
+    XAnimInfo &info = g_xAnimInfo[infoIndex];
+    XAnimClearServerNotify(&info);
+    if (!info.animIndex)
+    {
+        goalWeight = 1.0f;
+        goalTime = 0.0f;
+        rate = 1.0f;
+    }
+    XAnimState &state = info.state;
+    if (goalTime == 0.0f)
+    {
+        state.weight = goalWeight;
+        state.goalTime = 0.0f;
+        state.instantWeightChange = true;
+    }
+    else
+    {
+        if (state.weight == 0.0f)
+            state.weight = goalWeight * 0.001f;
+        float delta = state.weight - goalWeight;
+        if (delta == 0.0f || (state.goalWeight - goalWeight) * delta > 0.0f || goalTime - state.goalTime < 0.0f)
+            state.goalTime = goalTime;
+
+        if (goalWeight != 0.0f)
+        {
+            float fraction = goalWeight < state.weight ? delta / state.weight : (goalWeight - state.weight) / goalWeight;
+            float minTime = fraction * goalTime;
+            if (state.goalTime - minTime < 0.0f)
+                state.goalTime = minTime;
+        }
+    }
+    state.goalWeight = goalWeight;
+    state.rate = rate;
+    info.notifyName = notifyName;
+    AddAnimReference(notifyName);
+    info.notifyType = (unsigned short)notifyType;
+    if (notifyName && !info.animToModel && (info.flags & 3))
+    {
+        info.notifyChild = (unsigned short)XAnimGetDescendantWithGreatestWeight(tree, infoIndex);
+        return info.notifyChild ? 0 : 2;
+    }
+    info.notifyChild = 0;
+    return 0;
+}
 // 142402260
 bool XAnimHasTime(const XAnim *anims, int animIndex)
 {

@@ -132,9 +132,9 @@ struct XAnimInfo
     XAnimState state;
     unsigned int animToModel;
     unsigned int notifyName;
-    unsigned short notifyType;
-    short notifyIndex;
     unsigned short notifyChild;
+    short notifyIndex;
+    unsigned short notifyType;
     char pad3E[2];
     unsigned int prev;
     unsigned int next;
@@ -217,3 +217,8 @@ struct XAnimDeltaInfo
 void XAnimCalcDeltaTree(const DObj *obj, unsigned int infoIndex, float weightScale, XAnimDeltaInfo deltaInfo, XAnimRotPos *result);
 void XAnimCalcDelta(const DObj *obj, int animIndex, float *rot, float *trans, bool useGoalWeight);
 void XAnimCalcAbsDelta(const DObj *obj, int animIndex, float *rot, float *trans);
+
+int XAnimSetGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, float rate,
+                           unsigned int notifyName, unsigned int notifyType);
+int XAnimSetCompleteGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, float rate,
+                                   unsigned int notifyName, unsigned int notifyType);
