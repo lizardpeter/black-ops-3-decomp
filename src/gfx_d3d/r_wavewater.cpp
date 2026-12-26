@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx_d3d/r_wavewater.h"
+#include "universal/sys_critsect.h"
 
 // 141E0ABB0
 WaveWaterFillSet *sub_141E0ABB0(WaveWaterFillSet *set)
@@ -73,7 +74,6 @@ bool sub_141E0DA30(const float *point, const float *polygon, int count)
 	return true;
 }
 
-void sub_141E0E770(WaveWaterGrid *grid, WaveWaterGrid *const *neighbors);
 
 // 141E0F6E0
 void R_CopyGridHeights(QNode *node)
@@ -109,4 +109,116 @@ void R_FillInObstructionsRecursive(QNode *node)
 	if (node->children[0])
 		for (QNode *child : node->children)
 			R_FillInObstructionsRecursive(child);
+}
+
+// 141E0E770
+// Copy the four-cell margin from the 32 by 32 interiors of the eight neighbours, clearing missing ones.
+// The neighbour array runs left to right from the high-y edge to the low-y edge.
+void sub_141E0E770(WaveWaterGrid *grid, WaveWaterGrid *const *neighbors)
+{
+	for (int y = 1; y >= -1; --y)
+	{
+		for (int x = -1; x <= 1; ++x)
+		{
+			if (!x && !y)
+				continue;
+			const WaveWaterGrid *other = *neighbors++;
+			const int left = x < 0 ? 0 : x ? 36 : 4;
+			const int bottom = y < 0 ? 0 : y ? 36 : 4;
+			const int width = x ? 4 : 32;
+			const int height = y ? 4 : 32;
+			for (int row = 0; row < height; ++row)
+			{
+				const int start = 40 * (bottom + row) + left;
+				if (other)
+					memcpy(grid->height + start, other->height + (start - 32 * (x + 40 * y)), width * sizeof(float));
+				else
+					memset(grid->height + start, 0, width * sizeof(float));
+			}
+		}
+	}
+}
+
+extern QNode *unk_1548A2C78;  // free nodes, linked through the first child slot
+extern int unk_1548A2C80;
+extern int unk_148C83008;
+extern WaveWaterGrid *unk_1548A2C60;
+extern int unk_1548A2C68;
+extern int unk_148C84014;
+
+// 141E0ACA0
+QNode *sub_141E0ACA0()
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, 0x71, SCOPED_CRITSECT_NORMAL);
+	QNode *node = unk_1548A2C78;
+	if (node)
+	{
+		++unk_1548A2C80;
+		unk_1548A2C78 = node->children[0];
+	}
+	ScopedCriticalSection_Destruct(&lock);
+	++unk_148C83008;
+	memset(node, 0, sizeof(*node));  // the game assumes the pool has not run out
+	return node;
+}
+
+// 141E0D970
+void R_CreateRuntimeQuadTreeRecursive(const char *waterCommon, const GfxWaveWaterDiskNode *src, QNode *dest)
+{
+	memcpy(dest->mins, src->mins, sizeof(src->mins));
+	memcpy(dest->maxs, src->maxs, sizeof(src->maxs));
+	dest->mins[2] = dest->maxs[2] = 0.0f;
+	dest->obstruction = src->obstruction;
+	if (src->children[0] >= 0)
+	{
+		for (int i = 0; i < 4; ++i)
+		{
+			QNode *child = sub_141E0ACA0();
+			child->parent = dest;
+			dest->children[i] = child;
+		}
+		for (int i = 0; i < 4; ++i)
+		{
+			const auto *nodes = *(const GfxWaveWaterDiskNode *const *)(waterCommon + 0x20);
+			R_CreateRuntimeQuadTreeRecursive(waterCommon, nodes + src->children[i], dest->children[i]);
+		}
+	}
+}
+
+// 141E0F0E0
+void sub_141E0F0E0(QNode *node)
+{
+	if (WaveWaterGrid *grid = node->grid)
+	{
+		ScopedCriticalSection lock;
+		ScopedCriticalSection_Construct(&lock, 0x70, SCOPED_CRITSECT_NORMAL);
+		--unk_148C84014;
+		*(WaveWaterGrid **)grid = unk_1548A2C60;
+		--unk_1548A2C68;
+		unk_1548A2C60 = grid;
+		ScopedCriticalSection_Destruct(&lock);
+		node->grid = nullptr;
+	}
+}
+
+// 141E0F1C0
+void R_FreeNodeBranch(QNode *node)
+{
+	sub_141E0F0E0(node);
+	if (node->children[0])
+	{
+		for (QNode *&child : node->children)
+		{
+			R_FreeNodeBranch(child);
+			child = nullptr;
+		}
+	}
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, 0x71, SCOPED_CRITSECT_NORMAL);
+	--unk_148C83008;
+	node->children[0] = unk_1548A2C78;
+	--unk_1548A2C80;
+	unk_1548A2C78 = node;
+	ScopedCriticalSection_Destruct(&lock);
 }

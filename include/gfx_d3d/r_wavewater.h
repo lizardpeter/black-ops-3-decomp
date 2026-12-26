@@ -37,3 +37,18 @@ void sub_141E0AED0(QNode *node, WaveWaterGrid **neighbors);
 bool sub_141E0DA30(const float *point, const float *polygon, int count);
 void R_CopyGridHeights(QNode *node);
 void R_FillInObstructionsRecursive(QNode *node);
+void sub_141E0E770(WaveWaterGrid *grid, WaveWaterGrid *const *neighbors);
+
+struct GfxWaveWaterDiskNode
+{
+	int children[4];
+	int unknown10;
+	float mins[2], maxs[2];
+	int obstruction;
+};
+static_assert(sizeof(GfxWaveWaterDiskNode) == 0x28, "GfxWaveWaterDiskNode");
+
+QNode *sub_141E0ACA0();
+void R_CreateRuntimeQuadTreeRecursive(const char *waterCommon, const GfxWaveWaterDiskNode *src, QNode *dest);
+void sub_141E0F0E0(QNode *node);
+void R_FreeNodeBranch(QNode *node);
