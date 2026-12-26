@@ -6,7 +6,16 @@ OUT = b"\xcc" * 16
 OBJECTS = [dobj(i, [6, 0, 11, 3][:i % 5]) for i in range(100)]
 
 
+def by_name():
+    obj = dobj(17, [6, 0, 11, 3])
+    return [[obj, model, name, index.to_bytes(2, "little", signed=True)]
+            for model in (b"PART0\0", b"part2\0", b"Part1\0", b"other\0", 0)
+            for name in (1, 4, 208, 500)
+            for index in (-1, 0, 3, 6, 13, 127)]
+
+
 CASES = [
+    {"symbol": "?DObjGetModelBoneIndex@@YAHPEBUDObj@@PEBDIPEAF@Z", "ret": "int", "inputs": by_name()},
     {"symbol": "?DObjGetBounds@@YAXPEBUDObj@@PEAM1@Z", "ret": "void", "inputs": [[obj, OUT, OUT] for obj in OBJECTS]},
     {"symbol": "?DObjGetBoneNameId@@YAIPEBUDObj@@F@Z", "ret": "int",
      "inputs": [[obj, bone] for obj in OBJECTS[:12] for bone in (0, 1, 5, 6, 8, 16, 17, 19, 20, 255)]},

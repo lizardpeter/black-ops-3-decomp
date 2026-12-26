@@ -1,4 +1,5 @@
 // xanim/dobj.cpp (reconstructed)
+#include "universal/q_shared.h"
 #include "xanim/dobj.h"
 
 // 1423F66D0
@@ -58,6 +59,48 @@ PhysGeomList *DObjGetCollmap(const DObj *obj)
     if (obj->numModels && obj->models[0]->numCollmaps)
         return obj->models[0]->collmaps[0].geomList;
     return nullptr;
+}
+
+// 1423F77F0
+int DObjGetModelBoneIndex(const DObj *obj, const char *modelName, unsigned int name, short *index)
+{
+    short local = *index;
+    if (local == -1)
+        return 0;
+    if (local < obj->numBones)
+    {
+        for (int i = 0; i < obj->numModels; ++i)
+        {
+            const XModel *model = obj->models[i];
+            if (local < model->numBones)
+            {
+                if (model->boneNames[local] == name && !I_stricmp(modelName, model->name))
+                    return 1;
+                break;
+            }
+            local -= model->numBones;
+        }
+    }
+
+    short base = 0;
+    for (int i = 0; i < obj->numModels; ++i)
+    {
+        const XModel *model = obj->models[i];
+        if (!I_stricmp(modelName, model->name))
+        {
+            for (int j = 0; j < model->numBones; ++j)
+            {
+                if (model->boneNames[j] == name)
+                {
+                    *index = base + j;
+                    return 1;
+                }
+            }
+        }
+        base += model->numBones;
+    }
+    *index = -1;
+    return 0;
 }
 
 // 1423F7A70
