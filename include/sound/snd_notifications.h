@@ -1,5 +1,5 @@
 // WASAPI notification objects. Class names from RTTI at 142FAC8C0 and 142FAD540.
-// Both objects have static storage, even when their reference counts reach zero.
+// Neither object destroys itself when its reference count reaches zero.
 #pragma once
 
 #include <windows.h>
@@ -25,6 +25,7 @@ struct CWinAudioDeviceNotifier
 	HRESULT OnDeviceRemoved(const wchar_t *device);
 	HRESULT OnDefaultDeviceChanged(int flow, int role, const wchar_t *device);
 	HRESULT OnPropertyValueChanged(const wchar_t *device, SndPropertyKey key);
+	CWinAudioDeviceNotifier *Destroy(unsigned int flags);
 };
 static_assert(sizeof(CWinAudioDeviceNotifier) == 0x18, "device notifier");
 

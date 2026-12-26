@@ -150,3 +150,22 @@ HRESULT CAudioSessionNotifier::OnStateChanged(int)
 {
 	return 0;
 }
+
+// 142344CB0
+// The deleting destructor in the slot after the eight IMMNotificationClient methods.
+extern void *unk_142F67AE0[];
+void sub_142CFDB50(void *memory, unsigned long long size);
+
+CWinAudioDeviceNotifier *CWinAudioDeviceNotifier::Destroy(unsigned int flags)
+{
+	vtable = unk_142F67AE0;
+	if (enumerator)
+	{
+		ComCall<HRESULT>(enumerator, 7, this);  // UnregisterEndpointNotificationCallback
+		ComCall<unsigned long>(enumerator, UNK_Release);
+		enumerator = nullptr;
+	}
+	if (flags & 1)
+		sub_142CFDB50(this, sizeof(*this));
+	return this;
+}

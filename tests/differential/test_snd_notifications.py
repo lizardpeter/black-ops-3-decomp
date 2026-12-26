@@ -2,7 +2,7 @@
 import struct
 
 from harness import HEAP, SCRATCH, _MACHINES
-from unicorn.x86_const import UC_X86_REG_RCX
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX
 
 DEVICE = "CWinAudioDeviceNotifier"
 SESSION = "CAudioSessionNotifier"
@@ -70,3 +70,26 @@ for symbol, args in (
     (f"?OnStateChanged@{SESSION}@@QEAAJH@Z", [2]),
 ):
     CASES.append({"symbol": symbol, "ret": "int", "inputs": [notify(args), notify(args, flag=1)]})
+
+
+def destroy(enumerator, flags):
+    unregister, release = SCRATCH + 0x100, SCRATCH + 0x200
+
+    def setup(w):
+        w.u64(SCRATCH, SCRATCH + 0x10)
+        w.u64(SCRATCH + 0x10 + 7 * 8, unregister)
+        w.u64(SCRATCH + 0x10 + 2 * 8, release)
+
+    def record(op):
+        def call(mu):
+            args = (mu.reg_read(UC_X86_REG_RCX),) if op == "release" else (mu.reg_read(UC_X86_REG_RCX), mu.reg_read(UC_X86_REG_RDX))
+            _MACHINES[id(mu)].observed.append((op, *args, bytes(mu.mem_read(HEAP, 24))))
+            return 0x80004005
+        return call
+
+    return {"args": [struct.pack("<QQQ", 0, 1, enumerator), flags], "setup": setup,
+            "fakes": {unregister: record("unregister"), release: record("release"), "sub_142CFDB50": record("delete")}}
+
+
+CASES.append({"symbol": "?Destroy@CWinAudioDeviceNotifier@@QEAAPEAU1@I@Z", "ret": "int64",
+              "inputs": [destroy(obj, flags) for obj in (0, SCRATCH) for flags in (0, 1, 2, 3, 0xFFFFFFFF)]})
