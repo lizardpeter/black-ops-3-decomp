@@ -43,3 +43,6 @@ void QuatSlerp(const float *from, const float *to, float frac, float *result);
 
 void AxisToQuat(const float mat[3][3], float *out);
 void QuatLerp(const float *qa, const float *qb, float frac, float *out);
+
+float MatrixDeterminant(const float in[3][3]);
+void MatrixInverseDet(const float in[3][3], float determinant, float out[3][3]);

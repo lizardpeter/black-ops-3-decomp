@@ -1,4 +1,4 @@
-// universal/com_math.cpp (matrix operations, Microsoft Store build)
+// universal/com_math.cpp (Microsoft Store build)
 // The names are based on behaviour and the PS4 symbols (records/names.tsv).
 
 #include <math.h>
@@ -205,21 +205,7 @@ void MatrixTranspose(const float in[3][3], float out[3][3])
 // 1423889F0
 void MatrixInverse(const float in[3][3], float out[3][3])
 {
-	const float *a = in[0], *b = in[1], *c = in[2];
-	const float minor00 = b[1] * c[2] - b[2] * c[1];
-	const float minor10 = a[1] * c[2] - a[2] * c[1];
-	const float minor20 = a[1] * b[2] - a[2] * b[1];
-	const float scale = 1.0f / (minor00 * a[0] - minor10 * b[0] + minor20 * c[0]);
-
-	out[0][0] = minor00 * scale;
-	out[0][1] = -(a[1] * c[2] - c[1] * a[2]) * scale;
-	out[0][2] = (a[1] * b[2] - a[2] * b[1]) * scale;
-	out[1][0] = -(b[0] * c[2] - c[0] * b[2]) * scale;
-	out[1][1] = (a[0] * c[2] - c[0] * a[2]) * scale;
-	out[1][2] = -(a[0] * b[2] - b[0] * a[2]) * scale;
-	out[2][0] = (c[1] * b[0] - c[0] * b[1]) * scale;
-	out[2][1] = -(c[1] * a[0] - c[0] * a[1]) * scale;
-	out[2][2] = (b[1] * a[0] - b[0] * a[1]) * scale;
+	MatrixInverseDet(in, MatrixDeterminant(in), out);
 }
 
 // 142388BA0
@@ -483,4 +469,31 @@ void QuatLerp(const float *qa, const float *qb, float frac, float *out)
 	}
 	for (int i = 0; i < 4; i++)
 		out[i] = (qb[i] - qa[i]) * frac + qa[i];
+}
+
+// 14238B640
+float MatrixDeterminant(const float in[3][3])
+{
+	const float *a = in[0], *b = in[1], *c = in[2];
+	const float minor00 = b[1] * c[2] - b[2] * c[1];
+	const float minor10 = a[1] * c[2] - a[2] * c[1];
+	const float minor20 = a[1] * b[2] - a[2] * b[1];
+	return minor00 * a[0] - minor10 * b[0] + minor20 * c[0];
+}
+
+// 14238B6D0
+void MatrixInverseDet(const float in[3][3], float determinant, float out[3][3])
+{
+	const float *a = in[0], *b = in[1], *c = in[2];
+	const float scale = 1.0f / determinant;
+
+	out[0][0] = (b[1] * c[2] - b[2] * c[1]) * scale;
+	out[0][1] = -(a[1] * c[2] - c[1] * a[2]) * scale;
+	out[0][2] = (a[1] * b[2] - a[2] * b[1]) * scale;
+	out[1][0] = -(b[0] * c[2] - c[0] * b[2]) * scale;
+	out[1][1] = (a[0] * c[2] - c[0] * a[2]) * scale;
+	out[1][2] = -(a[0] * b[2] - b[0] * a[2]) * scale;
+	out[2][0] = (c[1] * b[0] - c[0] * b[1]) * scale;
+	out[2][1] = -(c[1] * a[0] - c[0] * a[1]) * scale;
+	out[2][2] = (b[1] * a[0] - b[0] * a[1]) * scale;
 }

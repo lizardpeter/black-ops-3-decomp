@@ -127,6 +127,9 @@ def rotated_points():
 
 
 CASES = [
+    {"symbol": "?MatrixDeterminant@@YAMQEAY02$$CBM@Z", "ret": "float", "inputs": [[a] for a in axes()]},
+    {"symbol": "?MatrixInverseDet@@YAXQEAY02$$CBMMQEAY02M@Z", "ret": "void",
+     "inputs": [[a, ("f", det), OUT] for a in axes() for det in (-3.25, 0, 1)]},
     {"symbol": "?AxisToQuat@@YAXQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": rotations()},
     {"symbol": "?QuatTransform@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": rotated_points()},
     {"symbol": "?QuatLerp@@YAXPEBM0MPEAM@Z", "ret": "void", "inputs": interpolation()},
