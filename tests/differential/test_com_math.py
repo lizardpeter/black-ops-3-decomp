@@ -1,6 +1,7 @@
 """Store matrix routines in universal/com_math.cpp. Compare each output byte, including the sign of zero."""
 import random
 import struct
+
 from harness import HEAP
 
 
@@ -27,6 +28,23 @@ def products():
     return cases + [[floats(r), floats(r), OUT] for _ in range(120)]
 
 
+def axes():
+    r = random.Random(0x1423889F0)
+    yield struct.pack("<9f", *(float(i % 4 == 0) for i in range(9)))
+    yield struct.pack("<9f", 0, 1, 0, -1, 0, 0, 0, 0, 1)
+    yield struct.pack("<9f", 1, 2, 3, 4, 5, 6, 7, 8, 9)  # singular
+    yield bytes(36)
+    for _ in range(120):
+        yield floats(r, 9)  # non-orthogonal axes distinguish inversion from transposition
+
+
+def views():
+    r = random.Random(0x1423899C0)
+    return [[origin, axis, OUT] for axis in axes() for origin in (bytes(12), floats(r, 3))]
+
+
 CASES = [
     {"symbol": "?MatrixMultiply44@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": products()},
+    {"symbol": "?MatrixInverse33@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
+    {"symbol": "?MatrixForViewer@@YAXPEBMPEAY02$$CBMPEAM@Z", "ret": "void", "inputs": views()},
 ]
