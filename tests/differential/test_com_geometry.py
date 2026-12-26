@@ -125,7 +125,24 @@ def rotate():
             yield [b"\xcc" * 16, axis, vec(*(r.uniform(-100, 100) for _ in range(3))), ("f", angle)]
 
 
+def spotlights():
+    r = random.Random(0x142389480)
+    inputs = []
+    for direction in directions():
+        for rotation in (0.0, r.uniform(-6.3, 6.3)):
+            inputs.append([direction, ("f", rotation), b"\xcc" * 80])
+    return inputs
+
+
+def byte_directions():
+    # Include vectors on symmetry planes to check tie-breaking between equal dot products.
+    return [[v] for v in directions()] + [[vec(x, y, z)] for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+
+
 CASES = [
+    {"symbol": "?DirToByte@@YAEPEBM@Z", "ret": "char", "inputs": byte_directions()},
+    {"symbol": "?SpotLightViewMatrix@@YAXPEBMMPEAM@Z", "ret": "void", "inputs": spotlights()},
+    {"symbol": "?SpotLightViewMatrixOrientedUp@@YAXPEBMMPEAM@Z", "ret": "void", "inputs": spotlights()},
     {"symbol": "?Vec3Normalize@@YAMPEAM@Z", "ret": "float", "inputs": [[v] for v in directions()]},
     {"symbol": "?PerpendicularVector@@YAXPEBMPEAM@Z", "ret": "void", "inputs": [[v, bytes(16)] for v in directions()]},
     {"symbol": "?Vec3Basis_RightHanded@@YAXPEBMPEAM1@Z", "ret": "void",

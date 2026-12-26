@@ -111,6 +111,24 @@ float GraphGetValueFromFraction(int knotCount, const float knots[][2], float fra
 	return -1.0f;
 }
 
+// 142387310
+unsigned char DirToByte(const float *dir)
+{
+	float bestDot = 0.0f;
+	unsigned char best = 0;
+	for (unsigned char i = 0; i < 162; i++)
+	{
+		const float *v = bytedirs[i];
+		const float dot = dir[1] * v[1] + dir[0] * v[0] + dir[2] * v[2];
+		if (dot > bestDot)
+		{
+			bestDot = dot;
+			best = i;
+		}
+	}
+	return best;
+}
+
 // 1423873E0
 void RotatePointAroundVector(float *dst, const float *dir, const float *point, float degrees)
 {
@@ -471,6 +489,42 @@ void QuatSlerp(const float *from, const float *to, float frac, float *result)
 	}
 	for (int i = 0; i < 4; i++)
 		result[i] = dot < 0.0f ? from[i] * a - to[i] * b : from[i] * a + to[i] * b;
+}
+
+static void RotateSpotView(const float *view, float rotation, float *out)
+{
+	// Spotlight rotation is already in radians.
+	const float s = sinf(rotation), c = cosf(rotation);
+	const float turn[16] = {c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+	MatrixMultiply44(view, turn, out);
+}
+
+// 142389480
+void SpotLightViewMatrix(const float *direction, float rotation, float *out)
+{
+	const float forward[3] = {-direction[0], -direction[1], -direction[2]};
+	float left[3], up[3];
+	Vec3Basis_RightHanded(forward, left, up);
+	const float view[16] = {
+		-left[0], up[0], forward[0], 0,
+		-left[1], up[1], forward[1], 0,
+		-left[2], up[2], forward[2], 0,
+		0, 0, 0, 1
+	};
+	RotateSpotView(view, rotation, out);
+}
+
+// 142389660
+void SpotLightViewMatrixOrientedUp(const float *direction, float rotation, float *out)
+{
+	float axis[3][3] = {{-direction[0], -direction[1], -direction[2]}};
+	float angles[3], view[16];
+	vectosignedangles(axis[0], angles);
+	AngleVectors(angles, nullptr, nullptr, axis[2]);
+	Vec3Cross(axis[2], axis[0], axis[1]);
+	const float origin[3] = {};
+	MatrixForViewer(origin, axis, view);
+	RotateSpotView(view, rotation, out);
 }
 
 // 1423899C0
