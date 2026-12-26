@@ -21,7 +21,8 @@ struct GfxSiegeAnimState
 
 struct DObj
 {
-    char pad0[0x10];
+    struct XAnimTree *tree;
+    char pad8[8];
     GfxSiegeAnimState **siegeAnimations;
     const XModel **models;
     unsigned int hidePartBits[12];

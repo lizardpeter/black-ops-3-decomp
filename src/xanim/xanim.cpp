@@ -72,6 +72,22 @@ void XAnimInitModelMap(const XModel *const *models, unsigned int numModels, XMod
     }
 }
 
+// 1423FE6B0
+void XAnimCheckFreeInfo(XAnimTree *tree, unsigned int infoIndex, int hasWeight, int dobjNum)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (info.state.weight == 0.0f)
+        hasWeight = 0;
+    for (unsigned int i = info.children; i;)
+    {
+        unsigned int next = g_xAnimInfo[i].next;
+        XAnimCheckFreeInfo(tree, i, hasWeight, dobjNum);
+        i = next;
+    }
+    if (!info.children && !hasWeight && info.state.goalWeight == 0.0f)
+        XAnimFreeInfo(tree, infoIndex, dobjNum);
+}
+
 // 1423FE780
 float XAnimGetAverageRateFrequency(const XAnimTree *tree, unsigned int infoIndex)
 {
@@ -124,6 +140,63 @@ void XAnimResetTime(unsigned int infoIndex)
     info.notifyIndex = -1;
     for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
         XAnimResetTime(i);
+}
+
+static void AddAnimReference(unsigned int id)
+{
+    if (id)
+    {
+        unsigned int *refs = (unsigned int *)(gScrMemTreePub.mt_buffer + id * 0x1Cu);
+        __atomic_fetch_add(refs, 1u, __ATOMIC_SEQ_CST);
+    }
+}
+
+static unsigned int CloneInfo(XAnimTree *tree, const XAnimInfo &from, unsigned int parentIndex, int after, bool client)
+{
+    AddAnimReference(from.animToModel);
+    unsigned int index = XAnimAllocInfoWithParent(tree, from.animToModel, from.animIndex, parentIndex, after, nullptr);
+    XAnimInfo &to = g_xAnimInfo[index];
+    to.state = from.state;
+    to.notifyType = client ? 0 : from.notifyType;
+    to.notifyIndex = client ? -1 : from.notifyIndex;
+    to.notifyName = client ? 0 : from.notifyName;
+    to.notifyChild = from.notifyChild;
+    AddAnimReference(to.notifyName);
+    return index;
+}
+
+// 1423FF180
+unsigned int XAnimCloneInitTime(XAnimTree *tree, unsigned int infoIndex, unsigned int parentIndex)
+{
+    const XAnimInfo &from = g_xAnimInfo[infoIndex];
+    unsigned int index = CloneInfo(tree, from, parentIndex, 0, false);
+    XAnimInfo &to = g_xAnimInfo[index];
+    to.state.currentAnimTime = to.state.oldTime = 0.0f;
+    to.notifyIndex = -1;
+    to.state.cycleCount = to.state.oldCycleCount = 0;
+    to.state.weight = 0.0f;
+    to.state.instantWeightChange = true;
+    for (unsigned int i = from.children; i; i = g_xAnimInfo[i].next)
+        XAnimCloneInitTime(tree, i, index);
+    return index;
+}
+
+// 1423FF290
+unsigned int XAnimRestartNode(XAnimTree *tree, unsigned int infoIndex, float goalTime)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    const XAnimState &state = info.state;
+    if ((state.currentAnimTime != 0.0f || state.cycleCount) && state.cycleCount == state.oldCycleCount)
+    {
+        if (goalTime != 0.0f && state.weight != 0.0f)
+        {
+            unsigned int result = XAnimCloneInitTime(tree, infoIndex, info.parent);
+            XAnimClearTreeGoalWeightsInternal(tree, infoIndex, goalTime, 1);
+            return result;
+        }
+        XAnimResetTime(infoIndex);
+    }
+    return infoIndex;
 }
 
 // 142400070
@@ -184,6 +257,51 @@ int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex)
         }
     }
     return -1;
+}
+
+// 142401230
+unsigned int XAnimEnsureGoalWeightParent(DObj *obj, int animIndex)
+{
+    XAnimTree *tree = obj->tree;
+    unsigned int parent = 0;
+    if (animIndex)
+    {
+        parent = XAnimEnsureGoalWeightParent(obj, tree->anims->entries[animIndex].parent);
+        for (unsigned int i = g_xAnimInfo[parent].children; i; i = g_xAnimInfo[i].next)
+            if (g_xAnimInfo[i].animIndex == animIndex)
+                return i;
+    }
+    else if (tree->children)
+        return tree->children;
+
+    unsigned int index = XAnimAllocInfoWithParent(tree, 0, animIndex, parent, 0, obj);
+    XAnimInfo &info = g_xAnimInfo[index];
+    memset(&info.state, 0, sizeof(info.state));
+    info.notifyName = info.notifyType = info.notifyChild = 0;
+    info.notifyIndex = -1;
+    if (!animIndex)
+        info.state.goalWeight = info.state.weight = info.state.rate = 1.0f;
+    return index;
+}
+
+// 142401370
+unsigned int XAnimAllocInfoIndex(DObj *obj, int animIndex, int after)
+{
+    XAnimTree *tree = obj->tree;
+    unsigned int parent = 0;
+    unsigned int animToModel = 0;
+    if (animIndex)
+    {
+        const XAnimEntry &entry = tree->anims->entries[animIndex];
+        parent = XAnimEnsureGoalWeightParent(obj, entry.parent);
+        if (!entry.numAnims)
+        {
+            XModelNameMap modelMap[2048];
+            XAnimInitModelMap(obj->models, obj->numModels, modelMap);
+            animToModel = XAnimGetAnimMap(entry.parts, modelMap);
+        }
+    }
+    return XAnimAllocInfoWithParent(tree, animToModel, animIndex, parent, after, obj);
 }
 
 // 142401440
@@ -347,6 +465,23 @@ void XAnimSetTime(XAnimTree *tree, int animIndex, float time)
     }
 }
 
+// 142402330
+unsigned int XAnimRestart(XAnimTree *tree, unsigned int infoIndex, float goalTime)
+{
+    for (unsigned int i = infoIndex; i; i = g_xAnimInfo[i].parent)
+    {
+        const XAnimEntry &entry = tree->anims->entries[g_xAnimInfo[i].animIndex];
+        if (entry.numAnims && (entry.flags & 4))
+        {
+            XAnimRestartNode(tree, i, goalTime);
+            return XAnimGetInfoIndex(tree, g_xAnimInfo[infoIndex].animIndex);
+        }
+    }
+    if (g_xAnimInfo[infoIndex].animToModel)
+        return XAnimRestartNode(tree, infoIndex, goalTime);
+    return infoIndex;
+}
+
 // 142404220
 bool XAnimIsLooped(const XAnim *anims, int animIndex)
 {
@@ -389,4 +524,32 @@ bool XAnimDoesNoteTrackExistAtPosAfterTime(const XAnim *anims, int animIndex, un
         }
     }
     return false;
+}
+
+// 1424049D0
+void XAnimCloneAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned int fromIndex, unsigned int toParent)
+{
+    const XAnimInfo &info = g_xAnimInfo[fromIndex];
+    unsigned int index = CloneInfo(to, info, toParent, 1, false);
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+        XAnimCloneAnimTree_r(from, to, i, index);
+}
+
+// 142404AE0
+void XAnimCloneAnimTree(const XAnimTree *from, XAnimTree *to)
+{
+    if (to->children)
+        XAnimFreeInfo(to, to->children, -1);
+    to->server = from->server;
+    if (from->children)
+        XAnimCloneAnimTree_r(from, to, from->children, 0);
+}
+
+// 142404B30
+void XAnimCloneClientAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned int fromIndex, unsigned int toParent)
+{
+    const XAnimInfo &info = g_xAnimInfo[fromIndex];
+    unsigned int index = CloneInfo(to, info, toParent, 1, true);
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+        XAnimCloneClientAnimTree_r(from, to, i, index);
 }

@@ -85,6 +85,7 @@ struct XAnimTree
 {
     XAnim *anims;
     unsigned int children;
+    int server;
 };
 
 struct XAnimState
@@ -150,3 +151,18 @@ void XAnimClearGoalWeightInternal(XAnimTree *tree, unsigned int infoIndex, float
 void XAnimClearTreeGoalWeightsInternal(XAnimTree *tree, unsigned int infoIndex, float blendTime, int forceBlendTime);
 void XAnimClearTreeGoalWeightsStrict(XAnimTree *tree, int animIndex, float blendTime);
 void XAnimClearGoalWeightKnobInternal(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, bool ignoreAdditive);
+
+struct DObj;
+unsigned int XAnimGetAnimMap(const XAnimParts *parts, const XModelNameMap *modelMap);
+unsigned int XAnimAllocInfoWithParent(XAnimTree *tree, unsigned int animToModel, int animIndex, unsigned int parentIndex,
+                                      int after, DObj *obj);
+void XAnimFreeInfo(XAnimTree *tree, unsigned int infoIndex, int dobjNum);
+void XAnimCheckFreeInfo(XAnimTree *tree, unsigned int infoIndex, int hasWeight, int dobjNum);
+unsigned int XAnimEnsureGoalWeightParent(DObj *obj, int animIndex);
+unsigned int XAnimAllocInfoIndex(DObj *obj, int animIndex, int after);
+unsigned int XAnimCloneInitTime(XAnimTree *tree, unsigned int infoIndex, unsigned int parentIndex);
+unsigned int XAnimRestartNode(XAnimTree *tree, unsigned int infoIndex, float goalTime);
+unsigned int XAnimRestart(XAnimTree *tree, unsigned int infoIndex, float goalTime);
+void XAnimCloneAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned int fromIndex, unsigned int toParent);
+void XAnimCloneAnimTree(const XAnimTree *from, XAnimTree *to);
+void XAnimCloneClientAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned int fromIndex, unsigned int toParent);
