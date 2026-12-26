@@ -147,7 +147,7 @@ bool SND_AssetBankFindEntry(unsigned int id, const SndAssetBankEntry **entry, in
 	for (const SndBankLoad &load : g_sb.loads)
 	{
 		const SndAssetBankLoad &bank = load.streamAssetBank;
-		if (!load.bank || !bank.valid)
+		if (!load.bank || !bank.indicesLoaded)
 			continue;
 		const SndAssetBankEntry *match = FindEntry(id, bank.entries, bank.entryCount);
 		if (match)
@@ -270,7 +270,49 @@ bool SND_TocCheck(SndBank *bank, SndAssetBankLoad *assetBank)
 		}
 	}
 	qsort(assetBank->entries, assetBank->entryCount, sizeof(SndAssetBankEntry), SND_EntryCompare);
-	assetBank->valid = 1;
+	assetBank->indicesLoaded = 1;
 	SND_BankGlobalsTest();
 	return true;
+}
+
+// 142656730
+void SND_BankReadCallback(int request, int status, long long bytesRead, void *context)
+{
+	SndBankLoad *load = (SndBankLoad *)context;
+	switch (status)
+	{
+	case 7:
+	case 8:
+		--load->pendingReads;
+		break;
+	case 1:
+	case 2:
+	case 3:
+	case 4:
+	case 6:
+		Com_PrintWarning(8, 28, "ERROR: sound read failed\n");
+		load->ioError = 1;
+		break;
+	}
+	if (load && !load->pendingReads)
+		load->pendingIo = 0;
+	SND_BankGlobalsTest();
+}
+
+bool Stream_AddRequest(int file, long long offset, unsigned long long size, void *data, int ms, int priority,
+                       void (*callback)(int, int, long long, void *), void *context, int *request);
+
+// 1426567F0
+void SND_StreamRead(SndBankLoad *load, int file, long long offset, long long size, void *data)
+{
+	load->pendingIo = 1;
+	load->ioError = 0;
+	const long long chunk = 64 * 1024 * 1024;
+	for (long long done = 0; done < size; done += chunk)
+	{
+		const long long bytes = size - done < chunk ? size - done : chunk;
+		++load->pendingReads;
+		Stream_AddRequest(file, offset + done, bytes, (char *)data + done, 1000, 1, SND_BankReadCallback, load, &load->streamRequestId);
+	}
+	SND_BankGlobalsTest();
 }

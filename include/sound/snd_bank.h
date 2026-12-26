@@ -75,7 +75,10 @@ struct SndDuck
 
 struct SndBank
 {
-	char pad00[0x20];
+	const char *name;
+	const char *zone;
+	const char *gameLanguage;
+	const char *soundLanguage;
 	unsigned int aliasCount;
 	SndAliasList *aliases;
 	SndAliasIndex *aliasIndex;
@@ -101,8 +104,8 @@ struct SndAssetBankLoad
 	SndAssetBankEntry *entries;          // +0x900
 	unsigned int entryCount;
 	int file;
-	int valid;
-	int reading;
+	int indicesLoaded;
+	int indicesAllocated;
 };
 
 struct SndBankLoad
@@ -116,8 +119,12 @@ struct SndBankLoad
 	unsigned int loadedCount;
 	char pad1254[8];
 	int inactive;                        // +0x125C
-	char pad1260[0x10];
+	char pad1260[4];
+	int streamRequestId;
+	int pendingIo;
+	int ioError;
 	int state;                           // +0x1270
+	unsigned int pendingReads;
 };
 static_assert(sizeof(SndBankLoad) == 0x1278, "sound bank load");
 static_assert(__builtin_offsetof(SndBankLoad, loadedEntries) == 0x1238, "loaded assets");
@@ -135,6 +142,8 @@ struct SndBankGlobals
 	SndAliasCacheEntry aliasCache[4096];   // +0x60
 	unsigned int missingAliasCache[4096];  // +0x10060
 	SndBankLoad loads[32];                 // +0x14060
+	char pad38F60[0x10];
+	SndBankLoad *sequentialReadInProgress; // +0x38F70
 };
 static_assert(__builtin_offsetof(SndBankGlobals, missingAliasCache) == 0x10060, "missing alias cache");
 extern SndBankGlobals g_sb;
@@ -184,3 +193,8 @@ extern SndFileSize unk_148E4C8B0[128];
 
 bool SND_HeaderCheck(SndBank *bank, const SndAssetBankLoad *assetBank);
 bool SND_TocCheck(SndBank *bank, SndAssetBankLoad *assetBank);
+
+void SND_BankReadCallback(int request, int status, long long bytesRead, void *context);
+void SND_StreamRead(SndBankLoad *load, int file, long long offset, long long size, void *data);
+void SND_BankLoadError(SndBankLoad *load);
+bool SND_StartTocRead(SndBankLoad *load, SndAssetBankLoad *assetBank);
