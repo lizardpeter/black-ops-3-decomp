@@ -77,3 +77,33 @@ bool SND_HasLoadingBanks()
 {
 	return g_snd.init && !g_snd.bankUpdateStatus;
 }
+
+// 142655D70
+const SndAliasList *SND_BankAliasLookupCache(unsigned int id)
+{
+	if (!id)
+		return nullptr;
+
+	const unsigned int key = id & 0xFFF;
+	SndAliasCacheEntry &entry = g_sb.aliasCache[key];
+	if (entry.id == id)
+	{
+		++g_sb.hit;
+		return entry.list;
+	}
+	if (entry.id)
+		++g_sb.collision;
+	++g_sb.miss;
+	if (g_sb.missingAliasCache[key] == id)
+		return nullptr;
+
+	const SndAliasList *list = SND_BankAliasLookup(id);
+	if (list)
+	{
+		entry.list = list;
+		entry.id = id;
+	}
+	else
+		g_sb.missingAliasCache[key] = id;
+	return list;
+}

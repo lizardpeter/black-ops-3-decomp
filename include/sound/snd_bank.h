@@ -37,3 +37,25 @@ bool SND_AssetBankFindLoaded(unsigned int id, const SndAssetBankEntry **entry, c
 int SND_GetPlaybackTime(const char *name);
 const SndAliasList *SND_FindAlias(const char *name);
 bool SND_HasLoadingBanks();
+
+struct SndAliasCacheEntry
+{
+	unsigned int id;
+	const SndAliasList *list;
+};
+
+struct SndBankGlobals
+{
+	unsigned int magic;
+	char pad04[0x4C];
+	unsigned int hit;
+	unsigned int miss;
+	unsigned int collision;
+	char pad5C[4];
+	SndAliasCacheEntry aliasCache[4096];   // +0x60
+	unsigned int missingAliasCache[4096];  // +0x10060
+};
+static_assert(__builtin_offsetof(SndBankGlobals, missingAliasCache) == 0x10060, "missing alias cache");
+extern SndBankGlobals g_sb;
+
+const SndAliasList *SND_BankAliasLookupCache(unsigned int id);

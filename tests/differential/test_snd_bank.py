@@ -88,3 +88,22 @@ CASES.extend([
     {"symbol": "?SND_HasLoadingBanks@@YA_NXZ", "ret": "char",
      "inputs": [loading(init, status) for init in (0, 1, 256, -1) for status in (0, 1, 0x100, 0xFF)]},
 ])
+
+
+G_SB = 0x149474E80
+
+
+def cached_alias(key, cached, missing, found):
+    def setup(w):
+        slot = key & 0xFFF
+        w.write(G_SB + 0x50, struct.pack("<III", 0xFFFFFFFF, 4, 7))
+        w.write(G_SB + 0x60 + 16 * slot, struct.pack("<I4xQ", cached, SCRATCH + 0x100))
+        w.u32(G_SB + 0x10060 + 4 * slot, missing)
+
+    return {"args": [key], "setup": setup, "fakes": {"SND_BankAliasLookup": lambda mu: SCRATCH if found else 0}}
+
+
+CASES.append({"symbol": "?SND_BankAliasLookupCache@@YAPEBUSndAliasList@@I@Z", "ret": "int64",
+              "observe": {"SND_BankAliasLookup": "i"}, "inputs": [
+                  cached_alias(key, cached, missing, found) for key in (0, 1, 0x1000, 0xFFFFFFFF)
+                  for cached in (0, key, key ^ 0x2000) for missing in (0, key, key ^ 0x3000) for found in (True, False)]})
