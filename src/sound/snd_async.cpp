@@ -213,3 +213,75 @@ void sub_142348CB0(SndCommandBuffer *buffer)
 	}
 	SND_QueuePutFreeBuffer(buffer);
 }
+
+extern unsigned int perspectiveHash, npcHash;
+extern int unk_149331808;
+
+// 142346BF0
+SndEntState *SND_FindEntState(unsigned long long handle, bool createNew)
+{
+	const unsigned int ent = handle & 0xFFF;
+	if (ent == 0xFFF || (handle & (1ull << 37)) || ent == 0xFFE)
+		return nullptr;
+	if (ent > 0x700)
+		Com_Error_("", 0, ERR_SERVERDISCONNECT, "Invalid sound handle");
+
+	SndEntState *state = &g_snd.entState[ent];
+	if (state->handle == handle)
+		return state;
+	if (!createNew)
+		return nullptr;
+
+	memset(state, 0, sizeof(*state));
+	state->handle = handle;
+
+	if (perspectiveHash)
+	{
+		unsigned int index = 0;
+		if (!unk_149331808)
+		{
+			const SndDriverGlobals *globals = g_snd.global_constants;
+			if (!globals)
+				return state;
+			for (; index < globals->contextCount; ++index)
+				if (globals->contexts && globals->contexts[index].typeId == perspectiveHash)
+					break;
+			if (index == globals->contextCount || static_cast<int>(index) < 0)
+				return state;
+		}
+		if (ent < 0x700)
+			state->contexts[index] = npcHash;
+	}
+	return state;
+}
+
+// 142346D70
+bool SND_GetEntPosition(unsigned long long handle, float *origin, float *velocity, float *orientation)
+{
+	const SndEntState *state = SND_FindEntState(handle, false);
+	if (!state || !state->hasPosition)
+	{
+		if (!(handle & (1ull << 28)))
+			SND_QueueAdd(&unk_14358CE00, 0x34, sizeof(handle), &handle);
+		return false;
+	}
+	memcpy(origin, state->origin, sizeof(state->origin));
+	memcpy(velocity, state->velocity, sizeof(state->velocity));
+	memcpy(orientation, state->orientation, sizeof(state->orientation));
+	return true;
+}
+
+// 142346EF0
+void SNDL_SetEntState(unsigned long long handle, const float *origin, const float *velocity, const float *orientation)
+{
+	SndEntState *state = SND_FindEntState(handle, true);
+	if (!state || state->lastUsed == g_snd.frame)
+		return;
+	if (state->handle != handle)
+		memset(state, 0, sizeof(*state));
+	memcpy(state->origin, origin, sizeof(state->origin));
+	memcpy(state->velocity, velocity, sizeof(state->velocity));
+	memcpy(state->orientation, orientation, sizeof(state->orientation));
+	state->hasPosition = 1;
+	state->lastUsed = g_snd.frame;
+}

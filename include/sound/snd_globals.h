@@ -1,7 +1,20 @@
-// sound/snd_globals.h: the part of g_snd used by the sound bank and driver lookups.
+// sound/snd_globals.h: sound runtime state and driver tables.
 #pragma once
 
 struct SndDriverGlobals;
+
+struct SndEntState
+{
+	unsigned int contexts[64];
+	unsigned long long handle;            // +0x100
+	char pad108[0x14];
+	float orientation[9];                 // +0x11C
+	float origin[3];                      // +0x140
+	float velocity[3];                    // +0x14C
+	unsigned int lastUsed;                // +0x158
+	int hasPosition;                      // +0x15C
+};
+static_assert(sizeof(SndEntState) == 0x160, "entity sound state");
 
 struct SndPlayback
 {
@@ -19,12 +32,16 @@ struct SndGlobals
 {
 	unsigned int magic;                   // +0x00
 	int init;                             // +0x04
-	char pad08[0x20];
+	char pad08[0x18];
+	unsigned int frame;                   // +0x20
+	char pad24[4];
 	SndDriverGlobals *global_constants;   // +0x28
 	char pad30[0x10];
 	unsigned int playbackIdCounter;       // +0x40
 	unsigned int defaultHash;             // +0x44
-	char pad48[0xB6458 - 0x48];
+	char pad48[0x10880 - 0x48];
+	SndEntState entState[0x701];           // +0x10880
+	char padAA9E0[0xB6458 - 0xAA9E0];
 	SndPlayback playbacks[0x300];          // +0xB6458
 	SndPlayback *playbackFreeList;        // +0xBDC58
 	int playbacksInUse;                   // +0xBDC60
@@ -77,6 +94,13 @@ struct SndFutz
 	char pad44[0x40];
 };
 
+struct SndContext
+{
+	char pad00[0x40];
+	unsigned int typeId;
+	char pad44[0x498 - 0x44];
+};
+
 struct SndDriverGlobals
 {
 	char pad00[8];
@@ -86,7 +110,9 @@ struct SndDriverGlobals
 	SndCurve *curves;
 	unsigned int panCount;    // +0x28
 	SndPan *pans;
-	char pad38[0x20];
+	char pad38[0x10];
+	unsigned int contextCount; // +0x48
+	SndContext *contexts;
 	unsigned int masterCount; // +0x58
 	SndMaster *masters;
 	unsigned int futzCount;   // +0x68
