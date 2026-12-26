@@ -1,6 +1,7 @@
 #include "sound/snd_globals.h"
 #include "sound/snd_quit.h"
 #include "qcommon/common.h"
+#include "qcommon/qcommon.h"
 
 #include <string.h>
 #include <windows.h>
@@ -78,4 +79,41 @@ void SND_ProcessSNDQueue()
 	QueryPerformanceCounter(&end);
 	const unsigned long long ticks = static_cast<unsigned long long>(end.QuadPart) - start.QuadPart;
 	g_snd.queueTimeUs = static_cast<long long>(ticks * com_msecPerTick * 1000.0);
+}
+
+extern int print;  // SND_AllocatePlayback's count of consecutive failures
+
+static void CheckSoundGlobals()
+{
+	if (g_snd.init && g_snd.magic != 0x23459876)
+		Com_Error_("", 0, ERR_SERVERDISCONNECT, "The sound globals have been overwritten %x\n", g_snd.magic);
+}
+
+// 142347010
+SndPlayback *SND_AllocatePlayback(unsigned int aliasId, unsigned long long entHandle)
+{
+	CheckSoundGlobals();
+	SndPlayback *playback;
+	do
+	{
+		playback = __atomic_load_n(&g_snd.playbackFreeList, __ATOMIC_RELAXED);
+		if (!playback)
+		{
+			if (print < 3)
+				++print;
+			return nullptr;
+		}
+	} while (!__atomic_compare_exchange_n(&g_snd.playbackFreeList, &playback, playback->next,
+	                                      false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST));
+
+	playback->aliasId = aliasId;
+	playback->entHandle = entHandle;
+	playback->attenuation = 1.0f;
+	playback->timingMs[0] = playback->timingMs[1] = 0;
+	__atomic_add_fetch(&g_snd.playbacksInUse, 1, __ATOMIC_SEQ_CST);
+	const unsigned int id = __atomic_add_fetch(&g_snd.playbackIdCounter, 1, __ATOMIC_SEQ_CST);
+	++playback->use;
+	playback->id = id;
+	print = 0;
+	return playback;
 }

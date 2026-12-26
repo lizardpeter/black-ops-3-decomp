@@ -3,19 +3,37 @@
 
 struct SndDriverGlobals;
 
+struct SndPlayback
+{
+	unsigned int id;
+	float attenuation;
+	int timingMs[2];                     // length and time played, order unconfirmed
+	unsigned int aliasId;
+	int use;
+	unsigned long long entHandle;
+	SndPlayback *next;
+};
+static_assert(sizeof(SndPlayback) == 0x28, "sound playback");
+
 struct SndGlobals
 {
 	unsigned int magic;                   // +0x00
 	int init;                             // +0x04
 	char pad08[0x20];
 	SndDriverGlobals *global_constants;   // +0x28
-	char pad30[0x14];
+	char pad30[0x10];
+	unsigned int playbackIdCounter;       // +0x40
 	unsigned int defaultHash;             // +0x44
-	char pad48[0xBDC64 - 0x48];
+	char pad48[0xB6458 - 0x48];
+	SndPlayback playbacks[0x300];          // +0xB6458
+	SndPlayback *playbackFreeList;        // +0xBDC58
+	int playbacksInUse;                   // +0xBDC60
 	bool command_process_flag;            // +0xBDC64
 	char padBDC65[0xBF7A4 - 0xBDC65];
 	int queueTimeUs;                      // +0xBF7A4
-	char padBF7A8[0xBF7FC - 0xBF7A8];
+	char padBF7A8[0xBF7F0 - 0xBF7A8];
+	int banksLoading;                     // +0xBF7F0
+	char padBF7F4[8];
 	bool bankUpdateStatus;                // +0xBF7FC
 };
 static_assert(__builtin_offsetof(SndGlobals, bankUpdateStatus) == 0xBF7FC, "bank status");

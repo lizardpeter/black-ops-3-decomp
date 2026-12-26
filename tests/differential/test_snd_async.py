@@ -74,3 +74,25 @@ CASES = [
      "inputs": [drain(SOUND, n, active, enabled, initialized) for n in range(3) for active in (None, False, True)
                 for enabled in (False, True) for initialized in (False, True)]},
 ]
+
+PLAYBACK = 0x1434761D8
+HEAD = 0x14347D9D8
+G_SND = 0x1433BFD80
+
+
+def allocate(available, failures, counter, invalid):
+    def setup(w):
+        w.write(G_SND, struct.pack("<II", 7 if invalid else 0x23459876, 1))
+        w.u32(G_SND + 0x40, counter)
+        w.u32(0x15A122D00, failures)
+        w.u64(HEAD, PLAYBACK if available else 0)
+        w.u32(HEAD + 8, 37)
+        w.write(PLAYBACK, b"\xBB" * 32 + struct.pack("<Q", PLAYBACK + 40))
+
+    return {"args": [0x12345678, 0x445566778899], "setup": setup}
+
+
+CASES.append({"symbol": "?SND_AllocatePlayback@@YAPEAUSndPlayback@@I_K@Z", "ret": "int64",
+              "observe": {"Com_Error_": "siisi"}, "fakes": {"Com_Error_": lambda mu: None},
+              "inputs": [allocate(available, failures, counter, invalid) for available in (False, True)
+                         for failures in (0, 2, 3, 4) for counter in (0, 42, 0xFFFFFFFF) for invalid in (False, True)]})
