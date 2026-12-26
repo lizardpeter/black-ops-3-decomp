@@ -1,17 +1,7 @@
 // universal/com_stringtable.cpp (Microsoft Store build)
-#include <ctype.h>
+#include "universal/com_table_hash.h"
 #include "universal/com_stringtable.h"
 #include "universal/q_shared.h"
-
-static int CellHash(const char *value)
-{
-	if (!value)
-		return 0;
-	unsigned int hash = 5381;
-	while (*value)
-		hash = 33 * hash + tolower(*value++);
-	return (int)hash;
-}
 
 static bool CellMatches(const StringTableCell &cell, int hash, const char *value)
 {
