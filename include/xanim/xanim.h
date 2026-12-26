@@ -14,14 +14,20 @@ struct XAnimNotifyInfo
 struct XAnimParts
 {
     const char *name;
-    char pad8[0x1C];
+    char pad8[0x18];
+    unsigned short numframes;
+    char pad22[2];
     unsigned char bLoop;
     unsigned char bLoopSync;
-    char pad26[0x2E];
+    char pad26[4];
+    unsigned char bExtraChannel;
+    char pad2B[0x29];
     float frequency;
     char pad58[0x68];
     XAnimNotifyInfo *notify;
     unsigned char notifyCount;
+    char padC9[0x27];
+    struct XAnimDeltaPart *deltaPart;
 };
 
 struct XAnimEntry

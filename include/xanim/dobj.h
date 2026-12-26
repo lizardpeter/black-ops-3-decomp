@@ -32,7 +32,8 @@ struct DObj
     char pad68[0xA0];
     unsigned int ignoreCollision;
     float radius;
-    char pad110[0xC];
+    char pad110[0xA];
+    unsigned short numCosmeticBones;
     unsigned short numSiegeAnimations;
     char pad11E[2];
     short numBones;
