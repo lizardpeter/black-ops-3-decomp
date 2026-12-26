@@ -63,10 +63,10 @@ extern void *unk_14D7FA980;          // IAudioClient
 extern void *unk_14D7FA988;          // IAudioRenderClient
 extern void *unk_14D7FA990;          // IAudioSessionControl
 extern float unk_14D7FA998;
-extern char unk_14D7FAA00[0x8000];
+extern float unk_14D7FAA00[0x2000];  // downmixed samples
 extern float unk_14D802A04;          // the resampler's state, for devices of other rates
 extern unsigned long long unk_14D802A10[2], unk_14D802A20[2];
-extern char unk_14D802A80[0x8000];
+extern float unk_14D802A80[0x2000];  // eight channels at the output rate
 extern int unk_14C76769C;            // turns of the mixer
 extern long long unk_15A122CF8;
 
@@ -81,3 +81,8 @@ extern const GUID CLSID_MMDeviceEnumerator, IID_IMMDeviceEnumerator, IID_IAudioC
 
 // Eight interleaved channels. The previous frame and fractional position carry between mixer blocks.
 unsigned int sub_142344D10(unsigned int rate, float step, const float *input, float *output, float *phase, float *previous);
+
+extern float unk_14D748480[3][8 * SND_MIX_FRAMES];  // three inputs to the final mix
+extern float unk_14D74E480[8 * SND_MIX_FRAMES];
+extern int unk_14D802A00;
+void sub_1423453A0();  // mix and submit a block

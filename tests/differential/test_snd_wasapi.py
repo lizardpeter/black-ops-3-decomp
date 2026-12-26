@@ -165,3 +165,38 @@ def resample_inputs():
 
 
 CASES.append({"symbol": "?sub_142344D10@@YAIIMPEBMPEAM11@Z", "ret": "int", "inputs": resample_inputs()})
+
+
+def submit_inputs():
+    r = random.Random(0x453A0)
+    buses = struct.pack("<6144f", *(r.uniform(-0.8, 0.8) for _ in range(6144)))
+    previous = struct.pack("<8f", *(r.uniform(-1, 1) for _ in range(8)))
+
+    def submit(rate, channels, bits, fails=None):
+        c = {"format": wave(1 if bits == 16 else 3, rate=rate, channels=channels, bits=bits), "fails": fails}
+        box = [None]
+
+        def release(call):
+            # Compare every byte passed back to the device, including the unused tail of its buffer.
+            record(call.mu, "samples", bytes(call.mu.mem_read(SCRATCH + 0x8000, 0x8000)))
+            return FAIL if fails == "release" else 0
+
+        def setup(w):
+            prepare(c, box, () if fails == "device" else ALL)(w)
+            box[0].results[RENDER, 4 * 8] = release
+            w.write(0x14D748480, buses)
+            w.write(0x14D74E480, b"\xAA" * 0x2000)
+            w.u32(0x14D7FA93C, int(bits == 16))
+            w.write(0x14D802A04, struct.pack("<f", 0.75))
+            w.write(0x14D802A10, previous)
+            w.m.mu.mem_write(SCRATCH + 0x8000, b"\xCC" * 0x8000)
+
+        return {"args": [], "setup": setup}
+
+    return [submit(rate, channels, bits) for rate, channels, bits in (
+        (48000, 8, 32), (96000, 6, 32), (192000, 8, 16), (44100, 2, 32), (88200, 2, 16),
+        (48000, 6, 16), (48000, 2, 32), (48000, 4, 32), (48000, 1, 16),
+    )] + [submit(48000, 2, 16, fails) for fails in ("device", "buffer", "release")]
+
+
+CASES.append({"symbol": "?sub_1423453A0@@YAXXZ", "ret": "void", "inputs": submit_inputs()})

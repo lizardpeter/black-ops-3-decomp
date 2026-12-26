@@ -170,3 +170,79 @@ unsigned int sub_142344D10(unsigned int rate, float step, const float *input, fl
 	*phase = fraction;
 	return written;
 }
+
+static unsigned int ConvertRate(unsigned int rate)
+{
+	// The integer multiples just repeat each frame. Only the other rates update the resampler state.
+	if (rate == SND_MIX_RATE || rate == 2 * SND_MIX_RATE || rate == 4 * SND_MIX_RATE)
+	{
+		const unsigned int copies = rate / SND_MIX_RATE;
+		for (unsigned int i = 0; i < SND_MIX_FRAMES; ++i)
+			for (unsigned int j = 0; j < copies; ++j)
+				memcpy(unk_14D802A80 + 8 * (i * copies + j), unk_14D74E480 + 8 * i, 8 * sizeof(float));
+		return copies * SND_MIX_FRAMES;
+	}
+
+	float previous[8];
+	memcpy(previous, unk_14D802A10, 4 * sizeof(float));
+	memcpy(previous + 4, unk_14D802A20, 4 * sizeof(float));
+	const unsigned int frames = sub_142344D10(rate, (float)SND_MIX_RATE / rate, unk_14D74E480, unk_14D802A80, &unk_14D802A04, previous);
+	memcpy(unk_14D802A10, previous, 4 * sizeof(float));
+	memcpy(unk_14D802A20, previous + 4, 4 * sizeof(float));
+	return frames;
+}
+
+static const float *Downmix(unsigned int frames, unsigned int channels)
+{
+	if (channels == 8)
+		return unk_14D802A80;
+
+	const float gain = 0.70710677f;  // sqrt(0.5)
+	for (unsigned int i = 0; i < frames; ++i)
+	{
+		const float *in = unk_14D802A80 + 8 * i;
+		if (channels == 2)
+		{
+			for (int c = 0; c < 2; ++c)
+				unk_14D7FAA00[2 * i + c] = (gain * in[2] + in[c] + gain * in[4 + c] + gain * in[6 + c]) * gain;
+		}
+		else if (channels == 6)
+		{
+			float *out = unk_14D7FAA00 + 6 * i;
+			for (int c = 0; c < 4; ++c)
+				out[c] = in[c];
+			out[4] = gain * in[6] + gain * in[4];
+			out[5] = gain * in[7] + gain * in[5];
+		}
+	}
+	// Other channel counts also use this buffer but leave its previous contents in it.
+	return unk_14D7FAA00;
+}
+
+// 1423453A0
+void sub_1423453A0()
+{
+	unk_14D802A00 = 1234;
+	memset(unk_14D74E480, 0, sizeof(unk_14D74E480));
+	// The order of the three additions matters for rounding.
+	for (int i = 0; i < 8 * SND_MIX_FRAMES; ++i)
+	{
+		float mixed = unk_14D748480[0][i] + unk_14D74E480[i];
+		mixed = unk_14D748480[2][i] + mixed;
+		unk_14D74E480[i] = unk_14D748480[1][i] + mixed;
+	}
+	if (!unk_14D7FA978)
+		return;
+
+	const unsigned int frames = ConvertRate(unk_14D7FA948->samplesPerSecond);
+	const float *samples = Downmix(frames, unk_14D7FA948->channels);
+	void *space;
+	if (ComCall<int>(unk_14D7FA988, RENDER_GetBuffer, frames, &space) < 0)
+		return;
+	if (!unk_14D7FA93C)
+		memcpy(space, samples, (unsigned long long)frames * unk_14D7FA948->channels * sizeof(float));
+	else
+		for (unsigned int i = 0; i < frames * unk_14D7FA948->channels; ++i)
+			((short *)space)[i] = (short)(int)(samples[i] * 32767.0f);
+	ComCall<int>(unk_14D7FA988, RENDER_ReleaseBuffer, frames, 0u);
+}
