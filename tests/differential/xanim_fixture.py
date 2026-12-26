@@ -19,7 +19,7 @@ def tree(seed):
     for i in range(7):
         entry = 0x68 + 24 * i
         if i < 3:
-            pack_into("<HH4xH6xH", data, entry, 1, 2, 0, (seed << 4) ^ (i << 5))
+            pack_into("<HH4xH6xHH", data, entry, 1, 2, 0, (seed << 4) ^ (i << 5), 1 + 2 * i)
         else:
             pack_into("<HH4xH", data, entry, 1, 0, 1 + (i % 2))
     return bytes(data)
@@ -46,6 +46,8 @@ def setup_tree(seed):
             pack_into("<6fHH", buf, base + 0x10, r.random(), r.random(), r.random(),
                       r.choice((0, 0.5, 1, 1.1)), r.choice((0, 0.5, 1, r.random())), r.uniform(-2, 3), i, i + 1)
             pack_into("<h", buf, base + 0x3A, i + 10)
+            if i == 2 and seed % 6 == 0:
+                children = 0  # Empty blend with an active duplicate sibling.
             pack_into("<IIII", buf, base + 0x44, sibling, children, parent, anim)
         w.write(POOL, buf)
 

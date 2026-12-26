@@ -1,4 +1,5 @@
 // xanim/xanim.cpp (reconstructed)
+#include <math.h>
 #include <string.h>
 #include "script/scr_memtree.h"
 #include "universal/q_shared.h"
@@ -183,6 +184,102 @@ int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex)
         }
     }
     return -1;
+}
+
+// 142401440
+void XAnimClearEmptyBlendNodes_Internal(XAnimTree *tree, unsigned int infoIndex)
+{
+    XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (info.next)
+        XAnimClearEmptyBlendNodes_Internal(tree, info.next);
+    if (tree->anims->entries[info.animIndex].numAnims)
+    {
+        if (info.children)
+            XAnimClearEmptyBlendNodes_Internal(tree, info.children);
+        unsigned int current = XAnimGetInfoIndex(tree, info.animIndex);
+        if (!current || !g_xAnimInfo[current].children)
+            XAnimClearGoalWeightInternal(tree, infoIndex, 0.0f, 1);
+    }
+}
+
+// 1424014E0
+void XAnimClearGoalWeightInternal(XAnimTree *tree, unsigned int infoIndex, float blendTime, int forceBlendTime)
+{
+    XAnimInfo &info = g_xAnimInfo[infoIndex];
+    XAnimState &state = info.state;
+    if (state.goalWeight != 0.0f || forceBlendTime || blendTime - state.goalTime < 0.0f)
+        state.goalTime = blendTime;
+    state.goalWeight = 0.0f;
+    if (blendTime == 0.0f)
+    {
+        state.currentAnimTime = state.oldTime = 0.0f;
+        state.cycleCount = state.oldCycleCount = 0;
+        state.weight = 0.0f;
+        state.instantWeightChange = true;
+    }
+    XAnimClearServerNotify(&info);
+}
+
+static unsigned short BlendFlags(const XAnimInfo &info)
+{
+    return info.animToModel ? g_xAnimInfo[info.parent].flags : info.flags;
+}
+
+// 142401540
+void XAnimClearTreeGoalWeightsInternal(XAnimTree *tree, unsigned int infoIndex, float blendTime, int forceBlendTime)
+{
+    XAnimClearGoalWeightInternal(tree, infoIndex, blendTime, forceBlendTime);
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    unsigned short flags = BlendFlags(info);
+    int previous = 0;
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+    {
+        const XAnimInfo &child = g_xAnimInfo[i];
+        if ((BlendFlags(child) & 0x40) == (flags & 0x40))
+            XAnimClearTreeGoalWeightsInternal(tree, i, blendTime, forceBlendTime && previous != child.animIndex);
+        previous = child.animIndex;
+    }
+}
+
+// 142401680
+void XAnimClearTreeGoalWeightsStrict(XAnimTree *tree, int animIndex, float blendTime)
+{
+    if (!tree)
+        return;
+    const XAnimEntry &entry = tree->anims->entries[animIndex];
+    for (int j = 0; j < entry.numAnims; ++j)
+    {
+        unsigned int i = XAnimGetInfoIndex(tree, entry.blend.children + j);
+        if (i)
+            XAnimClearTreeGoalWeightsInternal(tree, i, blendTime, 1);
+    }
+}
+
+// 142401720
+void XAnimClearGoalWeightKnobInternal(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, bool ignoreAdditive)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    unsigned int first = info.parent ? g_xAnimInfo[info.parent].children : tree->children;
+    float maxDelta = 0.0f;
+    for (unsigned int i = first; i; i = g_xAnimInfo[i].next)
+    {
+        float weight = g_xAnimInfo[i].state.weight;
+        if (i == infoIndex)
+            weight = fabsf(goalWeight - weight);
+        if (maxDelta - weight < 0.0f)
+            maxDelta = weight;
+    }
+
+    float blendTime = maxDelta * goalTime;
+    unsigned short flags = BlendFlags(info);
+    for (unsigned int i = first; i; i = g_xAnimInfo[i].next)
+    {
+        if (i == infoIndex)
+            continue;
+        unsigned short other = BlendFlags(g_xAnimInfo[i]);
+        if ((other & 0x40) == (flags & 0x40) && (!(other & 0x10) || !ignoreAdditive))
+            XAnimClearGoalWeightInternal(tree, i, blendTime, 0);
+    }
 }
 
 // 142401E20

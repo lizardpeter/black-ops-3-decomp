@@ -35,6 +35,11 @@ struct XAnimEntry
     {
         XAnimParts *parts;
         unsigned short flags;
+        struct
+        {
+            unsigned short flags;
+            unsigned short children;
+        } blend;
     };
 };
 
@@ -138,3 +143,10 @@ int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex);
 unsigned int XAnimGetDescendantWithGreatestWeight(const XAnimTree *tree, unsigned int infoIndex);
 void XAnimSetSyncParentTime(unsigned int infoIndex, float time);
 void XAnimSetTime(XAnimTree *tree, int animIndex, float time);
+
+void XAnimClearServerNotify(XAnimInfo *info);
+void XAnimClearEmptyBlendNodes_Internal(XAnimTree *tree, unsigned int infoIndex);
+void XAnimClearGoalWeightInternal(XAnimTree *tree, unsigned int infoIndex, float blendTime, int forceBlendTime);
+void XAnimClearTreeGoalWeightsInternal(XAnimTree *tree, unsigned int infoIndex, float blendTime, int forceBlendTime);
+void XAnimClearTreeGoalWeightsStrict(XAnimTree *tree, int animIndex, float blendTime);
+void XAnimClearGoalWeightKnobInternal(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, bool ignoreAdditive);
