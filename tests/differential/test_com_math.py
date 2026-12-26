@@ -38,6 +38,15 @@ def axes():
         yield floats(r, 9)  # non-orthogonal axes distinguish inversion from transposition
 
 
+def inverses():
+    r = random.Random(0x142388CA0)
+    singular = struct.pack("<16f", *range(16))
+    nearly = struct.pack("<16f", 1, 2, 3, 4, 1, 2 + 2**-22, 3, 4, 0, 0, 1, 0, 0, 0, 0, 1)
+    cases = [[matrix, OUT] for matrix in (IDENTITY, bytes(64), singular, nearly)]
+    cases.append([floats(r), HEAP])  # in-place inverse
+    return cases + [[floats(r), OUT] for _ in range(120)]
+
+
 def views():
     r = random.Random(0x1423899C0)
     return [[origin, axis, OUT] for axis in axes() for origin in (bytes(12), floats(r, 3))]
@@ -46,5 +55,6 @@ def views():
 CASES = [
     {"symbol": "?MatrixMultiply44@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": products()},
     {"symbol": "?MatrixInverse33@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
+    {"symbol": "?MatrixInverse44@@YAXPEBMPEAM@Z", "ret": "void", "inputs": inverses()},
     {"symbol": "?MatrixForViewer@@YAXPEBMPEAY02$$CBMPEAM@Z", "ret": "void", "inputs": views()},
 ]
