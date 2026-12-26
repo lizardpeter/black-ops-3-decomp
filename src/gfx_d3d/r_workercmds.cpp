@@ -5,6 +5,9 @@
 #include "gfx_d3d/r_workercmds_bodies.h"
 
 #include "gfx_d3d/rb_compute_d3d.h"
+#include "gfx_d3d/r_worker_batch.h"
+#include "universal/dvar.h"
+#include "universal/sys_thread.h"
 
 #define T7_SOURCE "gfx_d3d/r_workercmds.cpp"
 #include <t7_static.h>
@@ -23,8 +26,6 @@ void R_DrawLitCmd(const DrawLitWorkerCmd *cmd)
 	workers::DrawLit<Direct3DCompute>(cmd);
 }
 
-#include "gfx_d3d/r_worker_batch.h"
-#include "universal/dvar.h"
 
 extern const dvar_t *unk_147D47998;
 void FX_Update(char *system, int first, int last, int flags);
@@ -123,4 +124,109 @@ int fx_update_shadowingCallback(char *batch)
 int fx_update_nonspriteCallback(char *batch)
 {
 	return UpdateEffects(batch, 4);
+}
+
+extern unsigned long long unk_159804838;
+extern const dvar_t *unk_147D47928;
+extern const dvar_t *unk_147D47940;
+extern char *unk_14946D4E0;
+extern int unk_147C8D6FC;
+extern char *g_fx_systemPool;
+void FX_GenerateVerts(char *cmd);
+// The Store callee overwrites the third argument register before reading it.
+void FX_DrawSpriteElems(char *system, int index, const void *handlers, unsigned char flag, unsigned short flags,
+                        int a, int b, int c, int d);
+bool sub_1425DBFC0(int client, int owner);
+void sub_1425C8F20(char *flame);
+void sub_1415D0D90(char *cmd);
+void R_UpdateSceneEntBounds(char *entity, int flags);
+int sub_141E179D0(char *batch, char *cmd);
+void FX_ProcessCmd_SpawnEffect(char *cmd);
+
+static bool DeferEffectDraw()
+{
+	if (!t_currentThreadId)
+		t_currentThreadId = GetCurrentThreadId();
+	return t_currentThreadId == unk_159804838;
+}
+
+// 141E175E0
+int fx_drawCallback(char *batch)
+{
+	char *cmd = worker_batch::Command(batch);
+	if (Sys_IsMainThread() || DeferEffectDraw())
+		return 1;
+	FX_GenerateVerts(cmd);
+	worker_batch::Finish(batch);
+	return 0;
+}
+
+// 141E176C0
+int fx_draw_shadowingCallback(char *batch)
+{
+	char *cmd = worker_batch::Command(batch);
+	if (DeferEffectDraw())
+		return 1;
+	char *system = *(char **)cmd;
+	if (*(int *)(system + 0x8FC) >= 0 && Dvar_GetBool(unk_147D47998) && Dvar_GetBool(unk_147D47928))
+	{
+		const int *args = (const int *)(cmd + 0x58);
+		FX_DrawSpriteElems(*(char **)cmd, *(int *)(cmd + 0x4C), nullptr, (unsigned char)cmd[0x54],
+		                   *(unsigned short *)(cmd + 0x56), args[0], args[1], args[2], args[3]);
+	}
+	worker_batch::Finish(batch);
+	return 0;
+}
+
+// 141E17860
+int fx_draw_nonspriteCallback(char *batch)
+{
+	char *cmd = worker_batch::Command(batch);
+	char *flame = unk_14946D4E0;
+	if (flame && sub_1425DBFC0(*(int *)(cmd + 0x14), *(int *)(flame + 0x98)))
+	{
+		for (; flame; flame = *(char **)(flame + 0x50))
+		{
+			const char *settings = *(const char **)(flame + 0x80);
+			if (*(const float *)(settings + 0xBC) > 0.1f)
+				sub_1425C8F20(flame);
+		}
+	}
+	sub_1415D0D90(cmd);
+	worker_batch::Finish(batch);
+	return 0;
+}
+
+// 141E17920
+int dobj_boundCallback(char *batch)
+{
+	char *cmd = worker_batch::Command(batch);
+	R_UpdateSceneEntBounds(*(char **)cmd, 0);
+	worker_batch::Finish(batch);
+	return 0;
+}
+
+// 141E17970
+int fx_marks_drawCallback(char *batch)
+{
+	int status = sub_141E179D0(batch, worker_batch::Command(batch));
+	if (!status)
+		worker_batch::Finish(batch);
+	return status;
+}
+
+// 141E17D20
+int fx_spawnCallback(char *batch)
+{
+	char *cmd = worker_batch::Command(batch);
+	const int client = (unsigned char)cmd[0x73];
+	const char *system = client < unk_147C8D6FC ? g_fx_systemPool + client * 0x2D90 : nullptr;
+	if (*(const int *)(system + 0xB24) &&
+	    (*(int *)(cmd + 0x30) != 0x7FF || *(unsigned short *)(cmd + 0x38) != 0x1FF || *(int *)(cmd + 0x6C) != 0x3FF))
+		return 1;
+	if (Dvar_GetBool(unk_147D47940) && *(int *)(*(char **)(batch + 8) + 0x14) > 1)
+		return 1;
+	FX_ProcessCmd_SpawnEffect(cmd);
+	worker_batch::Finish(batch);
+	return 0;
 }
