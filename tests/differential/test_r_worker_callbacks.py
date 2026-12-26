@@ -99,3 +99,40 @@ for name in ("fx_draw", "fx_draw_shadowing", "fx_draw_nonsprite", "fx_spawn", "f
     threads = (0, 100, 200, 300) if name in ("fx_draw", "fx_draw_shadowing") else (300,)
     CASES.append({"symbol": f"?{name}Callback@@YAHPEAD@Z", "ret": "int", "observe": DRAW,
                   "inputs": [effect_case(*params) for params in itertools.product((208, 209), range(9), threads)]})
+
+
+def shadow_range(mu):
+    data = mu.reg_read(UC_X86_REG_RCX)
+    listing, part, client = struct.unpack("<3Q", mu.mem_read(data, 24))
+    current, end = struct.unpack("<2Q", mu.mem_read(listing, 16))
+    index = struct.unpack("<I", mu.mem_read(part, 4))[0]
+    _MACHINES[id(mu)].observed.append((current, end, index, bytes(mu.mem_read(client, 4))))
+    mu.mem_write(listing, struct.pack("<Q", current + 8 * (index + 2)))
+
+
+def bsp_case(size, partition, enabled, pending):
+    def setup(w):
+        batch_case(size, 0, 0, 10, partition)["setup"](w)
+        view = COUNTER + 0x1000
+        cmd = SCRATCH + (0x24 if size <= 208 else 0x400)
+        w.u64(cmd, view)
+        w.write(view + 0xB2674, bytes([partition + 3]))
+        w.u32(view + 0x398, 17)
+        w.u64(syms.va("unk_1486EFDA0"), SCRATCH + 0x1800)
+        w.write(SCRATCH + 0x1B04, struct.pack("<6i", 1, 5, 22, 70, 92, 6))
+        w.u64(syms.va("r_sortDrawSurfsBsp"), 0x101010101)
+        w.u64(syms.va("unk_143141BA0"), pending << 32)
+        for i in (0, 7, 26, 28, 10, 12, 47, 48, 49):
+            w.u32(syms.va("unk_14B148154") + 4 * i, i + 1)
+            w.u64(syms.va("unk_14B148428") + 8 * i, COUNTER + 0x10000 * (i + 1))
+
+    return {"args": [SCRATCH], "setup": setup, "fakes": {"R_AddAllBspDrawSurfacesCamera": lambda mu: None,
+            "Dvar_GetBool": lambda mu: enabled, "sub_141D8D9B0": lambda mu: None, "sub_141D709F0": shadow_range,
+            "jqFreeBatchData": lambda mu: None}}
+
+
+for name in ("r_add_bspCallback", "r_add_bsp_sunCallback"):
+    CASES.append({"symbol": f"?{name}@@YAHPEAD@Z", "ret": "int",
+                  "observe": {"R_AddAllBspDrawSurfacesCamera": "qib", "Dvar_GetBool": "q",
+                              "sub_141D8D9B0": "qq", "jqFreeBatchData": "qq"},
+                  "inputs": [bsp_case(*args) for args in itertools.product((208, 209), (0, 1, 2), (0, 1), (0, 1))]})

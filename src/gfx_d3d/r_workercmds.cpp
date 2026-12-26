@@ -6,6 +6,8 @@
 
 #include "gfx_d3d/rb_compute_d3d.h"
 #include "gfx_d3d/r_worker_batch.h"
+#include "gfx_d3d/r_dvars.h"
+#include "gfx_d3d/rb_postfx.h"
 #include "universal/dvar.h"
 #include "universal/sys_thread.h"
 
@@ -227,6 +229,81 @@ int fx_spawnCallback(char *batch)
 	if (Dvar_GetBool(unk_147D47940) && *(int *)(*(char **)(batch + 8) + 0x14) > 1)
 		return 1;
 	FX_ProcessCmd_SpawnEffect(cmd);
+	worker_batch::Finish(batch);
+	return 0;
+}
+
+extern unsigned long long unk_143141BA0;
+extern int unk_14B148154[];
+extern const GfxDrawCall **unk_14B148428[];
+void R_AddAllBspDrawSurfacesCamera(char *view, int partition, unsigned char flag);
+void sub_141D8D9B0(const GfxDrawCall **begin, const GfxDrawCall **end);
+
+static void SortBspList(int index)
+{
+	const GfxDrawCall **begin = unk_14B148428[index];
+	sub_141D8D9B0(begin, begin + unk_14B148154[index]);
+}
+
+// 141E16D30
+int r_add_bspCallback(char *batch)
+{
+	char *cmd = worker_batch::Command(batch);
+	if (unk_143141BA0)
+		return 1;
+	char *view = *(char **)cmd;
+	const int *partition = (const int *)(cmd + 0x10);
+	R_AddAllBspDrawSurfacesCamera(view, *partition, (unsigned char)view[0xB2674]);
+	if (*partition == 0)
+	{
+		if (Dvar_GetBool(r_sortDrawSurfsBsp))
+			SortBspList(0);
+		SortBspList(7);
+		SortBspList(26);
+	}
+	else if (*partition == 1)
+	{
+		SortBspList(28);
+		SortBspList(10);
+		SortBspList(12);
+	}
+	worker_batch::Finish(batch);
+	return 0;
+}
+
+struct BspShadowList
+{
+	const GfxDrawCall **current;
+	const GfxDrawCall **end;
+};
+
+struct BspShadowArgs
+{
+	BspShadowList *list;
+	unsigned int *partition;
+	int *client;
+};
+
+void sub_141D709F0(BspShadowArgs *args, int first, int count);
+
+// 141E16E50
+int r_add_bsp_sunCallback(char *batch)
+{
+	char *view = *(char **)worker_batch::Command(batch);
+	int client = *(int *)(view + 0x398);
+	for (unsigned int part = 0; part < 3; ++part)
+	{
+		const int *ranges = (const int *)(unk_1486EFDA0 + 0x304);
+		const GfxDrawCall **begin = unk_14B148428[47 + part];
+		BspShadowList list = {begin, begin + 8192};
+		BspShadowArgs args = {&list, &part, &client};
+		for (int i = 0; i < 6; i += 2)
+			sub_141D709F0(&args, ranges[i], ranges[i + 1]);
+		unk_14B148154[47 + part] = (int)(list.current - unk_14B148428[47 + part]);
+	}
+	if (Dvar_GetBool(r_sortDrawSurfsBsp))
+		for (int i = 47; i < 50; ++i)
+			SortBspList(i);
 	worker_batch::Finish(batch);
 	return 0;
 }

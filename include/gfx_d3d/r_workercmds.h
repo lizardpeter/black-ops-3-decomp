@@ -88,3 +88,5 @@ int fx_draw_nonspriteCallback(char *batch);
 int dobj_boundCallback(char *batch);
 int fx_marks_drawCallback(char *batch);
 int fx_spawnCallback(char *batch);
+int r_add_bspCallback(char *batch);
+int r_add_bsp_sunCallback(char *batch);
