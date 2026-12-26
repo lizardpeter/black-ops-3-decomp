@@ -1,6 +1,7 @@
 #include "sound/snd_bank.h"
 #include "sound/snd_globals.h"
 #include "sound/snd_utils.h"
+#include "universal/sys_critsect.h"
 
 // 142654910
 unsigned int SND_AssetBankGetFrameRate(const SndAssetBankEntry *entry)
@@ -106,4 +107,79 @@ const SndAliasList *SND_BankAliasLookupCache(unsigned int id)
 	else
 		g_sb.missingAliasCache[key] = id;
 	return list;
+}
+
+static const SndAssetBankEntry *FindEntry(unsigned int id, const SndAssetBankEntry *entries, unsigned int count)
+{
+	int low = 0;
+	int high = (int)(count - 1);
+	while (low <= high)
+	{
+		const int middle = (int)((unsigned int)low + high) / 2;
+		if (entries[middle].id == id)
+			return &entries[middle];
+		if (entries[middle].id < id)
+			low = middle + 1;
+		else
+			high = middle - 1;
+	}
+	return nullptr;
+}
+
+// 142655310
+bool SND_AssetInUse(unsigned int assetId, const SndBankLoad *load)
+{
+	if (!assetId)
+		return false;
+	return FindEntry(assetId, load->streamAssetBank.entries, load->streamAssetBank.entryCount)
+	    || FindEntry(assetId, load->loadAssetBank.entries, load->loadAssetBank.entryCount);
+}
+
+// 142654BE0
+bool SND_AssetBankFindEntry(unsigned int id, const SndAssetBankEntry **entry, int *file)
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_SOUND_BANK, SCOPED_CRITSECT_NORMAL);
+	bool found = false;
+	for (const SndBankLoad &load : g_sb.loads)
+	{
+		const SndAssetBank &bank = load.streamAssetBank;
+		if (!load.bank || !bank.valid)
+			continue;
+		const SndAssetBankEntry *match = FindEntry(id, bank.entries, bank.entryCount);
+		if (match)
+		{
+			*entry = match;
+			if (file)
+				*file = bank.file;
+			found = true;
+			break;
+		}
+	}
+	ScopedCriticalSection_Destruct(&lock);
+	return found;
+}
+
+// 142654DC0
+bool SND_AssetBankFindLoaded(unsigned int id, const SndAssetBankEntry **entry, const void **data)
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_SOUND_BANK, SCOPED_CRITSECT_NORMAL);
+	bool found = false;
+	for (const SndBankLoad &load : g_sb.loads)
+	{
+		if (!load.bank || load.state != SND_BANK_LOADED)
+			continue;
+		const SndAssetBankEntry *match = FindEntry(id, load.loadedEntries, load.loadedCount);
+		if (match)
+		{
+			*entry = match;
+			if (data)
+				*data = load.loadedData + match->offset;
+			found = true;
+			break;
+		}
+	}
+	ScopedCriticalSection_Destruct(&lock);
+	return found;
 }

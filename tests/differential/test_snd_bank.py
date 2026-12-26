@@ -1,7 +1,7 @@
 """Sound bank rates and playback times (src/sound/snd_bank.cpp)."""
 import struct
 
-from harness import SCRATCH
+from harness import SCRATCH, TLS_BLOCK
 from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX
 
 
@@ -107,3 +107,70 @@ CASES.append({"symbol": "?SND_BankAliasLookupCache@@YAPEBUSndAliasList@@I@Z", "r
               "observe": {"SND_BankAliasLookup": "i"}, "inputs": [
                   cached_alias(key, cached, missing, found) for key in (0, 1, 0x1000, 0xFFFFFFFF)
                   for cached in (0, key, key ^ 0x2000) for missing in (0, key, key ^ 0x3000) for found in (True, False)]})
+
+
+LOADS = G_SB + 0x14060
+LOAD_SIZE = 0x1278
+BANK_LOCK = {"Sys_EnterCriticalSection": "i", "Sys_LeaveCriticalSection": "i"}
+LOCK_FAKES = {name: (lambda mu: None) for name in BANK_LOCK}
+
+
+def init_banks(w):
+    w.write(TLS_BLOCK + 0x10, b"\1")
+    w.u64(TLS_BLOCK + 0x20, SCRATCH + 0x9000)
+    for i in range(32):
+        w.u64(LOADS + LOAD_SIZE * i, 0)
+
+
+def entries(w, addr, ids):
+    for i, key in enumerate(ids):
+        w.u32(addr + i * 0x24, key)
+        w.u64(addr + i * 0x24 + 0x10, 0x1234 + i * 0x100)
+
+
+def asset_in_use(key, first, second):
+    def setup(w):
+        for offset, start, ids in ((0x908, SCRATCH + 0x2000, first), (0x1220, SCRATCH + 0x3000, second)):
+            w.u64(SCRATCH + offset, start)
+            w.u32(SCRATCH + offset + 8, len(ids))
+            entries(w, start, ids)
+    return {"args": [key, SCRATCH], "setup": setup}
+
+
+KEYS = (0, 3, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF)
+CASES.append({"symbol": "?SND_AssetInUse@@YA_NIPEBUSndBankLoad@@@Z", "ret": "char", "inputs": [
+    asset_in_use(key, first, second) for key in (*KEYS, 1, 4)
+    for first, second in (((), ()), (KEYS, ()), ((), KEYS), (KEYS[:2], KEYS[2:]))]})
+
+
+def find_asset(key, loaded, optional, first_state, last_bank):
+    def setup(w):
+        init_banks(w)
+        for index, state, ids in ((0, first_state, KEYS), (4, 7, ()), (31, 7, (*KEYS[:2], 3, *KEYS[2:]))):
+            if index == 31 and not last_bank:
+                continue
+            addr = LOADS + index * LOAD_SIZE
+            start = SCRATCH + index * 0x200
+            w.u64(addr, SCRATCH + 0x5000)
+            entries(w, start, ids)
+            if loaded:
+                w.u64(addr + 0x1238, start)
+                w.u64(addr + 0x1240, SCRATCH + 0x8000)
+                w.u32(addr + 0x1250, len(ids))
+                w.u32(addr + 0x1270, state)
+            else:
+                w.u64(addr + 0x908, start)
+                w.u32(addr + 0x910, len(ids))
+                w.u32(addr + 0x914, 123 + index)
+                w.u32(addr + 0x918, state)
+
+    return {"args": [key, b"\xCC" * 8, b"\xAA" * 8 if optional else 0], "setup": setup}
+
+
+for loaded, symbol in (
+    (False, "?SND_AssetBankFindEntry@@YA_NIPEAPEBUSndAssetBankEntry@@PEAH@Z"),
+    (True, "?SND_AssetBankFindLoaded@@YA_NIPEAPEBUSndAssetBankEntry@@PEAPEBX@Z"),
+):
+    CASES.append({"symbol": symbol, "ret": "char", "observe": BANK_LOCK, "fakes": LOCK_FAKES, "inputs": [
+        find_asset(key, loaded, optional, state, last) for key in (*KEYS, 4) for optional in (False, True)
+        for state, last in ((0, False), (0, True), (1, True), (7, True))]})
