@@ -203,3 +203,15 @@ void XAnimCalcRelDeltaParts(const XAnimParts *parts, float scale, float time1, f
 void XAnimCalcAbsDeltaParts(const XAnimParts *parts, float scale, float time, XAnimRotPos *result);
 void XAnimGetRelDelta(const XAnim *anims, int animIndex, float *rot, float *trans, float time1, float time2);
 void XAnimGetAbsDelta(const XAnimParts *parts, float *rot, float *trans, float time);
+
+struct XAnimDeltaInfo
+{
+    bool clear;
+    bool normalize;
+    bool absolute;
+    bool useGoalWeight;
+};
+
+void XAnimCalcDeltaTree(const DObj *obj, unsigned int infoIndex, float weightScale, XAnimDeltaInfo deltaInfo, XAnimRotPos *result);
+void XAnimCalcDelta(const DObj *obj, int animIndex, float *rot, float *trans, bool useGoalWeight);
+void XAnimCalcAbsDelta(const DObj *obj, int animIndex, float *rot, float *trans);

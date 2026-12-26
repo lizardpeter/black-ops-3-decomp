@@ -385,6 +385,98 @@ unsigned int XAnimRestartNode(XAnimTree *tree, unsigned int infoIndex, float goa
     return infoIndex;
 }
 
+static float DeltaWeight(unsigned int index, bool useGoalWeight)
+{
+    const XAnimState &state = g_xAnimInfo[index].state;
+    return useGoalWeight ? state.goalWeight : state.weight;
+}
+
+static float RotationLengthSq(const float *q)
+{
+    return q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+}
+
+// 1423FFB80
+void XAnimCalcDeltaTree(const DObj *obj, unsigned int infoIndex, float weightScale, XAnimDeltaInfo deltaInfo, XAnimRotPos *result)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (deltaInfo.clear)
+        memset(result, 0, sizeof(*result));
+
+    if (info.animToModel)
+    {
+        if (deltaInfo.absolute)
+            XAnimCalcAbsDeltaParts(info.parts, weightScale, info.state.currentAnimTime, result);
+        else
+            XAnimCalcRelDeltaParts(info.parts, weightScale, info.state.oldTime, info.state.currentAnimTime, result, 1);
+        return;
+    }
+
+    unsigned int first = info.children;
+    while (first && DeltaWeight(first, deltaInfo.useGoalWeight) == 0.0f)
+        first = g_xAnimInfo[first].next;
+    if (!first)
+        return;
+    unsigned int second = g_xAnimInfo[first].next;
+    while (second && DeltaWeight(second, deltaInfo.useGoalWeight) == 0.0f)
+        second = g_xAnimInfo[second].next;
+    if (!second)
+    {
+        XAnimCalcDeltaTree(obj, first, weightScale, deltaInfo, result);
+        return;
+    }
+
+    XAnimRotPos local;
+    XAnimRotPos *blend = deltaInfo.clear ? result : &local;
+    XAnimDeltaInfo childInfo = { true, true, deltaInfo.absolute, deltaInfo.useGoalWeight };
+    XAnimCalcDeltaTree(obj, first, DeltaWeight(first, deltaInfo.useGoalWeight), childInfo, blend);
+    childInfo.clear = false;
+    for (unsigned int i = second; i; i = g_xAnimInfo[i].next)
+    {
+        float weight = DeltaWeight(i, deltaInfo.useGoalWeight);
+        if (weight != 0.0f)
+            XAnimCalcDeltaTree(obj, i, weight, childInfo, blend);
+    }
+
+    if (!deltaInfo.normalize)
+    {
+        if (result->weight != 0.0f)
+        {
+            float inv = 1.0f / result->weight;
+            for (int i = 0; i < 3; ++i)
+                result->trans[i] *= inv;
+        }
+        return;
+    }
+
+    float len = RotationLengthSq(blend->rot);
+    if (len != 0.0f)
+    {
+        int estimate = 0x5F3759DF - (__builtin_bit_cast(int, len) >> 1);
+        float inv = __builtin_bit_cast(float, estimate);
+        float factor = (1.5f - len * 0.5f * inv * inv) * inv * weightScale;
+        for (int i = 0; i < 4; ++i)
+        {
+            if (deltaInfo.clear)
+                result->rot[i] *= factor;
+            else
+                result->rot[i] += blend->rot[i] * factor;
+        }
+    }
+    if (blend->weight != 0.0f)
+    {
+        float factor = weightScale / blend->weight;
+        for (int i = 0; i < 3; ++i)
+        {
+            if (deltaInfo.clear)
+                result->trans[i] *= factor;
+            else
+                result->trans[i] += blend->trans[i] * factor;
+        }
+        result->weight = deltaInfo.clear ? weightScale : weightScale + result->weight;
+    }
+}
+
 // 142400070
 unsigned int XAnimGetSubtreeInfoIndex(int animIndex, unsigned int infoIndex)
 {
@@ -445,6 +537,53 @@ int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex)
     return -1;
 }
 
+// 142400B80
+void XAnimCalcDelta(const DObj *obj, int animIndex, float *rot, float *trans, bool useGoalWeight)
+{
+    unsigned int index = XAnimGetInfoIndex(obj->tree, animIndex);
+    XAnimRotPos result = {};
+    if (index)
+        XAnimCalcDeltaTree(obj, index, 1.0f, { true, false, false, useGoalWeight }, &result);
+    if (result.rot[2] != 0.0f && result.rot[3] != 0.0f)
+    {
+        rot[0] = result.rot[2];
+        rot[1] = result.rot[3];
+    }
+    else
+    {
+        rot[0] = 0.0f;
+        rot[1] = 1.0f;
+    }
+    for (int i = 0; i < 3; ++i)
+        trans[i] = result.trans[i];
+}
+
+static void CopyAbsDelta(const XAnimRotPos &result, float *rot, float *trans)
+{
+    if (RotationLengthSq(result.rot) == 0.0f)
+    {
+        rot[0] = rot[1] = rot[2] = 0.0f;
+        rot[3] = 1.0f;
+    }
+    else
+    {
+        for (int i = 0; i < 4; ++i)
+            rot[i] = result.rot[i];
+    }
+    for (int i = 0; i < 3; ++i)
+        trans[i] = result.trans[i];
+}
+
+// 142400C70
+void XAnimCalcAbsDelta(const DObj *obj, int animIndex, float *rot, float *trans)
+{
+    unsigned int index = XAnimGetInfoIndex(obj->tree, animIndex);
+    XAnimRotPos result = {};
+    if (index)
+        XAnimCalcDeltaTree(obj, index, 1.0f, { true, false, true, true }, &result);
+    CopyAbsDelta(result, rot, trans);
+}
+
 // 142400D80
 void XAnimGetRelDelta(const XAnim *anims, int animIndex, float *rot, float *trans, float time1, float time2)
 {
@@ -465,19 +604,7 @@ void XAnimGetAbsDelta(const XAnimParts *parts, float *rot, float *trans, float t
 {
     XAnimRotPos result = {};
     XAnimCalcAbsDeltaParts(parts, 1.0f, time, &result);
-    const float *q = result.rot;
-    if (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3] == 0.0f)
-    {
-        rot[0] = rot[1] = rot[2] = 0.0f;
-        rot[3] = 1.0f;
-    }
-    else
-    {
-        for (int i = 0; i < 4; ++i)
-            rot[i] = q[i];
-    }
-    for (int i = 0; i < 3; ++i)
-        trans[i] = result.trans[i];
+    CopyAbsDelta(result, rot, trans);
 }
 
 // 142401230
