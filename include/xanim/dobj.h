@@ -67,3 +67,6 @@ void DObjGetBoneInfo(const DObj *obj, XBoneInfo **boneInfo);
 void DObjSetLocalTagInternal(DObj *obj, const float *trans, const float *angles, short boneIndex);
 void DObjSetAngles(DObjAnimMat *rotTrans, const float *angles);
 void DObjLock(DObj *obj);
+void DObjAddHierarchyBits(DObj *obj, short boneIndex, unsigned int *partBits);
+void DObjGetBasePoseMatrix(DObj *obj, short boneIndex, DObjAnimMat *outMat);
+void DObjCalcBaseSkel(DObj *obj, DObjAnimMat *skel, unsigned int *partBits);

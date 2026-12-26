@@ -70,7 +70,8 @@ struct XModel
     char padC[4];
     const unsigned int *boneNames;
     const unsigned char *parentList;
-    char pad20[0x20];
+    char pad20[0x18];
+    const struct DObjAnimMat *baseMat;
     int numLods;
     float areaScale;
     float cullOutRadius;

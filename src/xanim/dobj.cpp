@@ -1,6 +1,73 @@
 // xanim/dobj.cpp (reconstructed)
 #include "universal/q_shared.h"
 #include "xanim/dobj.h"
+#include "script/scr_memtree.h"
+
+bool IKImport_IsIKEntity(const unsigned char *obj);
+void IKImport_SetIKPartBits(const DObj *obj, unsigned int *partBits);
+
+struct DObjDuplicateParts
+{
+    unsigned int partBits[12];
+    struct Pair
+    {
+        short child;
+        short parent;
+    } pairs[1];
+};
+
+// 1423F56D0
+void DObjAddHierarchyBits(DObj *obj, short boneIndex, unsigned int *partBits)
+{
+    const DObjDuplicateParts *duplicates = (const DObjDuplicateParts *)ScrStringValue(obj->duplicatePartsRef);
+    const XModel **models = obj->models;
+    int startIndex[32];
+    int modelIndex = 0;
+    int total = 0;
+    for (; modelIndex < obj->numModels; ++modelIndex)
+    {
+        startIndex[modelIndex] = total;
+        total += models[modelIndex]->numBones;
+        if (boneIndex < total)
+            break;
+    }
+    if (modelIndex == obj->numModels)
+        return;
+
+    partBits[0] |= 0x80000000u;
+    if (IKImport_IsIKEntity((const unsigned char *)obj))
+        IKImport_SetIKPartBits(obj, partBits);
+
+    const short *modelParents = (const short *)(models + obj->numModels);
+    for (;;)
+    {
+        unsigned int mask = 0x80000000u >> (boneIndex & 31);
+        partBits[boneIndex >> 5] |= mask;
+        if (duplicates->partBits[boneIndex >> 5] & mask)
+        {
+            const DObjDuplicateParts::Pair *pair = duplicates->pairs;
+            while (pair->child != boneIndex)
+                ++pair;
+            boneIndex = pair->parent;
+        }
+        else
+        {
+            const XModel *model = models[modelIndex];
+            int local = boneIndex - startIndex[modelIndex] - model->numRootBones;
+            if (local >= 0)
+            {
+                boneIndex -= model->parentList[local];
+                continue;
+            }
+            boneIndex = modelParents[modelIndex];
+            if (boneIndex == -1)
+                return;
+        }
+        do
+            --modelIndex;
+        while (boneIndex < startIndex[modelIndex]);
+    }
+}
 
 // 1423F66D0
 void DObjGetBounds(const DObj *obj, float *mins, float *maxs)
@@ -101,6 +168,23 @@ int DObjGetModelBoneIndex(const DObj *obj, const char *modelName, unsigned int n
     }
     *index = -1;
     return 0;
+}
+
+// 1423F79B0
+void DObjGetBasePoseMatrix(DObj *obj, short boneIndex, DObjAnimMat *outMat)
+{
+    const XModel *first = obj->models[0];
+    if (boneIndex < first->numBones)
+    {
+        *outMat = first->baseMat[boneIndex];
+        return;
+    }
+
+    unsigned int parentBits[12] = {};
+    DObjAnimMat skel[384];
+    DObjAddHierarchyBits(obj, boneIndex, parentBits);
+    DObjCalcBaseSkel(obj, skel, parentBits);
+    *outMat = skel[boneIndex];
 }
 
 // 1423F7A70
