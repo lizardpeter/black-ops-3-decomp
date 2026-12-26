@@ -1081,7 +1081,8 @@ int sub_141D45D40(char *state, GfxDrawCallList *list, unsigned int index)
 // ---- state objects ------------------------------------------------------------------------------------------
 // Names and order from the PS4 builds' r_state.cpp (R_HW_CreateBlendState, R_HW_CreateDepthStencilState,
 // R_HW_CreateRasterizerState, and the three RB_GfxStateMap_*Less comparators). Each keeps every object it has made
-// in an array sorted by its comparator, looks there first, and sorts the array again after adding to it.
+// in an array sorted by its comparator, looks there first, and sorts the array again after adding to it. The exe
+// inlines the reverse comparison that checks the result of each lower bound search.
 
 // 141DC57D0  gfx_d3d/r_state.cpp
 // A single blend description sorts before independent ones. Only the targets the device uses count.
@@ -1198,32 +1199,8 @@ void *R_HW_CreateBlendState(const GfxStateMap *stateMap)
 		GfxStateMap *end = unk_154895110 + unk_1546836B8;
 		GfxStateMap *found = sub_141DEFC30(unk_154895110, end, stateMap, RB_GfxStateMap_BlendStateLess);
 		end = unk_154895110 + unk_1546836B8;
-		if (found != end)
-		{
-			// !RB_GfxStateMap_BlendStateLess(*stateMap, *found), inline
-			const unsigned int separate = stateMap->flags & 1;
-			const unsigned int foundSeparate = found->flags & 1;
-			bool less;
-			if (separate == foundSeparate)
-			{
-				const unsigned int count = separate ? 8 : 1;
-				less = false;
-				for (unsigned int i = 0; i < count; ++i)
-				{
-					if (stateMap->blend[i] != found->blend[i])
-					{
-						less = stateMap->blend[i] < found->blend[i];
-						break;
-					}
-				}
-			}
-			else
-			{
-				less = separate < foundSeparate;
-			}
-			if (!less)
-				return found->blendState;
-		}
+		if (found != end && !RB_GfxStateMap_BlendStateLess(*stateMap, *found))
+			return found->blendState;
 	}
 
 	D3D11_BLEND_DESC desc;
@@ -1259,19 +1236,8 @@ void *R_HW_CreateDepthStencilState(const GfxStateMap *stateMap)
 	{
 		GfxStateMap *found = sub_141DEFC30(unk_154893510, unk_154893510 + unk_1546836BC, &key,
 			RB_GfxStateMap_DepthStencilStateLess);
-		if (found != unk_154893510 + unk_1546836BC)
-		{
-			// !RB_GfxStateMap_DepthStencilStateLess(key, *found), inline
-			bool less = false;
-			if (key.depth != found->depth)
-				less = key.depth < found->depth;
-			else if (key.stencilFront != found->stencilFront)
-				less = key.stencilFront < found->stencilFront;
-			else if (key.stencilBack != found->stencilBack)
-				less = key.stencilBack < found->stencilBack;
-			if (!less)
-				return found->depthStencilState;
-		}
+		if (found != unk_154893510 + unk_1546836BC && !RB_GfxStateMap_DepthStencilStateLess(key, *found))
+			return found->depthStencilState;
 	}
 
 	D3D11_DEPTH_STENCIL_DESC desc;
@@ -1313,7 +1279,7 @@ void *R_HW_CreateRasterizerState(const GfxStateMap *stateMap, unsigned char dept
 	{
 		GfxStateMap *found = sub_141DEFC30(unk_154891910, unk_154891910 + unk_1546836B4, &key,
 			RB_GfxStateMap_PrimitiveStateLess);
-		if (found != unk_154891910 + unk_1546836B4 && !(key.flags < found->flags))
+		if (found != unk_154891910 + unk_1546836B4 && !RB_GfxStateMap_PrimitiveStateLess(key, *found))
 			return found->rasterizerState;
 	}
 
