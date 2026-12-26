@@ -2,7 +2,10 @@
 // (+0x28) and, where needed, a setup function (+0x30). The function names come from the PS4 build's
 // gfx_d3d/rb_postfx_filters.cpp. Some predicates return the setting byte as it stands, others test it for nonzero.
 
+#include <math.h>
+
 #include "gfx_d3d/rb_postfx_filters.h"
+#include "gfx_d3d/rb_backend_bodies.h"
 #include "gfx_d3d/rb_compute.h"
 #include "universal/com_math.h"
 #include "universal/dvar.h"
@@ -723,5 +726,74 @@ bool sub_141D69040(char *state, const char *viewInfo)
 	}
 	SetFilterScale(state, viewInfo, unk_1486BF3E8);
 	SetInverseView(state, 0x33, viewInfo);
+	return true;
+}
+
+// These three effects have the same timing fields and distortion controls (PS4: GfxCompositeFx).
+struct GfxCompositeFx
+{
+	float distortionScale[2];
+	float blurRadius;
+	float distortionMagnitude;
+	char unk10[12];
+	unsigned int startMSec;
+	unsigned int currentTime;
+	int duration;
+	unsigned char enabled;
+};
+static_assert(sizeof(GfxCompositeFx) == 0x2C, "GfxCompositeFx");
+
+static float CompositeFade(const GfxCompositeFx *fx)
+{
+	// Keep the integer wrap and the two roundings. Computing elapsed / duration instead can change the first frame.
+	const int remaining = (int)(fx->startMSec - fx->currentTime + fx->duration);
+	return 1.0f - (float)remaining / (float)fx->duration;
+}
+
+static bool SetupDistortion(char *state, const GfxCompositeFx *fx)
+{
+	float fade = 1.0f;
+	if (fx->duration)
+	{
+		fade = CompositeFade(fx);
+		if (fade <= 0.0f)
+			return false;
+		if (fade > 1.0f)
+			fade = 1.0f;
+	}
+	const float y = fx->distortionScale[1];
+	backend::SetConstantIfNew(state, 0x33, fx->distortionScale[0], y, y > 0.0f ? 1.0f / y : 0.0f, fx->distortionMagnitude);
+	backend::SetConstantIfNew(state, 0x34, fade, 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D67E90
+bool RB_SetupElectrifiedFX(char *state, const char *viewInfo)
+{
+	return SetupDistortion(state, (const GfxCompositeFx *)(PostFx(viewInfo) + 0x16C8));
+}
+
+// 141D68020
+bool RB_SetupTransportedFX(char *state, const char *viewInfo)
+{
+	return SetupDistortion(state, (const GfxCompositeFx *)(PostFx(viewInfo) + 0x16F4));
+}
+
+// 141D6A510
+// Water uses the same fraction without clamping. Its phase is periodic in the scene's floatTime.
+bool RB_SetupWaterSheetingFX(char *state, const char *viewInfo)
+{
+	const float time = *(const float *)(state + 0x22C8);
+	const float angle = (time - floorf(time)) * 6.2831855f;
+	const float sine = sinf(angle);
+	const float cosine = cosf(angle);
+	const GfxCompositeFx *fx = (const GfxCompositeFx *)(PostFx(viewInfo) + 0x138);
+	const float scale = fx->distortionScale[1] > 0.0f ? fx->distortionScale[1] : 0.0f;
+	const float fade = fx->duration ? CompositeFade(fx) : 0.0f;
+	const float x = sine * fx->distortionScale[0];
+	const float y = 1.0f - scale * time;
+	SetConstant(state, 0x33, 1.0f, 0.475f, cosine * 0.5f, sine * 0.5f);
+	SetConstant(state, 0x34, x, y, x * 0.475f, y * 0.475f);
+	SetConstant(state, 0x35, 1.0f - (fade + fade), fx->distortionMagnitude, 0.0f, 0.0f);
 	return true;
 }

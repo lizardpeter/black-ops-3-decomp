@@ -256,3 +256,29 @@ CASES += [setup_case(name, SHADERS) for name in (
     "RB_SetupEVFX", "RB_SetupEdgeFX", "RB_SetupEVScanlinesFX", "RB_SetupKeylineFx", "RB_SetupWobbleFx",
     "RB_SetupHotZoneFX", "RB_SetupWeakPointFX", "RB_SetupHitZoneFX", "RB_SetupEACPathFX", "sub_141D69040",
     "RB_SetupTacScanFX", "sub_141D692A0", "RB_SetupMotionPulseFX", "RB_SetupRadioactiveFX", "RB_SetupRadialPulseFX")]
+
+
+def composite_inputs(offset):
+    r = random.Random(0x141D67E90)
+    out = []
+    timings = [(0, 0, 0), (4, 3, 8), (4, 4, 8), (4, 8, 8), (4, 12, 8), (4, 15, 8),
+               (100, 101, 100000000), (0xFFFFFFF0, 20, 100), (0, 4, -1), (2, 0x80000000, -2147483648)]
+    for i, ((start, now, duration), y) in enumerate(itertools.product(timings, (*LEVELS, 0.5, 2.0))):
+        fx = struct.pack("<4f12xIIi", 2.0, y, 0.75, 3.0, start, now, duration)
+
+        def setup(w, fx=fx):
+            w.u64(VIEW + 0x400, SETTINGS)
+            w.write(SETTINGS + offset, fx)
+
+        for cached in (False, True):
+            s = bytearray(state(r, i)) + bytearray(0x100)
+            struct.pack_into("<f", s, 0x22C8, r.choice((-2.5, -0.0, 0.25, 0.999, 1.0, 4321.125)))
+            if cached:
+                struct.pack_into("<8f", s, 0x730, 2.0, y, 1.0 / y if y > 0 else 0.0, 3.0, 1.0, -0.0, 0.0, 0.0)
+            out.append({"args": [bytes(s), VIEW], "setup": setup})
+    return out
+
+
+CASES += [setup_case("RB_SetupElectrifiedFX", composite_inputs(0x16C8)),
+          setup_case("RB_SetupTransportedFX", composite_inputs(0x16F4)),
+          setup_case("RB_SetupWaterSheetingFX", composite_inputs(0x138))]

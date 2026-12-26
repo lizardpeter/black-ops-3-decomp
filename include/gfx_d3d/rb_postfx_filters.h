@@ -75,3 +75,7 @@ bool RB_SetupWeakPointFX(char *state, const char *viewInfo);
 bool RB_SetupHitZoneFX(char *state, const char *viewInfo);
 bool RB_SetupEACPathFX(char *state, const char *viewInfo);
 bool sub_141D69040(char *state, const char *viewInfo);
+
+bool RB_SetupElectrifiedFX(char *state, const char *viewInfo);
+bool RB_SetupTransportedFX(char *state, const char *viewInfo);
+bool RB_SetupWaterSheetingFX(char *state, const char *viewInfo);
