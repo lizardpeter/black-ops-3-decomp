@@ -264,3 +264,61 @@ for symbol in ("?SND_GetDuckById@@YAPEAUSndDuck@@I@Z", "?SND_GetReverb@@YAPEAUSn
 
 CASES.append({"symbol": "?SND_EntryCompare@@YAHPEBX0@Z", "ret": "int", "inputs": [
     [struct.pack("<I", a) + b"\xFF" * 32, struct.pack("<I", b) + bytes(32)] for a in KEYS for b in KEYS]})
+
+
+BANK_CHECKS = {"Com_PrintWarning": "iiss", "Com_Error_": "siis"}
+CHECK_FAKES = {name: (lambda mu: None) for name in BANK_CHECKS}
+QSORT = "api-ms-win-crt-utility-l1-1-0.dll!qsort"
+
+
+def bank_header(file=0, size=4096, table_offset=0x800, checksum=0x900, count=1, named=True):
+    bank = bytearray(0x918)
+    struct.pack_into("<III", bank, 0, 0x23585532, 15, 36)
+    struct.pack_into("<I", bank, 0x14, count)
+    struct.pack_into("<qqq", bank, 0x20, size, table_offset, checksum)
+    if named:
+        bank[0x800:0x805] = b"audio"
+    struct.pack_into("<i", bank, 0x90C, file)
+    return bank
+
+
+def header_input(file=0, actual=4096, corrupt=None, globals_ok=True, **fields):
+    bank = bank_header(file=file, **fields)
+    if corrupt is not None:
+        bank[corrupt] ^= 1
+
+    def setup(w):
+        w.u32(G_SB, 0x12233445 if globals_ok else 0)
+        if 0 <= file < 128:
+            w.u64(0x148E4C8B0 + 0x158 * file, actual)
+
+    return {"args": [0, bytes(bank)], "setup": setup}
+
+
+def toc_input(items, named=True, globals_ok=True):
+    bank = bank_header(named=named)
+    struct.pack_into("<QII", bank, 0x900, SCRATCH, len(items), 0xAABBCCDD)
+
+    def setup(w):
+        w.u32(G_SB, 0x12233445 if globals_ok else 0)
+        for i, (size, offset) in enumerate(items):
+            w.write(SCRATCH + 0x24 * i, struct.pack("<II8xq", len(items) - i, size, offset))
+
+    return {"args": [0, bytes(bank)], "setup": setup}
+
+
+CASES.extend([
+    {"symbol": "?SND_HeaderCheck@@YA_NPEAUSndBank@@PEBUSndAssetBankLoad@@@Z", "ret": "char",
+     "observe": BANK_CHECKS, "fakes": CHECK_FAKES, "inputs": [
+         *[header_input(corrupt=c, named=n) for c in (None, 0, 4, 8) for n in (True, False)],
+         *[header_input(file=f, actual=a) for f in (-1, 0, 127, 128) for a in (0, 4095, 4096)],
+         *[header_input(count=n, table_offset=o) for n in (0, 1) for o in (0, 4096, 4097)],
+         header_input(checksum=4096), header_input(checksum=4097), header_input(globals_ok=False),
+     ]},
+    {"symbol": "?SND_TocCheck@@YA_NPEAUSndBank@@PEAUSndAssetBankLoad@@@Z", "ret": "char",
+     "observe": {**BANK_CHECKS, QSORT: "qqqq"}, "fakes": CHECK_FAKES, "inputs": [
+         toc_input([]), toc_input([(32, 0x800)], globals_ok=False),
+         *[toc_input([(32, 0x800), (size, offset)], named) for named in (False, True)
+           for size in (0, 4095, 4096, 0xFFFFFFFF) for offset in (0, 4095, 4096)],
+     ]},
+])

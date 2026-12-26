@@ -85,20 +85,31 @@ struct SndBank
 	SndDuck *ducks;
 };
 
-struct SndAssetBank
+struct SndAssetBankLoad
 {
-	char pad00[0x900];
+	unsigned int magic;
+	unsigned int version;
+	unsigned int entrySize;
+	char pad0C[8];
+	unsigned int headerEntryCount;       // +0x014
+	char pad18[8];
+	long long fileSize;                  // +0x020
+	long long entriesOffset;
+	long long checksumOffset;
+	char pad38[0x800 - 0x38];
+	char filename[256];                  // +0x800
 	SndAssetBankEntry *entries;          // +0x900
 	unsigned int entryCount;
 	int file;
 	int valid;
+	int reading;
 };
 
 struct SndBankLoad
 {
 	SndBank *bank;
-	SndAssetBank streamAssetBank;        // +0x008
-	SndAssetBank loadAssetBank;          // +0x920
+	SndAssetBankLoad streamAssetBank;        // +0x008
+	SndAssetBankLoad loadAssetBank;          // +0x920
 	SndAssetBankEntry *loadedEntries;    // +0x1238
 	const char *loadedData;
 	char pad1248[8];
@@ -162,3 +173,14 @@ static Row *FindBankRow(unsigned int id, Row *SndBank::*rows, unsigned int SndBa
 }
 
 int SND_EntryCompare(const void *a, const void *b);
+
+// The file size field of each record in the file id table.
+struct SndFileSize
+{
+	long long size;
+	char pad08[0x150];
+};
+extern SndFileSize unk_148E4C8B0[128];
+
+bool SND_HeaderCheck(SndBank *bank, const SndAssetBankLoad *assetBank);
+bool SND_TocCheck(SndBank *bank, SndAssetBankLoad *assetBank);

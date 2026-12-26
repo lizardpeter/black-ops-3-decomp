@@ -1,7 +1,10 @@
 #include "sound/snd_bank.h"
 #include "sound/snd_globals.h"
 #include "sound/snd_utils.h"
-#include "universal/sys_critsect.h"
+#include "qcommon/common.h"
+#include "qcommon/qcommon.h"
+
+#include <stdlib.h>
 
 // 142654910
 unsigned int SND_AssetBankGetFrameRate(const SndAssetBankEntry *entry)
@@ -143,7 +146,7 @@ bool SND_AssetBankFindEntry(unsigned int id, const SndAssetBankEntry **entry, in
 	bool found = false;
 	for (const SndBankLoad &load : g_sb.loads)
 	{
-		const SndAssetBank &bank = load.streamAssetBank;
+		const SndAssetBankLoad &bank = load.streamAssetBank;
 		if (!load.bank || !bank.valid)
 			continue;
 		const SndAssetBankEntry *match = FindEntry(id, bank.entries, bank.entryCount);
@@ -226,4 +229,48 @@ SndReverb *SND_GetReverb(unsigned int id)
 SndDuck *SND_GetDuckById(unsigned int id)
 {
 	return FindBankRow(id, &SndBank::ducks, &SndBank::duckCount, true);
+}
+
+static void SND_BankGlobalsTest()
+{
+	if (g_sb.magic != 0x12233445)
+		Com_Error_("", 0, ERR_SERVERDISCONNECT, "SOUND: sound bank globals overwritten\n");
+}
+
+// 142656C20
+bool SND_HeaderCheck(SndBank *bank, const SndAssetBankLoad *assetBank)
+{
+	SND_BankGlobalsTest();
+	if (!assetBank->filename[0])
+		return true;
+	const long long size = (unsigned int)assetBank->file < 128 ? unk_148E4C8B0[assetBank->file].size : 0;
+	if (assetBank->magic != 0x23585532 || assetBank->version != 15 || assetBank->entrySize != sizeof(SndAssetBankEntry)
+	    || (size && (assetBank->fileSize != size || assetBank->checksumOffset > size
+	        || (assetBank->headerEntryCount && (!assetBank->entriesOffset || assetBank->entriesOffset > size)))))
+	{
+		Com_PrintWarning(8, 28, "SOUND ERROR: invalid header %s\n", assetBank->filename);
+		return false;
+	}
+	SND_BankGlobalsTest();
+	return true;
+}
+
+// 142656F70
+bool SND_TocCheck(SndBank *bank, SndAssetBankLoad *assetBank)
+{
+	if (!assetBank->filename[0])
+		return true;
+	for (unsigned int i = 0; i < assetBank->entryCount; ++i)
+	{
+		const SndAssetBankEntry &entry = assetBank->entries[i];
+		if (entry.size >= assetBank->fileSize || (long long)entry.offset >= assetBank->fileSize)
+		{
+			Com_PrintWarning(8, 28, "SOUND ERROR: invalid entry in sound bank %s\n", assetBank->filename);
+			return false;
+		}
+	}
+	qsort(assetBank->entries, assetBank->entryCount, sizeof(SndAssetBankEntry), SND_EntryCompare);
+	assetBank->valid = 1;
+	SND_BankGlobalsTest();
+	return true;
 }
