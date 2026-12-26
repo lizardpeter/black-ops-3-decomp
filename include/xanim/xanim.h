@@ -98,6 +98,8 @@ static_assert(sizeof(XModelNameMap) == 8);
 int XAnimGetAnimIndex(const XAnim *anims, unsigned int name);
 int XAnimGetAnimIndex(const XAnim *anims, const char *name);
 void XAnimInitModelMap(const XModel *const *models, unsigned int numModels, XModelNameMap *modelMap);
+const char *XAnimGetAnimDebugName(const XAnim *anims, int animIndex);
+void XAnimSetupSyncNodes_r(XAnim *anims, int animIndex, int parFlags);
 bool XAnimHasTime(const XAnim *anims, int animIndex);
 bool XAnimIsLooped(const XAnim *anims, int animIndex);
 bool XAnimIsClientNode(const XAnim *anims, int animIndex);

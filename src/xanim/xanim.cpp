@@ -21,6 +21,8 @@ extern fileData_t *com_hunkData;
 extern char *gScrMemTreeGlob;
 
 void *DB_FindXAssetHeader(int type, const char *name, bool errorIfMissing, int waitTime);
+bool DB_IsXAssetDefault(int type, const char *name);
+const char *va(const char *format, ...);
 unsigned int SL_GetLowercaseString(const char *name, unsigned int user, int len, int type);
 unsigned int SL_GetStringOfSize(const char *str, unsigned int user, unsigned int len, int type);
 struct RefString;
@@ -615,6 +617,20 @@ int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex)
     return -1;
 }
 
+// 142400400
+const char *XAnimGetAnimDebugName(const XAnim *anims, int animIndex)
+{
+    const XAnimEntry &entry = anims->entries[animIndex];
+    if (anims->debugAnimNames)
+    {
+        const char *name = ScrStringValue(anims->debugAnimNames[animIndex]);
+        if (!entry.numAnims && DB_IsXAssetDefault(3, entry.parts->name))
+            return va("^3%s (missing)", name);
+        return name;
+    }
+    return entry.numAnims ? va("%i", animIndex) : entry.parts->name;
+}
+
 // 142400B80
 void XAnimCalcDelta(const DObj *obj, int animIndex, float *rot, float *trans, bool useGoalWeight)
 {
@@ -987,6 +1003,60 @@ int XAnimSetGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWe
     }
     info.notifyChild = 0;
     return 0;
+}
+
+// Function-local static iFoo in the PS4 build.
+extern unsigned int XAnimSetupSyncNodes_iFoo;
+
+// 142402060
+void XAnimSetupSyncNodes_r(XAnim *anims, int animIndex, int parFlags)
+{
+    XAnimEntry *entry = &anims->entries[animIndex];
+    if (parFlags & 3)
+    {
+        if (!entry->numAnims)
+        {
+            bool loop = (parFlags & 1) != 0;
+            if (entry->parts->bLoop == loop || DB_IsXAssetDefault(3, entry->parts->name))
+                return;
+            const char *treeName = ScrStringValue(anims->name);
+            const char *animName = XAnimGetAnimDebugName(anims, animIndex);
+            Com_Error_("", 0, ERR_SERVERDISCONNECT,
+                       loop ? "\x15" "animation '%s' in '%s' cannot be sync looping and nonlooping"
+                            : "\x15" "animation '%s' in '%s' cannot be sync nonlooping and looping",
+                       animName, treeName);
+            return;
+        }
+        if (entry->flags & 3)
+        {
+            int depth = 0;
+            do
+            {
+                ++depth;
+                entry = &anims->entries[entry->blend.children];
+            } while (entry->numAnims);
+            const char *name = XAnimGetAnimDebugName(anims, animIndex);
+            Com_Error_("", 0, ERR_SERVERDISCONNECT,
+                       "\x15" "duplicate specification of animation sync in '%s', %d nodes above '%s'",
+                       ScrStringValue(anims->name), depth, name);
+        }
+    }
+
+    int count = entry->numAnims;
+    if (!count)
+        return;
+    int childFlags = (entry->flags & 0x63) | parFlags;
+    if (childFlags & 0x20)
+        ++XAnimSetupSyncNodes_iFoo;
+    if (entry->flags & 3)
+    {
+        if ((entry->flags & 3) == 3)
+            Com_Error_("", 0, ERR_SERVERDISCONNECT, "\x15" "animation cannot be sync looping and sync nonlooping");
+        entry->flags |= 4;
+    }
+    entry->flags |= parFlags;
+    for (int i = 0; i < count; ++i)
+        XAnimSetupSyncNodes_r(anims, entry->blend.children + i, childFlags);
 }
 
 // 142402260
