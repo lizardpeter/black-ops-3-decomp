@@ -187,6 +187,7 @@ void XAnimCloneAnimTree(const XAnimTree *from, XAnimTree *to);
 void XAnimCloneClientAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned int fromIndex, unsigned int toParent);
 
 typedef void *(*XAnimAlloc)(unsigned long long size);
+void XAnimInit();
 void XAnimCreate(XAnim *anims, int animIndex, const char *name);
 void XAnimBlend(XAnim *anims, int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);
 XAnim *XAnimCreateAnimsWithValues(const char *name, int size, int paramCount, bool makeSearchable, XAnimAlloc alloc);

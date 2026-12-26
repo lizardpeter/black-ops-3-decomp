@@ -33,6 +33,17 @@ static unsigned int AnimName(const char *name)
     return SL_GetLowercaseString(name, 0, len + 1, 13);
 }
 
+// 1423FD7B0
+void XAnimInit()
+{
+    for (unsigned int i = 0; i < 6000; ++i)
+    {
+        g_xAnimInfo[i].prev = (i + 5999) % 6000;
+        g_xAnimInfo[i].next = (i + 1) % 6000;
+    }
+    memset(&g_xAnimInfo[0].state, 0, sizeof(XAnimState));
+}
+
 // 1423FD840
 void XAnimCreate(XAnim *anims, int animIndex, const char *name)
 {
