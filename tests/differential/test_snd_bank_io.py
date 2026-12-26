@@ -112,3 +112,48 @@ CASES.append({"symbol": "?SND_EnqueueLoadedAssets@@YAXPEAUSndBankLoad@@@Z", "ret
                         "SD_Alloc": lambda mu: SCRATCH + (0x1000 if mu.reg_read(UC_X86_REG_R8) == 256 else 0x2000)},
               "inputs": [enqueue(items) for items in ([], [(0, 0)], [(4, 0)], [(64, 2048)],
                                                       [(4, 4096), (192, 2048)], [(4096, 0), (128, 2048), (16, 8192)])]})
+
+
+def update(state, pending=0, error=0, gated=False, fail=None):
+    buf = bytearray(load(0))
+    struct.pack_into("<Q", buf, 0, SCRATCH)
+    struct.pack_into("<III", buf, 0x1268, pending, error, state)
+    struct.pack_into("<III", buf, 0x914, 10, 1, 1)
+    struct.pack_into("<III", buf, 0x122C, 11, 1, 1)
+    struct.pack_into("<I", buf, 0x934, 103)
+
+    def setup(w):
+        ready(w)
+        w.u32(G_SB + 0x38F60, int(gated))
+        w.u64(G_SB + 0x38F70, SCRATCH if gated else 0 if state == 0 else HEAP)
+        w.write(G_SB + 0x38F78, b"\xCC" * 2048)
+        for offset in (0x50, 0x60, 0x10060, 0x14058, 0x14060):
+            w.u64(G_SB + offset, 0x1234)
+
+    def check(what):
+        def call(mu):
+            # Both checks ignore their first argument in Store.
+            asset = mu.reg_read(UC_X86_REG_RDX)
+            _MACHINES[id(mu)].observed.append((what, asset, bytes(mu.mem_read(asset, 16)),
+                                              bytes(mu.mem_read(G_SB + 0x38F70, 8))))
+            return int(fail != what)
+        return call
+
+    def start_toc(mu):
+        if fail == "start":
+            mu.mem_write(HEAP + 0x1270, struct.pack("<I", 8))
+        return int(fail != "start")
+
+    return {"args": [bytes(buf)], "setup": setup, "fakes": {
+        "SND_HeaderCheck": check("header"), "SND_TocCheck": check("toc"), "SND_StartTocRead": start_toc,
+    }}
+
+
+UPDATE_CALLS = {"SND_QueueAdd": "qiiq", "SND_StartHeaderRead": "bqq", "SND_BankLoadError": "q",
+                "SND_StartTocRead": "qq", "SND_EnqueueLoadedAssets": "q"}
+CASES.append({"symbol": "?SND_BankLoadUpdateState@@YAXPEAUSndBankLoad@@@Z", "ret": "void",
+              "observe": UPDATE_CALLS, "fakes": {name: (lambda mu: 0) for name in UPDATE_CALLS},
+              "inputs": [update(s, pending, error) for s in range(10) for pending, error in ((0, 0), (1, 0), (0, 1))]
+                        + [update(s, gated=True) for s in (0, 5)]
+                        + [update(s, gated=True, fail=why) for s in (1, 3) for why in ("header", "start")]
+                        + [update(s, gated=True, fail="toc") for s in (2, 4)]})

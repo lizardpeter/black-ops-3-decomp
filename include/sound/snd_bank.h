@@ -131,7 +131,21 @@ struct SndBankLoad
 static_assert(sizeof(SndBankLoad) == 0x1278, "sound bank load");
 static_assert(__builtin_offsetof(SndBankLoad, loadedEntries) == 0x1238, "loaded assets");
 
-enum { CRITSECT_SOUND_BANK = 16, SND_BANK_LOADED = 7 };
+enum { CRITSECT_SOUND_BANK = 16 };
+
+// Names describe the next step in SND_BankLoadUpdateState.
+enum SndBankLoadState
+{
+	SND_BANK_NEW = 0,
+	SND_BANK_STREAM_HEADER = 1,
+	SND_BANK_STREAM_TOC = 2,
+	SND_BANK_LOAD_HEADER = 3,
+	SND_BANK_LOAD_TOC = 4,
+	SND_BANK_ENQUEUE = 5,
+	SND_BANK_WAIT = 6,
+	SND_BANK_LOADED = 7,
+	SND_BANK_ERROR = 8,
+};
 
 struct SndBankGlobals
 {
@@ -203,3 +217,5 @@ void SND_StreamRead(SndBankLoad *load, int file, long long offset, long long siz
 void SND_BankLoadError(SndBankLoad *load);
 bool SND_StartTocRead(SndBankLoad *load, SndAssetBankLoad *assetBank);
 void SND_EnqueueLoadedAssets(SndBankLoad *load);
+bool SND_StartHeaderRead(bool streamed, SndAssetBankLoad *assetBank, SndBankLoad *load);
+void SND_BankLoadUpdateState(SndBankLoad *load);

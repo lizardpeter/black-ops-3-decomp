@@ -326,7 +326,7 @@ void Stream_CloseFile(int file);
 void SND_BankLoadError(SndBankLoad *load)
 {
 	SND_BankGlobalsTest();
-	load->state = 8;
+	load->state = SND_BANK_ERROR;
 	if (g_sb.sequentialReadInProgress == load)
 		g_sb.sequentialReadInProgress = nullptr;
 	if (load->streamAssetBank.file != -1)
@@ -413,4 +413,90 @@ void SND_EnqueueLoadedAssets(SndBankLoad *load)
 		SND_StreamRead(load, load->loadAssetBank.file, 0, end, load->loadedData);
 	qsort(load->loadedEntries, load->loadedEntryCount, sizeof(SndAssetBankEntry), SND_EntryCompare);
 	SND_BankGlobalsTest();
+}
+
+// 142657300
+// Only one load at a time uses the shared header buffer. After both tables are
+// consumed a later bank can start while this one waits for its asset data.
+void SND_BankLoadUpdateState(SndBankLoad *load)
+{
+	if (load->state == SND_BANK_LOADED || load->state == SND_BANK_ERROR)
+		return;
+	if (load->ioError)
+	{
+		SND_BankLoadError(load);
+		return;
+	}
+
+	switch (load->state)
+	{
+	case SND_BANK_NEW:
+		if (g_sb.sequentialReadInProgress)
+			break;
+		g_sb.sequentialReadInProgress = load;
+		load->streamAssetBank.file = load->loadAssetBank.file = -1;
+		load->streamAssetBank.indicesLoaded = load->loadAssetBank.indicesLoaded = 0;
+		load->streamAssetBank.indicesAllocated = load->loadAssetBank.indicesAllocated = 0;
+		SND_StartHeaderRead(true, &load->streamAssetBank, load);
+		load->state = SND_BANK_STREAM_HEADER;
+		break;
+	case SND_BANK_STREAM_HEADER:
+	case SND_BANK_LOAD_HEADER:
+	{
+		if (load->pendingIo)
+			break;
+		const bool streamed = load->state == SND_BANK_STREAM_HEADER;
+		SndAssetBankLoad *asset = streamed ? &load->streamAssetBank : &load->loadAssetBank;
+		memcpy(asset, g_sb.header, sizeof(g_sb.header));
+		memset(g_sb.header, 0, sizeof(g_sb.header));
+		if (!SND_HeaderCheck(load->bank, asset))
+		{
+			SND_BankLoadError(load);
+			if (!streamed)
+				g_sb.sequentialReadInProgress = nullptr;
+			break;
+		}
+		SND_StartTocRead(load, asset);
+		if (load->state != SND_BANK_ERROR)
+			load->state = streamed ? SND_BANK_STREAM_TOC : SND_BANK_LOAD_TOC;
+		break;
+	}
+	case SND_BANK_STREAM_TOC:
+		if (load->pendingIo)
+			break;
+		if (!SND_TocCheck(load->bank, &load->streamAssetBank))
+		{
+			SND_BankLoadError(load);
+			g_sb.sequentialReadInProgress = nullptr;
+			break;
+		}
+		SND_StartHeaderRead(false, &load->loadAssetBank, load);
+		load->state = SND_BANK_LOAD_HEADER;
+		break;
+	case SND_BANK_LOAD_TOC:
+		if (load->pendingIo)
+			break;
+		g_sb.sequentialReadInProgress = nullptr;
+		if (SND_TocCheck(load->bank, &load->loadAssetBank))
+			load->state = SND_BANK_ENQUEUE;
+		else
+			SND_BankLoadError(load);
+		break;
+	case SND_BANK_ENQUEUE:
+		if (!g_sb.loadGate)
+		{
+			SND_EnqueueLoadedAssets(load);
+			load->state = SND_BANK_WAIT;
+		}
+		break;
+	case SND_BANK_WAIT:
+		if (!load->pendingIo)
+		{
+			load->state = SND_BANK_LOADED;
+			load->loadedAssetCount = load->loadAssetBank.headerEntryCount;
+			SND_QueueAdd(&unk_14358CE00, 0x3A, 0, nullptr);
+			memset((char *)&g_sb + 0x50, 0, 0x14010);  // both alias caches and their counters
+		}
+		break;
+	}
 }
