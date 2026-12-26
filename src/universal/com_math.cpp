@@ -457,6 +457,118 @@ void Axis4ToAngles(const float axis[3][4], float *angles)
 	angles[2] = AxisRoll(axis[1], angles);
 }
 
+// 14238A0A0
+int IntersectPlanes(const float *const *planes, float *xyz)
+{
+	// The Store code widens every component before evaluating the determinants.
+	double a[4], b[4], c[4];
+	for (int i = 0; i < 4; i++)
+	{
+		a[i] = planes[0][i];
+		b[i] = planes[1][i];
+		c[i] = planes[2][i];
+	}
+	const double ax = c[2] * b[1] - c[1] * b[2];
+	const double bx = c[1] * a[2] - c[2] * a[1];
+	const double cx = b[2] * a[1] - b[1] * a[2];
+	const double det = bx * b[0] + ax * a[0] + cx * c[0];
+	if (fabs(det) < 0.001f)
+		return 0;
+
+	const double inv = 1.0 / det;
+	xyz[0] = (float)((bx * b[3] + ax * a[3] + cx * c[3]) * inv);
+	xyz[1] = (float)(((b[2] * c[0] - c[2] * b[0]) * a[3] +
+	                  (c[2] * a[0] - a[2] * c[0]) * b[3] + (a[2] * b[0] - b[2] * a[0]) * c[3]) * inv);
+	xyz[2] = (float)(((a[1] * c[0] - c[1] * a[0]) * b[3] +
+	                  (c[1] * b[0] - b[1] * c[0]) * a[3] + (b[1] * a[0] - a[1] * b[0]) * c[3]) * inv);
+	return 1;
+}
+
+static float PlaneError(const float *plane, const float *point)
+{
+	return fabsf(plane[0] * point[0] + plane[1] * point[1] + plane[2] * point[2] - plane[3]);
+}
+
+// 14238A350
+void SnapPointToIntersectingPlanes(const float *const *planes, float *xyz, float snapGrid, float snapEpsilon)
+{
+	float snapped[3];
+	for (int i = 0; i < 3; i++)
+	{
+		const float nearest = floorf(xyz[i] / snapGrid + 0.5f);
+		const float candidate = (float)_mm_cvttss_si32(_mm_set_ss(nearest)) * snapGrid;
+		snapped[i] = fabsf(candidate - xyz[i]) < snapEpsilon ? candidate : xyz[i];
+	}
+	if (snapped[0] == xyz[0] && snapped[1] == xyz[1] && snapped[2] == xyz[2])
+		return;
+
+	float oldError = snapEpsilon, newError = 0.0f;
+	for (int i = 0; i < 3; i++)
+	{
+		const float before = PlaneError(planes[i], xyz);
+		const float after = PlaneError(planes[i], snapped);
+		if (before > oldError)
+			oldError = before;
+		if (after > newError)
+			newError = after;
+	}
+	if (newError < oldError)
+	{
+		for (int i = 0; i < 3; i++)
+			xyz[i] = snapped[i];
+	}
+}
+
+static float LengthSquared(const float *v)
+{
+	return v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+}
+
+static void PlaneNormal(const float *a, const float *b, float *out)
+{
+	out[0] = a[1] * b[2] - a[2] * b[1];
+	out[1] = a[2] * b[0] - a[0] * b[2];
+	out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+// 14238A620
+int PlaneFromPoints(float *plane, const float *v0, const float *v1, const float *v2, float degenerateEpsilon)
+{
+	float a[3], b[3];
+	for (int i = 0; i < 3; i++)
+	{
+		a[i] = v2[i] - v0[i];
+		b[i] = v1[i] - v0[i];
+	}
+	PlaneNormal(a, b, plane);
+	float lengthSq = LengthSquared(plane);
+	if (lengthSq < 2.0f)
+	{
+		if (lengthSq == 0.0f)
+			return 0;
+		const float epsilonSq = degenerateEpsilon * degenerateEpsilon;
+		if (lengthSq <= LengthSquared(a) * LengthSquared(b) * epsilonSq)
+		{
+			// Retry with the other vertex as the origin. Failure leaves the unnormalized normal in plane.
+			for (int i = 0; i < 3; i++)
+			{
+				a[i] = v0[i] - v1[i];
+				b[i] = v2[i] - v1[i];
+			}
+			PlaneNormal(a, b, plane);
+			lengthSq = LengthSquared(plane);
+			if (lengthSq <= LengthSquared(b) * LengthSquared(a) * epsilonSq)
+				return 0;
+		}
+	}
+
+	const float length = sqrtf(lengthSq);
+	for (int i = 0; i < 3; i++)
+		plane[i] /= length;
+	plane[3] = plane[0] * v0[0] + plane[1] * v0[1] + plane[2] * v0[2];
+	return 1;
+}
+
 // 14238AAC0
 void AxisToQuat(const float mat[3][3], float *out)
 {

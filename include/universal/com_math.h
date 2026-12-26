@@ -54,3 +54,7 @@ void AddPointToBounds(const float *point, float *mins, float *maxs);
 
 int IntersectLineSegments2D(const float *a0, const float *a1, const float *b0, const float *b1, float *point);
 bool ObbSphereIntersect(const float worldToBox[4][3], const float *halfExtents, const float *center, float radius);
+
+int IntersectPlanes(const float *const *planes, float *xyz);
+void SnapPointToIntersectingPlanes(const float *const *planes, float *xyz, float snapGrid, float snapEpsilon);
+int PlaneFromPoints(float *plane, const float *v0, const float *v1, const float *v2, float degenerateEpsilon);

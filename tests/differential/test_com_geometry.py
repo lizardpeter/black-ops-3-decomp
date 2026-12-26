@@ -1,6 +1,7 @@
 """Differential cases for bounds, frustum culling and segment intersections."""
 import random
 import struct
+from harness import HEAP
 
 
 def vec(*values):
@@ -65,7 +66,49 @@ def spheres():
     return cases
 
 
+def plane_table(a, b, c):
+    # Pass three pointers at the start of the first harness buffer, with the planes packed after the pointers.
+    return struct.pack("<3Q", HEAP + 24, HEAP + 40, HEAP + 56) + a + b + c
+
+
+def plane_intersections():
+    r = random.Random(0x14238A0A0)
+    cases = []
+    for det in (0, -0.00099, -0.001, 0.001, 1):
+        table = plane_table(vec(1, 0, 0, -1), vec(0, 1, 0, 2), vec(0, 0, det, 3))
+        cases.append([table, b"\xcc" * 16])
+    for _ in range(120):
+        table = plane_table(*(vec(*(r.uniform(-250, 250) for _ in range(4))) for _ in range(3)))
+        cases.append([table, b"\xcc" * 16])
+    return cases
+
+
+def snap():
+    r = random.Random(0x14238A350)
+    origin = plane_table(vec(1, 0, 0, 0), vec(0, 1, 0, 0), vec(0, 0, 1, 0))
+    cases = [[origin, vec(-x, x, 0), ("f", 1), ("f", 0.25)] for x in (0, 0.125, 0.25, 0.5)]
+    for table, _ in plane_intersections():
+        point = vec(*(r.uniform(-2, 2) for _ in range(3)))
+        cases.append([table, point, ("f", r.choice([0.25, 1, 2])), ("f", r.uniform(0, 1))])
+    return cases
+
+
+def triangles():
+    r = random.Random(0x14238A620)
+    cases = []
+    for height in (0.0, 0.0001, 0.02, 1, 10):
+        for x in (0, 1, 2):
+            cases.append([b"\xcc" * 20, vec(0, 0, 0), vec(1, 0, 0), vec(x, height, 0), ("f", 0.1)])
+    for _ in range(120):
+        points = [vec(*(r.uniform(-1, 1) for _ in range(3))) for _ in range(3)]
+        cases.append([b"\xcc" * 20, *points, ("f", r.random())])
+    return cases
+
+
 CASES = [
+    {"symbol": "?IntersectPlanes@@YAHPEBQEBMPEAM@Z", "ret": "int", "inputs": plane_intersections()},
+    {"symbol": "?SnapPointToIntersectingPlanes@@YAXPEBQEBMPEAMMM@Z", "ret": "void", "inputs": snap()},
+    {"symbol": "?PlaneFromPoints@@YAHPEAMPEBM11M@Z", "ret": "int", "inputs": triangles()},
     {"symbol": "?ExpandBoundsToWidth@@YAXPEAM0@Z", "ret": "void", "inputs": bounds()},
     {"symbol": "?AddPointToBounds@@YAXPEBMPEAM1@Z", "ret": "void", "inputs": add_points()},
     {"symbol": "?ConvexHullIntersectsAABB@@YAHQEAY03$$CBMIPEBM1@Z", "ret": "int", "inputs": hulls()},
