@@ -90,3 +90,4 @@ int fx_marks_drawCallback(char *batch);
 int fx_spawnCallback(char *batch);
 int r_add_bspCallback(char *batch);
 int r_add_bsp_sunCallback(char *batch);
+int r_request_scenemodel_lodsCallback(char *batch);

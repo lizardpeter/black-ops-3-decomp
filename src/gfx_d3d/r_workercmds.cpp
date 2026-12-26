@@ -10,6 +10,8 @@
 #include "gfx_d3d/rb_postfx.h"
 #include "universal/dvar.h"
 #include "universal/sys_thread.h"
+#include "xanim/xmodel.h"
+#include <math.h>
 
 #define T7_SOURCE "gfx_d3d/r_workercmds.cpp"
 #include <t7_static.h>
@@ -304,6 +306,55 @@ int r_add_bsp_sunCallback(char *batch)
 	if (Dvar_GetBool(r_sortDrawSurfsBsp))
 		for (int i = 47; i < 50; ++i)
 			SortBspList(i);
+	worker_batch::Finish(batch);
+	return 0;
+}
+
+extern GfxLodParms unk_14A333EE0[];
+extern char unk_14B19C200[];
+void R_RequestAllSceneModelLods(int client, const char *view, unsigned int first, unsigned int count);
+
+// 141E17000
+int r_request_scenemodel_lodsCallback(char *batch)
+{
+	const char *cmd = worker_batch::Command(batch);
+	const char *view = *(const char *const *)cmd;
+	const int client = *(const int *)(view + 0x398);
+	const unsigned int first = *(const unsigned int *)(cmd + 0x1C);
+	const unsigned int count = *(const unsigned int *)(cmd + 0x20);
+	if (!cmd[8])
+	{
+		R_RequestAllSceneModelLods(client, view, first, count);
+	}
+	else if (first < first + count)
+	{
+		const float *point = (const float *)(cmd + 12);
+		const float x = point[0], y = point[1], z = point[2];
+		const GfxLodParms *parms = &unk_14A333EE0[client];
+		const char *entry = unk_14B19C200 + (size_t)first * 0xA0;
+		for (unsigned int i = 0; i < count; ++i, entry += 0xA0)
+		{
+			const float *origin = (const float *)entry;
+			const float dx = x - origin[0], dy = y - origin[1], dz = z - origin[2];
+			const float distance = sqrtf((dy * dy + dx * dx) + dz * dz);
+			if (*(const int *)(entry + 0x5C))
+				continue;
+			const char *obj = *(const char *const *)(entry + 0x70);
+			const int models = (unsigned char)obj[0x122];
+			for (int j = 0; j < models; ++j)
+			{
+				obj = *(const char *const *)(entry + 0x70);
+				if (j >= (unsigned char)obj[0x122])
+					continue;
+				const XModel *model = (*(const XModel *const *const *)(obj + 0x18))[j];
+				if (model)
+				{
+					const float radius = *(const float *)((const char *)model + 0xF0);
+					XModelGetLodForDist(parms, model, origin[3] * radius, distance, origin[3], 2);
+				}
+			}
+		}
+	}
 	worker_batch::Finish(batch);
 	return 0;
 }

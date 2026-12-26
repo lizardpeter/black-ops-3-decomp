@@ -136,3 +136,32 @@ for name in ("r_add_bspCallback", "r_add_bsp_sunCallback"):
                   "observe": {"R_AddAllBspDrawSurfacesCamera": "qib", "Dvar_GetBool": "q",
                               "sub_141D8D9B0": "qq", "jqFreeBatchData": "qq"},
                   "inputs": [bsp_case(*args) for args in itertools.product((208, 209), (0, 1, 2), (0, 1), (0, 1))]})
+
+
+def lod_case(size, mode, first, count):
+    def setup(w):
+        batch_case(size, 0, 0, 10, 20)["setup"](w)
+        cmd = SCRATCH + (0x24 if size <= 208 else 0x400)
+        w.write(cmd, struct.pack("<QB3x3f4xII", SCRATCH + 0x800, mode, 1.0, -2.5, 3.25, first, count))
+        w.u32(SCRATCH + 0xB98, size & 1)
+        for i in range(5):
+            at = syms.va("unk_14B19C200") + 0xA0 * i
+            obj = SCRATCH + 0x1000 + i * 0x200
+            w.write(at, struct.pack("<4f", i + 0.5, 3.7 * i, -8, i + 1.25))
+            w.u32(at + 0x5C, int(i == 2))
+            w.u64(at + 0x70, obj)
+            w.u64(obj + 0x18, obj + 0x40)
+            w.write(obj + 0x122, bytes([i]))
+            for j in range(4):
+                model = SCRATCH + 0x4000 + 0x200 * j
+                w.u64(obj + 0x40 + j * 8, model if j != 1 else 0)
+                w.write(model + 0xF0, struct.pack("<f", 8.33 * j + 1.23))
+    return {"args": [SCRATCH], "setup": setup}
+
+
+CASES.append({"symbol": "?r_request_scenemodel_lodsCallback@@YAHPEAD@Z", "ret": "int",
+              "fakes": {"R_RequestAllSceneModelLods": lambda mu: None, "XModelGetLodForDist": lambda mu: 0,
+                        "jqFreeBatchData": lambda mu: None},
+              "observe": {"R_RequestAllSceneModelLods": "iqii", "XModelGetLodForDist": "qqfffi", "jqFreeBatchData": "qq"},
+              "inputs": [lod_case(size, mode, *span) for size, mode, span in
+                         itertools.product((208, 209), (0, 1), ((0, 0), (0, 5), (1, 3), (4, 1), (0xFFFFFFFE, 2)))]})
