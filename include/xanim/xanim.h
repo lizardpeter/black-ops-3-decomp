@@ -16,7 +16,10 @@ struct XAnimParts
     const char *name;
     char pad8[0x1C];
     unsigned char bLoop;
-    char pad25[0x9B];
+    unsigned char bLoopSync;
+    char pad26[0x2E];
+    float frequency;
+    char pad58[0x68];
     XAnimNotifyInfo *notify;
     unsigned char notifyCount;
 };
@@ -72,3 +75,66 @@ bool XAnimIsLooped(const XAnim *anims, int animIndex);
 bool XAnimIsClientNode(const XAnim *anims, int animIndex);
 float XAnimGetNotetrackTimeFromPartsCharString(const XAnimParts *parts, const char *name);
 bool XAnimDoesNoteTrackExistAtPosAfterTime(const XAnim *anims, int animIndex, unsigned int name, float startTime, float checkTime);
+
+struct XAnimTree
+{
+    XAnim *anims;
+    unsigned int children;
+};
+
+struct XAnimState
+{
+    float currentAnimTime;
+    float oldTime;
+    float goalTime;
+    float goalWeight;
+    float weight;
+    float rate;
+    unsigned short cycleCount;
+    unsigned short oldCycleCount;
+    bool instantWeightChange;
+    char pad1D[3];
+};
+
+struct XAnimInfo
+{
+    char pad0[8];
+    union
+    {
+        XAnimParts *parts;
+        unsigned short flags;
+    };
+    XAnimState state;
+    unsigned int animToModel;
+    unsigned int notifyName;
+    unsigned short notifyType;
+    short notifyIndex;
+    unsigned short notifyChild;
+    char pad3E[2];
+    unsigned int prev;
+    unsigned int next;
+    unsigned int children;
+    unsigned int parent;
+    int animIndex;
+    char pad54[4];
+};
+
+static_assert(sizeof(XAnimState) == 0x20);
+static_assert(sizeof(XAnimInfo) == 0x58);
+static_assert(__builtin_offsetof(XAnimInfo, notifyIndex) == 0x3A);
+static_assert(__builtin_offsetof(XAnimInfo, animIndex) == 0x50);
+static_assert(__builtin_offsetof(XAnimParts, frequency) == 0x54);
+
+extern XAnimInfo g_xAnimInfo[6000];
+
+float XAnimGetAverageRateFrequency(const XAnimTree *tree, unsigned int infoIndex);
+unsigned short XAnimGetNextNotifyIndex(const XAnimParts *parts, float time);
+void XAnimResetTime(unsigned int infoIndex);
+unsigned int XAnimGetSubtreeInfoIndex(int animIndex, unsigned int infoIndex);
+unsigned int XAnimGetInfoIndex(const XAnimTree *tree, int animIndex);
+float XAnimGetTime(const XAnimTree *tree, int animIndex);
+float XAnimGetWeight(const XAnimTree *tree, int animIndex);
+int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex);
+unsigned int XAnimGetDescendantWithGreatestWeight(const XAnimTree *tree, unsigned int infoIndex);
+void XAnimSetSyncParentTime(unsigned int infoIndex, float time);
+void XAnimSetTime(XAnimTree *tree, int animIndex, float time);

@@ -71,11 +71,183 @@ void XAnimInitModelMap(const XModel *const *models, unsigned int numModels, XMod
     }
 }
 
+// 1423FE780
+float XAnimGetAverageRateFrequency(const XAnimTree *tree, unsigned int infoIndex)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (info.animToModel)
+        return info.parts->frequency;
+
+    float totalWeight = 0.0f;
+    float totalDtime = 0.0f;
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+    {
+        float weight = g_xAnimInfo[i].state.weight;
+        if (weight != 0.0f)
+        {
+            float frequency = XAnimGetAverageRateFrequency(tree, i);
+            if (frequency != 0.0f)
+            {
+                totalWeight += weight;
+                totalDtime += frequency * weight * g_xAnimInfo[i].state.rate;
+            }
+        }
+    }
+    return totalWeight != 0.0f ? totalDtime / totalWeight : 0.0f;
+}
+
+// 1423FE860
+unsigned short XAnimGetNextNotifyIndex(const XAnimParts *parts, float time)
+{
+    float nextTime = 2.0f;
+    const XAnimNotifyInfo *next = nullptr;
+    for (int i = 0; i < parts->notifyCount; ++i)
+    {
+        float t = parts->notify[i].time;
+        if ((time < t || (time == 0.0f && t == 0.0f)) && t < nextTime)
+        {
+            nextTime = t;
+            next = parts->notify + i;
+        }
+    }
+    // The original also subtracts the notify base from a null result when no event qualifies.
+    return ((unsigned long long)next - (unsigned long long)parts->notify) >> 4;
+}
+
+// 1423FF120
+void XAnimResetTime(unsigned int infoIndex)
+{
+    XAnimInfo &info = g_xAnimInfo[infoIndex];
+    info.state.currentAnimTime = info.state.oldTime = 0.0f;
+    info.state.cycleCount = info.state.oldCycleCount = 0;
+    info.notifyIndex = -1;
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+        XAnimResetTime(i);
+}
+
+// 142400070
+unsigned int XAnimGetSubtreeInfoIndex(int animIndex, unsigned int infoIndex)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (info.animIndex == animIndex)
+        return infoIndex;
+
+    // Consecutive siblings for the same animation compete for one search position.
+    int previous = 0;
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+    {
+        if (g_xAnimInfo[i].animIndex != previous)
+        {
+            previous = g_xAnimInfo[i].animIndex;
+            unsigned int found = XAnimGetSubtreeInfoIndex(animIndex, i);
+            if (found)
+                return found;
+        }
+    }
+    return 0;
+}
+
+// 142400190
+unsigned int XAnimGetInfoIndex(const XAnimTree *tree, int animIndex)
+{
+    return tree->children ? XAnimGetSubtreeInfoIndex(animIndex, tree->children) : 0;
+}
+
+// 1424002D0
+float XAnimGetTime(const XAnimTree *tree, int animIndex)
+{
+    unsigned int index = XAnimGetInfoIndex(tree, animIndex);
+    return index ? g_xAnimInfo[index].state.currentAnimTime : 0.0f;
+}
+
+// 142400300
+float XAnimGetWeight(const XAnimTree *tree, int animIndex)
+{
+    unsigned int index = XAnimGetInfoIndex(tree, animIndex);
+    return index ? g_xAnimInfo[index].state.weight : 0.0f;
+}
+
+// 142400330
+int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (info.animIndex)
+    {
+        if (info.animToModel && !XAnimIsClientNode(tree->anims, info.animIndex) && info.state.goalWeight >= 1.0f)
+            return info.animIndex;
+        for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+        {
+            int index = XAnimGetCurrentDeathAnim(tree, i);
+            if (index < tree->anims->size && index != -1)
+                return index;
+        }
+    }
+    return -1;
+}
+
+// 142401E20
+unsigned int XAnimGetDescendantWithGreatestWeight(const XAnimTree *tree, unsigned int infoIndex)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (info.animToModel)
+        return info.animIndex;
+
+    unsigned int result = 0;
+    float bestWeight = 0.0f;
+    for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
+    {
+        float weight = g_xAnimInfo[i].state.goalWeight;
+        if (weight > bestWeight)
+        {
+            unsigned int test = XAnimGetDescendantWithGreatestWeight(tree, i);
+            if (test)
+            {
+                bestWeight = weight;
+                result = test;
+            }
+        }
+    }
+    return result;
+}
+
 // 142402260
 bool XAnimHasTime(const XAnim *anims, int animIndex)
 {
     const XAnimEntry &entry = anims->entries[animIndex];
     return !entry.numAnims || (entry.flags & 3);
+}
+
+// 142402280
+void XAnimSetSyncParentTime(unsigned int infoIndex, float time)
+{
+    const XAnimInfo &info = g_xAnimInfo[infoIndex];
+    if (!info.animToModel || !info.parts->bLoopSync)
+        return;
+
+    for (unsigned int i = info.parent; i && g_xAnimInfo[i].animIndex; i = g_xAnimInfo[i].parent)
+    {
+        XAnimInfo &parent = g_xAnimInfo[i];
+        if (parent.flags & 4)
+        {
+            parent.state.currentAnimTime = parent.state.oldTime = time;
+            parent.state.cycleCount = parent.state.oldCycleCount = 0;
+            return;
+        }
+    }
+}
+
+// 1424022E0
+void XAnimSetTime(XAnimTree *tree, int animIndex, float time)
+{
+    unsigned int index = XAnimGetInfoIndex(tree, animIndex);
+    if (index)
+    {
+        XAnimInfo &info = g_xAnimInfo[index];
+        info.state.cycleCount = info.state.oldCycleCount = 0;
+        info.notifyIndex = -1;
+        info.state.currentAnimTime = info.state.oldTime = time;
+        XAnimSetSyncParentTime(index, time);
+    }
 }
 
 // 142404220
