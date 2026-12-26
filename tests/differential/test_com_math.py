@@ -126,7 +126,21 @@ def rotated_points():
     return [[q, floats(r, 3), dest] for q, _ in quats() for dest in (OUT, HEAP + 0x1000)]
 
 
+def probabilities():
+    r = random.Random(0x142386F40)
+    data = [1e-100, 1e-10, 0.1, 0.4999999999, 0.5, 0.5000000001, 0.9, 1 - 1e-12]
+    return [[("d", p)] for p in data + [r.random() for _ in range(100)]]
+
+
+def normals():
+    r = random.Random(0x142386E30)
+    data = [-36, -8, -1, -0.0, 0, 1, 8, 36]
+    return [[("d", x)] for x in data + [r.uniform(-6, 6) for _ in range(100)]]
+
+
 CASES = [
+    {"symbol": "?I_normCDF@@YANN@Z", "ret": "double", "inputs": normals()},
+    {"symbol": "?I_invNormCDF@@YANN@Z", "ret": "double", "inputs": probabilities()},
     {"symbol": "?MatrixDeterminant@@YAMQEAY02$$CBM@Z", "ret": "float", "inputs": [[a] for a in axes()]},
     {"symbol": "?MatrixInverseDet@@YAXQEAY02$$CBMMQEAY02M@Z", "ret": "void",
      "inputs": [[a, ("f", det), OUT] for a in axes() for det in (-3.25, 0, 1)]},

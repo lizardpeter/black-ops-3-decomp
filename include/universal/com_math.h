@@ -66,3 +66,8 @@ void RotateAroundDirection(float axis[3][3], float yaw);
 void Vec3Basis_RightHanded(const float *forward, float *left, float *up);
 
 void PerpendicularVector(const float *src, float *dst);
+
+double I_normCDF(double x);
+double I_invNormCDF(double probability);
+
+void VectorRotateAngles(const float *in, const float *angles, float *out);

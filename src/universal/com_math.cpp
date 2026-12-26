@@ -30,6 +30,29 @@ float Vec3Normalize(float *v)
 	return length;
 }
 
+// 142386E30
+double I_normCDF(double x)
+{
+	// Approximate erf(|x| / sqrt(2)) and restore the sign before mapping into [0,1].
+	const double z = fabs(x) / sqrt(2.0);
+	const double t = 1.0 / (z * 0.3275911 + 1.0);
+	const double polynomial = ((((t * 1.061405429 - 1.453152027) * t + 1.421413741) * t -
+	                            0.284496736) * t + 0.254829592) * t;
+	const double approx = 1.0 - exp(-z * z) * polynomial;
+	return (approx * (x < 0.0 ? -1.0 : 1.0) + 1.0) * 0.5;
+}
+
+// 142386F40
+double I_invNormCDF(double probability)
+{
+	const bool lower = probability < 0.5;
+	const double t = sqrt(-2.0 * log(lower ? probability : 1.0 - probability));
+	const double numerator = (t * 0.010328 + 0.802853) * t + 2.515517;
+	const double denominator = ((t * 0.001308 + 0.189269) * t + 1.432788) * t + 1.0;
+	const double value = t - numerator / denominator;
+	return lower ? -value : value;
+}
+
 // 142387070
 float LinearTrack(float tgt, float cur, float rate, float deltaTime)
 {
@@ -636,6 +659,26 @@ int PlaneFromPoints(float *plane, const float *v0, const float *v1, const float 
 		plane[i] /= length;
 	plane[3] = plane[0] * v0[0] + plane[1] * v0[1] + plane[2] * v0[2];
 	return 1;
+}
+
+// 14238A900
+void VectorRotateAngles(const float *in, const float *angles, float *out)
+{
+	// Rotate about X, Y, then Z. Each angle is multiplied by single-precision pi before widening.
+	float v[3] = {in[0], in[1], in[2]};
+	for (int i = 0; i < 3; i++)
+	{
+		if (angles[i] == 0.0f)
+			continue;
+		const double radians = (angles[i] * 3.14159274f) / 180.0;
+		const double s = sin(radians), c = cos(radians);
+		const int j = (i + 1) % 3, k = (i + 2) % 3;
+		const double a = v[j], b = v[k];
+		v[k] = (float)(b * c + a * s);
+		v[j] = (float)(a * c - b * s);
+	}
+	for (int i = 0; i < 3; i++)
+		out[i] = v[i];
 }
 
 // 14238AAC0

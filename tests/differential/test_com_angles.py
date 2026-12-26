@@ -83,7 +83,15 @@ def axis_inputs(padded=False):
     return cases
 
 
+def rotate_angles():
+    r = random.Random(0x14238A900)
+    rotations = [vector(0, 0, 0), vector(90, 0, 0), vector(0, -45, 0), vector(0, 0, 180)]
+    rotations.extend(vector(*(r.uniform(-360, 360) for _ in range(3))) for _ in range(96))
+    return [[v, a, OUT] for v, a in zip(directions(), rotations)]
+
+
 CASES = [
+    {"symbol": "?VectorRotateAngles@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": rotate_angles()},
     {"symbol": "?AxisToAngles@@YAXQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs()},
     {"symbol": "?Axis4ToAngles@@YAXQEAY03$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs(padded=True)},
     {"symbol": "?AxisToSignedAngles@@YAXQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs()},

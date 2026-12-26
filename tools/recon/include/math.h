@@ -23,6 +23,10 @@ float atanf(float);
 float atan2f(float, float);
 float tanf(float);
 float asinf(float);
+double sin(double);
+double cos(double);
+double exp(double);
+double log(double);
 double tan(double);
 float expf(float);
 
