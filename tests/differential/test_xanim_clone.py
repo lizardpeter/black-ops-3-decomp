@@ -2,12 +2,12 @@
 from struct import pack, pack_into
 
 from harness import HEAP, SCRATCH
-from xanim_fixture import NODES, POOL, STRIDE, setup_tree, tree
+from xanim_fixture import attach_empty_parts, NODES, POOL, STRIDE, setup_tree, tree
 
 
 ALLOCATE = 0x142400F70
 FREE = 0x1423FE440
-GET_MAP = 0x1423FDE90
+INTERN_MAP = 0x14137DAF0
 # Keep script reference counts in unused mapped records so atomic increments are compared too.
 REFS = POOL + 100 * STRIDE
 CURSOR = SCRATCH + 0x8000
@@ -67,6 +67,7 @@ def parents(alloc):
         pack_into("<Q", obj, 0, HEAP + 0x200)
         obj[0x200:0x400] = tree(seed)
         pack_into("<Q", obj, 0x200, HEAP + 0x240)
+        attach_empty_parts(obj)
         if seed % 3 == 0:
             pack_into("<I", obj, 0x208, 0)
         for i in range(7):
@@ -98,6 +99,6 @@ CASES = [
     {"symbol": "?XAnimCloneAnimTree@@YAXPEBUXAnimTree@@PEAU1@@Z", "ret": "void", "fakes": {ALLOCATE: allocate, FREE: free},
      "observe": {ALLOCATE: "qiiiiq", FREE: "qii"}, "inputs": list(clones("tree"))},
     {"symbol": "?XAnimEnsureGoalWeightParent@@YAIPEAUDObj@@H@Z", "ret": "int", **ALLOCATOR, "inputs": list(parents(False))},
-    {"symbol": "?XAnimAllocInfoIndex@@YAIPEAUDObj@@HH@Z", "ret": "int", "fakes": {ALLOCATE: allocate, GET_MAP: fake_map},
-     "observe": {ALLOCATE: "qiiiiq", GET_MAP: "q"}, "inputs": list(parents(True))},
+    {"symbol": "?XAnimAllocInfoIndex@@YAIPEAUDObj@@HH@Z", "ret": "int", "fakes": {ALLOCATE: allocate, INTERN_MAP: fake_map},
+     "observe": {ALLOCATE: "qiiiiq"}, "inputs": list(parents(True))},
 ]

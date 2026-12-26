@@ -2,9 +2,9 @@
 from struct import pack, pack_into
 
 from harness import HEAP
-from test_xanim_clone import ALLOCATE, GET_MAP, allocate, fake_map
+from test_xanim_clone import ALLOCATE, INTERN_MAP, allocate, fake_map
 
-from xanim_fixture import POOL, STRIDE, setup_tree, tree
+from xanim_fixture import attach_empty_parts, POOL, STRIDE, setup_tree, tree
 
 
 def setup_goal(seed):
@@ -53,11 +53,12 @@ def object_goals(all_ancestors):
         pack_into("<Q", obj, 0, HEAP + 0x200)
         obj[0x200:] = tree(seed)
         pack_into("<Q", obj, 0x200, HEAP + 0x240)
+        attach_empty_parts(obj)
         root = [seed % 4] if all_ancestors else []
         yield {"args": [bytes(obj), i - 1, *root, *args, seed % 2], "setup": setup_obj(seed)}
 
 
-ALLOC = {"fakes": {ALLOCATE: allocate, GET_MAP: fake_map}, "observe": {ALLOCATE: "qiiiiq", GET_MAP: "q"}}
+ALLOC = {"fakes": {ALLOCATE: allocate, INTERN_MAP: fake_map}, "observe": {ALLOCATE: "qiiiiq"}}
 OBJECTS = list(object_goals(False))
 ANCESTORS = list(object_goals(True))
 CASES += [

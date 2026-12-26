@@ -23,9 +23,13 @@ struct XAnimParts
     unsigned char bDelta3D;
     char pad28[2];
     unsigned char bExtraChannel;
-    char pad2B[0x29];
+    char pad2B[0x17];
+    unsigned short totalBoneCount;
+    char pad44[0x10];
     float frequency;
-    char pad58[0x48];
+    char pad58[0x10];
+    const unsigned int *names;
+    char pad70[0x30];
     const unsigned char *extra;
     char padA8[0x18];
     XAnimNotifyInfo *notify;

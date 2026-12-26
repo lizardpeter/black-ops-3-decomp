@@ -22,6 +22,7 @@ extern char *gScrMemTreeGlob;
 
 void *DB_FindXAssetHeader(int type, const char *name, bool errorIfMissing, int waitTime);
 unsigned int SL_GetLowercaseString(const char *name, unsigned int user, int len, int type);
+unsigned int SL_GetStringOfSize(const char *str, unsigned int user, unsigned int len, int type);
 struct RefString;
 void SL_FreeString(unsigned int id, RefString *refStr, unsigned int len);
 unsigned int MT_AllocIndex(int size);
@@ -192,6 +193,41 @@ void XAnimInitModelMap(const XModel *const *models, unsigned int numModels, XMod
         for (int j = 0; j < model->numCosmeticBones; ++j)
             MapBone(modelMap, model->boneNames[model->numBones + j], 0x8000 | index++);
     }
+}
+
+struct XAnimToXModel
+{
+    unsigned int partBits[12];
+    unsigned short boneCount;
+    unsigned short indices[1152];
+};
+
+// 1423FDE90
+unsigned int XAnimGetAnimMap(const XAnimParts *parts, const XModelNameMap *modelMap)
+{
+    XAnimToXModel map;
+    memset(map.partBits, 0, sizeof(map.partBits));
+    map.boneCount = parts->totalBoneCount;
+    for (int i = 0; i < map.boneCount; ++i)
+    {
+        unsigned int name = parts->names[i];
+        unsigned int slot = name & 0x7FF;
+        while (modelMap[slot].name && modelMap[slot].name != name)
+            slot = (slot + 1) & 0x7FF;
+
+        if (!modelMap[slot].name)
+            map.indices[i] = 0x17F;
+        else
+        {
+            unsigned short index = modelMap[slot].index;
+            map.indices[i] = index;
+            if (!(index & 0x8000))
+                map.partBits[index >> 5] |= 0x80000000u >> (index & 31);
+        }
+    }
+
+    // Store includes two bytes beyond the last initialized index in the interned string.
+    return SL_GetStringOfSize((const char *)&map, 0, 0x34 + 2 * map.boneCount, 0x13);
 }
 
 // 1423FDFB0

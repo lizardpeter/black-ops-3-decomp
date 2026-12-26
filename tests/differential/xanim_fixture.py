@@ -57,3 +57,10 @@ def setup_tree(seed):
 def trees(arg_builder, seeds=16):
     return [{"args": arg_builder(tree(seed), i, seed), "setup": setup_tree(seed)}
             for seed in range(seeds) for i in range(8)]
+
+
+def attach_empty_parts(obj):
+    """Supply the leaf entries of the embedded DObj tree with an empty XAnimParts."""
+    obj.extend(bytes(0x100))
+    for i in range(3, 7):
+        pack_into("<Q", obj, 0x278 + i * 24, HEAP + 0x400)
