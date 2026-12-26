@@ -274,9 +274,6 @@ void ScopedCriticalSection_Destruct(ScopedCriticalSection *) {}
 void MatrixMultiply44(const float *, const float *, float *out) { memset(out, 0, 64); }
 void MatrixInverse44(const float *in, float *out) { memcpy(out, in, 64); }
 void sub_141DECF80(char *) {}
-bool RB_GfxStateMap_BlendStateLess(const GfxStateMap &, const GfxStateMap &) { return false; }
-bool RB_GfxStateMap_DepthStencilStateLess(const GfxStateMap &, const GfxStateMap &) { return false; }
-bool RB_GfxStateMap_PrimitiveStateLess(const GfxStateMap &, const GfxStateMap &) { return false; }
 void RB_Set2D(char *state) { *(int *)(state + STATE_VIEWPORT_X) = 1; }
 
 static char *s_memory;                 // what _PMem_Alloc hands out (layer_start.h)

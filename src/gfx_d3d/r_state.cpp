@@ -1083,6 +1083,38 @@ int sub_141D45D40(char *state, GfxDrawCallList *list, unsigned int index)
 // R_HW_CreateRasterizerState, and the three RB_GfxStateMap_*Less comparators). Each keeps every object it has made
 // in an array sorted by its comparator, looks there first, and sorts the array again after adding to it.
 
+// 141DC57D0  gfx_d3d/r_state.cpp
+// A single blend description sorts before independent ones. Only the targets the device uses count.
+bool RB_GfxStateMap_BlendStateLess(const GfxStateMap &a, const GfxStateMap &b)
+{
+	const unsigned int separate = a.flags & 1;
+	if (separate != (b.flags & 1))
+		return separate == 0;
+	const unsigned int count = separate ? 8 : 1;
+	for (unsigned int i = 0; i < count; ++i)
+	{
+		if (a.blend[i] != b.blend[i])
+			return a.blend[i] < b.blend[i];
+	}
+	return false;
+}
+
+// 141DC5820  gfx_d3d/r_state.cpp
+bool RB_GfxStateMap_DepthStencilStateLess(const GfxStateMap &a, const GfxStateMap &b)
+{
+	if (a.depth != b.depth)
+		return a.depth < b.depth;
+	if (a.stencilFront != b.stencilFront)
+		return a.stencilFront < b.stencilFront;
+	return a.stencilBack < b.stencilBack;
+}
+
+// 141DC5840  gfx_d3d/r_state.cpp
+bool RB_GfxStateMap_PrimitiveStateLess(const GfxStateMap &a, const GfxStateMap &b)
+{
+	return a.flags < b.flags;
+}
+
 // 141DEFC30  gfx_d3d/r_state.cpp
 // The first state map in [first, last) that is not less than the value (std::lower_bound). The exe calls this
 // from R_HW_CreateBlendState and has the same loop inline in the other two.

@@ -96,7 +96,9 @@ by identity.
   filled with up to eight entries in the order the function keeps them; the state map asked for is one of them
   in the fields that count (and different everywhere else) or is new. The description handed to the device is
   recorded byte for byte (for blend states, only the targets the function fills in), and the arrays afterwards
-  are compared, so where the new entry was sorted to is checked. The exe's own sort and comparators run.
+  are compared, so where the new entry was sorted to is checked. The exe's own sort runs.
+  RB_GfxStateMap_*Less: equal keys with different unused fields, then each word deciding the order in turn,
+  in both directions, including values on opposite sides of the sign bit.
   sub_141DED880: every operation with factors inside and past the table. sub_141DEFC30: sorted and unsorted
   arrays under each of the three comparators.
 - R_SetupDrawMethodArgs: argument lists of every type, sorted as the engine stores them and not (an unsorted
@@ -1388,6 +1390,32 @@ def blend_target_inputs():
     return [[r.randrange(1 << 64), struct.pack("<I", v), b"\xEE" * 0x20] for v in values]
 
 
+def state_less_inputs(words, separate=None):
+    """The u32 indices of a key, in order. Leave everything outside the common prefix independent."""
+    r = random.Random(0x141DC57D0)
+    out = []
+    pairs = [(0, 1), (0, 0x40), (0, 0x2000), (0x7FFFFFFF, 0x80000000), (0, 0xFFFFFFFF)]
+    for prefix in range(len(words) + 1):
+        for lo, hi in pairs:
+            a, b = [[r.getrandbits(32) for _ in range(28)] for _ in range(2)]
+            if separate is not None:
+                a[11] = (a[11] & ~1) | separate
+                b[11] = (b[11] & ~1) | separate
+            for index in words[:prefix]:
+                b[index] = a[index]
+            if prefix < len(words):
+                a[words[prefix]], b[words[prefix]] = lo, hi
+            left, right = struct.pack("<28I", *a), struct.pack("<28I", *b)
+            out.extend(([left, right], [right, left]))
+    return out
+
+
+def blend_less_inputs():
+    shared = state_map(flags=0xFFFFFFFE, blend=[0xFFFFFFFF] * 8)
+    separate = state_map(flags=1)
+    return [[shared, separate], [separate, shared]] + state_less_inputs([0], 0) + state_less_inputs(range(8), 1)
+
+
 def lower_bound_inputs():
     r = random.Random(0x141DEFC30)
     out = []
@@ -2399,6 +2427,12 @@ CASES = [
      "inputs": code_texture_inputs(), "fakes": code_texture_fakes()},
     {"symbol": "?sub_141DED880@@YAXPEAXPEBIPEAUD3D11_RENDER_TARGET_BLEND_DESC@@@Z", "ret": "void",
      "inputs": blend_target_inputs()},
+    {"symbol": "?RB_GfxStateMap_BlendStateLess@@YA_NAEBUGfxStateMap@@0@Z", "ret": "char",
+     "inputs": blend_less_inputs()},
+    {"symbol": "?RB_GfxStateMap_DepthStencilStateLess@@YA_NAEBUGfxStateMap@@0@Z", "ret": "char",
+     "inputs": state_less_inputs([8, 9, 10])},
+    {"symbol": "?RB_GfxStateMap_PrimitiveStateLess@@YA_NAEBUGfxStateMap@@0@Z", "ret": "char",
+     "inputs": state_less_inputs([11])},
     {"symbol": "?sub_141DEFC30@@YAPEAUGfxStateMap@@PEAU1@0PEBU1@P6A_NAEBU1@2@Z@Z", "ret": "int64",
      "inputs": lower_bound_inputs()},
     {"symbol": "?R_HW_CreateBlendState@@YAPEAXPEBUGfxStateMap@@@Z", "ret": "int64",
