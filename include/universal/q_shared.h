@@ -11,3 +11,6 @@ int I_stricmp(const char *s0, const char *s1);
 int I_stricmpwild(const char *wild, const char *s);
 void I_strcat(char *dest, size_t destsize, const char *src);
 char *I_CleanStr(char *string);
+
+int HitLocationToImpactEffectFlag(int hitLocation);
+void AddLeanToPosition(float *position, float yaw, float lean, float roll, float distance);

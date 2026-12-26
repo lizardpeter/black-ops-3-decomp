@@ -10,6 +10,7 @@
 // Differences from Ghosts: sizes are size_t, and the copy functions take (dest, destsize, src).
 
 #include <ctype.h>
+#include <math.h>
 
 #include "universal/q_shared.h"
 
@@ -167,4 +168,33 @@ char *I_CleanStr(char *string)
 		*d = 0;
 	} while (hadColor);
 	return string;
+}
+
+// 1423B4330
+int HitLocationToImpactEffectFlag(int hitLocation)
+{
+	if (hitLocation == 20)
+		return 32;
+	if (hitLocation < 1 || hitLocation > 18)
+		return 0;
+	if (hitLocation <= 2)
+		return 1;
+	return hitLocation <= 6 ? 8 : 16;
+}
+
+// 1423B4390
+void AddLeanToPosition(float *position, float yaw, float lean, float roll, float distance)
+{
+	if (lean == 0.0f)
+		return;
+
+	const float radians = 0.017453292f;
+	const float fraction = (2.0f - fabsf(lean)) * lean;
+	const float sy = sinf(yaw * radians), cy = cosf(yaw * radians);
+	const float sp = sinf(0.0f), cp = cosf(0.0f);
+	const float sr = sinf(fraction * roll * radians), cr = cosf(fraction * roll * radians);
+	const float shift = fraction * distance;
+	position[2] += -sr * cp * shift;
+	position[1] += (-cr * cy - sr * sp * sy) * shift;
+	position[0] += (-sy * -cr - sr * sp * cy) * shift;
 }

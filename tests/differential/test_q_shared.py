@@ -178,3 +178,22 @@ CASES = [
     {"symbol": SYM["strcat"], "ret": "void", "inputs": strcat_inputs()},
     {"symbol": SYM["CleanStr"], "ret": "int64", "inputs": clean_inputs()},
 ]
+
+
+def lean_inputs():
+    import struct
+    r = random.Random(0x1423B4390)
+    out = []
+    for lean in (-2.0, -1.0, -0.25, -0.0, 0.0, 0.5, 1.0, 1.5, 2.0):
+        for yaw in (-90.0, 0.0, 30.0, 180.0, 360.0):
+            for origin in (bytes(12), struct.pack("<3f", *(r.uniform(-8, 8) for _ in range(3)))):
+                out.append([origin + b"\xCC" * 4, ("f", yaw), ("f", lean),
+                            ("f", r.uniform(-70, 70)), ("f", r.uniform(-12, 12))])
+    return out
+
+
+CASES += [
+    {"symbol": "?HitLocationToImpactEffectFlag@@YAHH@Z", "ret": "int",
+     "inputs": [[i] for i in range(-2, 35)] + [[-2**31], [2**31 - 1]]},
+    {"symbol": "?AddLeanToPosition@@YAXPEAMMMMM@Z", "ret": "void", "inputs": lean_inputs()},
+]
