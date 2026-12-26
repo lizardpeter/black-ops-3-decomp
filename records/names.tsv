@@ -13664,3 +13664,55 @@ BlackOps3_MSStore	141E17390	function		fx_update_remainingCallback	gfx_d3d/r_work
 BlackOps3_MSStore	141E17550	function		fx_update_shadowingCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.9	dispatches FX_Update with mask 16 as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
 BlackOps3_MSStore	141E180B0	function		R_ProcessCmd_FxPostUpdate	gfx_d3d/r_workercmds_common.cpp	behaviour+PS4 name	0.9	command target of fx_post_updateCallback as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
 BlackOps3_MSStore	147D47998	data		unk_147D47998	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: dvar gates the five FX_Update callbacks
+BlackOps3_MSStore	142135780	function		sub_142135780	LUI/LUI_CustomElements_Compass.cpp	behaviour+PS4 neighbourhood	0.80	Compass draw callers select one of two per-client colors or white and optionally keep incoming alpha. Follows systems updates as in PS4_Beta_Ship 000D59B00.
+BlackOps3_MSStore	142137340	function		sub_142137340	LUI/LUI_CustomElements_Compass.cpp	behaviour	0.75	Compass dimensions helper between objective and item rendering. Accepts a pair at least five wide and high or reads dvar defaults.
+BlackOps3_MSStore	142137430	function		sub_142137430	LUI/LUI_CustomElements_Compass.cpp	behaviour	0.75	Compass scale helper following 142137340. Selects between two scaled dvars and halves the result.
+BlackOps3_MSStore	1599AE1E0	data		unk_1599AE1E0	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Per-client 300-byte records with RGBA at 0x50 and 0x64.
+BlackOps3_MSStore	14377B528	data		unk_14377B528	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Width dvar for the enlarged mode of 142137340.
+BlackOps3_MSStore	1437B7B18	data		unk_1437B7B18	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Height dvar for the enlarged mode of 142137340.
+BlackOps3_MSStore	1437B7B00	data		unk_1437B7B00	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Fallback width dvar at 142137340.
+BlackOps3_MSStore	1437B7B10	data		unk_1437B7B10	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Fallback height dvar at 142137340.
+BlackOps3_MSStore	1437B7AF8	data		unk_1437B7AF8	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Dvar multiplied by the global scale and by 0.4 at 142137430.
+BlackOps3_MSStore	1437B7AD8	data		unk_1437B7AD8	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Dvar multiplied by the client field at 0x2E7590 at 142137430.
+BlackOps3_MSStore	14A2165CC	data		unk_14A2165CC	LUI/LUI_CustomElements_Compass.cpp	behaviour	0	Global scale component at 142137430.
+BlackOps3_MSStore	15A122D54	data		XAnimSetupSyncNodes_iFoo	xanim/xanim.cpp	behaviour+PS4 name	0.9	Store 142402060 increments this counter only for inherited client nodes (0x20), matching XAnimSetupSyncNodes_r::iFoo in PS4_Beta_Ship 000EC3010. Flattened scope for linkage.
+BlackOps3_MSStore	1423FD590	function		DObjLock	xanim/dobj_utils.cpp	behaviour+PS4 name	0.85	PS4_Beta_Ship 000EBB770 DObjLock in xanim/dobj_utils.cpp. Waits for a clear lock and acquires by compare-and-swap. Store yields via Sleep(0) on contention.
+BlackOps3_MSStore	1423F56D0	function		DObjAddHierarchyBits	xanim/dobj.cpp	behaviour+PS4 name	0.85	PS4_Beta_Ship 000EB5360 DObjAddHierarchyBits in xanim/dobj.cpp. Sets the root mask and IK bits, walks parent offsets, duplicate pairs and model attachments.
+BlackOps3_MSStore	1423F79B0	function		DObjGetBasePoseMatrix	xanim/dobj.cpp	behaviour+PS4 name	0.85	PS4_Beta_Ship 000EB83C0 DObjGetBasePoseMatrix in xanim/dobj.cpp. Copies first-model baseMat or computes a 384-bone skeleton after expanding parent bits.
+BlackOps3_MSStore	1423F91D0	function		DObjCalcBaseSkel	xanim/dobj_skel.cpp	behaviour+PS4 name	0.85	PS4_Beta_Ship 000EB8F70 DObjCalcBaseSkel in xanim/dobj_skel.cpp. Called by DObjGetBasePoseMatrix with 384-entry output and parent mask, traverses model and bone transforms.
+BlackOps3_MSStore	14253D300	function		IKImport_IsIKEntity	ik/ik_import.cpp	behaviour+PS4 name	0.8	PS4_Beta_Ship 000F28340 IKImport_IsIKEntity called with the DObj in DObjAddHierarchyBits to gate IK part expansion. Same call and condition at Store 1423F56D0.
+BlackOps3_MSStore	142536020	function		IKImport_SetIKPartBits	ik/ik_import.cpp	behaviour+PS4 name	0.8	PS4_Beta_Ship 000F27640 IKImport_SetIKPartBits called with DObj and part bits when IKImport_IsIKEntity succeeds. Same call and condition in Store DObjAddHierarchyBits.
+BlackOps3_MSStore	14233A730	function		sub_14233A730	sound/sd_decode_flac.cpp	behaviour	0	name unknown: format 8 ThreadUpdate installed at 1426591C7. Advances running FLAC decoders while the sample ring has 1024 free frames, resets loops at EOF, releases state 3 slots.
+BlackOps3_MSStore	141D9C4E0	function		sub_141D9C4E0	sound/sd_mix.cpp	behaviour	0	name unknown: identity constructor called on individual 32-byte blocks by 142658B90, 142658C00 and the driver initializer at 140086043.
+BlackOps3_MSStore	142658B90	function		sub_142658B90	sound/sd_mix.cpp	behaviour	0	name unknown: initializes 512 blocks at +0x20 and 256 at +0x4080. Driver startup calls it for 14D706680 and 14D70C8D0, 0x6250 apart.
+BlackOps3_MSStore	142658C00	function		sub_142658C00	sound/sd_mix.cpp	behaviour	0	name unknown: initializes 256 blocks at +0x210 and 512 at +0x2210. Driver startup calls it for 14D712B20 and 14D71D180, 0xA660 apart.
+BlackOps3_MSStore	142342580	function		sub_142342580	sound/sd_voice.cpp	behaviour	0	name unknown: requires an active voice parameter, then 256 buffered frames or the entire asset from either decoder when +0x20 is zero.
+BlackOps3_MSStore	14157A570	function		FX_DrawSpriteElems	EffectsCore/fx_draw.cpp	behaviour+PS4 name	0.85	target of fx_draw_shadowingCallback as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	14157AF20	function		FX_GenerateVerts	EffectsCore/fx_draw.cpp	behaviour+PS4 name	0.85	target of fx_drawCallback as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	14159DBA0	function		FX_ProcessCmd_SpawnEffect	EffectsCore/fx_system.cpp	behaviour+PS4 name	0.85	target of fx_spawnCallback as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	1415D0D90	function		sub_1415D0D90	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: command consumer of fx_draw_nonspriteCallback
+BlackOps3_MSStore	141D70780	function		R_AddAllBspDrawSurfacesCamera	gfx_d3d/r_add_bsp.cpp	behaviour+PS4 name	0.9	camera view, partition and flag passed by r_add_bspCallback as in PS4_Beta_Ship 000B4CAA0
+BlackOps3_MSStore	141D709F0	function		sub_141D709F0	gfx_d3d/r_add_bsp.cpp	behaviour	0	name unknown: sun BSP range processor called three times per partition in 141E16E50
+BlackOps3_MSStore	141D79830	function		R_RequestAllSceneModelLods	gfx_d3d/r_add_xmodel.cpp	behaviour+PS4 name	0.9	called with view client index, view and range by r_request_scenemodel_lodsCallback as in PS4_Beta_Ship 000B4CB90
+BlackOps3_MSStore	141DC7750	function		R_UpdateSceneEntBounds	gfx_d3d/r_model_pose.cpp	behaviour+PS4 name	0.85	target of dobj_boundCallback as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	141E16D30	function		r_add_bspCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.95	waits for the query group to finish, adds camera BSP surfaces then sorts lists by partition as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	141E16E50	function		r_add_bsp_sunCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.95	three partitions using the view client, with sun BSP lists sorted after all three as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	141E17000	function		r_request_scenemodel_lodsCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.95	dispatches model LOD requests by client and range as in PS4_Beta_Ship 000B4CB90; Store also walks models directly for a second command mode
+BlackOps3_MSStore	141E175E0	function		fx_drawCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.9	FX_GenerateVerts after excluding two thread IDs as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	141E176C0	function		fx_draw_shadowingCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.9	draw time checked after excluding one thread ID, fields at +0x54 and +0x56 as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	141E17920	function		dobj_boundCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.9	passes the first command pointer and zero to update entity bounds as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	141E17970	function		fx_marks_drawCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.9	delegates mark generation to 141E179D0; releases the batch on success as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	141E179D0	function		sub_141E179D0	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: mark generation helper returning job status in fx_marks_drawCallback
+BlackOps3_MSStore	141E17D20	function		fx_spawnCallback	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.9	three attachment sentinels and queued work gate the spawn command as in PS4_Beta_Ship gfx_d3d/r_workercmds.cpp
+BlackOps3_MSStore	1425C8F20	function		sub_1425C8F20	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: per-flame lighting call in fx_draw_nonspriteCallback
+BlackOps3_MSStore	1425DBFC0	function		sub_1425DBFC0	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: flame lighting eligibility check in fx_draw_nonspriteCallback
+BlackOps3_MSStore	143141BA0	data		unk_143141BA0	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: query group condition in r_add_bspCallback
+BlackOps3_MSStore	147C8D6FC	data		unk_147C8D6FC	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: number of effect systems in fx_spawnCallback
+BlackOps3_MSStore	147D47928	data		unk_147D47928	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: second bool dvar in fx_draw_shadowingCallback
+BlackOps3_MSStore	147D47940	data		unk_147D47940	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: bool dvar enabling batch count check in fx_spawnCallback
+BlackOps3_MSStore	147D479C0	data		g_fx_systemPool	gfx_d3d/r_workercmds.cpp	behaviour+PS4 name	0.95	per-client 0x2D90 stride, fxSpawnWorkersOnHold check in fx_spawnCallback matches PS4_Beta_Ship 000B4D1E0
+BlackOps3_MSStore	14946D4E0	data		unk_14946D4E0	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: head of flame list in fx_draw_nonspriteCallback
+BlackOps3_MSStore	14A333EE0	data		unk_14A333EE0	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: GfxLodParms at stride 0x30 per local client for XModelGetLodForDist
+BlackOps3_MSStore	14B148154	data		unk_14B148154	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: scene BSP surface counts indexed by list in camera and shadow callbacks
+BlackOps3_MSStore	14B148428	data		unk_14B148428	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: scene BSP surface lists indexed in parallel to 14B148154
+BlackOps3_MSStore	14B19C200	data		unk_14B19C200	gfx_d3d/r_workercmds.cpp	behaviour	0	name unknown: position at the start of the 0xA0 stride in the scene model LOD worker
