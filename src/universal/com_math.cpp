@@ -1,9 +1,75 @@
 // universal/com_math.cpp (matrix operations, Microsoft Store build)
-// Neighbouring vectoangles is attributed to this file. The matrix names are from behaviour (records/names.tsv).
+// The names are based on behaviour and the PS4 symbols (records/names.tsv).
 
 #include <xmmintrin.h>
 
 #include "universal/com_math.h"
+
+// 142387E90
+void MatrixIdentity33(float out[3][3])
+{
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			out[i][j] = i == j ? 1.0f : 0.0f;
+}
+
+// 142387EC0
+void MatrixSet44(float *out, const float *origin, const float axis[3][3], float scale)
+{
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+			out[4 * i + j] = scale * axis[i][j];
+		out[4 * i + 3] = 0.0f;
+	}
+	for (int i = 0; i < 3; i++)
+		out[12 + i] = origin[i];
+	out[15] = 1.0f;
+}
+
+// 142387F60
+void MatrixMultiply(const float in1[3][3], const float in2[3][3], float out[3][3])
+{
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			out[i][j] = in1[i][0] * in2[0][j] + in1[i][1] * in2[1][j] + in1[i][2] * in2[2][j];
+}
+
+// 1423880F0
+void MatrixMultiply34(const float in1[3][4], const float in2[3][4], float out[3][4])
+{
+	// These are padded axes. The fourth components of both inputs are ignored.
+	for (int i = 0; i < 3; i++)
+	{
+		for (int j = 0; j < 3; j++)
+			out[i][j] = in1[i][0] * in2[0][j] + in1[i][1] * in2[1][j] + in1[i][2] * in2[2][j];
+		out[i][3] = 0.0f;
+	}
+}
+
+// 142388290
+void MatrixVecMultiplyProject(const float *matrix, const float *in, float *out)
+{
+	const float x = in[0], y = in[1], z = in[2];
+	const float invW = 1.0f / (y * matrix[13] + x * matrix[12] + z * matrix[14] + matrix[15]);
+	for (int i = 0; i < 3; i++, matrix += 4)
+		out[i] = (y * matrix[1] + x * matrix[0] + z * matrix[2] + matrix[3]) * invW;
+}
+
+// 142388410
+void MatrixMultiplyEquals(const float in[3][3], float out[3][3])
+{
+	float product[3][3];
+	MatrixMultiply(in, out, product);
+	AxisCopy(product, out);
+}
+
+// 142388650
+void MatrixMultiply43(const float in1[4][3], const float in2[4][3], float out[4][3])
+{
+	MatrixMultiply(in1, in2, out);
+	MatrixTransformVector43(in1[3], in2, out[3]);
+}
 
 // 142388870
 void MatrixMultiply44(const float *in1, const float *in2, float *out)
@@ -174,4 +240,12 @@ void MatrixForViewer(const float *origin, const float (*axis)[3], float *out)
 	}
 	out[3] = out[7] = out[11] = 0.0f;
 	out[15] = 1.0f;
+}
+
+// 142389D50
+void AxisCopy(const float in[3][3], float out[3][3])
+{
+	for (int i = 0; i < 3; i++)
+		for (int j = 0; j < 3; j++)
+			out[i][j] = in[i][j];
 }

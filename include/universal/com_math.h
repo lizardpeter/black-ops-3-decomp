@@ -10,3 +10,13 @@ void MatrixInverse44(const float *in, float *out);
 void MatrixTransformVector43(const float *in, const float matrix[4][3], float *out);
 void UnitQuatToAxis(const float *quat, float axis[3][3]);
 void MatrixForViewer(const float *origin, const float (*axis)[3], float *out);
+
+void MatrixIdentity33(float out[3][3]);
+void MatrixSet44(float *out, const float *origin, const float axis[3][3], float scale);
+void MatrixMultiply(const float in1[3][3], const float in2[3][3], float out[3][3]);
+void MatrixMultiply34(const float in1[3][4], const float in2[3][4], float out[3][4]);
+void MatrixVecMultiplyProject(const float *matrix, const float *in, float *out);
+void MatrixMultiplyEquals(const float in[3][3], float out[3][3]);
+void MatrixMultiply43(const float in1[4][3], const float in2[4][3], float out[4][3]);
+
+void AxisCopy(const float in[3][3], float out[3][3]);

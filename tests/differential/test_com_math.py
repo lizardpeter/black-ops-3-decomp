@@ -74,7 +74,35 @@ def views():
     return [[origin, axis, OUT] for axis in axes() for origin in (bytes(12), floats(r, 3))]
 
 
+def set_inputs():
+    r = random.Random(0x142387EC0)
+    return [[OUT, floats(r, 3), axis, ("f", r.choice([0.0, -1.0, r.uniform(-10, 10)]))] for axis in axes()]
+
+
+def project_inputs():
+    r = random.Random(0x142388290)
+    ins = [[IDENTITY, floats(r, 3), OUT], [bytes(64), floats(r, 3), OUT]]
+    for _ in range(90):
+        matrix, point = floats(r), floats(r, 3)
+        ins.append([matrix, point, OUT])
+        ins.append([matrix, point, HEAP + 0x1000])  # project in place
+    return ins
+
+
+def multiply_inputs(n, inplace=False):
+    r = random.Random(0x142387F60 + n)
+    return [[floats(r, n), floats(r, n)] + ([] if inplace else [OUT]) for _ in range(96)]
+
+
 CASES = [
+    {"symbol": "?MatrixIdentity33@@YAXQEAY02M@Z", "ret": "void", "inputs": [[bytes([i]) * 48] for i in range(32)]},
+    {"symbol": "?MatrixSet44@@YAXPEAMPEBMQEAY02$$CBMM@Z", "ret": "void", "inputs": set_inputs()},
+    {"symbol": "?MatrixMultiply@@YAXQEAY02$$CBM0QEAY02M@Z", "ret": "void", "inputs": multiply_inputs(9)},
+    {"symbol": "?MatrixMultiply34@@YAXQEAY03$$CBM0QEAY03M@Z", "ret": "void", "inputs": multiply_inputs(12)},
+    {"symbol": "?MatrixVecMultiplyProject@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": project_inputs()},
+    {"symbol": "?MatrixMultiplyEquals@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": multiply_inputs(9, inplace=True)},
+    {"symbol": "?MatrixMultiply43@@YAXQEAY02$$CBM0QEAY02M@Z", "ret": "void", "inputs": multiply_inputs(12)},
+    {"symbol": "?AxisCopy@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
     {"symbol": "?MatrixMultiply44@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": products()},
     {"symbol": "?MatrixTranspose@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
     {"symbol": "?MatrixInverse@@YAXQEAY02$$CBMQEAY02M@Z", "ret": "void", "inputs": [[a, OUT] for a in axes()]},
