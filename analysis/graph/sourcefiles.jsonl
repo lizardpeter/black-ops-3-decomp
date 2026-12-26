@@ -2663,6 +2663,7 @@
 {"path": "sound/snd_patch.cpp", "subsystem": "sound"}
 {"path": "sound/snd_public.cpp", "subsystem": "sound"}
 {"path": "sound/snd_queue.cpp", "subsystem": "sound"}
+{"path": "sound/snd_quit.cpp", "subsystem": "sound"}
 {"path": "sound/snd_utils.cpp", "subsystem": "sound"}
 {"path": "src/gfx_d3d/r_init.cpp", "subsystem": "src"}
 {"path": "src/qcommon/common.cpp", "subsystem": "src"}
