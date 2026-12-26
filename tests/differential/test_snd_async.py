@@ -96,3 +96,42 @@ CASES.append({"symbol": "?SND_AllocatePlayback@@YAPEAUSndPlayback@@I_K@Z", "ret"
               "observe": {"Com_Error_": "siisi"}, "fakes": {"Com_Error_": lambda mu: None},
               "inputs": [allocate(available, failures, counter, invalid) for available in (False, True)
                          for failures in (0, 2, 3, 4) for counter in (0, 42, 0xFFFFFFFF) for invalid in (False, True)]})
+
+
+def client_commands(payload, initialized=True, invalid=False, active=True, running=True, client=0):
+    def setup(w):
+        w.write(G_SND, struct.pack("<II", 0x1234 if invalid else 0x23459876, int(initialized)))
+        w.write(PLAYBACK, b"\xCC" * 40)
+        w.u64(HEAD, PLAYBACK + 40)
+        w.u32(HEAD + 8, 2)
+        w.u32(G_SND + 0xBF7F0, 1)
+        w.u32(0x14310C648, client)
+        w.u32(0x1440E38F0 + 0x1078 * client, 1 if active else 0x20)
+        w.u64(0x148DEF608, 0x123456)
+        w.u64(POOL + 16, POOL)
+        w.u64(FREE, THIRD)
+        buffer(w, FIRST, payload)
+    return {"args": [FIRST], "setup": setup, "fakes": {"Dvar_GetBool": lambda mu: int(running)}}
+
+
+CLIENT_CALLS = {"SND_SetEntState": "q", "CG_SubtitlePrint": "iq", "Dvar_GetBool": "q", "va": "sii",
+                "CL_AddReliableCommand": "iq", "sub_1410F1E30": "is", "CG_PlayFacialAnimation": "qi",
+                "Com_Error_": "siisi"}
+LENGTH = command(0x36, struct.pack("<II", 5678, 19))
+COMMANDS = [
+    command(0x34, struct.pack("<Q", 0x112233445566)),
+    command(0x35, struct.pack("<I4xQ", 15, 0x132425867)),
+    LENGTH,
+    command(0x37, struct.pack("<Qfii4x", PLAYBACK, 0.25, 12, 34)),
+    command(0x38, struct.pack("<Q", PLAYBACK)),
+    command(0x39, struct.pack("<i64s", 21, b"room")),
+    command(0x39, struct.pack("<i64s", 0xFFF, b"ignored")),
+    command(0x3A), command(0x3B), command(0x3C),
+    command(0x3D, struct.pack("<I4xQ", 125, 0x112233445566)),
+]
+CASES.append({"symbol": "?sub_142348CB0@@YAXPEAUSndCommandBuffer@@@Z", "ret": "void", "observe": CLIENT_CALLS,
+              "fakes": {**LOCK, **{name: lambda mu: None for name in CLIENT_CALLS}, "va": lambda mu: 0x6789},
+              "inputs": [client_commands(c) for c in [b"", *COMMANDS, command(0xFFFF), command(3, b"x") + b"".join(COMMANDS)]]
+              + [client_commands(LENGTH, running=running, active=active, client=client)
+                 for client in range(2) for running in (False, True) for active in (False, True)]
+              + [client_commands(b"".join(COMMANDS), initialized=init, invalid=True) for init in (True, False)]})

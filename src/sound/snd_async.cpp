@@ -2,6 +2,8 @@
 #include "sound/snd_quit.h"
 #include "qcommon/common.h"
 #include "qcommon/qcommon.h"
+#include "qcommon/com_clients.h"
+#include "universal/dvar.h"
 
 #include <string.h>
 #include <windows.h>
@@ -116,4 +118,98 @@ SndPlayback *SND_AllocatePlayback(unsigned int aliasId, unsigned long long entHa
 	playback->id = id;
 	print = 0;
 	return playback;
+}
+
+extern void SND_SetEntState(unsigned long long handle);
+extern void CG_SubtitlePrint(unsigned int lengthMs, const char *subtitle);
+extern void CG_PlayFacialAnimation(unsigned long long handle, unsigned int animation);
+extern void sub_1410F1E30(int entnum, const char *roomName);
+extern void CL_AddReliableCommand(int localClientNum, const char *command);
+extern const char *va(const char *format, ...);
+
+static void FreePlayback(SndPlayback *playback)
+{
+	CheckSoundGlobals();
+	--playback->use;
+	playback->id = -1;
+	__atomic_sub_fetch(&g_snd.playbacksInUse, 1, __ATOMIC_SEQ_CST);
+
+	// Store reads the head twice. The exchange uses the second read, but the
+	// retry compares the previous head with the first, saved in next.
+	SndPlayback *previous;
+	do
+	{
+		playback->next = __atomic_load_n(&g_snd.playbackFreeList, __ATOMIC_RELAXED);
+		previous = __atomic_load_n(&g_snd.playbackFreeList, __ATOMIC_RELAXED);
+		__atomic_compare_exchange_n(&g_snd.playbackFreeList, &previous, playback,
+		                            false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+	} while (previous != playback->next);
+}
+
+// The payload immediately follows its header, without alignment between commands.
+template <typename T>
+static T ReadCommandField(const unsigned char *data)
+{
+	T value;
+	memcpy(&value, data, sizeof(value));
+	return value;
+}
+
+static void SND_CommandCG(unsigned int command, const unsigned char *data)
+{
+	switch (command)
+	{
+	case 0x34: // SND_COMMAND_ENT_UPDATE
+		SND_SetEntState(ReadCommandField<unsigned long long>(data));
+		break;
+	case 0x35: // SND_COMMAND_SUBTITLE
+		CG_SubtitlePrint(ReadCommandField<unsigned int>(data), ReadCommandField<const char *>(data + 8));
+		break;
+	case 0x36: // SND_COMMAND_LENGTH
+	{
+		const int ent = ReadCommandField<int>(data + 4);
+		const int length = ReadCommandField<int>(data);
+		if (Dvar_GetBool(sv_running))
+		{
+			const int client = primaryLocalClient;
+			if (clientUIActives[client].flags & 1)
+				CL_AddReliableCommand(client, va("sl %i %i", ent, length));
+		}
+		break;
+	}
+	case 0x37: // SND_COMMAND_PLAYBACK_UPDATE
+	{
+		SndPlayback *playback = ReadCommandField<SndPlayback *>(data);
+		playback->attenuation = ReadCommandField<float>(data + 8);
+		memcpy(playback->timingMs, data + 12, sizeof(playback->timingMs));
+		break;
+	}
+	case 0x38: // SND_COMMAND_PLAYBACK_FREE
+		FreePlayback(ReadCommandField<SndPlayback *>(data));
+		break;
+	case 0x39: // SND_COMMAND_AMBIENT_STATE
+		if (g_snd.init && ReadCommandField<int>(data) != 0xFFF)
+			sub_1410F1E30(ReadCommandField<int>(data), reinterpret_cast<const char *>(data + 4));
+		break;
+	case 0x3A: // SND_COMMAND_BANK_FREE
+		--g_snd.banksLoading;
+		break;
+	case 0x3D: // SND_COMMAND_FACIAL_ANIMATION
+		CG_PlayFacialAnimation(ReadCommandField<unsigned long long>(data + 8), ReadCommandField<unsigned int>(data));
+		break;
+	}
+}
+
+// 142348CB0
+void sub_142348CB0(SndCommandBuffer *buffer)
+{
+	int offset = 0;
+	while (offset < buffer->used)
+	{
+		const SndCommandHeader header = ReadCommandField<SndCommandHeader>(buffer->data + offset);
+		offset += sizeof(header);
+		SND_CommandCG(header.command, buffer->data + offset);
+		offset += header.size;
+	}
+	SND_QueuePutFreeBuffer(buffer);
 }
