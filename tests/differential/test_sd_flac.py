@@ -1,0 +1,66 @@
+"""Format 8 decoder slots, FLAC input callbacks, interleaving and sample conversion."""
+import struct
+
+from harness import SCRATCH, _MACHINES
+from unicorn.x86_const import UC_X86_REG_RCX
+
+POOL = 0x14C767B80
+FLAC = 0x14D082B80
+MEMSET = "VCRUNTIME140.dll!memset"
+NEW = "FLAC__stream_decoder_new"
+
+
+def decoder():
+    return struct.pack("<QQ", 2, FLAC) + bytes(0x70)
+
+
+def consume(channels, frames, start):
+    def setup(w):
+        w.u32(FLAC + 0x4020, start)
+        w.u32(FLAC + 0x4028, frames + 8)
+        w.u32(FLAC + 0x403C, channels)
+        samples = [-32768, -32767, -135, -1, 0, 1, 8192, 32767] * 12
+        w.write(FLAC + 0x20 + 2 * start * channels, struct.pack("<96h", *samples))
+
+    return {"args": [decoder(), frames, b"\xCC" * 512], "setup": setup}
+
+
+def read(first, second, request, limit, loop, single):
+    def setup(w):
+        w.write(SCRATCH, bytes(range(128)))
+        w.write(FLAC, struct.pack("<Q2Q2I", 0, SCRATCH if first else 0, SCRATCH + 64 if second else 0, first, second))
+        w.write(FLAC + 0x4035, bytes([loop, single]))
+        w.u32(FLAC + 0x4040, limit)
+        w.u32(FLAC + 0x4048, 3)
+    return {"args": [0, b"\xCC" * 128, struct.pack("<Q", request), decoder()], "setup": setup}
+
+
+def write(channels, frames, wrap):
+    def setup(w):
+        w.u32(FLAC + 0x4024, 8192 // channels - 2 if wrap else 0)
+        w.u32(FLAC + 0x4028, 10)
+        w.u32(FLAC + 0x402C, 1234)
+        for i in range(channels):
+            ptr = SCRATCH + 0x100 * i
+            w.write(ptr, struct.pack("<16i", *[(j - 8) * 12345 + i for j in range(16)]))
+
+    return {"args": [0, struct.pack("<III", frames, 48000, channels),
+                     struct.pack(f"<{channels}Q", *[SCRATCH + 0x100 * i for i in range(channels)]), decoder()],
+            "setup": setup}
+
+
+CASES = [
+    {"symbol": "?sub_14233A290@@YAXPEAUsd_decoder@@IPEAM@Z", "ret": "void",
+     "inputs": [consume(c, frames, start) for c in (1, 2, 6) for frames in (0, 1, 7, 8, 9, 16) for start in (0, 32)]},
+    # Observe the single 14 MiB clear and start with the zeroed BSS. This
+    # keeps the byte journal limited to the 576 instance and decoder pointers.
+    {"symbol": "?sub_14233A3C0@@YAXXZ", "ret": "void", "observe": {MEMSET: "qbq", NEW: ""},
+     "fakes": {MEMSET: lambda mu: mu.reg_read(UC_X86_REG_RCX),
+               NEW: lambda mu: 0x123400000 + 32 * len(_MACHINES[id(mu)].observed)}, "inputs": [[]]},
+    {"symbol": "?sub_14233A550@@YAHPEBUFLAC__StreamDecoder@@PEAEPEA_KPEAUsd_decoder@@@Z", "ret": "int",
+     "inputs": [read(a, b, n, limit, loop, single) for a, b in ((0, 0), (8, 0), (8, 12))
+                for n, limit in ((0, 20), (5, 20), (8, 20), (12, 20), (24, 20), (20, 11), (0x100000001, 20))
+                for loop, single in ((0, 0), (1, 0), (1, 1))]},
+    {"symbol": "?sub_14233A660@@YAHPEBUFLAC__StreamDecoder@@PEBUFLAC__Frame@@PEBQEBHPEAUsd_decoder@@@Z", "ret": "int",
+     "inputs": [write(c, frames, wrap) for c in (1, 2, 6, 8) for frames in (0, 1, 7, 16) for wrap in (False, True)]},
+]

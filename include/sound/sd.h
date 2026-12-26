@@ -119,13 +119,40 @@ struct sd_voice_param
 	sd_voice_param *next;
 };
 
+struct FLAC__StreamDecoder;
+
+struct sd_flac
+{
+	unsigned int inputOffset;
+	const unsigned char *input[2];
+	unsigned int inputSize[2];
+	short samples[8192];                  // +0x20
+	unsigned int readFrame;               // +0x4020
+	unsigned int writeFrame;
+	unsigned int available;
+	unsigned int framesWritten;
+	int initialized;                      // +0x4030
+	char pad4034;
+	bool looping;
+	bool singleBuffer;
+	bool ended;
+	unsigned int frameCount;
+	unsigned int channels;
+	unsigned int size;
+	unsigned int bytesRead;
+	unsigned int bytesThisFrame;
+	FLAC__StreamDecoder *decoder;         // +0x4050
+	char pad4058[8];
+};
+static_assert(sizeof(sd_flac) == 0x4060, "FLAC decoder state");
+
 struct SdGlobals
 {
 	char pad00[0x3420];
 	sd_decoder_interface decoderInterfaces[11];  // +0x3420
 	char pad38F0[0x10];
 	sd_decoder decoderPool[288];                 // +0x3900
-	char pad91E900[0xDA5500 - 0x91E900];
+	sd_flac flac[288];                           // +0x91E900
 	volatile int decodeThreadActive;             // +0xDA5500
 	char padDA5504[4];
 	float decodeProcessTime;
