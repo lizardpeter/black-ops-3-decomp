@@ -106,3 +106,36 @@ CASES.extend([
     {"symbol": "?sub_1421355D0@@YAXG@Z", "ret": "void",
      "inputs": [{"args": [i], "setup": tree_setup(variant=head)} for head in (0, 1, 2, 5) for i in range(6)]},
 ])
+
+
+def release_tree(head, kind, value):
+    def apply(w):
+        tree_setup(variant=head)(w)
+        for index, parent in ((2, 1), (3, 1), (4, 3), (5, 3)):
+            address = syms.va("s_modelNodePool") + index * 40
+            w.write(address + 24, struct.pack("<H", parent))
+            w.write(address + 8, struct.pack("<i4xQ", kind, value))
+        w.u64(syms.va("UI_luaVM"), SCRATCH + 0x9000)
+        w.u64(syms.va("s_modelStringHunk"), HUNK)
+        w.u32(HUNK, 0)
+        w.write(syms.va("s_modelAllocators"), struct.pack("<QQ", ALLOC, FREE))
+    return apply
+
+
+def registry(write):
+    def call(mu):
+        args = [mu.reg_read(UC_X86_REG_RCX), mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF,
+                mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF]
+        if write:
+            args.append(mu.reg_read(UC_X86_REG_R9))
+        _MACHINES[id(mu)].observed.append(("registry", *args))
+        return 0x100000015
+    return call
+
+
+for function in ("UI_Model_FreeModel", "UI_Model_UnsubscribeAndFreeModel"):
+    CASES.append({"symbol": f"?{function}@@YAXG@Z", "ret": "void",
+                  "fakes": {**LOCKS, FREE: release, "sub_141E19DE0": registry(False), "sub_141E19EB0": registry(True)},
+                  "inputs": [{"args": [i], "setup": release_tree(head, kind, value)}
+                             for i in range(6) for head in (0, 1, 4)
+                             for kind, value in ((3, 42), (5, OLD), (6, 0xFFFFFFFE), (6, 8))]})

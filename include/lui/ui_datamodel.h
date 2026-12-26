@@ -60,3 +60,5 @@ bool UI_Model_SetBool(unsigned short nodeIndex, bool newValue);
 unsigned short UI_Model_AllocateNode(unsigned short parent, const char *key, bool persistent);
 void sub_142134D10();
 void sub_1421355D0(unsigned short subscription);
+void UI_Model_UnsubscribeAndFreeModel(unsigned short index);
+void UI_Model_FreeModel(unsigned short index);

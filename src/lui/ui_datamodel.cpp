@@ -1,6 +1,7 @@
 // LUI/UI_DataModel.cpp, Microsoft Store.
 #include <string.h>
 #include "lui/ui_datamodel.h"
+#include "lui/lui_cod.h"
 #include "universal/com_table_hash.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
@@ -222,4 +223,82 @@ void sub_1421355D0(unsigned short subscription)
 		*link = entry.next;
 	entry.model = 0;
 	entry.next = 0;
+}
+
+// 142134FE0. Unlink every listener before releasing the subtree.
+void UI_Model_UnsubscribeAndFreeModel(unsigned short index)
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_LUI, SCOPED_CRITSECT_NORMAL);
+	UIModelNode &node = s_modelNodePool[index];
+	unsigned short subscription = node.firstSubscription;
+	while (subscription)
+	{
+		unsigned short next = s_subscriptionPool[subscription].next;
+		sub_1421355D0(subscription);
+		subscription = next;
+	}
+	unsigned short child = node.firstChild;
+	while (child)
+	{
+		unsigned short next = s_modelNodePool[child].nextSibling;
+		UI_Model_UnsubscribeAndFreeModel(child);
+		child = next;
+	}
+	UI_Model_FreeModel(index);
+	ScopedCriticalSection_Destruct(&lock);
+}
+
+long long sub_141E19DE0(lua_State *vm, int table, int key);
+void sub_141E19EB0(lua_State *vm, int table, int key, long long value);
+
+// 142135100. A remaining subscription keeps this node alive.
+void UI_Model_FreeModel(unsigned short index)
+{
+	if (!index)
+		return;
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_LUI, SCOPED_CRITSECT_NORMAL);
+	UIModelNode &node = s_modelNodePool[index];
+	if (!node.firstSubscription)
+	{
+		unsigned short child = node.firstChild;
+		while (child)
+		{
+			unsigned short next = s_modelNodePool[child].nextSibling;
+			if (child != index)
+				UI_Model_FreeModel(child);
+			child = next;
+		}
+		if (node.data.dataType == UI_MODEL_DT_STRING)
+		{
+			s_modelAllocators[s_modelStringHunk->allocator].free(s_modelStringHunk, node.data.string);
+			node.data.string = nullptr;
+		}
+		if (node.data.dataType == UI_MODEL_DT_FUNCTION)
+		{
+			int ref = node.data.integer;
+			if (ref >= 0)
+			{
+				lua_State *vm = UI_luaVM;
+				long long head = sub_141E19DE0(vm, -10000, 2);
+				sub_141E19EB0(vm, -10000, ref, head);
+				sub_141E19EB0(vm, -10000, 2, ref - 1);
+			}
+			node.data.integer = -2;
+		}
+		if (node.ancestor)
+		{
+			unsigned short *link = &s_modelNodePool[node.ancestor].firstChild;
+			while (*link && *link != index)
+				link = &s_modelNodePool[*link].nextSibling;
+			if (*link)
+				*link = node.nextSibling;
+		}
+		memset(&node, 0, sizeof(node));
+		node.index = index;
+		node.nextSibling = s_firstFreeModelNode;
+		s_firstFreeModelNode = index;
+	}
+	ScopedCriticalSection_Destruct(&lock);
 }
