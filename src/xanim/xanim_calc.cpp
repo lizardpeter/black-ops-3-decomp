@@ -1,6 +1,7 @@
 // xanim/xanim_calc.cpp (reconstructed)
 #include <math.h>
 #include <string.h>
+#include "script/scr_memtree.h"
 #include "xanim/xanim_calc.h"
 
 // 142404D00
@@ -16,6 +17,47 @@ void XAnimClearRotTransArray(const DObj *obj, DObjAnimMat *rotTransArray, const 
         for (int i = 0; i < obj->numBones; ++i)
             if (!(info->ignorePartBits[i >> 5] & (0x80000000u >> (i & 31))))
                 memset(rotTransArray + i, 0, sizeof(DObjAnimMat));
+    }
+}
+
+// 142404DC0
+void XAnimCalcExtraLeaf(const XAnimInfo *info, float weight, float *dest, short numBones,
+                        float *cosmetic, unsigned short numCosmeticBones, bool *initialized)
+{
+    if (!info->parts->bExtraChannel)
+        return;
+    if (*initialized)
+    {
+        XAnimAccumulateExtra(info->parts, info->animToModel, info->state.currentAnimTime, weight, dest, nullptr, cosmetic);
+        return;
+    }
+
+    unsigned int bits[12] = {};
+    unsigned int cosmeticBits[24] = {};
+    XAnimSetExtra(info->parts, info->animToModel, info->state.currentAnimTime, weight, dest, bits, cosmetic, cosmeticBits);
+    for (int i = 0; i < numBones; ++i)
+        if (!(bits[i >> 5] & (0x80000000u >> (i & 31))))
+            dest[i] = 0.0f;
+    for (int i = 0; i < numCosmeticBones; ++i)
+        if (!(cosmeticBits[i >> 5] & (0x80000000u >> (i & 31))))
+            cosmetic[i] = 0.0f;
+    *initialized = true;
+}
+
+// 142405200
+void XAnimCalcExtra(const DObj *obj, const XAnimInfo *info, float weight, float *dest, short numBones,
+                    float *cosmetic, unsigned short numCosmeticBones, bool *initialized)
+{
+    if (info->animToModel)
+        XAnimCalcExtraLeaf(info, weight, dest, numBones, cosmetic, numCosmeticBones, initialized);
+    else
+    {
+        for (unsigned int i = info->children; i; i = g_xAnimInfo[i].next)
+        {
+            const XAnimInfo &child = g_xAnimInfo[i];
+            if (child.state.weight != 0.0f)
+                XAnimCalcExtra(obj, &child, child.state.weight * weight, dest, numBones, cosmetic, numCosmeticBones, initialized);
+        }
     }
 }
 
@@ -38,6 +80,15 @@ void XAnimMergePartBits(unsigned int *bits, const unsigned int *other)
         bits[i] |= other[i];
 }
 
+// Wide frame indices can follow a byte-packed value array at an odd address.
+template <typename Index>
+static Index FrameIndex(const Index *indices, int key)
+{
+    Index frame;
+    __builtin_memcpy(&frame, (const unsigned char *)indices + key * sizeof(Index), sizeof(Index));
+    return frame;
+}
+
 template <typename Index>
 static void GetTimeIndex(const XAnimTime *time, const Index *indices, int tableSize, int *index, float *frac)
 {
@@ -47,16 +98,17 @@ static void GetTimeIndex(const XAnimTime *time, const Index *indices, int tableS
     int high = tableSize;
     while (true)
     {
-        if (time->frameIndex < indices[key])
+        if (time->frameIndex < FrameIndex(indices, key))
             high = key;
-        else if (time->frameIndex >= indices[key + 1])
+        else if (time->frameIndex >= FrameIndex(indices, key + 1))
             low = key + 1;
         else
             break;
         key = (low + high) >> 1;
     }
     *index = key;
-    *frac = (time->frameFrac - indices[key]) / (indices[key + 1] - indices[key]);
+    int start = FrameIndex(indices, key);
+    *frac = (time->frameFrac - start) / (FrameIndex(indices, key + 1) - start);
 }
 
 // 1424065D0
@@ -176,6 +228,94 @@ static void AccumulatePose(const DObjAnimMat &src, DObjAnimMat &dest, float weig
             dest.trans[i] += factor * src.trans[i];
         dest.transWeight += weight;
     }
+}
+
+// Packed channel headers are byte-aligned: a run of skipped bones is just a 16-bit tag,
+// otherwise the tag gives the count of frame indices followed by that many byte values.
+template <typename Index, bool Accumulate>
+static void ExtraChannels(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                          float *dest, unsigned int *bits, float *cosmetic, unsigned int *cosmeticBits, bool end)
+{
+    const unsigned char *data = parts->extra;
+    for (int i = 0; i < parts->extraChannelCount; ++i)
+    {
+        unsigned short count;
+        __builtin_memcpy(&count, data, 2);
+        data += 2;
+        if (count & 0x8000)
+        {
+            i += count & 0x7FFF;
+            continue;
+        }
+        float scale, bias;
+        __builtin_memcpy(&scale, data, 4);
+        __builtin_memcpy(&bias, data + 4, 4);
+        const unsigned char *indices = data + 8;
+        const unsigned char *values = indices + count * sizeof(Index);
+        data = values + count;
+        unsigned short bone = map[i];
+        if (bone == 0x17F)
+            continue;
+
+        int index = bone & 0x7FFF;
+        float *out = (bone & 0x8000) ? cosmetic : dest;
+        float sample;
+        if (end)
+            sample = values[count - 1];
+        else
+        {
+            int key;
+            float frac;
+            DeltaKey<Index>(time, parts->numframes, indices, count, &key, &frac);
+            sample = (values[key + 1] - values[key]) * frac + values[key];
+        }
+
+        float value = (sample * scale + bias) * weight;
+        if (Accumulate)
+            out[index] += value;
+        else
+        {
+            unsigned int *written = (bone & 0x8000) ? cosmeticBits : bits;
+            written[index >> 5] |= 0x80000000u >> (index & 31);
+            out[index] = value;
+        }
+    }
+}
+
+// 142406810
+void XAnimAccumulateExtra(const XAnimParts *parts, unsigned int animToModel, float time, float weight,
+                          float *dest, unsigned int *bits, float *cosmetic)
+{
+    const unsigned short *map = (const unsigned short *)(ScrStringValue(animToModel) + 0x32);
+    if (time < 1.0f && parts->numframes)
+    {
+        if (parts->numframes < 256)
+            XAnimAccumulateExtra8(parts, map, time, weight, dest, bits, cosmetic);
+        else
+            XAnimAccumulateExtra16(parts, map, time, weight, dest, bits, cosmetic);
+    }
+    else if (parts->numframes < 256)
+        ExtraChannels<unsigned char, true>(parts, map, time, weight, dest, bits, cosmetic, nullptr, true);
+    else
+        ExtraChannels<unsigned short, true>(parts, map, time, weight, dest, bits, cosmetic, nullptr, true);
+}
+
+// 142406A10
+void XAnimSetExtra(const XAnimParts *parts, unsigned int animToModel, float time, float weight,
+                   float *dest, unsigned int *bits, float *cosmetic, unsigned int *cosmeticBits)
+{
+    const unsigned short *map = (const unsigned short *)(ScrStringValue(animToModel) + 0x32);
+    if (time < 1.0f && parts->numframes)
+    {
+        if (parts->numframes < 256)
+            XAnimSetExtra8(parts, map, time, weight, dest, bits, cosmetic, cosmeticBits);
+        else
+            XAnimSetExtra16(parts, map, time, weight, dest, bits, cosmetic, cosmeticBits);
+    }
+    else if (parts->numframes < 256)
+        ExtraChannels<unsigned char, false>(parts, map, time, weight, dest, bits, cosmetic, cosmeticBits, true);
+    else
+        ExtraChannels<unsigned short, false>(parts, map, time, weight, dest, bits, cosmetic, cosmeticBits, true);
 }
 
 // 142406ED0  Accumulate the pose for unmasked bones.
@@ -312,4 +452,32 @@ void XAnim_CalcDelta3DForTime(const XAnimParts *anim, float time, float *rotDelt
         XAnim_CalcRotDelta3DDuring16(delta, time, frames, rotDelta);
         XAnim_CalcPosDeltaDuring16(delta, time, frames, posDelta);
     }
+}
+
+// 142408620
+void XAnimAccumulateExtra8(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                           float *dest, unsigned int *bits, float *cosmetic)
+{
+    ExtraChannels<unsigned char, true>(parts, map, time, weight, dest, bits, cosmetic, nullptr, false);
+}
+
+// 142408840
+void XAnimAccumulateExtra16(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                            float *dest, unsigned int *bits, float *cosmetic)
+{
+    ExtraChannels<unsigned short, true>(parts, map, time, weight, dest, bits, cosmetic, nullptr, false);
+}
+
+// 142408A60
+void XAnimSetExtra8(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                    float *dest, unsigned int *bits, float *cosmetic, unsigned int *cosmeticBits)
+{
+    ExtraChannels<unsigned char, false>(parts, map, time, weight, dest, bits, cosmetic, cosmeticBits, false);
+}
+
+// 142408CC0
+void XAnimSetExtra16(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                     float *dest, unsigned int *bits, float *cosmetic, unsigned int *cosmeticBits)
+{
+    ExtraChannels<unsigned short, false>(parts, map, time, weight, dest, bits, cosmetic, cosmeticBits, false);
 }

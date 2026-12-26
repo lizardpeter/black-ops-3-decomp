@@ -16,7 +16,7 @@ struct XAnimParts
     const char *name;
     char pad8[0x18];
     unsigned short numframes;
-    char pad22[2];
+    unsigned short extraChannelCount;
     unsigned char bLoop;
     unsigned char bLoopSync;
     unsigned char bDelta;
@@ -25,7 +25,9 @@ struct XAnimParts
     unsigned char bExtraChannel;
     char pad2B[0x29];
     float frequency;
-    char pad58[0x68];
+    char pad58[0x48];
+    const unsigned char *extra;
+    char padA8[0x18];
     XAnimNotifyInfo *notify;
     unsigned char notifyCount;
     char padC9[0x27];

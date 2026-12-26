@@ -73,3 +73,21 @@ void sub_142406ED0(int count, const XAnimCalcAnimInfo *info, float weight, const
 void sub_142407170(int count, const XAnimCalcAnimInfo *info, float weight, const DObjAnimMat *src, DObjAnimMat *dest);
 void sub_1424073B0(DObjAnimMat *base, DObjAnimMat *delta, float weight, int count, const XAnimCalcAnimInfo *info);
 void sub_1424076D0(DObjAnimMat *base, DObjAnimMat *delta, float weight, int count);
+
+static_assert(__builtin_offsetof(XAnimParts, extra) == 0xA0);
+void XAnimAccumulateExtra8(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                           float *dest, unsigned int *bits, float *cosmetic);
+void XAnimAccumulateExtra16(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                            float *dest, unsigned int *bits, float *cosmetic);
+void XAnimSetExtra8(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                    float *dest, unsigned int *bits, float *cosmetic, unsigned int *cosmeticBits);
+void XAnimSetExtra16(const XAnimParts *parts, const unsigned short *map, float time, float weight,
+                     float *dest, unsigned int *bits, float *cosmetic, unsigned int *cosmeticBits);
+void XAnimAccumulateExtra(const XAnimParts *parts, unsigned int animToModel, float time, float weight,
+                          float *dest, unsigned int *bits, float *cosmetic);
+void XAnimSetExtra(const XAnimParts *parts, unsigned int animToModel, float time, float weight,
+                   float *dest, unsigned int *bits, float *cosmetic, unsigned int *cosmeticBits);
+void XAnimCalcExtraLeaf(const XAnimInfo *info, float weight, float *dest, short numBones,
+                        float *cosmetic, unsigned short numCosmeticBones, bool *initialized);
+void XAnimCalcExtra(const DObj *obj, const XAnimInfo *info, float weight, float *dest, short numBones,
+                    float *cosmetic, unsigned short numCosmeticBones, bool *initialized);
