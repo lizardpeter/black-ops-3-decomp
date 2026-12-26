@@ -29,3 +29,8 @@ float GraphGetValueFromFraction(int knotCount, const float knots[][2], float fra
 void AnglesSubtract(const float *v1, const float *v2, float *out);
 float AngleNormalize360(float angle);
 float AngleDelta(float angle1, float angle2);
+
+float vectoyaw(const float *vec);
+float vectopitch(const float *vec);
+void vectoangles(const float *vec, float *angles);
+void YawVectors(float yaw, float *forward, float *right);

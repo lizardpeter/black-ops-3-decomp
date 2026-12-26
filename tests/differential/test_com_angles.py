@@ -1,4 +1,4 @@
-"""Degree wrapping, tracking and sampled curves in universal/com_math.cpp."""
+"""Degree wrapping, direction vectors, tracking and sampled curves in the Store math routines."""
 import random
 import struct
 
@@ -43,7 +43,43 @@ def subtract():
     return [[a, b, b"\xcc" * 16] for a, b in zip(vectors, reversed(vectors))]
 
 
+OUT = b"\xcc" * 48
+
+
+def vector(x, y, z):
+    return struct.pack("<3f", x, y, z)
+
+
+def directions():
+    inputs = [vector(x, y, z) for x in (-1, -0.0, 0.0, 1) for y in (-1, -0.0, 0.0, 1) for z in (-2, -0.0, 0.0, 2)]
+    r = random.Random(0x142387B60)
+    return inputs + [vector(*(r.uniform(-1000, 1000) for _ in range(3))) for _ in range(86)]
+
+
+def bases():
+    r = random.Random(0x14238B820)
+    rotations = [vector(0, 0, 0), vector(90, 180, 270), vector(-90, 90, -180)]
+    rotations.extend(vector(*(r.uniform(-540, 540) for _ in range(3))) for _ in range(96))
+    return [[a, *(OUT if mask & bit else 0 for bit in (1, 2, 4))] for mask in range(8) for a in rotations[:12 if mask < 7 else 99]]
+
+
+def quaternions():
+    r = random.Random(0x14238BEB0)
+    values = [(0, 0, 0, 0), (0, 0, 0, 1), (1, 2, -3, 4), (-2, -4, 6, -8)]
+    values.extend(tuple(r.uniform(-2, 2) for _ in range(4)) for _ in range(96))
+    return [[struct.pack("<4f", *q), OUT] for q in values]
+
+
 CASES = [
+    {"symbol": "?vectoyaw@@YAMPEBM@Z", "ret": "float", "inputs": [[v[:8]] for v in directions()]},
+    {"symbol": "?vectopitch@@YAMPEBM@Z", "ret": "float", "inputs": [[v] for v in directions()]},
+    {"symbol": "?vectoangles@@YAXPEBMPEAM@Z", "ret": "void", "inputs": [[v, OUT] for v in directions()]},
+    {"symbol": "?YawVectors@@YAXMPEAM0@Z", "ret": "void",
+     "inputs": [[("f", a), OUT if i & 1 else 0, OUT if i & 2 else 0] for i, a in enumerate(angles())]},
+    {"symbol": "?AngleVectors@@YAXPEBMPEAM11@Z", "ret": "void", "inputs": bases()},
+    {"symbol": "?QuatToAxis@@YAXPEBMQEAY02M@Z", "ret": "void", "inputs": quaternions()},
+    {"symbol": "?vectosignedangles@@YAXPEBMPEAM@Z", "ret": "void", "inputs": [[v, OUT] for v in directions()]},
+    {"symbol": "?vectosignedpitch@@YAMPEBM@Z", "ret": "float", "inputs": [[v] for v in directions()]},
     {"symbol": "?LinearTrack@@YAMMMMM@Z", "ret": "float", "inputs": tracks()},
     {"symbol": "?LinearTrackAngle@@YAMMMMM@Z", "ret": "float", "inputs": tracks()},
     {"symbol": "?DiffTrackAngle@@YAMMMMM@Z", "ret": "float", "inputs": tracks()},

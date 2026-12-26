@@ -5,6 +5,7 @@
 #include <xmmintrin.h>
 
 #include "universal/com_math.h"
+#include "universal/com_math_anglevectors.h"
 
 // 142387070
 float LinearTrack(float tgt, float cur, float rate, float deltaTime)
@@ -62,6 +63,51 @@ float GraphGetValueFromFraction(int knotCount, const float knots[][2], float fra
 		}
 	}
 	return -1.0f;
+}
+
+// 142387A20
+float vectoyaw(const float *vec)
+{
+	if (vec[1] == 0.0f && vec[0] == 0.0f)
+		return 0.0f;
+	const float yaw = atan2f(vec[1], vec[0]) * 180.0f / 3.14159274f;
+	return yaw + (yaw < 0.0f ? 360.0f : 0.0f);
+}
+
+// 142387A90
+float vectopitch(const float *vec)
+{
+	const float pitch = vectosignedpitch(vec);
+	return pitch + (pitch < 0.0f ? 360.0f : 0.0f);
+}
+
+// 142387B60
+void vectoangles(const float *vec, float *angles)
+{
+	const float yaw = vectoyaw(vec);
+	const float pitch = vectopitch(vec);
+	angles[1] = yaw;
+	angles[0] = pitch;
+	angles[2] = 0.0f;
+}
+
+// 142387CA0
+void YawVectors(float yaw, float *forward, float *right)
+{
+	const float radians = yaw * 0.0174532924f;
+	const float sy = sinf(radians), cy = cosf(radians);
+	if (forward)
+	{
+		forward[0] = cy;
+		forward[1] = sy;
+		forward[2] = 0.0f;
+	}
+	if (right)
+	{
+		right[0] = sy;
+		right[1] = -cy;
+		right[2] = 0.0f;
+	}
 }
 
 // 142387E90
