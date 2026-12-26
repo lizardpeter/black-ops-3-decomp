@@ -2,3 +2,4 @@
 #pragma once
 
 unsigned int SND_HashName(const char *name);
+float SND_dBToLinear(float db);
