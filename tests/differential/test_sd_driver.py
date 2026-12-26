@@ -49,7 +49,26 @@ def decoder_thread(rounds, slots):
             "fakes": {"KERNEL32.dll!WaitForSingleObject": wait, **{a: update(i) for i, a in enumerate(callbacks)}}}
 
 
+def readiness(index, param, prior, which, count, frames):
+    address = POOL + index * 0x1F0
+
+    def setup(w):
+        decoder = G_SD + 0x3900
+        w.u64(G_SD + 0xDCFF80 + 8 * index, param)
+        w.u64(address + 0x20, prior)
+        w.u64(address + 0xA8, decoder if which == 1 else 0)
+        w.u64(address + 0xB0, decoder if which == 2 else 0)
+        w.u32(decoder + 0x8084, count)
+        w.u32(decoder + 0x18, frames)
+
+    return {"args": [address], "setup": setup}
+
+
 CASES = [
+    {"symbol": "?sub_142342580@@YA_NPEAUsd_voice@@@Z", "ret": "char",
+     "inputs": [readiness(i, param, prior, which, n, total) for i in (0, 143)
+                for param, prior in ((0, 1), (POOL, 1), (POOL, 0)) for which in range(3)
+                for n, total in ((0, 1), (127, 127), (255, 4096), (256, 4096))]},
     {"symbol": "?sub_14265BE10@@YAXPEAUsd_voice@@@Z", "ret": "void",
      "inputs": [swap(i, pending, head) for i in (0, 49, 143) for pending in (0, POOL + 0x60)
                 for head in (0, POOL + 0x90)]},

@@ -110,8 +110,14 @@ struct sd_decoder_interface
 
 struct sd_voice
 {
-	char pad00[0x1F0];
+	char pad00[0x20];
+	unsigned long long unknown20;
+	char pad28[0x80];
+	sd_decoder *decoder;
+	sd_decoder *secondaryDecoder;
+	char padB8[0x1F0 - 0xB8];
 };
+static_assert(sizeof(sd_voice) == 0x1F0, "voice");
 
 struct sd_voice_param
 {
