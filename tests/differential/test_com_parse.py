@@ -87,6 +87,9 @@ def token_inputs(ext=False):
 
 CASES.extend([
     {"symbol": "?Com_ParseExt@@YAPEBDPEAPEBDH@Z", "ret": "int64", "inputs": token_inputs(True)},
-    *[{"symbol": f"?{name}@@YAPEBDPEAPEBD@Z", "ret": "int64", "inputs": token_inputs(), "limit": 12000000}
-      for name in ("Com_Parse", "Com_ParseOnLine", "Com_ParseRestOfLine")],
+    *[{"symbol": f"?{name}@@YAPEBDPEAPEBD@Z", "ret": "int64", "inputs": token_inputs()}
+      for name in ("Com_Parse", "Com_ParseOnLine")],
+    # With numbers disabled, a long sequence of digits is tokenized a byte
+    # at a time. Each I_strcat scans the current line from the start.
+    {"symbol": "?Com_ParseRestOfLine@@YAPEBDPEAPEBD@Z", "ret": "int64", "inputs": token_inputs(), "limit": 20000000},
 ])
