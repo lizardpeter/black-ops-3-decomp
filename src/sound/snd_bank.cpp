@@ -1,4 +1,5 @@
 #include "sound/snd_bank.h"
+#include "sound/snd_utils.h"
 
 // 142654910
 unsigned int SND_AssetBankGetFrameRate(const SndAssetBankEntry *entry)
@@ -16,4 +17,44 @@ unsigned int SND_AssetBankGetFrameRate(const SndAssetBankEntry *entry)
 	case 6:
 	default: return 48000;
 	}
+}
+
+// 142655E70
+// The longest of the first 64 aliases, with half a second to spare for streamed
+// assets and a quarter second for those already in memory.
+int SND_GetPlaybackTime(const char *name)
+{
+	const unsigned int id = SND_HashName(name);
+	if (!id)
+		return -1;
+	const SndAliasList *list = SND_FindAliasId(id);
+	if (!list)
+		return -1;
+
+	int longest = -1;
+	const unsigned int count = list->count < 64 ? list->count : 64;
+	for (unsigned int i = 0; i < count; ++i)
+	{
+		if (!i && !list->head)
+			continue;
+		const SndAlias &alias = list->head[i];
+		if (!alias.assetId)
+			return 0;
+
+		const SndAssetBankEntry *entry = nullptr;
+		const void *data = nullptr;
+		int file;
+		int extra;
+		if (SND_AssetBankFindEntry(alias.assetId, &entry, &file))
+			extra = 500;
+		else if (SND_AssetBankFindLoaded(alias.assetId, &entry, &data))
+			extra = 250;
+		else
+			continue;
+
+		const int duration = (int)(entry->frameCount * 1000ull / SND_AssetBankGetFrameRate(entry)) + extra;
+		if (duration > longest)
+			longest = duration;
+	}
+	return longest;
 }

@@ -13,3 +13,25 @@ struct SndAssetBankEntry
 static_assert(sizeof(SndAssetBankEntry) == 0x24, "sound bank entry");
 
 unsigned int SND_AssetBankGetFrameRate(const SndAssetBankEntry *entry);
+
+struct SndAlias
+{
+	char pad00[0x38];
+	unsigned int assetId;
+	char pad3C[0x9C];
+};
+static_assert(sizeof(SndAlias) == 0xD8, "sound alias");
+
+struct SndAliasList
+{
+	char pad00[0x10];
+	const SndAlias *head;
+	unsigned int count;
+	char pad1C[0x0C];
+};
+static_assert(sizeof(SndAliasList) == 0x28, "sound alias list");
+
+const SndAliasList *SND_FindAliasId(unsigned int id);
+bool SND_AssetBankFindEntry(unsigned int id, const SndAssetBankEntry **entry, int *file);
+bool SND_AssetBankFindLoaded(unsigned int id, const SndAssetBankEntry **entry, const void **data);
+int SND_GetPlaybackTime(const char *name);
