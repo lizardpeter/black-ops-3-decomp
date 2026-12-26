@@ -3,6 +3,7 @@
 // gfx_d3d/rb_postfx_filters.cpp. Some predicates return the setting byte as it stands, others test it for nonzero.
 
 #include "gfx_d3d/rb_postfx_filters.h"
+#include "universal/dvar.h"
 
 static const unsigned char *PostFx(const char *viewInfo)
 {
@@ -200,4 +201,131 @@ extern const PostFxEntry unk_142ECB860[37];
 int PFX_SortByPriority(const void *a, const void *b)
 {
 	return unk_142ECB860[*(const int *)a].priority - unk_142ECB860[*(const int *)b].priority;
+}
+
+// The renderer's dvars for the filters. The PC build registers them by hash.
+extern const dvar_t *unk_1486BF380;
+extern const dvar_t *unk_1486BF3A0;
+extern const dvar_t *unk_1486BF3A8;
+extern const dvar_t *unk_1486BF3B0;
+extern const dvar_t *unk_1486BF3D8;
+extern const dvar_t *unk_1486BF3E0;
+extern const dvar_t *unk_1486BF400;
+extern const dvar_t *unk_1486BF410;
+extern const dvar_t *unk_1486BF428;
+extern const dvar_t *unk_1486BF480;
+extern const dvar_t *unk_1486BF490;
+extern const dvar_t *unk_1486BF5C0;
+extern const dvar_t *unk_1486BF6B0;
+extern const dvar_t *unk_1486BF7F8;
+
+extern const char *unk_1486EFCE0;  // screen darkening material
+extern const char *unk_1486EFB30;  // default material
+
+// 141D667F0
+bool RB_UsingWaterSheetingFX(const char *viewInfo)
+{
+	if (!Dvar_GetBool(unk_1486BF3A0))
+		return false;
+	return PostFx(viewInfo)[0x160] || (Dvar_GetBool(unk_1486BF410) && *(const float *)(PostFx(viewInfo) + 0x140) > 0.0f);
+}
+
+// 141D66850
+// The game also skips the effect when its material has the same pointer at +0x280 as the default material.
+unsigned char RB_UsingScreenDarkeningFX(const char *viewInfo)
+{
+	if (!unk_1486EFCE0 || *(const void *const *)(unk_1486EFCE0 + 0x280) == *(const void *const *)(unk_1486EFB30 + 0x280))
+		return 0;
+	return PostFx(viewInfo)[0x6234];
+}
+
+// 141D66890
+bool RB_UsingScreenDarkeningFX2(const char *)
+{
+	return Dvar_GetBool(unk_1486BF7F8);
+}
+
+// 141D668B0
+bool RB_UsingAberrationFX(const char *)
+{
+	return Dvar_GetBool(unk_1486BF480);
+}
+
+// 141D668E0
+bool RB_UsingEdgeFX(const char *)
+{
+	return Dvar_GetBool(unk_1486BF3D8);
+}
+
+// 141D66900
+bool RB_UsingHeatPulseFX(const char *)
+{
+	return Dvar_GetBool(unk_1486BF3B0);
+}
+
+// Both keyline passes yield to the view's other effects. The settings pointer is read again after Dvar_GetBool.
+static bool KeylineAllowed(const char *viewInfo)
+{
+	const unsigned char *settings = PostFx(viewInfo);
+	return !settings[0x6230] && !viewInfo[0xB2625] && !settings[0x1E3C] && !TmodeEnabled(settings)
+		&& !Dvar_GetBool(unk_1486BF6B0) && !PostFx(viewInfo)[0x2070];
+}
+
+// 141D66920
+bool RB_UsingKeylineFx(const char *viewInfo)
+{
+	if (PostFx(viewInfo)[0x6210] || !KeylineAllowed(viewInfo))
+		return false;
+	const unsigned char *settings = PostFx(viewInfo);
+	if (!settings[0x1D64])
+		return settings[0x1D84] != 0;
+	return *(const int *)(settings + 0x1D68) < 2 || !settings[0x6232];
+}
+
+// 141D66AA0  keyline depth
+unsigned char sub_141D66AA0(const char *viewInfo)
+{
+	return KeylineAllowed(viewInfo) ? PostFx(viewInfo)[0x6108] : 0;
+}
+
+// 141D66B20
+bool RB_UsingWobbleFx(const char *)
+{
+	return Dvar_GetBool(unk_1486BF490);
+}
+
+// 141D66B60
+bool RB_UsingChaserFX(const char *)
+{
+	return Dvar_GetBool(unk_1486BF428);
+}
+
+// 141D66B70
+bool RB_UsingRadioactiveFX(const char *viewInfo)
+{
+	return PostFx(viewInfo)[0x6128] || Dvar_GetBool(unk_1486BF3A8);
+}
+
+// 141D66BC0
+bool RB_UsingUiHudFX(const char *)
+{
+	return Dvar_GetBool(unk_1486BF3E0);
+}
+
+// 141D66C90
+bool RB_UsingFsblurFX(const char *)
+{
+	return Dvar_GetBool(unk_1486BF5C0);
+}
+
+// 141D66CA0
+bool RB_UsingBlurAndTint(const char *viewInfo)
+{
+	return PostFx(viewInfo)[0x6138] || Dvar_GetBool(unk_1486BF400);
+}
+
+// 141D66CC0  Circle Mask
+bool sub_141D66CC0(const char *)
+{
+	return Dvar_GetFloat(unk_1486BF380) > 0.0f;
 }

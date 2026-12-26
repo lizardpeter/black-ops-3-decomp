@@ -2,6 +2,8 @@
 import itertools
 import struct
 
+import syms
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_XMM0
 from harness import SCRATCH
 
 SETTINGS = SCRATCH + 0x1000
@@ -103,4 +105,88 @@ CASES += [
     {"symbol": "?RB_UsingGenericFilter@@YA_NPEBD_N@Z", "ret": "char", "inputs": generic_inputs()},
     {"symbol": "?PFX_SortByPriority@@YAHPEBX0@Z", "ret": "int",
      "inputs": [[struct.pack("<i", i), struct.pack("<i", j)] for i in range(37) for j in range(37)]},
+]
+
+
+# Supply separate dvar pointers. Observing each call also checks that settings short-circuit the queries.
+def dvars(values, extra=None):
+    def setup(w):
+        for name, value in values.items():
+            w.u64(syms.va("unk_" + name), w.alloc(struct.pack("<f" if isinstance(value, float) else "<I", value)))
+        if extra:
+            extra(w)
+    return setup
+
+
+def dvar_value(mu):
+    return struct.unpack("<I", mu.mem_read(mu.reg_read(UC_X86_REG_RCX), 4))[0]
+
+
+def get_float(mu):
+    mu.reg_write(UC_X86_REG_XMM0, dvar_value(mu))
+
+
+def switched(name, inputs, result="_N"):
+    return {**predicate(name, inputs, result), "fakes": {"Dvar_GetBool": dvar_value, "Dvar_GetFloat": get_float},
+            "observe": {"Dvar_GetBool": "q", "Dvar_GetFloat": "q"}}
+
+
+def switch_inputs(name, field=None):
+    return [view([(field, flag)] if field else [], extra=dvars({name: enabled}))
+            for enabled in (0, 1) for flag in ((0, 1, 255) if field else (0,))]
+
+
+def keyline_inputs():
+    # Test the common path and each early exit, with both modes of keyline and every depth cutoff.
+    out = []
+    for veto in (None, 0x6210, 0x6230, 0xB2625, 0x1E3C, 0x207C, 0x2070, "dvar"):
+        for mode, main, other, blocked in itertools.product((-1, 1, 2, 3), (0, 1), (0, 2), (0, 1)):
+            flags = [(0x1D64, main), (0x1D84, other), (0x6232, blocked), (0x6108, 0x81 if main else 0)]
+            flags += [(k, int(veto == k)) for k in (0x6210, 0x6230, 0x1E3C, 0x207C, 0x2070)]
+            flags.append((0x2084, blocked))
+            write_mode = lambda w, mode=mode: w.u32(SETTINGS + 0x1D68, mode)  # noqa: E731
+            out.append(view(flags, [(0xB2625, veto == 0xB2625)], dvars({"1486BF6B0": veto == "dvar"}, write_mode)))
+    return out
+
+
+LEVELS = (-float("inf"), -1.0, -0.0, 0.0, 1e-20, 1.0, float("inf"), float("nan"))
+
+
+def water_inputs():
+    out = []
+    for enabled, force, flag, level in itertools.product((0, 1), (0, 1), (0, 255), LEVELS):
+        def water(w, level=level):
+            w.write(SETTINGS + 0x140, struct.pack("<f", level))
+        out.append(view([(0x160, flag)], extra=dvars({"1486BF3A0": enabled, "1486BF410": force}, water)))
+    return out
+
+
+def darkening_inputs():
+    out = []
+    for present, same, flag in itertools.product((0, 1), (0, 1), (0, 1, 255)):
+        def materials(w, present=present, same=same):
+            w.u64(syms.va("unk_1486EFCE0"), SCRATCH if present else 0)
+            w.u64(syms.va("unk_1486EFB30"), SCRATCH + 0x400)
+            w.u64(SCRATCH + 0x280, 0xA00000001)
+            w.u64(SCRATCH + 0x680, 0xA00000001 if same else 1)
+        out.append(view([(0x6234, flag)], extra=materials))
+    return out
+
+
+CASES += [
+    switched("RB_UsingWaterSheetingFX", water_inputs()),
+    predicate("RB_UsingScreenDarkeningFX", darkening_inputs(), "E"),
+    switched("RB_UsingScreenDarkeningFX2", switch_inputs("1486BF7F8")),
+    switched("RB_UsingAberrationFX", switch_inputs("1486BF480")),
+    switched("RB_UsingEdgeFX", switch_inputs("1486BF3D8")),
+    switched("RB_UsingHeatPulseFX", switch_inputs("1486BF3B0")),
+    switched("RB_UsingWobbleFx", switch_inputs("1486BF490")),
+    switched("RB_UsingChaserFX", switch_inputs("1486BF428")),
+    switched("RB_UsingUiHudFX", switch_inputs("1486BF3E0")),
+    switched("RB_UsingFsblurFX", switch_inputs("1486BF5C0")),
+    switched("RB_UsingRadioactiveFX", switch_inputs("1486BF3A8", 0x6128)),
+    switched("RB_UsingBlurAndTint", switch_inputs("1486BF400", 0x6138)),
+    switched("RB_UsingKeylineFx", keyline_inputs()),
+    switched("sub_141D66AA0", keyline_inputs(), "E"),
+    switched("sub_141D66CC0", [view(extra=dvars({"1486BF380": f})) for f in LEVELS]),
 ]
