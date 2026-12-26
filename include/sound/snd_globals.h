@@ -30,20 +30,82 @@ struct SndPlayback
 };
 static_assert(sizeof(SndPlayback) == 0x28, "sound playback");
 
+struct SndVoice;
+struct SndDuck;
+struct SndAlias;
+
+struct SndDuckActive
+{
+	const SndDuck *duck;
+	SndVoice *voice;
+	char pad10[0x18];
+	int endTime;
+	char pad2C[0x0C];
+	float effect;
+	char pad3C[4];
+};
+static_assert(sizeof(SndDuckActive) == 0x40, "active duck");
+
+struct SndVoice
+{
+	char pad00[0x68];
+	int frameRate;                        // +0x68
+	char pad6C[0x1C];
+	int unknown88;
+	char pad8C[0x14];
+	SndPlayback *playback;                // +0xA0
+	int playbackId;
+	char padAC[4];
+	int secondaryId;                      // +0xB0
+	char padB4[0x3C];
+	int unknownF0;
+	char padF4[4];
+	const SndAlias *alias;                // +0xF8
+	char pad100[0x94];
+	struct
+	{
+		float value;
+		float goal;
+		float rate;
+	} fade;                               // +0x194
+	char pad1A0[0xD0];
+	long long played;                     // +0x270
+	char pad278[0x10];
+	const SndDuck *duck;                  // +0x288
+	SndDuckActive *activeDuck;
+	bool paused;                          // +0x298
+	char pad299[4];
+	bool aliasFadeOut;                    // +0x29D
+	char pad29E;
+	bool softStop;
+	char pad2A0[8];
+};
+static_assert(sizeof(SndVoice) == 0x2A8, "voice");
+
 struct SndGlobals
 {
 	unsigned int magic;                   // +0x00
 	int init;                             // +0x04
-	char pad08[0x18];
+	char pad08[0x0C];
+	int time;                             // +0x14
+	char pad18[8];
 	unsigned int frame;                   // +0x20
 	char pad24[4];
 	SndDriverGlobals *global_constants;   // +0x28
 	char pad30[0x10];
 	unsigned int playbackIdCounter;       // +0x40
 	unsigned int defaultHash;             // +0x44
-	char pad48[0x10880 - 0x48];
+	char pad48[0x0C];
+	int activeListenerCount;              // +0x54
+	char pad58[0x380 - 0x58];
+	SndVoice voice[96];                   // +0x380
+	unsigned int voiceAliasHash[96];      // +0x10280
+	float voiceOrigin[96][3];             // +0x10400
 	SndEntState entState[0x701];           // +0x10880
-	char padAA9E0[0xB6458 - 0xAA9E0];
+	char padAA9E0[0xB3A00 - 0xAA9E0];
+	SndDuckActive activeDucks[128];       // +0xB3A00
+	int duckCategoryIndex[14];            // +0xB5A00
+	char padB5A38[0xB6458 - 0xB5A38];
 	SndPlayback playbacks[0x300];          // +0xB6458
 	SndPlayback *playbackFreeList;        // +0xBDC58
 	int playbacksInUse;                   // +0xBDC60

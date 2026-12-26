@@ -23,9 +23,14 @@ struct SndAlias
 {
 	char pad00[0x38];
 	unsigned int assetId;
-	char pad3C[0x2C];
+	char pad3C[0x0C];
+	unsigned int assetIdSustain; // +0x48
+	char pad4C[0x1C];
 	unsigned int flags;          // +0x68
-	char pad6C[0x6C];
+	unsigned int flags2;         // +0x6C
+	char pad70[0x58];
+	short fadeOut;               // +0xC8 in milliseconds
+	char padCA[0x0E];
 };
 static_assert(sizeof(SndAlias) == 0xD8, "sound alias");
 
@@ -70,7 +75,9 @@ struct SndDuck
 {
 	char name[64];
 	unsigned int id;
-	char pad44[0x44];
+	char pad44[0x10];
+	float length;                // +0x54
+	char pad58[0x30];
 };
 
 struct SndBank
