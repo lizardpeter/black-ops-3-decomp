@@ -3,6 +3,7 @@ import struct
 
 from harness import HEAP, TLS_BLOCK
 import syms
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX
 
 
 def session(index, depth, cached=True):
@@ -39,3 +40,53 @@ CASES = [
      "inputs": [{"args": [text_arg(text), allow], "setup": session(i, i)}
                 for text in FIELDS for allow in (0, 1) for i in range(4)]},
 ]
+
+
+def tokens(text, flags, unget=False):
+    space, quotes, csv, negative, numbers = flags
+
+    def setup(w):
+        session(0, 1)(w)
+        info = syms.va("g_parse") + 0x440
+        w.write(info, b"previous\0")
+        w.write(info + 0x404, struct.pack("<i6B", 7, unget, space, quotes, csv, negative, numbers))
+        w.write(info + 0x410, struct.pack("<Q", HEAP + 8 + len(text) + 1))
+        w.write(info + 0x428, struct.pack("<i4xQ", 5, HEAP + 8))
+    return setup
+
+
+def strchr(mu):
+    # The Store parser calls the CRT to test the optional extra characters.
+    address = mu.reg_read(UC_X86_REG_RCX)
+    c = mu.reg_read(UC_X86_REG_RDX) & 255
+    while True:
+        byte = mu.mem_read(address, 1)[0]
+        if byte == c:
+            return address
+        if not byte:
+            return 0
+        address += 1
+
+
+def token_inputs(ext=False):
+    results = []
+    words = [b"", b" \t abc def\nnext", b"\r\nnext", b"// ignored\n11", b" /*two\nlines*/ one two",
+             b'"left \\"quotes\\" and \\\\ right" token', b'"two\nlines"', b"3.142 11", b".25 + 8", b"-42 -1",
+             b"-2.0e+10 end", b"1E-4", b".x", b"file/path.ext", b"_name-23", b"@word3.abc", b"/dir",
+             b"\\file", b"!=", b"&& foo", b"++i", b"::", b"->", b"=== 5", b"#define", b"\xffid\xff next",
+             b"one two\nthree", b"a" * 1030, b"123" * 345]
+    for flags in ((1, 0, 0, 0, 1), (1, 1, 0, 0, 1), (0, 1, 0, 1, 1), (0, 0, 0, 0, 0),
+                  (0, 0, 0, 0, 1), (1, 0, 1, 0, 1)):
+        for text in FIELDS if flags[2] else words:
+            for k in (0, 1):
+                arg = text_arg(text) + b"@-\0"
+                results.append({"args": [arg, k] if ext else [arg], "setup": tokens(text, flags, not ext and k),
+                                "fakes": {"VCRUNTIME140.dll!strchr": strchr}})
+    return results
+
+
+CASES.extend([
+    {"symbol": "?Com_ParseExt@@YAPEBDPEAPEBDH@Z", "ret": "int64", "inputs": token_inputs(True)},
+    *[{"symbol": f"?{name}@@YAPEBDPEAPEBD@Z", "ret": "int64", "inputs": token_inputs(), "limit": 12000000}
+      for name in ("Com_Parse", "Com_ParseOnLine", "Com_ParseRestOfLine")],
+])

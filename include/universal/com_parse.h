@@ -39,6 +39,9 @@ static_assert(__builtin_offsetof(ParseThreadInfo, parseInfoNum) == 0x4400, "Pars
 
 void Com_BeginParseSession(const char *filename);  // 1423B2E80
 ParseThreadInfo *Com_GetParseThreadInfo();         // 1423B2C80
-const char *Com_ParseExt(const char **data_p, bool allowLineBreaks);  // 1423B3240
+const char *Com_ParseExt(const char **data_p, int allowLineBreaks);  // 1423B3240
 void Com_InitParse();
 const char *sub_1423B30E0(const char **data, int allowLineBreaks);
+const char *Com_Parse(const char **data);
+const char *Com_ParseOnLine(const char **data);
+const char *Com_ParseRestOfLine(const char **data);
