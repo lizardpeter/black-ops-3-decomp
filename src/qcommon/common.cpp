@@ -551,20 +551,6 @@ static void UI_CoD_SetInitialMenu(int localClientNum, int menu)
 	ScopedCriticalSection_Destruct(&lock);
 }
 
-// UI_Model_SetInt (LUI/UI_DataModel.cpp), inline here as in the original
-static bool UI_Model_SetInt(unsigned short nodeIndex, int newValue)
-{
-	if (!nodeIndex)
-		return false;
-	UIModelData *data = &s_modelNodePool[nodeIndex].data;
-	if (data->dataType == UI_MODEL_DT_INT && data->integer == newValue)
-		return false;
-	data->dataType = UI_MODEL_DT_INT;
-	data->integer = newValue;
-	UI_Model_NotifySubscriptions(nodeIndex);
-	return true;
-}
-
 // 1422170E0: the end of the client side of Com_Frame (the PS4 Com_Frame has the first part inline, between the client
 // frames and SCR_UpdateScreen). With split screen on, the menu goes to the client of the primary client's place among
 // the active ones, by controller; then the initial menu is set while that client is disconnected (or in a UI

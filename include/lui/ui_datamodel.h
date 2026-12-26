@@ -47,3 +47,9 @@ unsigned short UI_Model_GetModelFromPath(unsigned short parentNodeIndex, const c
                                          bool createIfMissing);
 
 void UI_Model_NotifySubscriptions(unsigned short modelIndex);
+
+int UI_Model_GetInt(unsigned short nodeIndex);
+bool UI_Model_SetInt(unsigned short nodeIndex, int newValue);
+bool UI_Model_SetReal(unsigned short nodeIndex, float newValue);
+bool UI_Model_SetString(unsigned short nodeIndex, const char *newValue);
+bool UI_Model_SetBool(unsigned short nodeIndex, bool newValue);
