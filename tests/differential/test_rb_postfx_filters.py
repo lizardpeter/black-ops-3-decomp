@@ -113,7 +113,7 @@ CASES += [
 def dvars(values, extra=None):
     def setup(w):
         for name, value in values.items():
-            w.u64(syms.va("unk_" + name), w.alloc(struct.pack("<f", value) if isinstance(value, float) else struct.pack("<I", value & 0xFFFFFFFF)))
+            w.u64(syms.va(name), w.alloc(struct.pack("<f", value) if isinstance(value, float) else struct.pack("<I", value & 0xFFFFFFFF)))
         if extra:
             extra(w)
     return setup
@@ -146,7 +146,7 @@ def keyline_inputs():
             flags += [(k, int(veto == k)) for k in (0x6210, 0x6230, 0x1E3C, 0x207C, 0x2070)]
             flags.append((0x2084, blocked))
             write_mode = lambda w, mode=mode: w.u32(SETTINGS + 0x1D68, mode)  # noqa: E731
-            out.append(view(flags, [(0xB2625, veto == 0xB2625)], dvars({"1486BF6B0": veto == "dvar"}, write_mode)))
+            out.append(view(flags, [(0xB2625, veto == 0xB2625)], dvars({"r_eacPathFX_enable": veto == "dvar"}, write_mode)))
     return out
 
 
@@ -158,7 +158,7 @@ def water_inputs():
     for enabled, force, flag, level in itertools.product((0, 1), (0, 1), (0, 255), LEVELS):
         def water(w, level=level):
             w.write(SETTINGS + 0x140, struct.pack("<f", level))
-        out.append(view([(0x160, flag)], extra=dvars({"1486BF3A0": enabled, "1486BF410": force}, water)))
+        out.append(view([(0x160, flag)], extra=dvars({"r_waterSheetingFX_allowed": enabled, "r_waterSheetingFX_enable": force}, water)))
     return out
 
 
@@ -177,19 +177,19 @@ def darkening_inputs():
 CASES += [
     switched("RB_UsingWaterSheetingFX", water_inputs()),
     predicate("RB_UsingScreenDarkeningFX", darkening_inputs(), "E"),
-    switched("RB_UsingScreenDarkeningFX2", switch_inputs("1486BF7F8")),
-    switched("RB_UsingAberrationFX", switch_inputs("1486BF480")),
-    switched("RB_UsingEdgeFX", switch_inputs("1486BF3D8")),
-    switched("RB_UsingHeatPulseFX", switch_inputs("1486BF3B0")),
-    switched("RB_UsingWobbleFx", switch_inputs("1486BF490")),
-    switched("RB_UsingChaserFX", switch_inputs("1486BF428")),
-    switched("RB_UsingUiHudFX", switch_inputs("1486BF3E0")),
-    switched("RB_UsingFsblurFX", switch_inputs("1486BF5C0")),
-    switched("RB_UsingRadioactiveFX", switch_inputs("1486BF3A8", 0x6128)),
-    switched("RB_UsingBlurAndTint", switch_inputs("1486BF400", 0x6138)),
+    switched("RB_UsingScreenDarkeningFX2", switch_inputs("r_makeDark_enable")),
+    switched("RB_UsingAberrationFX", switch_inputs("r_aberrationFX_enable")),
+    switched("RB_UsingEdgeFX", switch_inputs("r_ev_testenable")),
+    switched("RB_UsingHeatPulseFX", switch_inputs("r_heatPulseFX_enable")),
+    switched("RB_UsingWobbleFx", switch_inputs("r_postFxWobble")),
+    switched("RB_UsingChaserFX", switch_inputs("r_chaserFX_enable")),
+    switched("RB_UsingUiHudFX", switch_inputs("r_uiHudFX_enable")),
+    switched("RB_UsingFsblurFX", switch_inputs("r_graphicContentBlur")),
+    switched("RB_UsingRadioactiveFX", switch_inputs("r_radioactiveFX_enable", 0x6128)),
+    switched("RB_UsingBlurAndTint", switch_inputs("r_blurAndTintEnable", 0x6138)),
     switched("RB_UsingKeylineFx", keyline_inputs()),
     switched("sub_141D66AA0", keyline_inputs(), "E"),
-    switched("sub_141D66CC0", [view(extra=dvars({"1486BF380": f})) for f in LEVELS]),
+    switched("sub_141D66CC0", [view(extra=dvars({"unk_1486BF380": f})) for f in LEVELS]),
 ]
 
 
@@ -213,7 +213,7 @@ def constant_inputs():
             w.write(SETTINGS, random.Random(seed).randbytes(0x6240))
 
         value = LEVELS[i // 2 % len(LEVELS)]
-        install = dvars({"1486BF400": i & 1, "1486BF328": value, "1486BF380": value}, setup)
+        install = dvars({"r_blurAndTintEnable": i & 1, "r_blurAndTintLevel": value, "unk_1486BF380": value}, setup)
         out.append({"args": [state(r, i), VIEW], "setup": install})
     return out
 
@@ -242,11 +242,15 @@ def shader_inputs():
             w.write(VIEW, struct.pack("<16f", *matrix))
             w.write(VIEW + 0x280, struct.pack("<ff", p.uniform(-10, 10), p.uniform(-10, 10)))
 
-        controls = {f"1486BF{k}": r.uniform(-10, 10) for k in
-                    ("320", "370", "3E8", "540", "568", "578", "580", "678",
-                     "460", "418", "4A8", "360", "478", "3B8", "448", "390", "4A0", "488", "388", "408", "420", "3F0")}
-        controls["1486BF330"] = (0, 1, 5, 32, 1023, 1024, -1, -2147483648)[i // 4]
-        controls.update({"1486BF3A8": i & 1, "1486BF398": LEVELS[i % 8], "1486BF3C8": LEVELS[(i // 2) % 8]})
+        controls = {name: r.uniform(-10, 10) for name in
+                    ("r_tacScan_Eps", "r_hotZone_angle2", "r_eacPath_Radius", "r_hotZone_radius1",
+                     "r_hotZone_radius2", "r_hotZone_heightlim", "r_hotZone_zgradiant", "r_hotZone_angle1",
+                     "r_tacScan_Scale", "r_radioactiveBlur", "r_radioactiveSpeed", "r_radioactiveIntensity",
+                     "r_ev_rate", "r_ev_distance", "r_ev_width", "r_ev_edgewidth",
+                     "r_ev_targetwidth", "r_ev_edgethickness", "r_ev_screen_scale", "r_ev_screen_threshold",
+                     "r_ev_random_ground", "r_ev_random_edge")}
+        controls["r_eacPath_Step"] = (0, 1, 5, 32, 1023, 1024, -1, -2147483648)[i // 4]
+        controls.update({"r_radioactiveFX_enable": i & 1, "r_ev_geometryrange": LEVELS[i % 8], "r_ev_targetrange": LEVELS[(i // 2) % 8]})
         out.append({"args": [state(r, i), VIEW], "setup": dvars(controls, setup)})
     return out
 

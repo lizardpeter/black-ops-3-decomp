@@ -210,19 +210,19 @@ int PFX_SortByPriority(const void *a, const void *b)
 
 // The renderer's dvars for the filters. The PC build registers them by hash.
 extern const dvar_t *unk_1486BF380;
-extern const dvar_t *unk_1486BF3A0;
-extern const dvar_t *unk_1486BF3A8;
-extern const dvar_t *unk_1486BF3B0;
-extern const dvar_t *unk_1486BF3D8;
-extern const dvar_t *unk_1486BF3E0;
-extern const dvar_t *unk_1486BF400;
-extern const dvar_t *unk_1486BF410;
-extern const dvar_t *unk_1486BF428;
-extern const dvar_t *unk_1486BF480;
-extern const dvar_t *unk_1486BF490;
-extern const dvar_t *unk_1486BF5C0;
-extern const dvar_t *unk_1486BF6B0;
-extern const dvar_t *unk_1486BF7F8;
+extern const dvar_t *r_waterSheetingFX_allowed;
+extern const dvar_t *r_radioactiveFX_enable;
+extern const dvar_t *r_heatPulseFX_enable;
+extern const dvar_t *r_ev_testenable;
+extern const dvar_t *r_uiHudFX_enable;
+extern const dvar_t *r_blurAndTintEnable;
+extern const dvar_t *r_waterSheetingFX_enable;
+extern const dvar_t *r_chaserFX_enable;
+extern const dvar_t *r_aberrationFX_enable;
+extern const dvar_t *r_postFxWobble;
+extern const dvar_t *r_graphicContentBlur;
+extern const dvar_t *r_eacPathFX_enable;
+extern const dvar_t *r_makeDark_enable;
 
 extern const char *unk_1486EFCE0;  // screen darkening material
 extern const char *unk_1486EFB30;  // default material
@@ -230,9 +230,9 @@ extern const char *unk_1486EFB30;  // default material
 // 141D667F0
 bool RB_UsingWaterSheetingFX(const char *viewInfo)
 {
-	if (!Dvar_GetBool(unk_1486BF3A0))
+	if (!Dvar_GetBool(r_waterSheetingFX_allowed))
 		return false;
-	return PostFx(viewInfo)[0x160] || (Dvar_GetBool(unk_1486BF410) && *(const float *)(PostFx(viewInfo) + 0x140) > 0.0f);
+	return PostFx(viewInfo)[0x160] || (Dvar_GetBool(r_waterSheetingFX_enable) && *(const float *)(PostFx(viewInfo) + 0x140) > 0.0f);
 }
 
 // 141D66850
@@ -247,25 +247,25 @@ unsigned char RB_UsingScreenDarkeningFX(const char *viewInfo)
 // 141D66890
 bool RB_UsingScreenDarkeningFX2(const char *)
 {
-	return Dvar_GetBool(unk_1486BF7F8);
+	return Dvar_GetBool(r_makeDark_enable);
 }
 
 // 141D668B0
 bool RB_UsingAberrationFX(const char *)
 {
-	return Dvar_GetBool(unk_1486BF480);
+	return Dvar_GetBool(r_aberrationFX_enable);
 }
 
 // 141D668E0
 bool RB_UsingEdgeFX(const char *)
 {
-	return Dvar_GetBool(unk_1486BF3D8);
+	return Dvar_GetBool(r_ev_testenable);
 }
 
 // 141D66900
 bool RB_UsingHeatPulseFX(const char *)
 {
-	return Dvar_GetBool(unk_1486BF3B0);
+	return Dvar_GetBool(r_heatPulseFX_enable);
 }
 
 // Both keyline passes yield to the view's other effects. The settings pointer is read again after Dvar_GetBool.
@@ -273,7 +273,7 @@ static bool KeylineAllowed(const char *viewInfo)
 {
 	const unsigned char *settings = PostFx(viewInfo);
 	return !settings[0x6230] && !viewInfo[0xB2625] && !settings[0x1E3C] && !TmodeEnabled(settings)
-		&& !Dvar_GetBool(unk_1486BF6B0) && !PostFx(viewInfo)[0x2070];
+		&& !Dvar_GetBool(r_eacPathFX_enable) && !PostFx(viewInfo)[0x2070];
 }
 
 // 141D66920
@@ -296,37 +296,37 @@ unsigned char sub_141D66AA0(const char *viewInfo)
 // 141D66B20
 bool RB_UsingWobbleFx(const char *)
 {
-	return Dvar_GetBool(unk_1486BF490);
+	return Dvar_GetBool(r_postFxWobble);
 }
 
 // 141D66B60
 bool RB_UsingChaserFX(const char *)
 {
-	return Dvar_GetBool(unk_1486BF428);
+	return Dvar_GetBool(r_chaserFX_enable);
 }
 
 // 141D66B70
 bool RB_UsingRadioactiveFX(const char *viewInfo)
 {
-	return PostFx(viewInfo)[0x6128] || Dvar_GetBool(unk_1486BF3A8);
+	return PostFx(viewInfo)[0x6128] || Dvar_GetBool(r_radioactiveFX_enable);
 }
 
 // 141D66BC0
 bool RB_UsingUiHudFX(const char *)
 {
-	return Dvar_GetBool(unk_1486BF3E0);
+	return Dvar_GetBool(r_uiHudFX_enable);
 }
 
 // 141D66C90
 bool RB_UsingFsblurFX(const char *)
 {
-	return Dvar_GetBool(unk_1486BF5C0);
+	return Dvar_GetBool(r_graphicContentBlur);
 }
 
 // 141D66CA0
 bool RB_UsingBlurAndTint(const char *viewInfo)
 {
-	return PostFx(viewInfo)[0x6138] || Dvar_GetBool(unk_1486BF400);
+	return PostFx(viewInfo)[0x6138] || Dvar_GetBool(r_blurAndTintEnable);
 }
 
 // 141D66CC0  Circle Mask
@@ -341,7 +341,7 @@ bool sub_141D66CC0(const char *)
 
 using compute::SetConstant;
 
-extern const dvar_t *unk_1486BF328;  // blur and tint amount
+extern const dvar_t *r_blurAndTintLevel;  // blur and tint amount
 
 // 141D68440
 bool RB_SetupAberrationFX(char *, const char *)
@@ -393,7 +393,7 @@ bool RB_SetupFsblurFX(char *state, const char *)
 // 141D68C80
 bool RB_SetupBlurAndTint(char *state, const char *viewInfo)
 {
-	float amount = Dvar_GetBool(unk_1486BF400) ? Dvar_GetFloat(unk_1486BF328) : *(const float *)(PostFx(viewInfo) + 0x613C);
+	float amount = Dvar_GetBool(r_blurAndTintEnable) ? Dvar_GetFloat(r_blurAndTintLevel) : *(const float *)(PostFx(viewInfo) + 0x613C);
 	SetConstant(state, 0x33, amount, 0.0f, 0.0f, 0.0f);
 	return true;
 }
@@ -449,22 +449,22 @@ bool RB_SetupScreenDarkeningFX2(char *state, const char *)
 	return true;
 }
 
-extern const dvar_t *unk_1486BF360;
-extern const dvar_t *unk_1486BF388;
-extern const dvar_t *unk_1486BF390;
-extern const dvar_t *unk_1486BF398;
-extern const dvar_t *unk_1486BF3B8;
-extern const dvar_t *unk_1486BF3C8;
-extern const dvar_t *unk_1486BF3F0;
-extern const dvar_t *unk_1486BF408;
-extern const dvar_t *unk_1486BF418;
-extern const dvar_t *unk_1486BF420;
-extern const dvar_t *unk_1486BF448;
-extern const dvar_t *unk_1486BF460;
-extern const dvar_t *unk_1486BF478;
-extern const dvar_t *unk_1486BF488;
-extern const dvar_t *unk_1486BF4A0;
-extern const dvar_t *unk_1486BF4A8;
+extern const dvar_t *r_radioactiveIntensity;
+extern const dvar_t *r_ev_screen_scale;
+extern const dvar_t *r_ev_edgewidth;
+extern const dvar_t *r_ev_geometryrange;
+extern const dvar_t *r_ev_distance;
+extern const dvar_t *r_ev_targetrange;
+extern const dvar_t *r_ev_random_edge;
+extern const dvar_t *r_ev_screen_threshold;
+extern const dvar_t *r_radioactiveBlur;
+extern const dvar_t *r_ev_random_ground;
+extern const dvar_t *r_ev_width;
+extern const dvar_t *r_tacScan_Scale;
+extern const dvar_t *r_ev_rate;
+extern const dvar_t *r_ev_edgethickness;
+extern const dvar_t *r_ev_targetwidth;
+extern const dvar_t *r_radioactiveSpeed;
 
 static void SetVector(char *state, int index, const float *v)
 {
@@ -489,16 +489,16 @@ static void SetFilterScale(char *state, const char *viewInfo, const dvar_t *amou
 // EV and Edge read the same two groups of dvars, in the same order. EV supplies defaults for a zero y.
 static void SetEdgeConstants(char *state, bool ev)
 {
-	float x = Dvar_GetFloat(unk_1486BF478);
-	float y = Dvar_GetFloat(unk_1486BF398);
-	float z = Dvar_GetFloat(unk_1486BF3B8);
-	float w = Dvar_GetFloat(unk_1486BF448);
+	float x = Dvar_GetFloat(r_ev_rate);
+	float y = Dvar_GetFloat(r_ev_geometryrange);
+	float z = Dvar_GetFloat(r_ev_distance);
+	float w = Dvar_GetFloat(r_ev_width);
 	SetConstant(state, 0x33, x, ev && y == 0.0f ? 10000.0f : y, z, w);
 
-	x = Dvar_GetFloat(unk_1486BF390);
-	y = Dvar_GetFloat(unk_1486BF3C8);
-	z = Dvar_GetFloat(unk_1486BF4A0);
-	w = Dvar_GetFloat(unk_1486BF488);
+	x = Dvar_GetFloat(r_ev_edgewidth);
+	y = Dvar_GetFloat(r_ev_targetrange);
+	z = Dvar_GetFloat(r_ev_targetwidth);
+	w = Dvar_GetFloat(r_ev_edgethickness);
 	SetConstant(state, 0x34, x, ev && y == 0.0f ? 1200.0f : y, z, w);
 }
 
@@ -513,10 +513,10 @@ static void SetScanlineScale(char *state, const char *viewInfo)
 bool RB_SetupEVFX(char *state, const char *viewInfo)
 {
 	SetEdgeConstants(state, true);
-	const float x = Dvar_GetFloat(unk_1486BF388);
-	const float y = Dvar_GetFloat(unk_1486BF408);
-	const float z = Dvar_GetFloat(unk_1486BF420);
-	const float w = Dvar_GetFloat(unk_1486BF3F0);
+	const float x = Dvar_GetFloat(r_ev_screen_scale);
+	const float y = Dvar_GetFloat(r_ev_screen_threshold);
+	const float z = Dvar_GetFloat(r_ev_random_ground);
+	const float w = Dvar_GetFloat(r_ev_random_edge);
 	SetConstant(state, 0x35, x, y, z, w);
 	SetScanlineScale(state, viewInfo);
 	SetInverseView(state, 0x36, viewInfo);
@@ -552,7 +552,7 @@ bool RB_SetupKeylineFx(char *state, const char *viewInfo)
 	const unsigned char *settings = PostFx(viewInfo);
 	SetKeyline(state, 0x33, (const float *)(settings + 0x1D6C));
 	SetKeyline(state, 0x35, (const float *)(settings + 0x1D8C));
-	SetFilterScale(state, viewInfo, unk_1486BF460);
+	SetFilterScale(state, viewInfo, r_tacScan_Scale);
 	return true;
 }
 
@@ -560,7 +560,7 @@ bool RB_SetupKeylineFx(char *state, const char *viewInfo)
 bool RB_SetupWobbleFx(char *state, const char *viewInfo)
 {
 	SetConstant(state, 0x33, 1.0f, 0.0f, 0.0f, 0.0f);
-	SetFilterScale(state, viewInfo, unk_1486BF460);
+	SetFilterScale(state, viewInfo, r_tacScan_Scale);
 	return true;
 }
 
@@ -570,7 +570,7 @@ bool RB_SetupTacScanFX(char *state, const char *viewInfo)
 {
 	SetConstant(state, 0x33, 0.0f, 0.0f, 2.0f, 10.0f);
 	SetConstant(state, 0x34, 1000000.0f, 0.01f, 0.0f, 0.0f);
-	SetFilterScale(state, viewInfo, unk_1486BF460);
+	SetFilterScale(state, viewInfo, r_tacScan_Scale);
 	SetInverseView(state, 0x33, viewInfo);
 	return true;
 }
@@ -579,7 +579,7 @@ bool RB_SetupTacScanFX(char *state, const char *viewInfo)
 bool sub_141D692A0(char *state, const char *viewInfo)
 {
 	SetKeyline(state, 0x33, (const float *)(PostFx(viewInfo) + 0x6218));
-	SetFilterScale(state, viewInfo, unk_1486BF460);
+	SetFilterScale(state, viewInfo, r_tacScan_Scale);
 	return true;
 }
 
@@ -596,11 +596,11 @@ bool RB_SetupMotionPulseFX(char *state, const char *viewInfo)
 // 141D694B0
 bool RB_SetupRadioactiveFX(char *state, const char *viewInfo)
 {
-	if (Dvar_GetBool(unk_1486BF3A8))
+	if (Dvar_GetBool(r_radioactiveFX_enable))
 	{
-		const float x = Dvar_GetFloat(unk_1486BF418);
-		const float y = Dvar_GetFloat(unk_1486BF4A8);
-		const float z = Dvar_GetFloat(unk_1486BF360);
+		const float x = Dvar_GetFloat(r_radioactiveBlur);
+		const float y = Dvar_GetFloat(r_radioactiveSpeed);
+		const float z = Dvar_GetFloat(r_radioactiveIntensity);
 		SetConstant(state, 0x33, x, y, z, 0.0f);
 	}
 	else
@@ -621,23 +621,23 @@ bool RB_SetupRadialPulseFX(char *state, const char *viewInfo)
 	return true;
 }
 
-extern const dvar_t *unk_1486BF320;
-extern const dvar_t *unk_1486BF330;
-extern const dvar_t *unk_1486BF370;
-extern const dvar_t *unk_1486BF3E8;
-extern const dvar_t *unk_1486BF540;
-extern const dvar_t *unk_1486BF568;
-extern const dvar_t *unk_1486BF578;
-extern const dvar_t *unk_1486BF580;
-extern const dvar_t *unk_1486BF678;
+extern const dvar_t *r_tacScan_Eps;
+extern const dvar_t *r_eacPath_Step;
+extern const dvar_t *r_hotZone_angle2;
+extern const dvar_t *r_eacPath_Radius;
+extern const dvar_t *r_hotZone_radius1;
+extern const dvar_t *r_hotZone_radius2;
+extern const dvar_t *r_hotZone_heightlim;
+extern const dvar_t *r_hotZone_zgradiant;
+extern const dvar_t *r_hotZone_angle1;
 
 static void SetZoneView(char *state, const char *viewInfo)
 {
 	const float x = *(const float *)(viewInfo + 0x280);
 	const float y = *(const float *)(viewInfo + 0x284);
-	const float second = Dvar_GetFloat(unk_1486BF320);
-	const float first = Dvar_GetFloat(unk_1486BF460);
-	SetConstant(state, 0x42, first, second, x + x, y + y);
+	const float epsilon = Dvar_GetFloat(r_tacScan_Eps);
+	const float scale = Dvar_GetFloat(r_tacScan_Scale);
+	SetConstant(state, 0x42, scale, epsilon, x + x, y + y);
 	SetInverseView(state, 0x33, viewInfo);
 }
 
@@ -648,14 +648,14 @@ bool RB_SetupHotZoneFX(char *state, const char *viewInfo)
 	for (int i = 0; i < 24; ++i)
 		SetVector(state, 0x43 + i, zones + 4 * i);
 
-	const float w = Dvar_GetFloat(unk_1486BF370);
-	const float z = Dvar_GetFloat(unk_1486BF678);
-	const float y = Dvar_GetFloat(unk_1486BF568);
-	const float x = Dvar_GetFloat(unk_1486BF540);
+	const float w = Dvar_GetFloat(r_hotZone_angle2);
+	const float z = Dvar_GetFloat(r_hotZone_angle1);
+	const float y = Dvar_GetFloat(r_hotZone_radius2);
+	const float x = Dvar_GetFloat(r_hotZone_radius1);
 	SetConstant(state, 0x40, x, y, z, w);
-	const float second = Dvar_GetFloat(unk_1486BF578);
-	const float first = Dvar_GetFloat(unk_1486BF580);
-	SetConstant(state, 0x41, first, second, 0.0f, 0.0f);
+	const float heightLimit = Dvar_GetFloat(r_hotZone_heightlim);
+	const float zGradient = Dvar_GetFloat(r_hotZone_zgradiant);
+	SetConstant(state, 0x41, zGradient, heightLimit, 0.0f, 0.0f);
 	SetZoneView(state, viewInfo);
 	return true;
 }
@@ -695,9 +695,9 @@ bool RB_SetupEACPathFX(char *state, const char *viewInfo)
 	{
 		const float *path = (const float *)(PostFx(viewInfo) + 0x20A4);
 		SetVector(state, 0x43 + i, path + 4LL * index);
-		index = ((unsigned int)index - (unsigned int)Dvar_GetInt(unk_1486BF330)) & 0x3FF;
+		index = ((unsigned int)index - (unsigned int)Dvar_GetInt(r_eacPath_Step)) & 0x3FF;
 	}
-	SetFilterScale(state, viewInfo, unk_1486BF3E8);
+	SetFilterScale(state, viewInfo, r_eacPath_Radius);
 	SetInverseView(state, 0x33, viewInfo);
 	return true;
 }
@@ -724,7 +724,7 @@ bool sub_141D69040(char *state, const char *viewInfo)
 			SetConstant(state, first + 2, 0.0f, 0.0f, 0.0f, 0.0f);
 		}
 	}
-	SetFilterScale(state, viewInfo, unk_1486BF3E8);
+	SetFilterScale(state, viewInfo, r_eacPath_Radius);
 	SetInverseView(state, 0x33, viewInfo);
 	return true;
 }
