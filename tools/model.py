@@ -83,18 +83,25 @@ def load(build: str) -> dict[str, Fn]:
         f.name = f.name or r["pdb_name"] or r["ghidra_name"]
         f.extra["bytes_sha256"] = r["bytes_sha256"]
         f.extra["decompile"] = r["decompile"]
+    records = [r for r in read_tsv(ROOT / "records" / "functions.tsv") if r["build"] == build]
+    # Ghidra can miss leaf functions referenced only by address (e.g. sort comparators).
+    # Accept their recorded entry points when a differential test also verifies them.
+    # Leave size and byte hash unknown, and don't invent an inventory for an absent build.
+    verified = {r["va"] for r in records if r["status"] in ("matches", "integrated")} if fns else set()
     for r in read_tsv(ROOT / "records" / "names.tsv"):
-        if r["build"] != build or r["kind"] != "function" or r["va"] not in fns:
+        if r["build"] != build or r["kind"] != "function":
             continue
-        f = fns[r["va"]]
+        if r["va"] not in fns and r["va"] not in verified:
+            continue
+        f = get(r["va"])
         if not r["name"].startswith("sub_"):  # sub_<va>: identified as a function, name unknown
             f.name = r["name"]
             f.symbol = f.symbol or (r["symbol"] if r["symbol"].startswith("?") else "")
             f.source = f.source or r["source"]
             if LADDER.index(f.status) < LADDER.index("named"):
                 f.status = "named"
-    for r in read_tsv(ROOT / "records" / "functions.tsv"):
-        if r["build"] != build or r["va"] not in fns:
+    for r in records:
+        if r["va"] not in fns:
             continue
         f = fns[r["va"]]
         if LADDER.index(r["status"]) > LADDER.index(f.status):
