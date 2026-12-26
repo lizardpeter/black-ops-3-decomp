@@ -8,6 +8,7 @@
 #include "gfx_d3d/rb_postfx_filters.h"
 #include "gfx_d3d/rb_backend_bodies.h"
 #include "gfx_d3d/rb_compute.h"
+#include "gfx_d3d/rb_antialias_bodies.h"
 #include "gfx_d3d/rb_draw3d_bodies.h"
 #include "universal/sys_critsect.h"
 #include "universal/com_math.h"
@@ -880,10 +881,10 @@ void RB_PostFxFromTable(char *state, const char *viewInfo, int when)
 {
 	ScopedCriticalSection lock;
 	ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
-	unsigned short &dest = PostFxTarget(viewInfo, 0xB0E52);
-	unsigned short &source = PostFxTarget(viewInfo, 0xB0E54);
-	const unsigned short savedDest = dest;
+	unsigned short &source = PostFxTarget(viewInfo, antialias::VI_LINEAR_SRC);
+	unsigned short &dest = PostFxTarget(viewInfo, antialias::VI_LINEAR_DST);
 	const unsigned short savedSource = source;
+	const unsigned short savedDest = dest;
 	if (!PostFx(viewInfo)[0x6231])
 	{
 		if (when == 1 || when == 4)
@@ -892,13 +893,13 @@ void RB_PostFxFromTable(char *state, const char *viewInfo, int when)
 				memset(unk_14FEB3B48, 0, sizeof(unk_14FEB3B48));
 			draw3d::BeginView(state, viewInfo);
 			draw3d::SetViewRect(state, viewInfo);
-			dest = PostFxTarget(viewInfo, draw3d::VI_SCENE_TARGET);
-			source = when == 4 ? PostFxTarget(viewInfo, draw3d::VI_SCENE_COPY_TARGET) : dest;
+			source = PostFxTarget(viewInfo, draw3d::VI_SCENE_TARGET);
+			dest = when == 4 ? PostFxTarget(viewInfo, draw3d::VI_SCENE_COPY_TARGET) : source;
 		}
 		else if (when == 2)
 		{
-			source = PostFxTarget(viewInfo, 0xB0DFE);
-			dest = PostFxTarget(viewInfo, source == PostFxTarget(viewInfo, 0xB0E4A) ? 0xB0E48 : 0xB0E4A);
+			dest = PostFxTarget(viewInfo, 0xB0DFE);
+			source = PostFxTarget(viewInfo, dest == PostFxTarget(viewInfo, 0xB0E4A) ? 0xB0E48 : 0xB0E4A);
 		}
 
 		const int forced = Dvar_GetInt(r_postFxIndex);
@@ -938,11 +939,11 @@ void RB_PostFxFromTable(char *state, const char *viewInfo, int when)
 				RB_GenericFilterFX(state, viewInfo, false);
 		}
 		else if (when == 2)
-			PostFxTarget(viewInfo, 0xB0DFE) = source;
+			PostFxTarget(viewInfo, 0xB0DFE) = dest;
 		else if (when == 1)
 		{
-			dest = savedDest;
 			source = savedSource;
+			dest = savedDest;
 		}
 	}
 	ScopedCriticalSection_Destruct(&lock);

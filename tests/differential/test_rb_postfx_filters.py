@@ -343,9 +343,9 @@ def sort_fx(mu):
 
 def apply_fx(mu):
     at = mu.reg_read(UC_X86_REG_RDX) + 0xB0E52
-    dest, src = struct.unpack("<HH", mu.mem_read(at, 4))
-    _MACHINES[id(mu)].observed.append(("targets", dest, src))
-    program_write(mu, at, struct.pack("<HH", src + 1, dest + 2))
+    src, dest = struct.unpack("<HH", mu.mem_read(at, 4))
+    _MACHINES[id(mu)].observed.append(("targets", src, dest))
+    program_write(mu, at, struct.pack("<HH", dest + 1, src + 2))
 
 
 def table_inputs():

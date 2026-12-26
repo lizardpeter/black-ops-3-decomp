@@ -5,6 +5,9 @@ struct ComputeShaderSetEntry;
 struct dvar_t;
 struct GfxBuffer;
 
+void R_InitFXAABuffers(unsigned int width, unsigned int height);
+void R_InitSMAABuffers(unsigned int width, unsigned int height);
+void sub_141D63660();  // release the SMAA buffers
 void RB_FxFXAA(char *state, const char *viewInfo);      // 141D64900
 bool sub_141D636C0(char *state, const char *viewInfo);  // SMAA's first two passes
 void sub_141D63D80(char *state, char *viewInfo);        // and what follows them
