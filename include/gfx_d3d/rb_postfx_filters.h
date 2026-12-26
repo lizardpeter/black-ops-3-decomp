@@ -15,3 +15,14 @@ unsigned char RB_UsingCleanseFX(const char *viewInfo);
 unsigned char RB_UsingCleansePulseFX(const char *viewInfo);
 bool RB_UsingEACPathFX(const char *viewInfo);
 unsigned char RB_UsingRandomFadeFX(const char *viewInfo);
+
+bool RB_UsingEVFX(const char *viewInfo);
+bool RB_UsingKeylineFrontEndFx(const char *viewInfo);
+bool RB_UsingKeylineFrontEndExtracamFx(const char *viewInfo);
+unsigned char RB_UsingMotionPulseFX(const char *viewInfo);
+bool RB_UsingTacScanFX(const char *viewInfo);
+bool RB_UsingHotZoneFX(const char *viewInfo);
+unsigned char RB_UsingWeakPointFX(const char *viewInfo);
+bool RB_UsingHitZoneFX(const char *viewInfo);
+bool RB_UsingGenericFilter(const char *viewInfo, bool early);
+int PFX_SortByPriority(const void *a, const void *b);
