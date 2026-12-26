@@ -1,5 +1,8 @@
 """Store blend duration adjustment, notify selection, and parent propagation."""
-from struct import pack
+from struct import pack, pack_into
+
+from harness import HEAP
+from test_xanim_clone import ALLOCATE, GET_MAP, allocate, fake_map
 
 from xanim_fixture import POOL, STRIDE, setup_tree, tree
 
@@ -27,4 +30,41 @@ NODES = [{"args": [tree(seed), i, *args], "setup": setup_goal(seed)} for seed, i
 CASES = [
     {"symbol": "?XAnimSetGoalWeightNode@@YAHPEAUXAnimTree@@IMMMII@Z", "ret": "int", "inputs": NODES},
     {"symbol": "?XAnimSetCompleteGoalWeightNode@@YAHPEAUXAnimTree@@IMMMII@Z", "ret": "int", "inputs": NODES},
+]
+
+
+def setup_obj(seed):
+    def setup(w):
+        setup_goal(seed)(w)
+        w.write(POOL + 10 * STRIDE, bytes(8 * STRIDE))
+        for i in range(10, 18):
+            w.u32(POOL + STRIDE * i + 0x50, 2)
+            w.write(POOL + STRIDE * i + 0x10, b"\xa5" * 0x2E)
+        if seed % 3 == 1:
+            for i in range(1, 8):
+                w.write(POOL + STRIDE * i + 0x2A, pack("<H", i))
+
+    return setup
+
+
+def object_goals(all_ancestors):
+    for seed, i, args in goals():
+        obj = bytearray(0x400)
+        pack_into("<Q", obj, 0, HEAP + 0x200)
+        obj[0x200:] = tree(seed)
+        pack_into("<Q", obj, 0x200, HEAP + 0x240)
+        root = [seed % 4] if all_ancestors else []
+        yield {"args": [bytes(obj), i - 1, *root, *args, seed % 2], "setup": setup_obj(seed)}
+
+
+ALLOC = {"fakes": {ALLOCATE: allocate, GET_MAP: fake_map}, "observe": {ALLOCATE: "qiiiiq", GET_MAP: "q"}}
+OBJECTS = list(object_goals(False))
+ANCESTORS = list(object_goals(True))
+CASES += [
+    {"symbol": "?XAnimSetGoalWeight@@YAHPEAUDObj@@HMMMIIH@Z", "ret": "int", **ALLOC, "inputs": OBJECTS},
+    {"symbol": "?XAnimSetCompleteGoalWeight@@YAHPEAUDObj@@HMMMIIH@Z", "ret": "int", **ALLOC, "inputs": OBJECTS},
+    {"symbol": "?XAnimSetGoalWeightKnob@@YAHPEAUDObj@@HMMMIIH@Z", "ret": "int", **ALLOC, "inputs": OBJECTS},
+    {"symbol": "?XAnimSetCompleteGoalWeightKnob@@YAHPEAUDObj@@HMMMIIH@Z", "ret": "int", **ALLOC, "inputs": OBJECTS},
+    {"symbol": "?XAnimSetGoalWeightKnobAll@@YAHPEAUDObj@@HHMMMIIH@Z", "ret": "int", **ALLOC, "inputs": ANCESTORS},
+    {"symbol": "?XAnimSetCompleteGoalWeightKnobAll@@YAHPEAUDObj@@HHMMMIIH@Z", "ret": "int", **ALLOC, "inputs": ANCESTORS},
 ]

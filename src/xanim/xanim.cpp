@@ -761,6 +761,82 @@ int XAnimSetCompleteGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, floa
     }
     return status;
 }
+
+static unsigned int PrepareGoalWeight(DObj *obj, int animIndex, float &goalWeight, float goalTime, int restart, bool skipZero)
+{
+    if (goalWeight < 0.001f)
+        goalWeight = 0.0f;
+
+    XAnimTree *tree = obj->tree;
+    unsigned int index = XAnimGetInfoIndex(tree, animIndex);
+    if (index)
+        return restart ? XAnimRestart(tree, index, goalTime) : index;
+    if (skipZero && goalWeight == 0.0f)
+        return 0;
+
+    index = XAnimAllocInfoIndex(obj, animIndex, 0);
+    XAnimInfo &info = g_xAnimInfo[index];
+    memset(&info.state, 0, sizeof(info.state));
+    info.notifyName = info.notifyChild = info.notifyType = 0;
+    info.notifyIndex = -1;
+    return index;
+}
+
+// 1424019B0
+int XAnimSetCompleteGoalWeightKnob(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                                   unsigned int notifyName, unsigned int notifyType, int restart)
+{
+    XAnimTree *tree = obj->tree;
+    unsigned int index = PrepareGoalWeight(obj, animIndex, goalWeight, goalTime, restart, false);
+    XAnimClearGoalWeightKnobInternal(tree, index, goalWeight, goalTime, false);
+    return XAnimSetCompleteGoalWeightNode(tree, index, goalWeight, goalTime, rate, notifyName, notifyType);
+}
+
+static int SetKnobAncestors(XAnimTree *tree, int animIndex, int rootIndex, float goalTime, float rate,
+                            int restart, bool complete, int status)
+{
+    unsigned int index = XAnimGetInfoIndex(tree, animIndex);
+    for (unsigned int i = g_xAnimInfo[index].parent; i; i = g_xAnimInfo[i].parent)
+    {
+        if (g_xAnimInfo[i].animIndex == rootIndex)
+            return status;
+        if (restart)
+            i = XAnimRestart(tree, i, goalTime);
+        XAnimClearGoalWeightKnobInternal(tree, i, 1.0f, goalTime, false);
+        if (complete)
+            XAnimSetCompleteGoalWeightNode(tree, i, 1.0f, goalTime, rate, 0, 0);
+        else
+            XAnimSetGoalWeightNode(tree, i, 1.0f, goalTime, 1.0f, 0, 0);
+    }
+    return 1;
+}
+
+// 142401AA0
+int XAnimSetGoalWeightKnobAll(DObj *obj, int animIndex, int rootIndex, float goalWeight, float goalTime, float rate,
+                              unsigned int notifyName, unsigned int notifyType, int restart)
+{
+    int status = XAnimSetGoalWeightKnob(obj, animIndex, goalWeight, goalTime, rate, notifyName, notifyType, restart);
+    return SetKnobAncestors(obj->tree, animIndex, rootIndex, goalTime, rate, restart, false, status);
+}
+
+// 142401BE0
+int XAnimSetCompleteGoalWeightKnobAll(DObj *obj, int animIndex, int rootIndex, float goalWeight, float goalTime, float rate,
+                                      unsigned int notifyName, unsigned int notifyType, int restart)
+{
+    int status = XAnimSetGoalWeightKnob(obj, animIndex, goalWeight, goalTime, rate, notifyName, notifyType, restart);
+    return SetKnobAncestors(obj->tree, animIndex, rootIndex, goalTime, rate, restart, true, status);
+}
+
+// 142401D30
+int XAnimSetGoalWeightKnob(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                           unsigned int notifyName, unsigned int notifyType, int restart)
+{
+    XAnimTree *tree = obj->tree;
+    unsigned int index = PrepareGoalWeight(obj, animIndex, goalWeight, goalTime, restart, false);
+    XAnimClearGoalWeightKnobInternal(tree, index, goalWeight, goalTime, false);
+    return XAnimSetGoalWeightNode(tree, index, goalWeight, goalTime, rate, notifyName, notifyType);
+}
+
 // 142401E20
 unsigned int XAnimGetDescendantWithGreatestWeight(const XAnimTree *tree, unsigned int infoIndex)
 {
@@ -834,6 +910,7 @@ int XAnimSetGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWe
     info.notifyChild = 0;
     return 0;
 }
+
 // 142402260
 bool XAnimHasTime(const XAnim *anims, int animIndex)
 {
@@ -891,6 +968,17 @@ unsigned int XAnimRestart(XAnimTree *tree, unsigned int infoIndex, float goalTim
     return infoIndex;
 }
 
+// 142404120
+int XAnimSetGoalWeight(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                       unsigned int notifyName, unsigned int notifyType, int restart)
+{
+    XAnimTree *tree = obj->tree;
+    unsigned int index = PrepareGoalWeight(obj, animIndex, goalWeight, goalTime, restart, true);
+    if (!index)
+        return 0;
+    return XAnimSetGoalWeightNode(tree, index, goalWeight, goalTime, rate, notifyName, notifyType);
+}
+
 // 142404220
 bool XAnimIsLooped(const XAnim *anims, int animIndex)
 {
@@ -933,6 +1021,15 @@ bool XAnimDoesNoteTrackExistAtPosAfterTime(const XAnim *anims, int animIndex, un
         }
     }
     return false;
+}
+
+// 142404900
+int XAnimSetCompleteGoalWeight(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                               unsigned int notifyName, unsigned int notifyType, int restart)
+{
+    XAnimTree *tree = obj->tree;
+    unsigned int index = PrepareGoalWeight(obj, animIndex, goalWeight, goalTime, restart, false);
+    return XAnimSetCompleteGoalWeightNode(tree, index, goalWeight, goalTime, rate, notifyName, notifyType);
 }
 
 // 1424049D0

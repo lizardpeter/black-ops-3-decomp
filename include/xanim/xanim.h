@@ -222,3 +222,15 @@ int XAnimSetGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWe
                            unsigned int notifyName, unsigned int notifyType);
 int XAnimSetCompleteGoalWeightNode(XAnimTree *tree, unsigned int infoIndex, float goalWeight, float goalTime, float rate,
                                    unsigned int notifyName, unsigned int notifyType);
+int XAnimSetCompleteGoalWeightKnob(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                                   unsigned int notifyName, unsigned int notifyType, int restart);
+int XAnimSetGoalWeightKnobAll(DObj *obj, int animIndex, int rootIndex, float goalWeight, float goalTime, float rate,
+                              unsigned int notifyName, unsigned int notifyType, int restart);
+int XAnimSetCompleteGoalWeightKnobAll(DObj *obj, int animIndex, int rootIndex, float goalWeight, float goalTime, float rate,
+                                      unsigned int notifyName, unsigned int notifyType, int restart);
+int XAnimSetGoalWeightKnob(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                           unsigned int notifyName, unsigned int notifyType, int restart);
+int XAnimSetGoalWeight(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                       unsigned int notifyName, unsigned int notifyType, int restart);
+int XAnimSetCompleteGoalWeight(DObj *obj, int animIndex, float goalWeight, float goalTime, float rate,
+                               unsigned int notifyName, unsigned int notifyType, int restart);
