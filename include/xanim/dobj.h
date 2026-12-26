@@ -34,7 +34,8 @@ struct XModel
     const char *name;
     unsigned char numBones;
     unsigned char numRootBones;
-    char padA[6];
+    unsigned short numCosmeticBones;
+    char padC[4];
     const unsigned int *boneNames;
     const unsigned char *parentList;
     char pad20[0xB8];
