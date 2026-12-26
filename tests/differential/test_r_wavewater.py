@@ -202,3 +202,16 @@ def sample_cases():
 
 
 CASES.append({"symbol": "?sub_141E11320@@YA_NPEAUQNode@@PEBMPEAM@Z", "ret": "char", "inputs": list(sample_cases())})
+
+
+def convolution_case(tap):
+    def setup(w):
+        rng = random.Random(0x141E0F8B0 + tap)
+        w.write(grid(0), struct.pack("<1600f", *(rng.uniform(-12.0, 11.0) for _ in range(1600))))
+        w.write(grid(1), struct.pack("<16f", *(rng.uniform(-0.5, 1.0) if tap == i or tap < 0 else 0 for i in range(16))))
+        w.write(grid(2), b"X" * 6400)
+    return {"args": [grid(0), grid(1), grid(2)], "setup": setup}
+
+
+CASES.append({"symbol": "?sub_141E0F8B0@@YAXPEAUWaveWaterGrid@@PEBMPEAM@Z", "ret": "void",
+              "inputs": [convolution_case(tap) for tap in range(-2, 16)]})

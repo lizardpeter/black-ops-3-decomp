@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <string.h>
+#include <xmmintrin.h>
 
 #include "gfx_d3d/r_wavewater.h"
 #include "gfx_d3d/rb_postfx.h"
@@ -230,7 +231,6 @@ extern QNode *s_rootNodes[];
 void jqFreeBatchData(void *queue, void *input);
 void R_WaveWaterUpdateCmd(const char *cmd);
 void sub_141E0C1F0(QNode *node, const char *first, const char *second);
-void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result);
 void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float a, float b, float c, float d);
 
 // Small jobs store the command directly in the batch. The size is read again after executing it.
@@ -357,4 +357,31 @@ bool sub_141E11320(QNode *node, const float *point, float *height)
 		node = child;
 	}
 	return false;
+}
+
+// 141E0F8B0  Each off-centre weight is shared by four taps related by quarter rotations.
+void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result)
+{
+	for (int row = 4; row < 36; ++row)
+	{
+		for (int col = 4; col < 36; col += 4)
+		{
+			const int index = row * 40 + col;
+			const float *h = grid->height + index;
+			__m128 sum = _mm_loadu_ps(h);
+			for (int x = 1; x <= 3; ++x)
+			{
+				for (int y = 0; y <= 3; ++y)
+				{
+					const int a = x - y * 40;
+					const int b = y + x * 40;
+					__m128 taps = _mm_add_ps(_mm_loadu_ps(h + a), _mm_loadu_ps(h + b));
+					taps = _mm_add_ps(taps, _mm_loadu_ps(h - b));
+					taps = _mm_add_ps(taps, _mm_loadu_ps(h - a));
+					sum = _mm_add_ps(_mm_mul_ps(taps, _mm_set1_ps(kernel[y * 4 + x])), sum);
+				}
+			}
+			_mm_storeu_ps(result + index, sum);
+		}
+	}
 }

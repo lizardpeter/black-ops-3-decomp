@@ -59,3 +59,4 @@ int r_wavewater_draw_nodeCallback(char *batch);
 void sub_141E12E00();
 bool R_WaveWaterGetHeight(const float *point, int index, float *height);
 bool sub_141E11320(QNode *node, const float *point, float *height);
+void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result);
