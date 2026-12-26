@@ -429,3 +429,38 @@ void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float delta, float 
 	grid->minZ = _mm_cvtss_f32(_mm_min_ss(low, _mm_shuffle_ps(low, low, 0x55)));
 	grid->maxZ = _mm_cvtss_f32(_mm_max_ss(high, _mm_shuffle_ps(high, high, 0x55)));
 }
+
+// 141E111E0  Child displacements are relative to the parent's surface.
+void R_WaveWaterComputeBoundsRecursive(QNode *node)
+{
+	if (node->children[0])
+		for (QNode *child : node->children)
+			R_WaveWaterComputeBoundsRecursive(child);
+
+	node->mins[2] = node->grid ? node->grid->minZ : 0.0f;
+	node->maxs[2] = node->grid ? node->grid->maxZ : 0.0f;
+	if (node->children[0])
+	{
+		float low = 0.0f, high = 0.0f;
+		for (QNode *child : node->children)
+		{
+			if (!(child->mins[2] - low >= 0.0f))
+				low = child->mins[2];
+			if (!(high - child->maxs[2] >= 0.0f))
+				high = child->maxs[2];
+		}
+		node->mins[2] = low + node->mins[2];
+		node->maxs[2] = high + node->maxs[2];
+	}
+}
+
+// 141E16CC0  Zero both height buffers, leaving obstruction data intact.
+void sub_141E16CC0(void *operation, QNode *const *node)
+{
+	QNode *n = *node;
+	if (n->grid)
+	{
+		memset(n->grid->height, 0, sizeof(n->grid->height));
+		memset(n->grid->lastHeight, 0, sizeof(n->grid->lastHeight));
+	}
+}

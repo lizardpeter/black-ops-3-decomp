@@ -237,3 +237,22 @@ CASES.append({"symbol": "?sub_141E0FA80@@YAXPEAUWaveWaterGrid@@PEBMMMMM@Z", "ret
               "inputs": [wave_pass(enabled, seed, *params)
                          for enabled, seed, params in itertools.product((0, 1), range(3),
                              ((0.0, 2.0, 5.0, 30.0), (0.016, 0, 1.25, 10), (0.02, 2, 8, 0), (0.03, 1.2, 2.34, 0.82)))]})
+
+
+def bound_tree(n, sparse, direction):
+    def setup(w):
+        tree(n, sparse)(w)
+        for i in range(n):
+            z = direction * (20 + (i * 3) % 7)
+            w.write(grid(i) + 0x6044, struct.pack("<ff", z - i * 0.5, z + i * 0.25))
+            w.write(grid(i), b"X" * 12800)
+    return setup
+
+
+CASES += [
+    {"symbol": "?R_WaveWaterComputeBoundsRecursive@@YAXPEAUQNode@@@Z", "ret": "void",
+     "inputs": [{"args": [node(0)], "setup": bound_tree(*params)}
+                for params in itertools.product((1, 5, 13, 21), (0, 1), (-1, 0, 1))]},
+    {"symbol": "?sub_141E16CC0@@YAXPEAXPEBQEAUQNode@@@Z", "ret": "void",
+     "inputs": [{"args": [0, struct.pack("<Q", node(0))], "setup": bound_tree(1, i, 0)} for i in (0, 1)]},
+]

@@ -62,3 +62,5 @@ bool R_WaveWaterGetHeight(const float *point, int index, float *height);
 bool sub_141E11320(QNode *node, const float *point, float *height);
 void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result);
 void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float delta, float damping, float cell, float depth);
+void R_WaveWaterComputeBoundsRecursive(QNode *node);
+void sub_141E16CC0(void *operation, QNode *const *node);
