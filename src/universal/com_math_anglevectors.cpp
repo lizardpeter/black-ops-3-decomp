@@ -1,6 +1,7 @@
 // universal/com_math_anglevectors.cpp (Microsoft Store build)
 
 #include <math.h>
+#include <xmmintrin.h>
 
 #include "universal/com_math_anglevectors.h"
 #include "universal/com_math_inline.h"
@@ -36,6 +37,54 @@ void AngleVectors(const float *angles, float *forward, float *right, float *up)
 		up[1] = cr * sp * sy - sr * cy;
 		up[2] = cr * cp;
 	}
+}
+
+// The Store converts all three half-angles with the same packed cosine approximation.
+// CVTPS2DQ rounds according to MXCSR. The ninth-degree polynomial is evaluated in turns.
+static float AngleCos(float radians)
+{
+	const float turns = (0.0f - fabsf(radians)) * 0.159154937f;
+	const float rounded = (float)_mm_cvtss_si32(_mm_set_ss(turns + 0.499f));
+	const float x = fabsf(rounded - turns - 0.5f) - 0.25f;
+	const float x2 = x * x, x3 = x2 * x, x4 = x2 * x2, x5 = x4 * x;
+	return x5 * x4 * 39.710659f + x3 * x4 * -76.57496f + x5 * 81.60223f + x3 * -41.341675f + x * 6.283185f;
+}
+
+// 14238B9E0
+void AnglesToAxis(const float *angles, float axis[3][3])
+{
+	float q[4];
+	AnglesToQuat(angles, q);
+	const float x = q[0], y = q[1], z = q[2], w = q[3];
+	const float x2 = x + x, y2 = y + y, z2 = z + z;
+
+	// The diagonal uses two successive subtractions, unlike UnitQuatToAxis.
+	axis[0][0] = 1.0f - y2 * y - z2 * z;
+	axis[0][1] = w * z2 + x * y2;
+	axis[0][2] = x * z2 - w * y2;
+	axis[1][0] = x * y2 - w * z2;
+	axis[1][1] = 1.0f - x2 * x - z2 * z;
+	axis[1][2] = w * x2 + y * z2;
+	axis[2][0] = w * y2 + x * z2;
+	axis[2][1] = y * z2 - w * x2;
+	axis[2][2] = 1.0f - x2 * x - y2 * y;
+}
+
+// 14238BCB0
+void AnglesToQuat(const float *angles, float *quat)
+{
+	const float pitch = angles[0] * 0.0174532924f * 0.5f;
+	const float yaw = angles[1] * 0.0174532924f * 0.5f;
+	const float roll = angles[2] * 0.0174532924f * 0.5f;
+	const float shift = 4.712389f;
+	const float sp = AngleCos(pitch + shift), cp = AngleCos(pitch);
+	const float sy = AngleCos(yaw + shift), cy = AngleCos(yaw);
+	const float sr = AngleCos(roll + shift), cr = AngleCos(roll);
+
+	quat[0] = -sp * cr * sy + sr * cp * cy;
+	quat[1] = cp * sr * sy + cr * sp * cy;
+	quat[2] = -sp * sr * cy + cr * cp * sy;
+	quat[3] = sp * sr * sy + cr * cp * cy;
 }
 
 // 14238BEB0

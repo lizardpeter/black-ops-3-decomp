@@ -90,7 +90,29 @@ def rotate_angles():
     return [[v, a, OUT] for v, a in zip(directions(), rotations)]
 
 
+def init_trig(writer):
+    # Replicate the Store startup copies of packed constants, from 140080220 through 1400804E0.
+    for dst, src in (
+        (0x14C7529D0, 0x142F88FB0), (0x14C752B70, 0x142F88670), (0x14C752EE0, 0x142F89630),
+        (0x14C752B50, 0x142F88F90), (0x14C752D20, 0x142F88E90), (0x14C752950, 0x142F89370),
+        (0x14C752C50, 0x142F88F20), (0x14C752C10, 0x142F893B0), (0x14C752930, 0x142F897D0),
+        (0x14C752ED0, 0x142F894E0), (0x14C752A90, 0x142F897E0), (0x14C752D00, 0x142F894A0),
+        (0x14C752EC0, 0x142F88810),
+    ):
+        writer.write(dst, writer.m.mu.mem_read(src, 16))
+
+
+def half_angles():
+    r = random.Random(0x14238BCB0)
+    inputs = [vector(0, 0, 0), vector(90, 0, 0), vector(0, -90, 0), vector(0, 0, -90)]
+    inputs.extend(vector(t, -t, 2 * t) for t in (-720, -540, -180, -0.0, 180, 360, 720))
+    inputs.extend(vector(*(r.uniform(-1440, 1440) for _ in range(3))) for _ in range(120))
+    return [{"args": [a + b"\xcc" * 4, OUT], "setup": init_trig} for a in inputs]
+
+
 CASES = [
+    {"symbol": "?AnglesToAxis@@YAXPEBMQEAY02M@Z", "build": "BlackOps3_MSStore", "ret": "void", "inputs": half_angles()},
+    {"symbol": "?AnglesToQuat@@YAXPEBMPEAM@Z", "build": "BlackOps3_MSStore", "ret": "void", "inputs": half_angles()},
     {"symbol": "?VectorRotateAngles@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": rotate_angles()},
     {"symbol": "?AxisToAngles@@YAXQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs()},
     {"symbol": "?Axis4ToAngles@@YAXQEAY03$$CBMPEAM@Z", "ret": "void", "inputs": axis_inputs(padded=True)},

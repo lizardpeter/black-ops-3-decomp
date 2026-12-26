@@ -7,3 +7,6 @@ void vectosignedangles(const float *vec, float *angles);
 float vectosignedpitch(const float *vec);
 
 void AxisToSignedAngles(const float axis[3][3], float *angles);
+
+void AnglesToAxis(const float *angles, float axis[3][3]);
+void AnglesToQuat(const float *angles, float *quat);
