@@ -7,6 +7,6 @@
 void SND_Shutdown()
 {
 	SND_ProcessCLQueue();
-	SND_QueueAdd(&unk_14358CE38, SND_COMMAND_SHUTDOWN, 0, nullptr);
+	SND_QueueAdd(&g_snd.SNDQ, SND_COMMAND_SHUTDOWN, 0, nullptr);
 	SND_UpdateWait();
 }

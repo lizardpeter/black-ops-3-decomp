@@ -15,13 +15,13 @@ void SND_StopSoundAliasOnEnt(SndEntHandle ent, unsigned int alias)
 	SndCommandStopAlias cmd;
 	cmd.ent = ent;
 	cmd.alias = alias;
-	SND_QueueAdd(&unk_14358CE38, 3, sizeof(cmd), &cmd);
+	SND_QueueAdd(&g_snd.SNDQ, 3, sizeof(cmd), &cmd);
 }
 
 // 14234ADC0
 void SND_StopSoundsOnEnt(SndEntHandle ent)
 {
-	SND_QueueAdd(&unk_14358CE38, 4, sizeof(ent), &ent);
+	SND_QueueAdd(&g_snd.SNDQ, 4, sizeof(ent), &ent);
 }
 
 extern bool sub_1410D8C60(SndEntHandle handle);
@@ -51,7 +51,7 @@ void SND_SetEntState(SndEntHandle handle)
 	if (!(cmd.ent & (1ull << 37)))
 	{
 		CG_GetSoundEntityOrientation(handle, cmd.origin, cmd.axis, cmd.velocity);
-		SND_QueueAdd(&unk_14358CE38, 0x15, sizeof(cmd), &cmd);
+		SND_QueueAdd(&g_snd.SNDQ, 0x15, sizeof(cmd), &cmd);
 	}
 }
 
@@ -64,5 +64,5 @@ void SND_SetGlobalFutz(const char *name, int callLocation)
 		int callLocation;
 	};
 	const SndCommandSetGlobalFutz cmd = {SND_HashName(name), callLocation};
-	SND_QueueAdd(&unk_14358CE38, 0x2B, sizeof(cmd), &cmd);
+	SND_QueueAdd(&g_snd.SNDQ, 0x2B, sizeof(cmd), &cmd);
 }

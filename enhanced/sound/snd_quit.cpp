@@ -21,7 +21,7 @@ static void WaitForThread(void *thread)
 void SND_Shutdown()
 {
 	SND_ProcessCLQueue();
-	SND_QueueAdd(&unk_14358CE38, SND_COMMAND_SHUTDOWN, 0, nullptr);
+	SND_QueueAdd(&g_snd.SNDQ, SND_COMMAND_SHUTDOWN, 0, nullptr);
 	SND_UpdateWait();
 	WaitForThread(unk_159804780);
 	unk_14D509780 = 0;

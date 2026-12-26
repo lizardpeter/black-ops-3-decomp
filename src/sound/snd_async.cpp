@@ -8,7 +8,6 @@
 #include <string.h>
 #include <windows.h>
 
-extern SndCommandQueue unk_14358CE00;
 extern void SND_CommandSND(unsigned int command, int size, void *data);
 extern void SNDL_Update();
 extern void sub_142348CB0(SndCommandBuffer *buffer);
@@ -67,7 +66,7 @@ static void ProcessQueue(SndCommandQueue *queue, void (*process)(SndCommandBuffe
 // 142348F10
 void SND_ProcessCLQueue()
 {
-	ProcessQueue(&unk_14358CE00, sub_142348CB0);
+	ProcessQueue(&g_snd.CGQ, sub_142348CB0);
 }
 
 // 14234AF50
@@ -75,7 +74,7 @@ void SND_ProcessSNDQueue()
 {
 	LARGE_INTEGER start, end;
 	QueryPerformanceCounter(&start);
-	ProcessQueue(&unk_14358CE38, sub_142348C10);
+	ProcessQueue(&g_snd.SNDQ, sub_142348C10);
 	if (g_snd.init)
 		SNDL_Update();
 	QueryPerformanceCounter(&end);
@@ -262,7 +261,7 @@ bool SND_GetEntPosition(unsigned long long handle, float *origin, float *velocit
 	if (!state || !state->hasPosition)
 	{
 		if (!(handle & (1ull << 28)))
-			SND_QueueAdd(&unk_14358CE00, 0x34, sizeof(handle), &handle);
+			SND_QueueAdd(&g_snd.CGQ, 0x34, sizeof(handle), &handle);
 		return false;
 	}
 	memcpy(origin, state->origin, sizeof(state->origin));

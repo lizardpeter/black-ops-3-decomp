@@ -1,6 +1,8 @@
 // sound/snd_globals.h: sound runtime state and driver tables.
 #pragma once
 
+#include "sound/snd_queue.h"
+
 struct SndDriverGlobals;
 
 struct SndEntState
@@ -52,7 +54,13 @@ struct SndGlobals
 	int banksLoading;                     // +0xBF7F0
 	char padBF7F4[8];
 	bool bankUpdateStatus;                // +0xBF7FC
+	char padBF7FD[0xCCC60 - 0xBF7FD];
+	SndQueueBuffers queueBuffers;         // +0xCCC60
+	SndCommandQueue CGQ;                  // +0x1CD080
+	SndCommandQueue SNDQ;                 // +0x1CD0B8
 };
+static_assert(__builtin_offsetof(SndGlobals, CGQ) == 0x1CD080, "client queue");
+static_assert(__builtin_offsetof(SndGlobals, SNDQ) == 0x1CD0B8, "sound queue");
 static_assert(__builtin_offsetof(SndGlobals, bankUpdateStatus) == 0xBF7FC, "bank status");
 extern SndGlobals g_snd;
 

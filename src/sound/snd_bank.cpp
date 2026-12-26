@@ -319,7 +319,6 @@ void SND_StreamRead(SndBankLoad *load, int file, long long offset, long long siz
 	SND_BankGlobalsTest();
 }
 
-extern SndCommandQueue unk_14358CE00;
 void Stream_CloseFile(int file);
 
 // 142656D10
@@ -335,7 +334,7 @@ void SND_BankLoadError(SndBankLoad *load)
 		Stream_CloseFile(load->loadAssetBank.file);
 	load->loadAssetBank.file = load->streamAssetBank.file = -1;
 	load->streamAssetBank.indicesLoaded = load->loadAssetBank.indicesLoaded = 0;
-	SND_QueueAdd(&unk_14358CE00, 0x3A, 0, nullptr);
+	SND_QueueAdd(&g_snd.CGQ, 0x3A, 0, nullptr);
 	const SndBank *bank = load->bank;
 	Com_Error_("", 0, ERR_SERVERDISCONNECT,
 	           "ERROR: sound bank - name: %s, zone: %s, game lang: %s, sound lang: %s failed to load\n",
@@ -494,7 +493,7 @@ void SND_BankLoadUpdateState(SndBankLoad *load)
 		{
 			load->state = SND_BANK_LOADED;
 			load->loadedAssetCount = load->loadAssetBank.headerEntryCount;
-			SND_QueueAdd(&unk_14358CE00, 0x3A, 0, nullptr);
+			SND_QueueAdd(&g_snd.CGQ, 0x3A, 0, nullptr);
 			memset((char *)&g_sb + 0x50, 0, 0x14010);  // both alias caches and their counters
 		}
 		break;
