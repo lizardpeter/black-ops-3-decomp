@@ -62,22 +62,28 @@ struct sd_source
 	int eos;
 };
 
+struct sd_decoder_output
+{
+	float buffer[8192];
+	unsigned int head;
+	unsigned int count;
+	int starving;
+};
+
 struct sd_decoder
 {
 	int state;
-	char pad04[12];
+	void *instance;
 	sd_source source;            // +0x10
 	const void *lastBuffer;      // +0x58
-	long long framesDecoded;
+	unsigned long long framesDecoded;
 	int eos;
 	int error;
 	int starvingVoiceIndex;
 	int done;
 	unsigned int format;
-	char pad7C[0x8080 - 0x7C];
-	int outputHead;
-	int outputCount;
-	int outputStarving;
+	char pad7C[4];
+	sd_decoder_output output;    // +0x80
 	char pad808C[0x8100 - 0x808C];
 	float pitchFraction;
 	char pad8104[0x7C];
@@ -87,16 +93,19 @@ static_assert(__builtin_offsetof(sd_decoder, format) == 0x78, "decoder format");
 
 struct sd_decoder_interface
 {
-	char pad00[0x28];
+	char pad00[0x10];
+	void (*Lock)(sd_decoder *);
+	void (*Unlock)(sd_decoder *);
+	unsigned int (*QueryAvailableData)(sd_decoder *, unsigned int);
 	bool (*BufferComplete)(sd_decoder *, const void *);
 	bool (*BufferReady)(sd_decoder *);
 	void (*BufferSubmit)(sd_decoder *, const void *, long long, bool);
-	char pad40[8];
+	void (*Consume)(sd_decoder *, unsigned int, float *);
 	int (*Free)(sd_decoder *);
 	void (*Create)(sd_decoder *, const SndAssetBankEntry *);
-	void (*Frame)();
+	int (*DecodeFrameCount)(sd_decoder *);
 	void (*ThreadUpdate)();
-	char pad68[8];
+	void (*Frame)();
 };
 
 struct sd_voice
@@ -140,3 +149,4 @@ extern SdGlobals g_sd;
 
 void SD_SourceShutdown(bool invalidateStreams, sd_source *source);
 void SD_SourceUpdate(sd_source *source, sd_decoder *decoder);
+bool sub_14265A680(sd_decoder *decoder, sd_source *source, sd_decoder_output *output);

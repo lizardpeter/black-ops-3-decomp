@@ -95,11 +95,51 @@ sd_decoder *SD_DecoderAllocate(bool streamed, const SndAssetBankEntry *entry, co
 	decoder->framesDecoded = 0;
 	decoder->format = entry->format;
 	decoder->starvingVoiceIndex = -1;
-	decoder->outputHead = decoder->outputCount = decoder->outputStarving = 0;
+	decoder->output.head = decoder->output.count = decoder->output.starving = 0;
 	decoder->pitchFraction = 0.0f;
 	g_sd.decoderInterfaces[decoder->format].Create(decoder, entry);
 	if (!streamed)
 		SD_SourceUpdate(&source, decoder);
 	decoder->state = 2;
 	return decoder;
+}
+
+// 14265A680
+// The part of SD_DecoderUpdate that fills the output ring. The codec
+// supplies frames in groups of eight, even for multi-channel sources.
+bool sub_14265A680(sd_decoder *decoder, sd_source *source, sd_decoder_output *output)
+{
+	if (decoder->done)
+		return true;
+	if (output->count >= 512)
+		return false;
+
+	const unsigned int channels = source->entry.channelCount;
+	const sd_decoder_interface &codec = g_sd.decoderInterfaces[decoder->format];
+	codec.Lock(decoder);
+	const unsigned int capacity = 8192 / channels;
+	unsigned int remaining = capacity - output->count;
+	const bool done = decoder->lastBuffer && codec.BufferComplete(decoder, decoder->lastBuffer) &&
+	                  decoder->eos && codec.QueryAvailableData(decoder, 0) < 8 && !source->entry.looping &&
+	                  decoder->framesDecoded >= static_cast<unsigned long long>(codec.DecodeFrameCount(decoder));
+	if (done)
+		decoder->done = 1;
+	else
+	{
+		const unsigned int available = codec.QueryAvailableData(decoder, remaining);
+		if (available < remaining)
+			remaining = available;
+		remaining &= ~7u;
+		while (remaining)
+		{
+			const unsigned int tail = capacity - output->head;
+			const unsigned int frames = remaining < tail ? remaining : tail;
+			codec.Consume(decoder, frames, output->buffer + output->head * channels);
+			output->count += frames;
+			output->head = (output->head + frames) % capacity;
+			remaining -= frames;
+		}
+	}
+	codec.Unlock(decoder);
+	return done;
 }
