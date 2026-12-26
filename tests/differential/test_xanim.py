@@ -91,7 +91,7 @@ def windows():
 
 CASES = [
     {"symbol": "?XAnimGetAnimIndex@@YAHPEBUXAnim@@I@Z", "ret": "int",
-     "setup": strings, "inputs": list(by_id())},
+     "inputs": [{"args": args, "setup": strings} for args in by_id()]},
     {"symbol": "?XAnimGetAnimIndex@@YAHPEBUXAnim@@PEBD@Z", "ret": "int",
      "inputs": [[anims(seed), name] for seed in range(16)
                 for name in (0, b"run\0", b"Run\0", b"RUN\0", b"walk\0", b"end\0", b"\0")]},
@@ -100,6 +100,6 @@ CASES = [
     {"symbol": "?XAnimIsLooped@@YA_NPEBUXAnim@@H@Z", "ret": "char", "inputs": flags()},
     {"symbol": "?XAnimIsClientNode@@YA_NPEBUXAnim@@H@Z", "ret": "char", "inputs": flags()},
     {"symbol": "?XAnimGetNotetrackTimeFromPartsCharString@@YAMPEBUXAnimParts@@PEBD@Z", "ret": "float",
-     "setup": strings, "inputs": list(note_times())},
+     "inputs": [{"args": args, "setup": strings} for args in note_times()]},
     {"symbol": "?XAnimDoesNoteTrackExistAtPosAfterTime@@YA_NPEBUXAnim@@HIMM@Z", "ret": "char", "inputs": list(windows())},
 ]
