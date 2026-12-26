@@ -2001,3 +2001,12 @@ BlackOps3_MSStore	1423450B0	matches	src/sound/snd_wasapi.cpp
 BlackOps3_MSStore	142345010	matches	src/sound/snd_wasapi.cpp	
 BlackOps3_MSStore	142345BE0	matches	src/sound/snd_wasapi.cpp	
 BlackOps3_MSStore	14234AF20	matches	src/sound/snd_quit.cpp	
+BlackOps3_MSStore	142388870	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	1423889F0	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	1423899C0	matches	src/universal/com_math.cpp	
+BlackOps3_MSStore	141DC57D0	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	141DC5820	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	141DC5840	matches	src/gfx_d3d/r_state.cpp	
+BlackOps3_MSStore	142661120	matches	src/sound/snd_utils.cpp	
+BlackOps3_MSStore	142654910	matches	src/sound/snd_bank.cpp	
+BlackOps3_MSStore	142388CA0	matches	src/universal/com_math.cpp	
