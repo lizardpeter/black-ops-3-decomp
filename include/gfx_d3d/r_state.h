@@ -387,7 +387,9 @@ struct GfxDrawCallList
 	const char *view;                 // its technique type for lit draws is at +0xB0DA8
 	const GfxDrawCall *const *draws;  // +0x08
 	unsigned int count;               // +0x10
-	int unknown14[3];
+	int cameraView;                   // +0x14 used when the list has no view
+	int needResolve;                  // +0x18
+	int needDepthResolve;             // +0x1C
 	int decal;                        // +0x20 which of the technique's states: see 141DE9BE0
 	unsigned char techniqueType;      // +0x24 TECHNIQUE_NONE: the ones that have a lit technique are drawn with it
 };
@@ -466,7 +468,7 @@ struct GfxStateMap
 	void *decalDepthStencilState;   // +0x50
 	void *rasterizerState;       // +0x58
 	void *secondRasterizerState;    // +0x60
-	char unk68[8];
+	void *depthClipDisabledRasterizerState;  // +0x68
 };
 static_assert(sizeof(GfxStateMap) == 0x70, "GfxStateMap");
 

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stddef.h>
+#include "gfx_d3d/r_state.h"
 
 struct GfxWorkerContext             // PS4: GfxCmdBuf
 {
@@ -23,16 +24,8 @@ struct DrawDepthWorkerCmd
 	char *viewInfo;                 // +0x10
 	unsigned char cmdBufType;       // +0x18 CMDBUF_*
 };
-struct GfxDrawSurfListInfo
-{
-	char *viewInfo;
-	const unsigned long long *drawSurfs;  // +0x08
-	unsigned int drawSurfCount;     // +0x10
-	unsigned int unknown14;
-	int needResolve;                // +0x18
-	int needDepthResolve;           // +0x1C
-	unsigned int unknown20[2];
-};
+// The worker list passed to R_DrawSurfs is the same one sub_141D45D40 walks.
+typedef GfxDrawCallList GfxDrawSurfListInfo;
 static_assert(sizeof(GfxDrawSurfListInfo) == 0x28, "GfxDrawSurfListInfo");
 struct DrawLitWorkerCmd
 {

@@ -126,7 +126,7 @@ def lists(shared):
 SORT = {"sub_141D8D9B0": "qq", "sub_141D8DBA0": "qq", "sub_141D4A790": "qqff"}
 SORT_FAKES = {**dict.fromkeys(SORT, lambda mu: None), "R_DrawCall": draw_call}
 CASES += [
-    {"symbol": "?sub_141D8F3C0@@YAXPEBUGfxDrawSurfListInfo@@E@Z", "ret": "void", "observe": SORT, "fakes": SORT_FAKES,
+    {"symbol": "?sub_141D8F3C0@@YAXPEBUGfxDrawCallList@@E@Z", "ret": "void", "observe": SORT, "fakes": SORT_FAKES,
      "inputs": [{"args": [PART, reverse], "setup": list_setup(0, count, 0)}
                 for count, reverse in itertools.product(range(32), (0, 1, 255))]},
     {"symbol": "?sub_141D90000@@YAXPEBDPEADIE@Z", "ret": "void", "observe": SORT, "fakes": SORT_FAKES, "inputs": lists(True)},

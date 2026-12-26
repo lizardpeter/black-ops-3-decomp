@@ -46,7 +46,7 @@ static GfxDrawSurfListInfo *DrawList(const char *viewInfo, int type)
 // 141D8F970
 void RB_SetSonarCodeImages(char *state, const char *viewInfo)
 {
-	if (DrawList(viewInfo, DRAWLIST_SONAR)->drawSurfCount)
+	if (DrawList(viewInfo, DRAWLIST_SONAR)->count)
 	{
 		const unsigned short sonar = draw3d::View<unsigned short>(viewInfo, 0xB0E64);
 		compute::SetCodeTargetPart(state, 42, sonar, RT_COLOR0);
@@ -61,12 +61,12 @@ void RB_SetSonarCodeImages(char *state, const char *viewInfo)
 	}
 }
 
-void sub_141D8D9B0(unsigned long long *begin, unsigned long long *end);
+void sub_141D8D9B0(const GfxDrawCall **begin, const GfxDrawCall **end);
 
 static void SortSurfs(const GfxDrawSurfListInfo *list)
 {
-	unsigned long long *begin = const_cast<unsigned long long *>(list->drawSurfs);
-	sub_141D8D9B0(begin, begin + (int)list->drawSurfCount);
+	const GfxDrawCall **begin = const_cast<const GfxDrawCall **>(list->draws);
+	sub_141D8D9B0(begin, begin + (int)list->count);
 }
 
 // 141D8FAA0
@@ -171,7 +171,7 @@ void sub_141D90900(const int *, char *state, const char *viewInfo, void *drawLis
 	DrawLitSurfs(state, viewInfo, drawList, 0xB0DD6, 0, false);
 }
 
-void sub_141D8DBA0(unsigned long long *begin, unsigned long long *end);
+void sub_141D8DBA0(const GfxDrawCall **begin, const GfxDrawCall **end);
 
 // 141D8F3C0
 // Transparent surfaces use a different sort followed by reversal. OIT keeps the ordinary order.
@@ -182,12 +182,12 @@ void sub_141D8F3C0(const GfxDrawSurfListInfo *list, unsigned char reverse)
 		SortSurfs(list);
 		return;
 	}
-	unsigned long long *surfs = const_cast<unsigned long long *>(list->drawSurfs);
-	const int count = (int)list->drawSurfCount;
+	const GfxDrawCall **surfs = const_cast<const GfxDrawCall **>(list->draws);
+	const int count = (int)list->count;
 	sub_141D8DBA0(surfs, surfs + count);
 	for (int i = 0; i < count / 2; ++i)
 	{
-		const unsigned long long first = surfs[i];
+		const GfxDrawCall *first = surfs[i];
 		surfs[i] = surfs[count - 1 - i];
 		surfs[count - 1 - i] = first;
 	}

@@ -78,9 +78,9 @@ inline void DrawLit(const DrawLitWorkerCmd *cmd)
 	if (parts > 1)  // several workers share the list; the last takes what is left over
 	{
 		part = *whole;
-		const unsigned int count = part.drawSurfCount / parts, first = count * cmd->partitionIndex;
-		part.drawSurfs += first;
-		part.drawSurfCount = cmd->partitionIndex == parts - 1 ? part.drawSurfCount - first : count;
+		const unsigned int count = part.count / parts, first = count * cmd->partitionIndex;
+		part.draws += first;
+		part.count = cmd->partitionIndex == parts - 1 ? part.count - first : count;
 		whole = &part;
 	}
 	const char *list = (const char *)whole;

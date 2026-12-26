@@ -6,6 +6,7 @@
 void RB_SetSonarCodeImages(char *state, const char *viewInfo);
 void R_SetDrawListCodeTextures(char *state, const char *viewInfo, bool transparent, int needResolve, int needDepthResolve);
 void R_DrawSurfs(char *state, const GfxDrawSurfListInfo *list);
+void R_DrawSurfsDepthOnly(char *state, const GfxDrawSurfListInfo *list, bool reverseCullMode, bool disableDepthClipping, bool setStencil);
 
 GfxDrawCallFunction R_DrawGBufferCallback;
 GfxDrawCallFunction R_DrawSonarCallback;
