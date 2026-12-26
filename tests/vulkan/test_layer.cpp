@@ -806,18 +806,6 @@ struct Material
 
 static char s_litView[VIEW_LIT_TECHNIQUE + 8];
 const char *unk_1486C3A80[0x10000];
-// From its disassembly: the states are the technique's first, its second (flag of a draw) or its third (a decal's)
-void sub_141DE9BE0(char *state, int second, int decal)
-{
-	const char *technique = *(const char *const *)(state + STATE_TECHNIQUE);
-	const char *drawMethod = technique + TECHNIQUE_DRAW_METHODS + (u8)state[STATE_DRAW_METHOD_TYPE] * TECHNIQUE_DRAW_METHOD_SIZE;
-	*(const char **)(state + STATE_PIPELINE) = drawMethod;
-	const char *map = *(const char *const *)(technique + TECHNIQUE_STATE_MAP);
-	R_SetStateInternal(state, *(void *const *)(map + 0x38), *(void *const *)(map + (decal ? 0x50 : second ? 0x48 : 0x40)),
-		*(void *const *)(map + (!decal && second ? 0x60 : 0x58)), (u8)map[0x30]);
-	R_SetShaderPipeline(state, drawMethod);
-	R_SetupDrawMethodArgs(state, (u8)drawMethod[PIPELINE_ARGUMENT_COUNT], *(const MaterialShaderArgument *const *)(drawMethod + PIPELINE_ARGUMENTS));
-}
 
 static void Draw3DStateTest();  // layer_draw3d.h
 static void Flares(const char *material, const GfxMeshData *mesh, u32 seed);  // layer_flares.h

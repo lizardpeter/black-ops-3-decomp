@@ -1069,6 +1069,25 @@ int sub_141D45910(char *state, const GfxDrawCallList *list, unsigned int index)
 	return drawn;
 }
 
+// 141DE9BE0  gfx_d3d/r_state.cpp
+// Bind a draw's technique. A decal takes its own depth-stencil state and the usual rasterizer, even when
+// the draw asks for the second pair. The blend state and stencil reference are common to all three.
+void sub_141DE9BE0(char *state, int second, int decal)
+{
+	const char *technique = *(const char *const *)(state + STATE_TECHNIQUE);
+	const char *drawMethod = technique + TECHNIQUE_DRAW_METHODS
+		+ (unsigned char)state[STATE_DRAW_METHOD_TYPE] * TECHNIQUE_DRAW_METHOD_SIZE;
+	*(const char **)(state + STATE_PIPELINE) = drawMethod;
+
+	const GfxStateMap *map = *(const GfxStateMap *const *)(technique + TECHNIQUE_STATE_MAP);
+	void *depthStencil = decal ? map->decalDepthStencilState : second ? map->secondDepthStencilState : map->depthStencilState;
+	void *rasterizer = second && !decal ? map->secondRasterizerState : map->rasterizerState;
+	R_SetStateInternal(state, map->blendState, depthStencil, rasterizer, map->stencilRef);
+	R_SetShaderPipeline(state, drawMethod);
+	R_SetupDrawMethodArgs(state, (unsigned char)drawMethod[PIPELINE_ARGUMENT_COUNT],
+		*(const MaterialShaderArgument *const *)(drawMethod + PIPELINE_ARGUMENTS));
+}
+
 // 141D45D40  gfx_d3d/r_state.cpp
 // Draws list[index] and those that go with it, by the material's technique the list asks for, and returns how many draws that
 // took care of; without such a technique they are passed over. While the draws run, images that they have of their own take the

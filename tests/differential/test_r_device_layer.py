@@ -15,6 +15,8 @@ by identity.
 - R_DispatchComputeShader / sub_141DED7F0: counts 0, 1, exact multiples and remainders, group sizes including 0
   (the original's division faults: skipped) and counts whose rounding wraps 32 bits; the flush is faked and recorded.
 - R_SetStateInternal: each of the three objects and the stencil reference equal to or different from the state's.
+- sub_141DE9BE0: all eight draw methods, with the draw's second states and the list's decal flag alone and together.
+  Record the pipeline already stored at the first call, the states selected, the shaders and the arguments.
 - sub_141D4A790: rectangles including negative and large coordinates; depth ranges including NaN.
 - sub_141DEFC00, sub_141DAB1C0, the four sampler resets: the one call each makes, with its array's content.
 - sub_141DEE430: scissor set or not, targets with one surface or several (the state's selection), surface sizes.
@@ -1055,6 +1057,25 @@ def quad_fakes():
             "?R_SetupDrawMethodArgs@@YAXPEADHPEBUMaterialShaderArgument@@@Z": set_arguments,
             "?R_UpdateVertexDecl@@YAXPEAD@Z": update_decl,
             "?sub_141D45060@@YAXPEADPEAXHH@Z": set_stream, "?sub_141DF1D00@@YAXPEAD@Z": flush_constants}
+
+
+def technique_state_inputs():
+    r = random.Random(0x141DE9BE0)
+    out = []
+    for method in range(8):
+        state = state_bytes({0x1D70: TECHNIQUES, 0x1D78: 0x7779000, 0x1D98: bytes([method])})
+        methods = r.randbytes(8 * 0x58)
+        states = r.randbytes(0x70)
+
+        def setup(w, methods=methods, states=states):
+            w.write(TECHNIQUES + 8, methods)
+            w.u64(TECHNIQUES + 0x2C8, TECHNIQUES + 0x800)
+            w.write(TECHNIQUES + 0x800, states)
+
+        for second in (0, 1, 0x100):
+            for decal in (0, 1, 0x80000000):
+                out.append({"args": [state, second, decal], "setup": setup})
+    return out
 
 
 def quad_mesh_inputs(seed, batched):
@@ -2366,6 +2387,8 @@ CASES = [
     {"symbol": "?sub_141DED7F0@@YAXPEADIII@Z", "ret": "void", "inputs": dispatch_inputs(0x141DED7F0),
      "fakes": {FLUSH: record_flush}},
     {"symbol": "?R_SetStateInternal@@YAXPEADPEAX11E@Z", "ret": "void", "inputs": render_state_inputs()},
+    {"symbol": "?sub_141DE9BE0@@YAXPEADHH@Z", "ret": "void", "inputs": technique_state_inputs(),
+     "fakes": quad_fakes()},
     {"symbol": "?sub_141D4A790@@YAXPEAXPEBHMM@Z", "ret": "void", "inputs": viewport_inputs()},
     {"symbol": "?sub_141DEFC00@@YAXPEAXI@Z", "ret": "void", "inputs": unbind_inputs()},
     {"symbol": "?sub_141DAB1C0@@YAXPEAX@Z", "ret": "void", "inputs": all_buffers_inputs()},

@@ -462,10 +462,13 @@ struct GfxStateMap
 	unsigned char stencilRef;    // +0x30
 	void *blendState;            // +0x38
 	void *depthStencilState;     // +0x40
-	void *unk48[2];
+	void *secondDepthStencilState;  // +0x48
+	void *decalDepthStencilState;   // +0x50
 	void *rasterizerState;       // +0x58
-	char unk60[0x10];
+	void *secondRasterizerState;    // +0x60
+	char unk68[8];
 };
+static_assert(sizeof(GfxStateMap) == 0x70, "GfxStateMap");
 
 typedef bool GfxStateMapLess(const GfxStateMap &a, const GfxStateMap &b);
 GfxStateMapLess RB_GfxStateMap_BlendStateLess;         // 141DC57D0
