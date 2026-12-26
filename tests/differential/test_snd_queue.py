@@ -10,7 +10,7 @@ FIRST = POOL + 0x18
 SECOND = FIRST + 0x8020
 THIRD = SECOND + 0x8020
 THREAD = 111
-CALLBACK = 0x142348F10  # use SND_CommandCG as a stand-in notification target
+CALLBACK = 0x142348F10  # use SND_ProcessCLQueue as a stand-in notification target
 
 
 def notify(mu):

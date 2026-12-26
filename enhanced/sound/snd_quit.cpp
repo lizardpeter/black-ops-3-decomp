@@ -18,9 +18,9 @@ static void WaitForThread(void *thread)
 }
 
 // 14234AF20
-void sub_14234AF20()
+void SND_Shutdown()
 {
-	SND_CommandCG();
+	SND_ProcessCLQueue();
 	SND_QueueAdd(&unk_14358CE38, SND_COMMAND_SHUTDOWN, 0, nullptr);
 	SND_UpdateWait();
 	WaitForThread(unk_159804780);

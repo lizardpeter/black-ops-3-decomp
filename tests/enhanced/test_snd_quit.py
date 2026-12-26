@@ -3,7 +3,7 @@ import struct
 
 from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX
 
-QUIT = "?sub_14234AF20@@YAXXZ"
+QUIT = "?SND_Shutdown@@YAXXZ"
 MIXER, STREAMS, WAKE, GO_ON = 0x159804780, 0x159804790, 0x14D509790, 0x14D509780
 
 
@@ -31,7 +31,7 @@ def test_quit_waits_for_the_sound_threads(env):
             w.u32(GO_ON, 1)
 
         value, _, _, _ = env.call(QUIT, [], "void", setup, {
-            "SND_CommandCG": note("client's queue"), "SND_QueueAdd": lambda mu: calls.append(("command", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF)),
+            "SND_ProcessCLQueue": note("client's queue"), "SND_QueueAdd": lambda mu: calls.append(("command", mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF)),
             "SND_UpdateWait": note("run"), "KERNEL32.dll!WaitForSingleObject": wait, "KERNEL32.dll!SetEvent": wake})
         assert not isinstance(value, str), value
         want = ["client's queue", ("command", 0x2F), "run", ("wait", mixer), ("wake", 0x333, 0), ("wait", streams), "run"]

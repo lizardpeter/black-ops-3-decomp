@@ -10,5 +10,5 @@ def record(name, count=0):
     return fn
 
 
-CASES = [{"symbol": "?sub_14234AF20@@YAXXZ", "ret": "void", "inputs": [
-    {"args": [], "fakes": {"SND_CommandCG": record("SND_CommandCG"), "SND_QueueAdd": record("SND_QueueAdd", 4), "SND_UpdateWait": record("SND_UpdateWait")}}]}]
+CASES = [{"symbol": "?SND_Shutdown@@YAXXZ", "ret": "void", "inputs": [
+    {"args": [], "fakes": {"SND_ProcessCLQueue": record("SND_ProcessCLQueue"), "SND_QueueAdd": record("SND_QueueAdd", 4), "SND_UpdateWait": record("SND_UpdateWait")}}]}]
