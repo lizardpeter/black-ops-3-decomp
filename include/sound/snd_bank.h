@@ -12,7 +12,10 @@ struct SndAssetBankEntry
 	char pad0C[4];
 	unsigned long long offset;
 	unsigned char frameRate;  // +0x18  encoded rate
-	char pad19[0x0B];
+	unsigned char channelCount;
+	unsigned char looping;
+	unsigned char format;
+	unsigned char pad1C[8];
 };
 #pragma pack(pop)
 static_assert(sizeof(SndAssetBankEntry) == 0x24, "sound bank entry");

@@ -1,12 +1,90 @@
 // sound/sd.h: Store audio driver state.
 #pragma once
 
-struct sd_decoder;
+#include "sound/snd_bank.h"
+
+struct sd_stream_buffer
+{
+	volatile int refCount;
+	char pad04[12];
+	unsigned int filenameHash;
+	long long offset;
+	char pad20[0x14];
+	int requestId;
+	char pad38[8];
+	int valid;
+	int error;
+	int primed;
+	char pad4C[4];
+	int invalidateBuffer;
+};
+static_assert(sizeof(sd_stream_buffer) == 0x58, "stream buffer");
+
+struct sd_stream
+{
+	int used;
+	const char *filename;
+	unsigned int filenameHash;
+	char pad14[0x70 - 0x14];
+	sd_stream_buffer *ioBuffer;
+	sd_stream_buffer *lastBuffer;
+	sd_stream_buffer *buffers[2];
+	int buffersSubmitted[2];
+	long long readOffset;
+	const void *primeData;
+	int primeSize;
+	const SndAssetBankEntry *entry;
+	int fileHandle;
+};
+static_assert(sizeof(sd_stream) == 0xC0, "stream");
+
+struct sd_stream_globals
+{
+	sd_stream streamPool[48];
+	sd_stream_buffer streamBufferPool[48];
+};
+extern sd_stream_globals g_sd_stream_globals;
+
+struct sd_source
+{
+	SndAssetBankEntry entry;
+	const void *loadedData;      // +0x28
+	sd_stream *stream;
+	int primed;
+	int error;
+	int eos;
+};
+
+struct sd_decoder
+{
+	int state;
+	char pad04[12];
+	sd_source source;            // +0x10
+	const void *lastBuffer;      // +0x58
+	long long framesDecoded;
+	int eos;
+	int error;
+	int starvingVoiceIndex;
+	int done;
+	unsigned int format;
+	char pad7C[0x8080 - 0x7C];
+	int outputHead;
+	int outputCount;
+	int outputStarving;
+	char pad808C[0x8100 - 0x808C];
+	float pitchFraction;
+	char pad8104[0x7C];
+};
+static_assert(sizeof(sd_decoder) == 0x8180, "decoder");
+static_assert(__builtin_offsetof(sd_decoder, format) == 0x78, "decoder format");
+
 struct sd_decoder_interface
 {
-	char pad00[0x48];
+	char pad00[0x38];
+	void (*BufferSubmit)(sd_decoder *, const void *, unsigned int, bool);
+	char pad40[8];
 	int (*Free)(sd_decoder *);
-	int (*Create)(sd_decoder *);
+	void (*Create)(sd_decoder *, const SndAssetBankEntry *);
 	void (*Frame)();
 	void (*ThreadUpdate)();
 	char pad68[8];
@@ -27,7 +105,9 @@ struct SdGlobals
 {
 	char pad00[0x3420];
 	sd_decoder_interface decoderInterfaces[11];  // +0x3420
-	char pad38F0[0xDA5500 - 0x38F0];
+	char pad38F0[0x10];
+	sd_decoder decoderPool[288];                 // +0x3900
+	char pad91E900[0xDA5500 - 0x91E900];
 	volatile int decodeThreadActive;             // +0xDA5500
 	char padDA5504[4];
 	float decodeProcessTime;
@@ -48,3 +128,6 @@ struct SdGlobals
 static_assert(__builtin_offsetof(SdGlobals, voicePool) == 0xDBE180, "driver voices");
 static_assert(__builtin_offsetof(SdGlobals, voiceParamInUse) == 0x1096600, "voice parameters");
 extern SdGlobals g_sd;
+
+void SD_SourceShutdown(bool invalidateStreams, sd_source *source);
+void SD_SourceUpdate(sd_source *source, sd_decoder *decoder);
