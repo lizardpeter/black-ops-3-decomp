@@ -5,7 +5,7 @@ import struct
 
 import syms
 from harness import SCRATCH, _MACHINES
-from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_RSP
 
 VIEW = SCRATCH + 0x10000
 LISTS = SCRATCH + 0x1000
@@ -84,3 +84,53 @@ for name in ("R_DrawGBufferCallback", "R_DrawSonarCallback", "R_DrawTransCallbac
     CASES.append({"symbol": f"?{name}@@YAXPEBHPEADPEBDPEAX@Z", "ret": "void", "inputs": CALLBACKS,
                   "observe": CALLBACK_CALLS, "fakes": {**dict.fromkeys(CALLBACK_CALLS, lambda mu: None),
                                                        "RB_SetRenderTargetCombo": target_combo}})
+
+
+# Observe the callback by address, the value of its local argument (if any), and all four other arguments.
+# Use different lists for the worker's part and the whole, and leave sorts in place to see any reversal.
+PART = SCRATCH + 0x800
+
+
+def draw_call(mu):
+    callback, user, state, view, stack = [mu.reg_read(reg) for reg in (UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8,
+                                                                    UC_X86_REG_R9, UC_X86_REG_RSP)]
+    if user and user != view:
+        user = bytes(mu.mem_read(user, 4))
+    draw_list, parms = struct.unpack("<QQ", mu.mem_read(stack + 40, 16))
+    _MACHINES[id(mu)].observed.append(("draw", callback, user, state, view, draw_list, parms))
+
+
+def list_setup(kind, count, oit):
+    def setup(w):
+        lit_scene(w, 0, oit, 0)
+        data = syms.va("unk_144F55D60")
+        rng = random.Random(0x141D8F3C0 + kind)
+        for i, address in enumerate((PART, LISTS + 0x28 * kind, LISTS + 0x28 * 6)):
+            at = data + i * 0x1000
+            w.u64(address + 8, at)
+            w.u32(address + 16, count)
+            w.write(at, rng.randbytes(256))
+    return setup
+
+
+def lists(shared):
+    out = []
+    for kind in range(24):
+        for i, oit in enumerate((0, 1, 128)):
+            state = STATES[(kind + i) % len(STATES)]
+            out.append({"args": [VIEW, state, kind, oit] if shared else [VIEW, PART, state, kind],
+                        "setup": list_setup(kind, (kind + i) % 13, oit)})
+    return out
+
+
+SORT = {"sub_141D8D9B0": "qq", "sub_141D8DBA0": "qq", "sub_141D4A790": "qqff"}
+SORT_FAKES = {**dict.fromkeys(SORT, lambda mu: None), "R_DrawCall": draw_call}
+CASES += [
+    {"symbol": "?sub_141D8F3C0@@YAXPEBUGfxDrawSurfListInfo@@E@Z", "ret": "void", "observe": SORT, "fakes": SORT_FAKES,
+     "inputs": [{"args": [PART, reverse], "setup": list_setup(0, count, 0)}
+                for count, reverse in itertools.product(range(32), (0, 1, 255))]},
+    {"symbol": "?sub_141D90000@@YAXPEBDPEADIE@Z", "ret": "void", "observe": SORT, "fakes": SORT_FAKES, "inputs": lists(True)},
+]
+DRAW_INPUTS = lists(False)
+for name in ("R_DrawGBuffer", "R_DrawLit", "R_DrawOIT", "R_DrawSonar", "R_DrawTrans", "R_DrawViewModelTrans"):
+    CASES.append({"symbol": f"?{name}@@YAXPEBD0PEADH@Z", "ret": "void", "inputs": DRAW_INPUTS, "observe": SORT, "fakes": SORT_FAKES})

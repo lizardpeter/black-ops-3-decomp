@@ -169,3 +169,103 @@ void sub_141D90900(const int *, char *state, const char *viewInfo, void *drawLis
 {
 	DrawLitSurfs(state, viewInfo, drawList, 0xB0DD6, 0, false);
 }
+
+void sub_141D8DBA0(unsigned long long *begin, unsigned long long *end);
+
+// 141D8F3C0
+// Transparent surfaces use a different sort followed by reversal. OIT keeps the ordinary order.
+void sub_141D8F3C0(const GfxDrawSurfListInfo *list, unsigned char reverse)
+{
+	if (!reverse)
+	{
+		SortSurfs(list);
+		return;
+	}
+	unsigned long long *surfs = const_cast<unsigned long long *>(list->drawSurfs);
+	const int count = (int)list->drawSurfCount;
+	sub_141D8DBA0(surfs, surfs + count);
+	for (int i = 0; i < count / 2; ++i)
+	{
+		const unsigned long long first = surfs[i];
+		surfs[i] = surfs[count - 1 - i];
+		surfs[count - 1 - i] = first;
+	}
+}
+
+// 141D8FB90
+void R_DrawGBuffer(const char *viewInfo, const char *drawList, char *state, int list)
+{
+	const bool viewmodel = (unsigned int)list <= 1;
+	sub_141DF18A0(state, 1, viewmodel, viewmodel);
+	SortSurfs((const GfxDrawSurfListInfo *)drawList);
+	draw3d::SetViewRect(state, viewInfo);
+	R_DrawCall(R_DrawGBufferCallback, &list, state, viewInfo, const_cast<char *>(drawList), viewInfo);
+}
+
+// 141D8FC40
+void R_DrawLit(const char *viewInfo, const char *drawList, char *state, int list)
+{
+	const bool viewmodel = list == 14 || list == 15;
+	sub_141DF18A0(state, 1, viewmodel, viewmodel);
+	const auto *info = (const GfxDrawSurfListInfo *)drawList;
+	if (list == DRAWLIST_OIT)
+		sub_141D8F3C0(info, !viewInfo[draw3d::VI_HAS_OIT]);
+	else if (list == DRAWLIST_TRANS || list == DRAWLIST_TRANS + 1 || list == DRAWLIST_VIEWMODEL_TRANS)
+		sub_141D8F3C0(info, 1);
+	else
+		SortSurfs(info);
+
+	draw3d::SetViewRect(state, viewInfo);
+	GfxDrawCallFunction *draw;
+	switch (list)
+	{
+	case 7: case 8:   draw = sub_141D90660; break;
+	case 9: case 10:  draw = sub_141D90700; break;
+	case 12: case 13: draw = sub_141D90900; break;
+	case 14:          draw = sub_141D907A0; break;
+	case 15:          draw = sub_141D90850; break;
+	default:          return;
+	}
+	R_DrawCall(draw, (const int *)viewInfo, state, viewInfo, const_cast<char *>(drawList), viewInfo);
+}
+
+// 141D8FE20
+// Sorts the list passed in, then draws the view's whole list.
+void R_DrawSonar(const char *viewInfo, const char *drawList, char *state, int list)
+{
+	sub_141DF18A0(state, 1, 0, 0);
+	SortSurfs((const GfxDrawSurfListInfo *)drawList);
+	draw3d::SetViewRect(state, viewInfo);
+	R_DrawCall(R_DrawSonarCallback, nullptr, state, viewInfo, DrawList(viewInfo, list), viewInfo);
+}
+
+// 141D90000
+void sub_141D90000(const char *viewInfo, char *state, unsigned int type, unsigned char oit)
+{
+	sub_141DF18A0(state, 1, 0, 0);
+	sub_141D8F3C0(draw3d::View<GfxDrawSurfListInfo *>(viewInfo, draw3d::VI_DRAW_LISTS) + type, oit ^ 1);
+	draw3d::SetViewRect(state, viewInfo);
+	int list = (int)type;
+	R_DrawCall(R_DrawTransCallback, &list, state, viewInfo,
+	           draw3d::View<GfxDrawSurfListInfo *>(viewInfo, draw3d::VI_DRAW_LISTS) + type, viewInfo);
+}
+
+// 141D90130
+void R_DrawTrans(const char *viewInfo, const char *, char *state, int list)
+{
+	sub_141D90000(viewInfo, state, list, 0);
+}
+
+// 141D90150
+void R_DrawOIT(const char *viewInfo, const char *, char *state, int)
+{
+	sub_141D90000(viewInfo, state, DRAWLIST_OIT, viewInfo[draw3d::VI_HAS_OIT]);
+}
+
+// 141D902D0
+void R_DrawViewModelTrans(const char *viewInfo, const char *, char *state, int list)
+{
+	sub_141DF18A0(state, 1, 1, 1);
+	draw3d::SetViewRect(state, viewInfo);
+	R_DrawCall(R_DrawViewModelTransCallback, &list, state, viewInfo, DrawList(viewInfo, list), viewInfo);
+}

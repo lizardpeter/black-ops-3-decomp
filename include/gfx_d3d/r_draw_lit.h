@@ -18,3 +18,6 @@ GfxDrawCallFunction sub_141D90700;  // 9, 10
 GfxDrawCallFunction sub_141D90900;  // 12, 13
 GfxDrawCallFunction sub_141D907A0;  // 14
 GfxDrawCallFunction sub_141D90850;  // 15
+
+void sub_141D8F3C0(const GfxDrawSurfListInfo *list, unsigned char reverse);
+void sub_141D90000(const char *viewInfo, char *state, unsigned int type, unsigned char oit);
