@@ -3,6 +3,7 @@
 #include "gfx_d3d/r_draw_lit.h"
 #include "gfx_d3d/rb_antialias_bodies.h"
 #include "gfx_d3d/rb_lighting_bodies.h"
+#include "gfx_d3d/rb_ssao.h"
 
 // 141D4A810
 // The world gets 63/64 of the depth range. The viewmodel gets the rest. Mode 2 uses all of it.
@@ -268,4 +269,61 @@ void R_DrawViewModelTrans(const char *viewInfo, const char *, char *state, int l
 	sub_141DF18A0(state, 1, 1, 1);
 	draw3d::SetViewRect(state, viewInfo);
 	R_DrawCall(R_DrawViewModelTransCallback, &list, state, viewInfo, DrawList(viewInfo, list), viewInfo);
+}
+
+extern const char *unk_143B131A0[];
+extern int unk_143B13240;
+extern const void *unk_1486EFAF0[6];  // PS4: two sets of weather gloss, color and normal maps
+
+static const char *DrawListImages()
+{
+	for (int i = 0; i < unk_143B13240; ++i)
+	{
+		const char *entry = unk_143B131A0[i];
+		const int type = *(const int *)(entry + 0x321C8);
+		if (type == 6 || type == 7)
+			if (const char *images = *(const char *const *)(entry + 0x32168))
+				return images;
+	}
+	return nullptr;
+}
+
+// 141D8F430
+void R_SetDrawListCodeTextures(char *state, const char *viewInfo, bool transparent, int needResolve, int needDepthResolve)
+{
+	const auto Target = [viewInfo](int offset) { return draw3d::View<unsigned short>(viewInfo, offset); };
+	if (transparent && needResolve)
+	{
+		const unsigned short saved = *(const unsigned short *)(state + STATE_RENDER_TARGET);
+		sub_141D457F0(state, Target(draw3d::VI_SCENE_TARGET), RT_COLOR0, Target(draw3d::VI_SCENE_COPY_TARGET), RT_COLOR0);
+		if (needDepthResolve)
+			sub_141D457F0(state, Target(draw3d::VI_SCENE_TARGET), RT_DEPTH, Target(draw3d::VI_SCENE_COPY_TARGET), RT_DEPTH);
+		RB_SetRenderTarget(state, saved);
+	}
+
+	const bool depthCopied = transparent && (viewInfo[draw3d::VI_COPY_DEPTH] || needDepthResolve);
+	compute::SetCodeTargetPart(state, 9, Target(draw3d::VI_SCENE_COPY_TARGET), RT_COLOR0);
+	compute::SetCodeTargetPart(state, 16, Target(depthCopied ? draw3d::VI_SCENE_COPY_TARGET : draw3d::VI_DEPTH_TARGET), RT_DEPTH);
+	const unsigned int frame = lighting::Frame(state);
+	compute::SetCodeSource(state, 17, nullptr, PreviousUberResolve(state, frame));
+	compute::SetCodeTargetPart(state, 99, Target(lighting::VI_TARGET_E2E), RT_COLOR0);
+	const unsigned short motion = Target(antialias::VI_MOTION_VECTORS + 2 * (frame & 1));
+	compute::SetCodeSource(state, 100, nullptr, &compute::PartsOf(state, motion)->textures[RT_COLOR0]);
+	compute::SetCodeTargetPart(state, 18, Target(0xB0DB4), RT_DEPTH);
+	compute::SetCodeTargetPart(state, 85, sub_141D6DD20(state, viewInfo), RT_COLOR0);
+	compute::SetCodeSource(state, 86, nullptr, sub_141D6DDB0(state, viewInfo));
+	compute::SetCodeTargetPart(state, 34, 19, RT_COLOR0);
+	RB_SetSonarCodeImages(state, viewInfo);
+
+	const char *images = DrawListImages();
+	compute::SetCodeSource(state, 20, images ? images + 0x18 : unk_1486EFA90, nullptr);
+	compute::SetCodeSource(state, 21, images ? images + 0x130 : unk_1486EFAA8, nullptr);
+	for (int i = 0; i < 6; ++i)
+		compute::SetCodeSource(state, 88 + i, unk_1486EFAF0[i], nullptr);
+	// All four go to the very same slot. Even an empty last image overwrites the earlier ones.
+	for (int i = 0; i < 4; ++i)
+	{
+		const void *image = draw3d::View<const void *>(viewInfo, 0xB24A8 + i * 8);
+		compute::SetCodeSource(state, 95, image ? image : unk_1486EFA88, nullptr);
+	}
 }

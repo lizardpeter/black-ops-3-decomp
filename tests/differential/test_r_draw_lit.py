@@ -134,3 +134,44 @@ CASES += [
 DRAW_INPUTS = lists(False)
 for name in ("R_DrawGBuffer", "R_DrawLit", "R_DrawOIT", "R_DrawSonar", "R_DrawTrans", "R_DrawViewModelTrans"):
     CASES.append({"symbol": f"?{name}@@YAXPEBD0PEADH@Z", "ret": "void", "inputs": DRAW_INPUTS, "observe": SORT, "fakes": SORT_FAKES})
+
+
+def texture_inputs():
+    result = []
+    for surface in (0, 3, 7):
+        state = bytearray(draw_state(0, 0))
+        struct.pack_into("<I", state, 0x1D40, surface)
+        struct.pack_into("<H", state, 0x80C0, 71)
+        state = bytes(state)
+        for flags in range(64):
+            def setup(w, flags=flags, surface=surface):
+                lit_scene(w, flags & 1, 0, 0)
+                w.write(VIEW + 0xB262D, bytes([flags & 8]))
+                w.u32(SCRATCH + 0x8A364, flags - 2)
+                w.write(VIEW + 0xB0E58, struct.pack("<HH", 12, 15))
+                w.u32(VIEW + 0xB0E2E, 57)
+                targets = syms.va("unk_144F55D60")
+                w.u64(syms.va("gfx_renderTargetState"), targets)
+                for target in (12, 15, 26):
+                    w.write(targets + target * 0xAE0 + 0xA8A, bytes([flags & 16]))
+                w.u64(syms.va("unk_1486BF5A0"), 0x700000001)
+                for i, name in enumerate(("unk_1486EFA90", "unk_1486EFAA8", "unk_1486EFA88")):
+                    w.u64(syms.va(name), 0x100000011 + i)
+                for i in range(6):
+                    w.u64(syms.va("unk_1486EFAF0") + i * 8, 0x200000022 + i)
+                for i in range(4):
+                    w.u64(VIEW + 0xB24A8 + i * 8, 0x300000033 + i if flags & (1 << i) else 0)
+                w.u32(syms.va("unk_143B13240"), flags % 7 - 1)
+                for i, kind in enumerate((5, 6, 8, 7, 6)):
+                    entry = targets + 0x40000 * (1 + i)
+                    w.u64(syms.va("unk_143B131A0") + i * 8, entry)
+                    w.u32(entry + 0x321C8, kind)
+                    w.u64(entry + 0x32168, 0 if i == 1 and surface else entry + 0x100)
+            result.append({"args": [state, VIEW, flags & 1, -1 if flags & 2 else 0, 256 if flags & 4 else 0], "setup": setup,
+                           "fakes": {"Dvar_GetInt": lambda mu, flags=flags: 4 if flags & 32 else 0}})
+    return result
+
+
+CASES.append({"symbol": "?R_SetDrawListCodeTextures@@YAXPEADPEBD_NHH@Z", "ret": "void", "inputs": texture_inputs(),
+              "observe": {"sub_141D457F0": "qhbhb", "RB_SetRenderTarget": "qh", "Dvar_GetInt": "q"},
+              "fakes": {"sub_141D457F0": lambda mu: None, "RB_SetRenderTarget": lambda mu: None}})
