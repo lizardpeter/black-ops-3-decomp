@@ -53,10 +53,6 @@ def playback_inputs():
     ]
 
 
-CASES.append({"symbol": "?SND_GetPlaybackTime@@YAHPEBD@Z", "ret": "int", "inputs": playback_inputs(),
-              "observe": {"SND_BankAliasLookup": "i", "SND_AssetBankFindEntry": "i", "SND_AssetBankFindLoaded": "i"}})
-
-
 def find_alias(name, init, count, stop_during_hash=False):
     def setup(w):
         w.u32(0x1433BFD84, init)
@@ -174,3 +170,67 @@ for loaded, symbol in (
     CASES.append({"symbol": symbol, "ret": "char", "observe": BANK_LOCK, "fakes": LOCK_FAKES, "inputs": [
         find_asset(key, loaded, optional, state, last) for key in (*KEYS, 4) for optional in (False, True)
         for state, last in ((0, False), (0, True), (1, True), (7, True))]})
+
+
+def alias_bank(w, index, key, inactive, state, flags, chained):
+    addr = LOADS + index * LOAD_SIZE
+    bank = SCRATCH + 0x10000 + 0x1000 * index
+    aliases, table, head = bank + 0x100, bank + 0x200, bank + 0x300
+    w.u64(addr, bank)
+    w.u32(addr + 0x125C, inactive)
+    w.u32(addr + 0x1270, state)
+    w.u32(bank + 0x20, 3)
+    w.u64(bank + 0x28, aliases)
+    w.u64(bank + 0x30, table)
+    slot = key % 3
+    if chained:
+        w.write(table + slot * 4, struct.pack("<HH", 0, (slot + 1) % 3))
+        w.u32(aliases + 8, key ^ 1)
+        slot = (slot + 1) % 3
+    w.write(table + slot * 4, struct.pack("<HH", 2, 0xFFFF))
+    w.u32(aliases + 2 * 0x28 + 8, key)
+    w.u64(aliases + 2 * 0x28 + 0x10, head)
+    w.u32(aliases + 2 * 0x28 + 0x18, 1)
+    w.u32(head + 0x68, flags)
+    w.u32(head + 0x38, 42)
+
+
+def alias_lookup(key, inactive, state, flags, chained, last):
+    def setup(w):
+        init_banks(w)
+        alias_bank(w, 0, key, inactive, state, flags, chained)
+        w.u64(LOADS + LOAD_SIZE, SCRATCH)  # present bank with zero aliases
+        if last:
+            alias_bank(w, 31, key, 0, 7, 0, False)
+    return {"args": [key], "setup": setup}
+
+
+CASES.append({"symbol": "?SND_BankAliasLookup@@YAPEBUSndAliasList@@I@Z", "ret": "int64",
+              "observe": BANK_LOCK, "fakes": LOCK_FAKES, "inputs": [
+                  alias_lookup(key, inactive, state, flags, chained, last)
+                  for key in (0, 7, 0xFFFFFFFE) for chained in (False, True) for last in (False, True)
+                  for inactive, state, flags in ((0, 7, 0), (1, 7, 0), (0, 6, 0), (0, 6, 0x2001), (0, 6, 0x3000))]})
+
+
+def playback_from_bank(streamed, loaded):
+    # Run the whole path from a name through a collision to one or both asset tables.
+    def setup(w):
+        init_banks(w)
+        alias_bank(w, 31, 5381 * 65599 + ord("a"), 0, 7, 0, True)
+        addr = LOADS + LOAD_SIZE * 31
+        w.u32(addr + 0x918, int(streamed))
+        w.u32(addr + 0x910, 1)
+        w.u64(addr + 0x908, SCRATCH)
+        w.u32(addr + 0x1250, int(loaded))
+        w.u64(addr + 0x1238, SCRATCH + 0x100)
+        w.u64(addr + 0x1240, SCRATCH + 0x800)
+        w.write(SCRATCH, entry(5, 44101))
+        w.write(SCRATCH + 0x100, entry(6, 96000))
+        w.u32(SCRATCH, 42)
+        w.u32(SCRATCH + 0x100, 42)
+    return {"args": [b"A\0"], "setup": setup, "fakes": LOCK_FAKES}
+
+
+CASES.append({"symbol": "?SND_GetPlaybackTime@@YAHPEBD@Z", "ret": "int",
+              "inputs": playback_inputs() + [playback_from_bank(s, l) for s in (False, True) for l in (False, True)],
+              "observe": {"SND_BankAliasLookup": "i", "SND_AssetBankFindEntry": "i", "SND_AssetBankFindLoaded": "i"}})

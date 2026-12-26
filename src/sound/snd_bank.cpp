@@ -183,3 +183,35 @@ bool SND_AssetBankFindLoaded(unsigned int id, const SndAssetBankEntry **entry, c
 	ScopedCriticalSection_Destruct(&lock);
 	return found;
 }
+
+// 142655BB0
+const SndAliasList *SND_BankAliasLookup(unsigned int id)
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_SOUND_BANK, SCOPED_CRITSECT_NORMAL);
+	const SndAliasList *result = nullptr;
+	for (const SndBankLoad &load : g_sb.loads)
+	{
+		const SndBank *bank = load.bank;
+		if (!bank || load.inactive || !bank->aliasCount)
+			continue;
+		unsigned int slot = id % bank->aliasCount;
+		while (slot != 0xFFFF)
+		{
+			const SndAliasIndex &index = bank->aliasIndex[slot];
+			const SndAliasList *list = &bank->aliases[index.value];
+			if (list->id == id)
+			{
+				// Only streamed aliases are usable before the bank has finished loading.
+				if (load.state == SND_BANK_LOADED || (list->head->flags & 0x3000) == 0x2000)
+					result = list;
+				break;
+			}
+			slot = index.next;
+		}
+		if (result)
+			break;
+	}
+	ScopedCriticalSection_Destruct(&lock);
+	return result;
+}
