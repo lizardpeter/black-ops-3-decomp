@@ -35,3 +35,38 @@ for cls, supported in ((DEVICE, DEVICE_ID), (SESSION, SESSION_ID)):
         CASES.append({"symbol": f"?{op}@{cls}@@QEAAKXZ", "ret": "int",
                       "inputs": [[struct.pack("<QIIQ", SCRATCH, n, 0xAAAAAAAA, SCRATCH + 16)]
                                  for n in (0, 1, 2, 100, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF)]})
+
+
+def notify(args, flag=0):
+    def setup(w):
+        w.u32(0x14D7FA920, flag)
+        w.u64(0x14D7FA940, 0x12345678)
+
+    def wake(mu):
+        _MACHINES[id(mu)].observed.append(("SetEvent", mu.reg_read(UC_X86_REG_RCX), bytes(mu.mem_read(0x14D7FA920, 4))))
+        return 1
+
+    return {"args": [b"\xAB" * 24, *args], "setup": setup, "fakes": {"kernel32.dll!SetEvent": wake}}
+
+
+PATH = "device\0".encode("utf-16-le")
+CASES.extend([
+    {"symbol": f"?OnDefaultDeviceChanged@{DEVICE}@@QEAAJHHPEB_W@Z", "ret": "int",
+     "inputs": [notify([flow, role, path], flag) for flow in (0, 1, 2, -1) for role in (0, 1, 2, -1)
+                for path, flag in ((PATH, 0), (0, 1))]},
+    {"symbol": f"?OnSessionDisconnected@{SESSION}@@QEAAJH@Z", "ret": "int",
+     "inputs": [notify([reason], flag) for reason in range(-1, 7) for flag in (0, 1)]},
+])
+for symbol, args in (
+    (f"?OnDeviceStateChanged@{DEVICE}@@QEAAJPEB_WK@Z", [PATH, 8]),
+    (f"?OnDeviceAdded@{DEVICE}@@QEAAJPEB_W@Z", [PATH]),
+    (f"?OnDeviceRemoved@{DEVICE}@@QEAAJPEB_W@Z", [PATH]),
+    (f"?OnPropertyValueChanged@{DEVICE}@@QEAAJPEB_WUSndPropertyKey@@@Z", [PATH, DEVICE_ID + bytes(4)]),
+    (f"?OnDisplayNameChanged@{SESSION}@@QEAAJPEB_WPEBU_GUID@@@Z", [PATH, SESSION_ID]),
+    (f"?OnIconPathChanged@{SESSION}@@QEAAJPEB_WPEBU_GUID@@@Z", [PATH, SESSION_ID]),
+    (f"?OnSimpleVolumeChanged@{SESSION}@@QEAAJMHPEBU_GUID@@@Z", [("f", 0.5), 1, SESSION_ID]),
+    (f"?OnChannelVolumeChanged@{SESSION}@@QEAAJIPEAMIPEBU_GUID@@@Z", [2, struct.pack("<ff", 0.1, 0.5), 1, SESSION_ID]),
+    (f"?OnGroupingParamChanged@{SESSION}@@QEAAJPEBU_GUID@@0@Z", [DEVICE_ID, SESSION_ID]),
+    (f"?OnStateChanged@{SESSION}@@QEAAJH@Z", [2]),
+):
+    CASES.append({"symbol": symbol, "ret": "int", "inputs": [notify(args), notify(args, flag=1)]})
