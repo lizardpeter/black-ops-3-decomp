@@ -64,3 +64,51 @@ CASES = [
     {"symbol": "?sub_14233A660@@YAHPEBUFLAC__StreamDecoder@@PEBUFLAC__Frame@@PEBQEBHPEAUsd_decoder@@@Z", "ret": "int",
      "inputs": [write(c, frames, wrap) for c in (1, 2, 6, 8) for frames in (0, 1, 7, 16) for wrap in (False, True)]},
 ]
+
+
+def queued(first, second, *args):
+    def setup(w):
+        w.write(FLAC + 8, struct.pack("<QQII", first, second, 300, 600))
+    return {"args": [decoder(), *args], "setup": setup}
+
+
+def create(stream_size, channels, loop):
+    entry = bytearray(36)
+    struct.pack_into("<II", entry, 4, 0x1234, 56789)
+    entry[0x19:0x1B] = bytes([channels, loop])
+    slot = bytearray(decoder())
+    if stream_size is not None:
+        struct.pack_into("<Q", slot, 0x40, SCRATCH)
+
+    def setup(w):
+        w.write(FLAC + 0x4030, b"\xCC" * 32)
+        w.u64(SCRATCH + 0xB0, SCRATCH + 256)
+        w.u32(SCRATCH + 260, stream_size or 0)
+    return {"args": [slot, entry], "setup": setup}
+
+
+PAIR = [(0, 0), (0x1111, 0), (0, 0x2222), (0x1111, 0x2222)]
+CASES.extend([
+    {"symbol": "?sub_14233A1A0@@YAXPEAUsd_decoder@@@Z", "ret": "void", "inputs": [[decoder()]]},
+    {"symbol": "?sub_14233A1B0@@YAXPEAUsd_decoder@@@Z", "ret": "void", "inputs": [[decoder()]]},
+    {"symbol": "?sub_14233A1C0@@YAIPEAUsd_decoder@@I@Z", "ret": "int",
+     "inputs": [{"args": [decoder(), requested], "setup": lambda w, n=n: w.u32(FLAC + 0x4028, n)}
+                for requested in (0, 1, 63) for n in (0, 13, 8192)]},
+    {"symbol": "?sub_14233A1D0@@YA_NPEAUsd_decoder@@PEBX@Z", "ret": "char",
+     "inputs": [queued(a, b, p) for a, b in PAIR for p in (0, 0x1111, 0x2222, 0x3333)]},
+    {"symbol": "?sub_14233A200@@YA_NPEAUsd_decoder@@@Z", "ret": "char",
+     "inputs": [queued(a, b) for a, b in PAIR]},
+    {"symbol": "?sub_14233A230@@YAXPEAUsd_decoder@@PEBX_J_N@Z", "ret": "void",
+     "inputs": [queued(a, b, 0x123456789, size, eos) for a, b in PAIR for size in (0, 256, 0x100000007)
+                for eos in (0, 1)]},
+    {"symbol": "?sub_14233A3B0@@YAHPEAUsd_decoder@@@Z", "ret": "int", "inputs": [[decoder()]]},
+    {"symbol": "?sub_14233A440@@YAXXZ", "ret": "void", "inputs": [[]]},
+    {"symbol": "?sub_14233A450@@YAXPEAUsd_decoder@@PEBUSndAssetBankEntry@@@Z", "ret": "void",
+     "inputs": [create(size, c, loop) for size in (None, 0x3FFFF, 0x40000, 0x40001)
+                for c in (1, 2, 6) for loop in (0, 1)]},
+    {"symbol": "?sub_14233A720@@YAXPEBUFLAC__StreamDecoder@@HPEAUsd_decoder@@@Z", "ret": "void",
+     "inputs": [[0, status, decoder()] for status in (0, 1, 2)]},
+    {"symbol": "?sub_14233A900@@YAHPEAUsd_decoder@@@Z", "ret": "int",
+     "inputs": [{"args": [decoder()], "setup": lambda w, n=n: w.u32(FLAC + 0x4038, n)}
+                for n in (0, 7, 8, 9, 255, 0xFFFFFFFF)]},
+])

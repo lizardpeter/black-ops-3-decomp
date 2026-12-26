@@ -132,7 +132,7 @@ struct sd_flac
 	unsigned int available;
 	unsigned int framesWritten;
 	int initialized;                      // +0x4030
-	char pad4034;
+	bool eos;
 	bool looping;
 	bool singleBuffer;
 	bool ended;
