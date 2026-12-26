@@ -4,6 +4,7 @@
 #include "gfx_d3d/com_call.h"
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_meshdata.h"
+#include "universal/com_math.h"
 
 // The render thread's source state (IW's GfxCmdBufSourceState, here one struct with the command-buffer state): the
 // layout is known by offset only, so it is passed as bytes.
@@ -195,10 +196,6 @@ enum
 	SOURCE_VIEW_MODEL_MODE = 0x22B8,
 	SOURCE_CAMERA_MODE = 0x8100,
 };
-
-void MatrixMultiply44(const float *in1, const float *in2, float *out);
-void MatrixInverse44(const float *in, float *out);
-void MatrixForViewer(const float *origin, const float (*axis)[3], float *out);
 
 void sub_141DECF80(char *source);
 void R_DeriveCodeMatrix(char *source, unsigned int sourceIndex, unsigned int baseIndex);
