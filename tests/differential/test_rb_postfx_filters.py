@@ -1,5 +1,6 @@
 """Post-effect table callbacks. Include non-canonical flag bytes to distinguish a load from a comparison."""
 import itertools
+import random
 import struct
 
 import syms
@@ -190,3 +191,36 @@ CASES += [
     switched("sub_141D66AA0", keyline_inputs(), "E"),
     switched("sub_141D66CC0", [view(extra=dvars({"1486BF380": f})) for f in LEVELS]),
 ]
+
+
+# Compare the whole constants block and each version, including the wrap from 0xFFFF.
+def setup_case(name, inputs):
+    return {"symbol": f"?{name}@@YA_NPEADPEBD@Z", "ret": "char", "inputs": inputs,
+            "fakes": {"Dvar_GetBool": dvar_value, "Dvar_GetFloat": get_float},
+            "observe": {"Dvar_GetBool": "q", "Dvar_GetFloat": "q"}}
+
+
+def state(r, i):
+    return bytes(0x2200) if i == 0 else b"\xFF" * 0x2200 if i == 1 else r.randbytes(0x2200)
+
+
+def constant_inputs():
+    r = random.Random(0x141D68450)
+    out = []
+    for i in range(24):
+        def setup(w, seed=i):
+            w.u64(VIEW + 0x400, SETTINGS)
+            w.write(SETTINGS, random.Random(seed).randbytes(0x6240))
+
+        value = LEVELS[i // 2 % len(LEVELS)]
+        install = dvars({"1486BF400": i & 1, "1486BF328": value, "1486BF380": value}, setup)
+        out.append({"args": [state(r, i), VIEW], "setup": install})
+    return out
+
+
+CONSTANTS = constant_inputs()
+CASES += [setup_case(name, CONSTANTS) for name in (
+    "RB_SetupAberrationFX", "RB_SetupUiHudFX", "RB_SetupKeylineFrontEndFx", "RB_SetupKeylineFrontEndExtracamFx",
+    "sub_141D68650", "sub_141D68670", "RB_SetupFsblurFX", "RB_SetupBlurAndTint", "sub_141D68CF0",
+    "RB_SetupRandomFadeFX", "RB_SetupSpeedBlurFX", "RB_SetupCleanseFX", "RB_SetupCleansePulseFX",
+    "RB_SetupScreenDarkeningFX", "RB_SetupScreenDarkeningFX2")]

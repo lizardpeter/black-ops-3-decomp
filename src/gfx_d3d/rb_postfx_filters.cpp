@@ -3,6 +3,7 @@
 // gfx_d3d/rb_postfx_filters.cpp. Some predicates return the setting byte as it stands, others test it for nonzero.
 
 #include "gfx_d3d/rb_postfx_filters.h"
+#include "gfx_d3d/rb_compute.h"
 #include "universal/dvar.h"
 
 static const unsigned char *PostFx(const char *viewInfo)
@@ -328,4 +329,118 @@ bool RB_UsingBlurAndTint(const char *viewInfo)
 bool sub_141D66CC0(const char *)
 {
 	return Dvar_GetFloat(unk_1486BF380) > 0.0f;
+}
+
+// ---- setup callbacks ------------------------------------------------------------------------------------------
+// The filters reuse the same block of shader constants. Every assignment advances the slot's version, even if
+// the value is unchanged. The caller draws the effect when its setup returns true.
+
+using compute::SetConstant;
+
+extern const dvar_t *unk_1486BF328;  // blur and tint amount
+
+// 141D68440
+bool RB_SetupAberrationFX(char *, const char *)
+{
+	return true;
+}
+
+// 141D68450
+bool RB_SetupUiHudFX(char *state, const char *)
+{
+	SetConstant(state, 0x33, 0.5f, 1.0f, 0.0f, 0.0f);
+	SetConstant(state, 0x34, 0.0f, 1.0f, 1.0f, 0.0f);
+	return true;
+}
+
+// 141D68610
+bool RB_SetupKeylineFrontEndFx(char *state, const char *)
+{
+	SetConstant(state, 0x33, 0.0f, 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D68630
+bool RB_SetupKeylineFrontEndExtracamFx(char *state, const char *)
+{
+	SetConstant(state, 0x33, 1.0f, 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D68650  keyline frontend locked
+bool sub_141D68650(char *state, const char *)
+{
+	return RB_SetupKeylineFrontEndFx(state, nullptr);
+}
+
+// 141D68670  keyline frontend tokenlocked
+bool sub_141D68670(char *state, const char *)
+{
+	return RB_SetupKeylineFrontEndFx(state, nullptr);
+}
+
+// 141D68C60
+bool RB_SetupFsblurFX(char *state, const char *)
+{
+	SetConstant(state, 0x33, 1.0f, 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D68C80
+bool RB_SetupBlurAndTint(char *state, const char *viewInfo)
+{
+	float amount = Dvar_GetBool(unk_1486BF400) ? Dvar_GetFloat(unk_1486BF328) : *(const float *)(PostFx(viewInfo) + 0x613C);
+	SetConstant(state, 0x33, amount, 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D68CF0  Circle Mask
+bool sub_141D68CF0(char *state, const char *)
+{
+	SetConstant(state, 0x33, Dvar_GetFloat(unk_1486BF380), 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D693A0
+bool RB_SetupRandomFadeFX(char *state, const char *viewInfo)
+{
+	SetConstant(state, 0x33, *(const float *)(PostFx(viewInfo) + 0x206C), 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D69570
+bool RB_SetupSpeedBlurFX(char *state, const char *viewInfo)
+{
+	const float *blur = (const float *)(PostFx(viewInfo) + 0x1E10);
+	SetConstant(state, 0x33, blur[0], blur[1], blur[2], blur[3]);
+	SetConstant(state, 0x34, blur[4], 0.0f, 0.0f, 0.0f);
+	return true;
+}
+
+// 141D695F0
+bool RB_SetupCleanseFX(char *state, const char *viewInfo)
+{
+	const float *cleanse = (const float *)(PostFx(viewInfo) + 0x1E28);
+	SetConstant(state, 0x33, cleanse[1], cleanse[2], cleanse[0], 0.0f);
+	return true;
+}
+
+// 141D69640
+bool RB_SetupCleansePulseFX(char *, const char *)
+{
+	return true;
+}
+
+// 141D6A690
+bool RB_SetupScreenDarkeningFX(char *state, const char *viewInfo)
+{
+	SetConstant(state, 0x33, *(const float *)(PostFx(viewInfo) + 0x6238), 0.0f, 0.0f, 1.0f);
+	return true;
+}
+
+// 141D6A6C0
+bool RB_SetupScreenDarkeningFX2(char *state, const char *)
+{
+	SetConstant(state, 0x33, 1.0f, 0.0f, 0.0f, 1.0f);
+	return true;
 }
