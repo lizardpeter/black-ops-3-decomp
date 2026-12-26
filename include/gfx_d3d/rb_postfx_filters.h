@@ -79,3 +79,4 @@ bool sub_141D69040(char *state, const char *viewInfo);
 bool RB_SetupElectrifiedFX(char *state, const char *viewInfo);
 bool RB_SetupTransportedFX(char *state, const char *viewInfo);
 bool RB_SetupWaterSheetingFX(char *state, const char *viewInfo);
+bool RB_SetupCatsEyeFX(char *state, const char *viewInfo);

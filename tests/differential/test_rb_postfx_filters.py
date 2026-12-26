@@ -4,7 +4,7 @@ import random
 import struct
 
 import syms
-from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_XMM0
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_XMM0, UC_X86_REG_XMM1, UC_X86_REG_XMM2
 from harness import SCRATCH
 
 SETTINGS = SCRATCH + 0x1000
@@ -282,3 +282,44 @@ def composite_inputs(offset):
 CASES += [setup_case("RB_SetupElectrifiedFX", composite_inputs(0x16C8)),
           setup_case("RB_SetupTransportedFX", composite_inputs(0x16F4)),
           setup_case("RB_SetupWaterSheetingFX", composite_inputs(0x138))]
+
+
+# CatsEye reads scalar dvars through calls and vectors directly. Let the stand-ins change the values so
+# that the order of the reset and the reads matters. A session mode selects the separate copy at +0x100.
+def cats_eye_inputs():
+    r = random.Random(0x141D681B0)
+    out = []
+    for reset, distortion, tint, mode in itertools.product((0, 1), (0, 3, 15), (0, 4, 15), (2, 15)):
+        def setup(w, reset=reset, distortion=distortion, tint=tint, mode=mode):
+            w.u32(syms.va("com_sessionModeState"), 0x3210 | mode)
+            for i, name in enumerate(("r_catsEyeReset", "r_catsEyeBlur", "r_catsEyeNoise", "r_catsEyeTexture",
+                                      "r_catsEyeAberation", "r_catsEyeDecolor", "r_FilmIsoNoiseEnable",
+                                      "r_FilmIsoMax", "r_FilmIsoMin", "r_FilmIsoNoise")):
+                w.u64(syms.va(name), w.alloc(struct.pack("<f", i + 0.25) if i else struct.pack("<I", reset)))
+            for name, kind, scale in (("r_catsEyeDistortion", distortion, 1.0), ("r_catsEyeBlurTint", tint, 3.0)):
+                at = w.alloc(bytes(0x200))
+                w.u64(syms.va(name), at if kind else 0)
+                w.u32(at + 0x1C, kind)
+                w.write(at + 0x28, struct.pack("<3f", scale, 5.0, 6.0))
+                w.write(at + 0x128, struct.pack("<3f", -scale, -5.0, -6.0))
+        out.append({"args": [r.randbytes(0x2200), VIEW], "setup": setup})
+    return out
+
+
+def set_float(mu):
+    mu.mem_write(mu.reg_read(UC_X86_REG_RCX), struct.pack("<I", mu.reg_read(UC_X86_REG_XMM1) & 0xFFFFFFFF))
+
+
+def set_distortion(mu):
+    at = mu.reg_read(UC_X86_REG_RCX)
+    if at:
+        data = struct.pack("<II", mu.reg_read(UC_X86_REG_XMM1) & 0xFFFFFFFF, mu.reg_read(UC_X86_REG_XMM2) & 0xFFFFFFFF)
+        mu.mem_write(at + (0x128 if mu.mem_read(at + 0x1C, 1)[0] == 15 else 0x28), data)
+
+
+CASES.append({"symbol": "?RB_SetupCatsEyeFX@@YA_NPEADPEBD@Z", "ret": "char", "inputs": cats_eye_inputs(),
+              "fakes": {"Dvar_GetBool": dvar_value, "Dvar_GetFloat": get_float, "Dvar_SetBool": lambda mu: None,
+                        "Dvar_SetFloat": set_float, "Dvar_SetVec2": set_distortion,
+                        "Dvar_GetSessionModeSpecificDvarInternal": lambda mu: mu.reg_read(UC_X86_REG_RCX) + 0x100},
+              "observe": {"Dvar_GetBool": "q", "Dvar_GetFloat": "q", "Dvar_SetBool": "qbi", "Dvar_SetFloat": "qfi",
+                          "Dvar_SetVec2": "qff", "Dvar_GetSessionModeSpecificDvarInternal": "qi"}})

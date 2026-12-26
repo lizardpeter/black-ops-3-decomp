@@ -797,3 +797,59 @@ bool RB_SetupWaterSheetingFX(char *state, const char *viewInfo)
 	SetConstant(state, 0x35, 1.0f - (fade + fade), fx->distortionMagnitude, 0.0f, 0.0f);
 	return true;
 }
+
+extern const dvar_t *r_catsEyeReset;
+extern const dvar_t *r_catsEyeBlur;
+extern const dvar_t *r_catsEyeDecolor;
+extern const dvar_t *r_catsEyeNoise;
+extern const dvar_t *r_catsEyeTexture;
+extern const dvar_t *r_catsEyeAberation;
+extern const dvar_t *r_catsEyeDistortion;
+extern const dvar_t *r_catsEyeBlurTint;
+extern const dvar_t *r_FilmIsoNoiseEnable;
+extern const dvar_t *r_FilmIsoMax;
+extern const dvar_t *r_FilmIsoMin;
+extern const dvar_t *r_FilmIsoNoise;
+void Dvar_SetVec2(const dvar_t *dvar, float x, float y);
+
+// 141D681B0
+// Reset changes the dvars before the shader constants are taken from them. The two vector dvars may be
+// absent or hold a separate value for each session mode.
+bool RB_SetupCatsEyeFX(char *state, const char *)
+{
+	if (Dvar_GetBool(r_catsEyeReset))
+	{
+		Dvar_SetBool(r_catsEyeReset, false, DVAR_SOURCE_INTERNAL);
+		Dvar_SetFloat(r_catsEyeBlur, 0.45f, DVAR_SOURCE_INTERNAL);
+		Dvar_SetFloat(r_catsEyeNoise, 0.0f, DVAR_SOURCE_INTERNAL);
+		Dvar_SetFloat(r_catsEyeTexture, 0.45f, DVAR_SOURCE_INTERNAL);
+		Dvar_SetFloat(r_catsEyeAberation, 0.0f, DVAR_SOURCE_INTERNAL);
+		Dvar_SetVec2(r_catsEyeDistortion, 0.0f, 1.0f);
+		Dvar_SetBool(r_FilmIsoNoiseEnable, true, DVAR_SOURCE_INTERNAL);
+		Dvar_SetFloat(r_FilmIsoMax, 25600.0f, DVAR_SOURCE_INTERNAL);
+		Dvar_SetFloat(r_FilmIsoMin, 1600.0f, DVAR_SOURCE_INTERNAL);
+		Dvar_SetFloat(r_FilmIsoNoise, 2.0f, DVAR_SOURCE_INTERNAL);
+	}
+
+	const dvar_t *distortion = OfSessionMode(r_catsEyeDistortion);
+	const float x = distortion ? distortion->current.vector[0] : 0.0f;
+	const float y = distortion ? distortion->current.vector[1] : 0.0f;
+	const float blur = Dvar_GetFloat(r_catsEyeBlur);
+	const float decolor = Dvar_GetFloat(r_catsEyeDecolor);
+	const float noise = Dvar_GetFloat(r_catsEyeNoise);
+	SetConstant(state, 0x33, blur, decolor, x, noise);
+	const float aberration = Dvar_GetFloat(r_catsEyeAberation);
+	const float texture = Dvar_GetFloat(r_catsEyeTexture);
+	SetConstant(state, 0x34, aberration, texture, y, noise);
+	const dvar_t *tint = OfSessionMode(r_catsEyeBlurTint);
+	if (tint)
+	{
+		const float *rgb = tint->current.vector;
+		SetConstant(state, 0x35, rgb[0], rgb[1], rgb[2], 1.0f);
+	}
+	else
+	{
+		SetConstant(state, 0x35, 0.0f, 0.0f, 0.0f, 1.0f);
+	}
+	return true;
+}
