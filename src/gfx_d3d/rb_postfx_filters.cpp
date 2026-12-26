@@ -617,3 +617,111 @@ bool RB_SetupRadialPulseFX(char *state, const char *viewInfo)
 	SetConstant(state, 0x35, pulse[8], pulse[9], 0.0f, 0.0f);
 	return true;
 }
+
+extern const dvar_t *unk_1486BF320;
+extern const dvar_t *unk_1486BF330;
+extern const dvar_t *unk_1486BF370;
+extern const dvar_t *unk_1486BF3E8;
+extern const dvar_t *unk_1486BF540;
+extern const dvar_t *unk_1486BF568;
+extern const dvar_t *unk_1486BF578;
+extern const dvar_t *unk_1486BF580;
+extern const dvar_t *unk_1486BF678;
+
+static void SetZoneView(char *state, const char *viewInfo)
+{
+	const float x = *(const float *)(viewInfo + 0x280);
+	const float y = *(const float *)(viewInfo + 0x284);
+	const float second = Dvar_GetFloat(unk_1486BF320);
+	const float first = Dvar_GetFloat(unk_1486BF460);
+	SetConstant(state, 0x42, first, second, x + x, y + y);
+	SetInverseView(state, 0x33, viewInfo);
+}
+
+// 141D68880
+bool RB_SetupHotZoneFX(char *state, const char *viewInfo)
+{
+	const float *zones = (const float *)(PostFx(viewInfo) + 0x1E64);
+	for (int i = 0; i < 24; ++i)
+		SetVector(state, 0x43 + i, zones + 4 * i);
+
+	const float w = Dvar_GetFloat(unk_1486BF370);
+	const float z = Dvar_GetFloat(unk_1486BF678);
+	const float y = Dvar_GetFloat(unk_1486BF568);
+	const float x = Dvar_GetFloat(unk_1486BF540);
+	SetConstant(state, 0x40, x, y, z, w);
+	const float second = Dvar_GetFloat(unk_1486BF578);
+	const float first = Dvar_GetFloat(unk_1486BF580);
+	SetConstant(state, 0x41, first, second, 0.0f, 0.0f);
+	SetZoneView(state, viewInfo);
+	return true;
+}
+
+// 141D68AA0
+// These five points are literals in the executable, regardless of the level being drawn.
+bool RB_SetupWeakPointFX(char *state, const char *viewInfo)
+{
+	const float x = *(const float *)(viewInfo + 0x280);
+	const float y = *(const float *)(viewInfo + 0x284);
+	SetConstant(state, 0x42, *(const float *)(PostFx(viewInfo) + 0x2074), 0.0f, x + x, y + y);
+	SetInverseView(state, 0x33, viewInfo);
+	SetConstant(state, 0x43, 2504.0f, -23902.0f, -53.0f, 1.0f);
+	SetConstant(state, 0x44, 2860.0f, -24222.0f, -36.0f, 1.0f);
+	SetConstant(state, 0x45, 4308.0f, -23475.0f, 23.0f, 1.0f);
+	SetConstant(state, 0x46, 3561.0f, -24847.0f, -16.0f, 1.0f);
+	SetConstant(state, 0x47, 3599.0f, -23226.0f, 32.0f, 1.0f);
+	return true;
+}
+
+// 141D68D30
+bool RB_SetupHitZoneFX(char *state, const char *viewInfo)
+{
+	const float *zones = (const float *)(PostFx(viewInfo) + 0x1FE8);
+	for (int i = 0; i < 8; ++i)
+		SetVector(state, 0x43 + i, zones + 4 * i);
+	SetZoneView(state, viewInfo);
+	return true;
+}
+
+// 141D68EB0
+// Walk the ring backwards, sampling the step size again for every point. The first index is used as stored.
+bool RB_SetupEACPathFX(char *state, const char *viewInfo)
+{
+	int index = *(const int *)(PostFx(viewInfo) + 0x20A0);
+	for (int i = 0; i < 16; ++i)
+	{
+		const float *path = (const float *)(PostFx(viewInfo) + 0x20A4);
+		SetVector(state, 0x43 + i, path + 4LL * index);
+		index = ((unsigned int)index - (unsigned int)Dvar_GetInt(unk_1486BF330)) & 0x3FF;
+	}
+	SetFilterScale(state, viewInfo, unk_1486BF3E8);
+	SetInverseView(state, 0x33, viewInfo);
+	return true;
+}
+
+// 141D69040  Dragon Strike
+// The first vector is copied even for a disabled strike. Its two other vectors are then cleared.
+bool sub_141D69040(char *state, const char *viewInfo)
+{
+	const unsigned char *settings = PostFx(viewInfo);
+	for (int i = 0; i < 4; ++i)
+	{
+		const unsigned char *strike = settings + 0x6140 + i * 0x34;
+		const float *values = (const float *)(strike + 4);
+		const int first = 0x43 + i * 3;
+		SetVector(state, first, values);
+		if (strike[0])
+		{
+			SetConstant(state, first + 1, values[4], values[5], values[6], 1.0f);
+			SetConstant(state, first + 2, values[8], values[9], values[10], 0.0f);
+		}
+		else
+		{
+			SetConstant(state, first + 1, 0.0f, 0.0f, 0.0f, 0.0f);
+			SetConstant(state, first + 2, 0.0f, 0.0f, 0.0f, 0.0f);
+		}
+	}
+	SetFilterScale(state, viewInfo, unk_1486BF3E8);
+	SetInverseView(state, 0x33, viewInfo);
+	return true;
+}

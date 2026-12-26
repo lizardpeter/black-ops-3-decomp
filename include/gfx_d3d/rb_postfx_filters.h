@@ -69,3 +69,9 @@ bool sub_141D692A0(char *state, const char *viewInfo);
 bool RB_SetupMotionPulseFX(char *state, const char *viewInfo);
 bool RB_SetupRadioactiveFX(char *state, const char *viewInfo);
 bool RB_SetupRadialPulseFX(char *state, const char *viewInfo);
+
+bool RB_SetupHotZoneFX(char *state, const char *viewInfo);
+bool RB_SetupWeakPointFX(char *state, const char *viewInfo);
+bool RB_SetupHitZoneFX(char *state, const char *viewInfo);
+bool RB_SetupEACPathFX(char *state, const char *viewInfo);
+bool sub_141D69040(char *state, const char *viewInfo);

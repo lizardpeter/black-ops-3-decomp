@@ -113,7 +113,7 @@ CASES += [
 def dvars(values, extra=None):
     def setup(w):
         for name, value in values.items():
-            w.u64(syms.va("unk_" + name), w.alloc(struct.pack("<f" if isinstance(value, float) else "<I", value)))
+            w.u64(syms.va("unk_" + name), w.alloc(struct.pack("<f", value) if isinstance(value, float) else struct.pack("<I", value & 0xFFFFFFFF)))
         if extra:
             extra(w)
     return setup
@@ -196,8 +196,8 @@ CASES += [
 # Compare the whole constants block and each version, including the wrap from 0xFFFF.
 def setup_case(name, inputs):
     return {"symbol": f"?{name}@@YA_NPEADPEBD@Z", "ret": "char", "inputs": inputs,
-            "fakes": {"Dvar_GetBool": dvar_value, "Dvar_GetFloat": get_float},
-            "observe": {"Dvar_GetBool": "q", "Dvar_GetFloat": "q"}}
+            "fakes": {"Dvar_GetBool": dvar_value, "Dvar_GetFloat": get_float, "Dvar_GetInt": dvar_value},
+            "observe": {"Dvar_GetBool": "q", "Dvar_GetFloat": "q", "Dvar_GetInt": "q"}}
 
 
 def state(r, i):
@@ -235,12 +235,17 @@ def shader_inputs():
             p = random.Random(seed)
             w.u64(VIEW + 0x400, SETTINGS)
             w.write(SETTINGS, p.randbytes(0x6240))
+            w.u32(SETTINGS + 0x20A0, (0, 1, 1023, 1024)[seed % 4])
+            for n in range(4):
+                w.write(SETTINGS + 0x6140 + n * 0x34, bytes([(seed >> n) & 1]))
             matrix = [p.uniform(-5, 5) for _ in range(16)] if seed else [0.0] * 16
             w.write(VIEW, struct.pack("<16f", *matrix))
             w.write(VIEW + 0x280, struct.pack("<ff", p.uniform(-10, 10), p.uniform(-10, 10)))
 
         controls = {f"1486BF{k}": r.uniform(-10, 10) for k in
-                    ("460", "418", "4A8", "360", "478", "3B8", "448", "390", "4A0", "488", "388", "408", "420", "3F0")}
+                    ("320", "370", "3E8", "540", "568", "578", "580", "678",
+                     "460", "418", "4A8", "360", "478", "3B8", "448", "390", "4A0", "488", "388", "408", "420", "3F0")}
+        controls["1486BF330"] = (0, 1, 5, 32, 1023, 1024, -1, -2147483648)[i // 4]
         controls.update({"1486BF3A8": i & 1, "1486BF398": LEVELS[i % 8], "1486BF3C8": LEVELS[(i // 2) % 8]})
         out.append({"args": [state(r, i), VIEW], "setup": dvars(controls, setup)})
     return out
@@ -249,4 +254,5 @@ def shader_inputs():
 SHADERS = shader_inputs()
 CASES += [setup_case(name, SHADERS) for name in (
     "RB_SetupEVFX", "RB_SetupEdgeFX", "RB_SetupEVScanlinesFX", "RB_SetupKeylineFx", "RB_SetupWobbleFx",
+    "RB_SetupHotZoneFX", "RB_SetupWeakPointFX", "RB_SetupHitZoneFX", "RB_SetupEACPathFX", "sub_141D69040",
     "RB_SetupTacScanFX", "sub_141D692A0", "RB_SetupMotionPulseFX", "RB_SetupRadioactiveFX", "RB_SetupRadialPulseFX")]
