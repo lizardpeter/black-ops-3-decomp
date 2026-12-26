@@ -37,3 +37,9 @@ void YawVectors(float yaw, float *forward, float *right);
 
 void AxisToAngles(const float axis[3][3], float *angles);
 void Axis4ToAngles(const float axis[3][4], float *angles);
+
+void QuatTransform(const float *quat, const float *in, float *out);
+void QuatSlerp(const float *from, const float *to, float frac, float *result);
+
+void AxisToQuat(const float mat[3][3], float *out);
+void QuatLerp(const float *qa, const float *qb, float frac, float *out);

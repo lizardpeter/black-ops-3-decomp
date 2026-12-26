@@ -331,6 +331,42 @@ void UnitQuatToAxis(const float *quat, float axis[3][3])
 	axis[2][2] = 1.0f - (yy + xx);
 }
 
+// 142389100
+void QuatTransform(const float *quat, const float *in, float *out)
+{
+	const float x = quat[0], y = quat[1], z = quat[2], w = quat[3];
+	const float vx = in[0], vy = in[1], vz = in[2];
+	// Apply the rotation as a correction to the original vector, doubling after the dot products.
+	const float dx = (-z * z - y * y) * vx + (y * x - w * z) * vy + (w * y + z * x) * vz;
+	const float dy = (w * z + y * x) * vx + (-z * z - x * x) * vy + (z * y - w * x) * vz;
+	const float dz = (z * x - w * y) * vx + (z * y + w * x) * vy + (-y * y - x * x) * vz;
+	out[0] = dx + dx + vx;
+	out[1] = dy + dy + vy;
+	out[2] = dz + dz + vz;
+}
+
+static float QuatDot(const float *a, const float *b)
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+}
+
+// 1423892A0
+void QuatSlerp(const float *from, const float *to, float frac, float *result)
+{
+	const float dot = QuatDot(from, to);
+	float a = 1.0f - frac;
+	float b = frac;
+	if (!(fabsf(dot) > 0.95f))
+	{
+		const float angle = acosf(fabsf(dot));
+		const float sine = sinf(angle);
+		a = sinf(a * angle) / sine;
+		b = sinf(angle * b) / sine;
+	}
+	for (int i = 0; i < 4; i++)
+		result[i] = dot < 0.0f ? from[i] * a - to[i] * b : from[i] * a + to[i] * b;
+}
+
 // 1423899C0
 void MatrixForViewer(const float *origin, const float (*axis)[3], float *out)
 {
@@ -390,4 +426,61 @@ void Axis4ToAngles(const float axis[3][4], float *angles)
 {
 	vectoangles(axis[0], angles);
 	angles[2] = AxisRoll(axis[1], angles);
+}
+
+// 14238AAC0
+void AxisToQuat(const float mat[3][3], float *out)
+{
+	// Try the w, z, x and y constructions in that order. Take the first long enough to normalize.
+	const float xx = mat[0][0], yy = mat[1][1], zz = mat[2][2];
+	const float dx = mat[1][2] - mat[2][1];
+	const float dy = mat[2][0] - mat[0][2];
+	const float dz = mat[0][1] - mat[1][0];
+	float x = dx, y = dy, z = dz, w = xx + yy + zz + 1.0f;
+	float lengthSq = x * x + y * y + z * z + w * w;
+	if (!(lengthSq >= 1.0f))
+	{
+		const float xz = mat[0][2] + mat[2][0];
+		const float yz = mat[2][1] + mat[1][2];
+		x = xz;
+		y = yz;
+		z = zz - yy - xx + 1.0f;
+		w = dz;
+		lengthSq = x * x + y * y + z * z + w * w;
+		if (!(lengthSq >= 1.0f))
+		{
+			const float xy = mat[1][0] + mat[0][1];
+			x = xx - yy - zz + 1.0f;
+			y = xy;
+			z = xz;
+			w = dx;
+			lengthSq = x * x + y * y + z * z + w * w;
+			if (!(lengthSq >= 1.0f))
+			{
+				x = xy;
+				y = yy - xx - zz + 1.0f;
+				z = yz;
+				w = dy;
+				lengthSq = y * y + x * x + z * z + w * w;
+			}
+		}
+	}
+	const float invLength = 1.0f / sqrtf(lengthSq);
+	out[0] = x * invLength;
+	out[1] = y * invLength;
+	out[2] = z * invLength;
+	out[3] = w * invLength;
+}
+
+// 14238AD20
+void QuatLerp(const float *qa, const float *qb, float frac, float *out)
+{
+	if (!(QuatDot(qa, qb) >= 0.0f))
+	{
+		for (int i = 0; i < 4; i++)
+			out[i] = -qb[i];
+		qb = out;
+	}
+	for (int i = 0; i < 4; i++)
+		out[i] = (qb[i] - qa[i]) * frac + qa[i];
 }

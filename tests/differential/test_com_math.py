@@ -94,7 +94,43 @@ def multiply_inputs(n, inplace=False):
     return [[floats(r, n), floats(r, n)] + ([] if inplace else [OUT]) for _ in range(96)]
 
 
+def rotations():
+    # Identity and half turns about Z, X, Y exercise each candidate in AxisToQuat.
+    inputs = []
+    for x, y, z in ((1, 1, 1), (-1, -1, 1), (1, -1, -1), (-1, 1, -1)):
+        inputs.append([struct.pack("<9f", x, 0, 0, 0, y, 0, 0, 0, z), OUT])
+    return inputs + [[a, OUT] for a in axes()]
+
+
+def interpolation():
+    r = random.Random(0x1423892A0)
+    identity = struct.pack("<4f", 0, 0, 0, 1)
+    cases = []
+    for w in (1, 0.95001, 0.95, 0.5, 0, -0.5, -0.95, -0.95001, -1):
+        target = struct.pack("<4f", (1 - w * w)**0.5, 0, 0, w)
+        for t in (-0.25, 0, 0.25, 0.5, 1, 1.25):
+            cases.append([identity, target, ("f", t), OUT])
+
+    def unit():
+        q = [r.uniform(-1, 1) for _ in range(4)]
+        norm = sum(x*x for x in q)**0.5
+        return struct.pack("<4f", *(x / norm for x in q))
+
+    for _ in range(96):
+        cases.append([unit(), unit(), ("f", r.random()), OUT])
+    return cases
+
+
+def rotated_points():
+    r = random.Random(0x142389100)
+    return [[q, floats(r, 3), dest] for q, _ in quats() for dest in (OUT, HEAP + 0x1000)]
+
+
 CASES = [
+    {"symbol": "?AxisToQuat@@YAXQEAY02$$CBMPEAM@Z", "ret": "void", "inputs": rotations()},
+    {"symbol": "?QuatTransform@@YAXPEBM0PEAM@Z", "ret": "void", "inputs": rotated_points()},
+    {"symbol": "?QuatLerp@@YAXPEBM0MPEAM@Z", "ret": "void", "inputs": interpolation()},
+    {"symbol": "?QuatSlerp@@YAXPEBM0MPEAM@Z", "ret": "void", "inputs": interpolation()},
     {"symbol": "?MatrixIdentity33@@YAXQEAY02M@Z", "ret": "void", "inputs": [[bytes([i]) * 48] for i in range(32)]},
     {"symbol": "?MatrixSet44@@YAXPEAMPEBMQEAY02$$CBMM@Z", "ret": "void", "inputs": set_inputs()},
     {"symbol": "?MatrixMultiply@@YAXQEAY02$$CBM0QEAY02M@Z", "ret": "void", "inputs": multiply_inputs(9)},
