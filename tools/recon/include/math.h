@@ -22,6 +22,7 @@ float powf(float, float);
 float atanf(float);
 float atan2f(float, float);
 float tanf(float);
+float tanhf(float);
 float asinf(float);
 double sin(double);
 double cos(double);
