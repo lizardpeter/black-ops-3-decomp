@@ -114,10 +114,12 @@ struct SndBankLoad
 	SndAssetBankLoad streamAssetBank;        // +0x008
 	SndAssetBankLoad loadAssetBank;          // +0x920
 	SndAssetBankEntry *loadedEntries;    // +0x1238
-	const char *loadedData;
-	char pad1248[8];
-	unsigned int loadedCount;
-	char pad1254[8];
+	char *loadedData;
+	unsigned int loadedAssetCount;
+	unsigned int queuedAssetCount;
+	unsigned int loadedEntryCount;
+	unsigned int loadedDataSize;
+	char pad1258[4];
 	int inactive;                        // +0x125C
 	char pad1260[4];
 	int streamRequestId;
@@ -142,8 +144,10 @@ struct SndBankGlobals
 	SndAliasCacheEntry aliasCache[4096];   // +0x60
 	unsigned int missingAliasCache[4096];  // +0x10060
 	SndBankLoad loads[32];                 // +0x14060
-	char pad38F60[0x10];
+	int loadGate;
+	char pad38F64[0xC];
 	SndBankLoad *sequentialReadInProgress; // +0x38F70
+	char header[0x800];
 };
 static_assert(__builtin_offsetof(SndBankGlobals, missingAliasCache) == 0x10060, "missing alias cache");
 extern SndBankGlobals g_sb;
@@ -198,3 +202,4 @@ void SND_BankReadCallback(int request, int status, long long bytesRead, void *co
 void SND_StreamRead(SndBankLoad *load, int file, long long offset, long long size, void *data);
 void SND_BankLoadError(SndBankLoad *load);
 bool SND_StartTocRead(SndBankLoad *load, SndAssetBankLoad *assetBank);
+void SND_EnqueueLoadedAssets(SndBankLoad *load);

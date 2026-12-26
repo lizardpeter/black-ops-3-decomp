@@ -1,7 +1,8 @@
 """Asynchronous sound bank requests, completion and cleanup."""
 import struct
 
-from harness import HEAP, SCRATCH
+from harness import HEAP, SCRATCH, TLS_BLOCK, _MACHINES
+from unicorn.x86_const import UC_X86_REG_R8, UC_X86_REG_RCX, UC_X86_REG_RDX
 
 G_SB = 0x149474E80
 MAGIC = 0x12233445
@@ -77,3 +78,37 @@ CASES.extend([
      "inputs": [read_toc(named, count, allocated) for named in (True, False)
                 for count in (0, 1, 56, 57, 512, 513) for allocated in (False, True)]},
 ])
+
+
+QSORT = "api-ms-win-crt-utility-l1-1-0.dll!qsort"
+
+
+def enqueue(items):
+    buf = bytearray(load(0))
+    struct.pack_into("<I", buf, 0x934, len(items))
+    buf[0x1120:0x1125] = b"sound"
+    struct.pack_into("<QII", buf, 0x1220, SCRATCH, len(items), 9)
+    buf[0x1238:0x1258] = b"\xAA" * 32
+
+    def setup(w):
+        ready(w)
+        w.write(TLS_BLOCK + 0x10, b"\1")
+        for i, (size, offset) in enumerate(items):
+            w.write(SCRATCH + i * 36, struct.pack("<II8xQ", len(items) - i, size, offset))
+    return {"args": [bytes(buf)], "setup": setup}
+
+
+def sort_entries(mu):
+    count = mu.reg_read(UC_X86_REG_RDX)
+    data = bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RCX), 36 * count)) if count else b""
+    _MACHINES[id(mu)].observed.append(("sort", data))
+
+
+ENQUEUE_CALLS = {"Sys_EnterCriticalSection": "i", "Sys_LeaveCriticalSection": "i", "va": "ss", "SD_Alloc": "qii",
+                 "Com_PrintWarning": "iissqq", "SND_StreamRead": "qiqqq", QSORT: "qqqq"}
+CASES.append({"symbol": "?SND_EnqueueLoadedAssets@@YAXPEAUSndBankLoad@@@Z", "ret": "void", "observe": ENQUEUE_CALLS,
+              "fakes": {**{name: (lambda mu: None) for name in ENQUEUE_CALLS}, QSORT: sort_entries,
+                        "va": lambda mu: SCRATCH + 0x7000,
+                        "SD_Alloc": lambda mu: SCRATCH + (0x1000 if mu.reg_read(UC_X86_REG_R8) == 256 else 0x2000)},
+              "inputs": [enqueue(items) for items in ([], [(0, 0)], [(4, 0)], [(64, 2048)],
+                                                      [(4, 4096), (192, 2048)], [(4096, 0), (128, 2048), (16, 8192)])]})

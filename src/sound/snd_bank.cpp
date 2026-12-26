@@ -6,6 +6,7 @@
 #include "qcommon/qcommon.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 // 142654910
 unsigned int SND_AssetBankGetFrameRate(const SndAssetBankEntry *entry)
@@ -174,7 +175,7 @@ bool SND_AssetBankFindLoaded(unsigned int id, const SndAssetBankEntry **entry, c
 	{
 		if (!load.bank || load.state != SND_BANK_LOADED)
 			continue;
-		const SndAssetBankEntry *match = FindEntry(id, load.loadedEntries, load.loadedCount);
+		const SndAssetBankEntry *match = FindEntry(id, load.loadedEntries, load.loadedEntryCount);
 		if (match)
 		{
 			*entry = match;
@@ -369,4 +370,47 @@ bool SND_StartTocRead(SndBankLoad *load, SndAssetBankLoad *assetBank)
 	SND_StreamRead(load, assetBank->file, assetBank->entriesOffset, aligned, assetBank->entries);
 	SND_BankGlobalsTest();
 	return true;
+}
+
+// 142657040
+void SND_EnqueueLoadedAssets(SndBankLoad *load)
+{
+	SND_BankGlobalsTest();
+	load->loadedAssetCount = 0;
+	load->loadedEntryCount = load->loadAssetBank.headerEntryCount;
+	load->loadedDataSize = 0;
+	unsigned long long end = 0;
+	if (!load->loadedEntryCount)
+	{
+		load->loadedEntries = nullptr;
+		load->loadedData = nullptr;
+	}
+	else
+	{
+		// The Store code's start offset stays zero: 1426570D3 stores the comparison
+		// result, not the lesser offset. The whole prefix is read and offsets stay absolute.
+		for (unsigned int i = 0; i < load->loadedEntryCount; ++i)
+		{
+			const SndAssetBankEntry &entry = load->loadAssetBank.entries[i];
+			if (end < entry.offset + entry.size)
+				end = entry.offset + entry.size;
+		}
+		load->loadedDataSize = (unsigned int)end;
+
+		ScopedCriticalSection lock;
+		ScopedCriticalSection_Construct(&lock, CRITSECT_SOUND_BANK, SCOPED_CRITSECT_NORMAL);
+		const char *name = load->loadAssetBank.filename;
+		const unsigned int bytes = load->loadedEntryCount * sizeof(SndAssetBankEntry);
+		load->loadedEntries = (SndAssetBankEntry *)SD_Alloc(va("loads   %s", name), bytes, 0x100);
+		load->loadedData = (char *)SD_Alloc(va("loaded  %s", name), load->loadedDataSize, 0x1000);
+		Com_PrintWarning(9, 28, "SOUND loaded alloc %s %p %p\n", name, load->loadedEntries, load->loadedData);
+		ScopedCriticalSection_Destruct(&lock);
+	}
+	if (load->loadedEntryCount)
+		memcpy(load->loadedEntries, load->loadAssetBank.entries, load->loadedEntryCount * sizeof(SndAssetBankEntry));
+	load->queuedAssetCount = load->loadedEntryCount;
+	if (end)
+		SND_StreamRead(load, load->loadAssetBank.file, 0, end, load->loadedData);
+	qsort(load->loadedEntries, load->loadedEntryCount, sizeof(SndAssetBankEntry), SND_EntryCompare);
+	SND_BankGlobalsTest();
 }
