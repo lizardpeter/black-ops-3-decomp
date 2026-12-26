@@ -105,7 +105,34 @@ def triangles():
     return cases
 
 
+def directions():
+    r = random.Random(0x142387D20)
+    yield vec(0, -0.0, 0)
+    yield vec(1, 0, 0)
+    yield vec(0, 1, -0.0)
+    yield vec(0, 0, -1)
+    yield vec(1, 1, 1)
+    for _ in range(96):
+        v = [r.uniform(-1, 1) for _ in range(3)]
+        length = sum(x*x for x in v)**0.5
+        yield vec(*(x / length for x in v))
+
+
+def rotate():
+    r = random.Random(0x1423873E0)
+    for axis in directions():
+        for angle in (0, r.uniform(-720, 720)):
+            yield [b"\xcc" * 16, axis, vec(*(r.uniform(-100, 100) for _ in range(3))), ("f", angle)]
+
+
 CASES = [
+    {"symbol": "?Vec3Normalize@@YAMPEAM@Z", "ret": "float", "inputs": [[v] for v in directions()]},
+    {"symbol": "?PerpendicularVector@@YAXPEBMPEAM@Z", "ret": "void", "inputs": [[v, bytes(16)] for v in directions()]},
+    {"symbol": "?Vec3Basis_RightHanded@@YAXPEBMPEAM1@Z", "ret": "void",
+     "inputs": [[v, bytes(16), bytes(16)] for v in directions()]},
+    {"symbol": "?RotatePointAroundVector@@YAXPEAMPEBM1M@Z", "ret": "void", "inputs": list(rotate())},
+    {"symbol": "?RotateAroundDirection@@YAXQEAY02MM@Z", "ret": "void",
+     "inputs": [[axis + b"\xcc" * 28, yaw] for _, axis, _, yaw in rotate()]},
     {"symbol": "?IntersectPlanes@@YAHPEBQEBMPEAM@Z", "ret": "int", "inputs": plane_intersections()},
     {"symbol": "?SnapPointToIntersectingPlanes@@YAXPEBQEBMPEAMMM@Z", "ret": "void", "inputs": snap()},
     {"symbol": "?PlaneFromPoints@@YAHPEAMPEBM11M@Z", "ret": "int", "inputs": triangles()},

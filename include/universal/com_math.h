@@ -58,3 +58,11 @@ bool ObbSphereIntersect(const float worldToBox[4][3], const float *halfExtents, 
 int IntersectPlanes(const float *const *planes, float *xyz);
 void SnapPointToIntersectingPlanes(const float *const *planes, float *xyz, float snapGrid, float snapEpsilon);
 int PlaneFromPoints(float *plane, const float *v0, const float *v1, const float *v2, float degenerateEpsilon);
+
+float Vec3Normalize(float *v);
+
+void RotatePointAroundVector(float *dst, const float *dir, const float *point, float degrees);
+void RotateAroundDirection(float axis[3][3], float yaw);
+void Vec3Basis_RightHanded(const float *forward, float *left, float *up);
+
+void PerpendicularVector(const float *src, float *dst);

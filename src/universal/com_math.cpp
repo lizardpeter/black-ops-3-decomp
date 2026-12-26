@@ -8,6 +8,28 @@
 #include "universal/com_math_anglevectors.h"
 #include "universal/com_math_inline.h"
 
+static float LengthSquared(const float *v)
+{
+	return v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+}
+
+static void Vec3Cross(const float *a, const float *b, float *out)
+{
+	out[0] = a[1] * b[2] - a[2] * b[1];
+	out[1] = a[2] * b[0] - a[0] * b[2];
+	out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+// 1400BF010
+float Vec3Normalize(float *v)
+{
+	const float length = sqrtf(LengthSquared(v));
+	const float scale = 1.0f / (-length >= 0.0f ? 1.0f : length);
+	for (int i = 0; i < 3; i++)
+		v[i] *= scale;
+	return length;
+}
+
 // 142387070
 float LinearTrack(float tgt, float cur, float rate, float deltaTime)
 {
@@ -66,6 +88,49 @@ float GraphGetValueFromFraction(int knotCount, const float knots[][2], float fra
 	return -1.0f;
 }
 
+// 1423873E0
+void RotatePointAroundVector(float *dst, const float *dir, const float *point, float degrees)
+{
+	float perpendicular[3], up[3], basis[3][3], transpose[3][3];
+	PerpendicularVector(dir, perpendicular);
+	Vec3Cross(perpendicular, dir, up);
+	for (int i = 0; i < 3; i++)
+	{
+		basis[i][0] = perpendicular[i];
+		basis[i][1] = up[i];
+		basis[i][2] = dir[i];
+	}
+	MatrixTranspose(basis, transpose);
+
+	const float radians = degrees * 0.0174532924f;
+	const float s = sinf(radians), c = cosf(radians);
+	const float turn[3][3] = {{c, s, 0.0f}, {-s, c, 0.0f}, {0.0f, 0.0f, 1.0f}};
+	float rotated[3][3], rotation[3][3];
+	MatrixMultiply(basis, turn, rotated);
+	MatrixMultiply(rotated, transpose, rotation);
+	for (int i = 0; i < 3; i++)
+		dst[i] = rotation[i][0] * point[0] + rotation[i][1] * point[1] + rotation[i][2] * point[2];
+}
+
+// 1423878B0
+void RotateAroundDirection(float axis[3][3], float yaw)
+{
+	PerpendicularVector(axis[0], axis[1]);
+	if (yaw != 0.0f)
+	{
+		const float point[3] = {axis[1][0], axis[1][1], axis[1][2]};
+		RotatePointAroundVector(axis[1], axis[0], point, yaw);
+	}
+	Vec3Cross(axis[0], axis[1], axis[2]);
+}
+
+// 142387990
+void Vec3Basis_RightHanded(const float *forward, float *left, float *up)
+{
+	PerpendicularVector(forward, up);
+	Vec3Cross(up, forward, left);
+}
+
 // 142387A20
 float vectoyaw(const float *vec)
 {
@@ -109,6 +174,22 @@ void YawVectors(float yaw, float *forward, float *right)
 		right[1] = -cy;
 		right[2] = 0.0f;
 	}
+}
+
+// 142387D20
+void PerpendicularVector(const float *src, float *dst)
+{
+	// Project the least aligned coordinate axis onto the plane perpendicular to src.
+	const float square[3] = {src[0] * src[0], src[1] * src[1], src[2] * src[2]};
+	int axis = square[1] < square[0] ? 1 : 0;
+	if (square[2] < square[axis])
+		axis = 2;
+
+	const float scale = -src[axis];
+	for (int i = 0; i < 3; i++)
+		dst[i] = src[i] * scale;
+	dst[axis] += 1.0f;
+	Vec3Normalize(dst);
 }
 
 // 142387DE0
@@ -519,18 +600,6 @@ void SnapPointToIntersectingPlanes(const float *const *planes, float *xyz, float
 	}
 }
 
-static float LengthSquared(const float *v)
-{
-	return v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-}
-
-static void PlaneNormal(const float *a, const float *b, float *out)
-{
-	out[0] = a[1] * b[2] - a[2] * b[1];
-	out[1] = a[2] * b[0] - a[0] * b[2];
-	out[2] = a[0] * b[1] - a[1] * b[0];
-}
-
 // 14238A620
 int PlaneFromPoints(float *plane, const float *v0, const float *v1, const float *v2, float degenerateEpsilon)
 {
@@ -540,7 +609,7 @@ int PlaneFromPoints(float *plane, const float *v0, const float *v1, const float 
 		a[i] = v2[i] - v0[i];
 		b[i] = v1[i] - v0[i];
 	}
-	PlaneNormal(a, b, plane);
+	Vec3Cross(a, b, plane);
 	float lengthSq = LengthSquared(plane);
 	if (lengthSq < 2.0f)
 	{
@@ -555,7 +624,7 @@ int PlaneFromPoints(float *plane, const float *v0, const float *v1, const float 
 				a[i] = v0[i] - v1[i];
 				b[i] = v2[i] - v1[i];
 			}
-			PlaneNormal(a, b, plane);
+			Vec3Cross(a, b, plane);
 			lengthSq = LengthSquared(plane);
 			if (lengthSq <= LengthSquared(b) * LengthSquared(a) * epsilonSq)
 				return 0;
