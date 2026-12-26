@@ -30,3 +30,12 @@ extern ClientGameState clientGameStates[];
 // 142207C30: the IW engines' name (the PS4 builds have it inline everywhere)
 int CL_ControllerIndexFromClientNum(int localClientNum);
 extern int primaryLocalClient;  // LocalClientNum_t: the local client keyboard and mouse input belongs to
+
+void Com_InitClientGameStates();
+bool Com_LocalClient_IsPrimary(int localClientNum);
+bool Com_LocalClients_NoneBeingUsed();
+int Com_LocalClients_GetUsedControllerCount();
+int Com_ControllerIndex_GetLocalClientNum(int controllerIndex);
+int Com_ControllerIndex_GetNetworkID(int controllerIndex);
+int Com_ControllerIndexes_GetPrimary();
+int Com_NetworkID_GetLocalClientNum(int networkID);
