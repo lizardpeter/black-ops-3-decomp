@@ -18,7 +18,7 @@ import struct
 
 import syms
 from harness import _MACHINES
-from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_XMM0
 
 SYM = "?GPad_StopRumbles@@YAXH@Z"
 
@@ -98,3 +98,67 @@ CASES = [{"symbol": SYM, "ret": "void", "inputs": inputs(),
          {"symbol": UPDATE, "ret": "void", "inputs": update_inputs(),
           "fakes": {"XINPUT9_1_0.dll!XInputSetState": _send("XInputSetState", 4),
                     "libScePad.dll!scePadSetVibration": _send("scePadSetVibration", 2)}}]
+
+
+def _bits(value):
+    return struct.unpack("<I", struct.pack("<f", value))[0]
+
+
+def motion_cases(kind):
+    r = random.Random(0x1423BB420)
+    tests = []
+    for i in range(200):
+        port = i % 4
+        raw = bytearray(r.randbytes(0x70))
+        struct.pack_into("<4f", raw, 32, *(r.uniform(-1, 1) for _ in range(4)))
+        raw[64:72] = bytes(r.randrange(2) for _ in range(8))
+        values = {0x100: r.choice([0.0, 0.13, 0.5, 0.9]), 0x200: r.choice([0.0, 0.01, 0.25]),
+                  0x300: r.choice([0.2, 0.4, 0.75]), 0x400: r.choice([0.0, 0.1, 0.2])}
+
+        def setup(w, port=port, raw=bytes(raw)):
+            w.write(syms.va("s_gamePads") + 0x70 * port, raw)
+            for j, name in enumerate(("gpad_button_deadzone", "gpad_stick_deadzone_max",
+                                      "gpad_stick_pressed", "gpad_stick_pressed_hysteresis"), 1):
+                w.u64(syms.va(name), j * 0x100)
+
+        def dvar(mu, values=values):
+            key = mu.reg_read(UC_X86_REG_RCX)
+            _MACHINES[id(mu)].observed.append(("Dvar_GetFloat", key))
+            mu.reg_write(UC_X86_REG_XMM0, _bits(values[key]))
+
+        def settings(mu):
+            key, port = mu.reg_read(UC_X86_REG_RCX) & 0xFFFFFFFF, mu.reg_read(UC_X86_REG_RDX) & 0xFFFFFFFF
+            _MACHINES[id(mu)].observed.append(("Settings_GetInt", key, port))
+            return _bits({16: 0.35, 17: 0.75}[key])
+
+        axes = [(0, 0), (32767, 0), (0, -32768), (32767, 32767), (-1, 1)]
+        x, y = axes[i] if i < len(axes) else (r.randint(-32768, 32767), r.randint(-32768, 32767))
+        state = struct.pack("<HBBhhhh", r.randrange(65536), i if i < 128 else 255, r.randrange(256),
+                            x, y, r.randint(-32768, 32767), r.randint(-32768, 32767))
+        left, right = ("f", r.choice([0, 32, 51, 64])), ("f", r.choice([0, 20.5, 48]))
+        if i % 19 == 0:
+            left = ("f", float("nan"))
+        args = [port, state]
+        if kind == "sticks":
+            args += [left, right]
+        elif kind == "convert":
+            args = [x, y, b"\xCC" * 8, left]
+        tests.append({"args": args, "setup": setup, "fakes": {
+            "Dvar_GetFloat": dvar, "Settings_GetInt": settings, "Storage_IsFileReady": lambda mu, i=i: i % 3 == 0}})
+    return tests
+
+
+def last_input(client, mode):
+    def setup(w):
+        w.u32(syms.va("clientGameStates") + client * 36 + 24, mode)
+    return setup
+
+
+CASES.extend([
+    {"symbol": "?GPad_UpdateDigitals@@YAXHPEBUXINPUT_GAMEPAD@@@Z", "ret": "void", "inputs": motion_cases("digitals")},
+    {"symbol": "?GPad_UpdateAnalogs@@YAXHPEBUXINPUT_GAMEPAD@@@Z", "ret": "void", "inputs": motion_cases("analogs")},
+    {"symbol": "?GPad_ConvertStickToVec2@@YAXFFPEAMM@Z", "ret": "void", "inputs": motion_cases("convert")},
+    {"symbol": "?GPad_UpdateSticks@@YAXHPEBUXINPUT_GAMEPAD@@MM@Z", "ret": "void", "inputs": motion_cases("sticks")},
+    {"symbol": "?GPad_InUse@@YA_NH@Z", "ret": "char",
+     "inputs": [{"args": [i], "setup": last_input(i, mode)} for i in (0, 1) for mode in range(4)]},
+])
