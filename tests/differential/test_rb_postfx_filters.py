@@ -224,3 +224,29 @@ CASES += [setup_case(name, CONSTANTS) for name in (
     "sub_141D68650", "sub_141D68670", "RB_SetupFsblurFX", "RB_SetupBlurAndTint", "sub_141D68CF0",
     "RB_SetupRandomFadeFX", "RB_SetupSpeedBlurFX", "RB_SetupCleanseFX", "RB_SetupCleansePulseFX",
     "RB_SetupScreenDarkeningFX", "RB_SetupScreenDarkeningFX2")]
+
+
+def shader_inputs():
+    # Distinct dvars and view data. EV substitutes defaults only for its two zero controls.
+    r = random.Random(0x141D67A70)
+    out = []
+    for i in range(32):
+        def setup(w, seed=i):
+            p = random.Random(seed)
+            w.u64(VIEW + 0x400, SETTINGS)
+            w.write(SETTINGS, p.randbytes(0x6240))
+            matrix = [p.uniform(-5, 5) for _ in range(16)] if seed else [0.0] * 16
+            w.write(VIEW, struct.pack("<16f", *matrix))
+            w.write(VIEW + 0x280, struct.pack("<ff", p.uniform(-10, 10), p.uniform(-10, 10)))
+
+        controls = {f"1486BF{k}": r.uniform(-10, 10) for k in
+                    ("460", "418", "4A8", "360", "478", "3B8", "448", "390", "4A0", "488", "388", "408", "420", "3F0")}
+        controls.update({"1486BF3A8": i & 1, "1486BF398": LEVELS[i % 8], "1486BF3C8": LEVELS[(i // 2) % 8]})
+        out.append({"args": [state(r, i), VIEW], "setup": dvars(controls, setup)})
+    return out
+
+
+SHADERS = shader_inputs()
+CASES += [setup_case(name, SHADERS) for name in (
+    "RB_SetupEVFX", "RB_SetupEdgeFX", "RB_SetupEVScanlinesFX", "RB_SetupKeylineFx", "RB_SetupWobbleFx",
+    "RB_SetupTacScanFX", "sub_141D692A0", "RB_SetupMotionPulseFX", "RB_SetupRadioactiveFX", "RB_SetupRadialPulseFX")]

@@ -58,3 +58,14 @@ bool RB_SetupCleanseFX(char *state, const char *viewInfo);
 bool RB_SetupCleansePulseFX(char *state, const char *viewInfo);
 bool RB_SetupScreenDarkeningFX(char *state, const char *viewInfo);
 bool RB_SetupScreenDarkeningFX2(char *state, const char *viewInfo);
+
+bool RB_SetupEVFX(char *state, const char *viewInfo);
+bool RB_SetupEdgeFX(char *state, const char *viewInfo);
+bool RB_SetupEVScanlinesFX(char *state, const char *viewInfo);
+bool RB_SetupKeylineFx(char *state, const char *viewInfo);
+bool RB_SetupWobbleFx(char *state, const char *viewInfo);
+bool RB_SetupTacScanFX(char *state, const char *viewInfo);
+bool sub_141D692A0(char *state, const char *viewInfo);
+bool RB_SetupMotionPulseFX(char *state, const char *viewInfo);
+bool RB_SetupRadioactiveFX(char *state, const char *viewInfo);
+bool RB_SetupRadialPulseFX(char *state, const char *viewInfo);

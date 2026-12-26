@@ -4,6 +4,7 @@
 
 #include "gfx_d3d/rb_postfx_filters.h"
 #include "gfx_d3d/rb_compute.h"
+#include "universal/com_math.h"
 #include "universal/dvar.h"
 
 static const unsigned char *PostFx(const char *viewInfo)
@@ -232,10 +233,10 @@ bool RB_UsingWaterSheetingFX(const char *viewInfo)
 }
 
 // 141D66850
-// The game also skips the effect when its material has the same pointer at +0x280 as the default material.
+// The game also skips the effect when its material shares its texture table with the default material.
 unsigned char RB_UsingScreenDarkeningFX(const char *viewInfo)
 {
-	if (!unk_1486EFCE0 || *(const void *const *)(unk_1486EFCE0 + 0x280) == *(const void *const *)(unk_1486EFB30 + 0x280))
+	if (!unk_1486EFCE0 || *(const void *const *)(unk_1486EFCE0 + MATERIAL_TEXTURES) == *(const void *const *)(unk_1486EFB30 + MATERIAL_TEXTURES))
 		return 0;
 	return PostFx(viewInfo)[0x6234];
 }
@@ -442,5 +443,177 @@ bool RB_SetupScreenDarkeningFX(char *state, const char *viewInfo)
 bool RB_SetupScreenDarkeningFX2(char *state, const char *)
 {
 	SetConstant(state, 0x33, 1.0f, 0.0f, 0.0f, 1.0f);
+	return true;
+}
+
+extern const dvar_t *unk_1486BF360;
+extern const dvar_t *unk_1486BF388;
+extern const dvar_t *unk_1486BF390;
+extern const dvar_t *unk_1486BF398;
+extern const dvar_t *unk_1486BF3B8;
+extern const dvar_t *unk_1486BF3C8;
+extern const dvar_t *unk_1486BF3F0;
+extern const dvar_t *unk_1486BF408;
+extern const dvar_t *unk_1486BF418;
+extern const dvar_t *unk_1486BF420;
+extern const dvar_t *unk_1486BF448;
+extern const dvar_t *unk_1486BF460;
+extern const dvar_t *unk_1486BF478;
+extern const dvar_t *unk_1486BF488;
+extern const dvar_t *unk_1486BF4A0;
+extern const dvar_t *unk_1486BF4A8;
+
+static void SetVector(char *state, int index, const float *v)
+{
+	SetConstant(state, index, v[0], v[1], v[2], v[3]);
+}
+
+static void SetInverseView(char *state, int first, const char *viewInfo)
+{
+	alignas(16) float inverse[16];
+	MatrixInverse44((const float *)viewInfo, inverse);
+	for (int row = 0; row < 4; ++row)
+		SetVector(state, first + row, inverse + row * 4);
+}
+
+static void SetFilterScale(char *state, const char *viewInfo, const dvar_t *amount)
+{
+	const float x = *(const float *)(viewInfo + 0x280);
+	const float y = *(const float *)(viewInfo + 0x284);
+	SetConstant(state, 0x42, Dvar_GetFloat(amount), 0.0f, x + x, y + y);
+}
+
+// EV and Edge read the same two groups of dvars, in the same order. EV supplies defaults for a zero y.
+static void SetEdgeConstants(char *state, bool ev)
+{
+	float x = Dvar_GetFloat(unk_1486BF478);
+	float y = Dvar_GetFloat(unk_1486BF398);
+	float z = Dvar_GetFloat(unk_1486BF3B8);
+	float w = Dvar_GetFloat(unk_1486BF448);
+	SetConstant(state, 0x33, x, ev && y == 0.0f ? 10000.0f : y, z, w);
+
+	x = Dvar_GetFloat(unk_1486BF390);
+	y = Dvar_GetFloat(unk_1486BF3C8);
+	z = Dvar_GetFloat(unk_1486BF4A0);
+	w = Dvar_GetFloat(unk_1486BF488);
+	SetConstant(state, 0x34, x, ev && y == 0.0f ? 1200.0f : y, z, w);
+}
+
+static void SetScanlineScale(char *state, const char *viewInfo)
+{
+	const float x = *(const float *)(viewInfo + 0x280);
+	const float y = *(const float *)(viewInfo + 0x284);
+	SetConstant(state, 0x42, 0.0f, 0.0f, x + x, y + y);
+}
+
+// 141D67A70
+bool RB_SetupEVFX(char *state, const char *viewInfo)
+{
+	SetEdgeConstants(state, true);
+	const float x = Dvar_GetFloat(unk_1486BF388);
+	const float y = Dvar_GetFloat(unk_1486BF408);
+	const float z = Dvar_GetFloat(unk_1486BF420);
+	const float w = Dvar_GetFloat(unk_1486BF3F0);
+	SetConstant(state, 0x35, x, y, z, w);
+	SetScanlineScale(state, viewInfo);
+	SetInverseView(state, 0x36, viewInfo);
+	return true;
+}
+
+// 141D67CC0
+bool RB_SetupEdgeFX(char *state, const char *viewInfo)
+{
+	SetEdgeConstants(state, false);
+	SetScanlineScale(state, viewInfo);
+	return true;
+}
+
+// 141D67E00
+bool RB_SetupEVScanlinesFX(char *state, const char *viewInfo)
+{
+	SetConstant(state, 0x33, 50.0f, 10000.0f, 0.5f, 1.0f);
+	SetConstant(state, 0x34, 800.0f, 1200.0f, 0.0f, 0.0f);
+	SetScanlineScale(state, viewInfo);
+	return true;
+}
+
+static void SetKeyline(char *state, int first, const float *values)
+{
+	SetVector(state, first, values);
+	SetConstant(state, first + 1, values[4], values[5], 0.0f, 0.0f);
+}
+
+// 141D684A0  shared by the ordinary and depth keylines
+bool RB_SetupKeylineFx(char *state, const char *viewInfo)
+{
+	const unsigned char *settings = PostFx(viewInfo);
+	SetKeyline(state, 0x33, (const float *)(settings + 0x1D6C));
+	SetKeyline(state, 0x35, (const float *)(settings + 0x1D8C));
+	SetFilterScale(state, viewInfo, unk_1486BF460);
+	return true;
+}
+
+// 141D68690
+bool RB_SetupWobbleFx(char *state, const char *viewInfo)
+{
+	SetConstant(state, 0x33, 1.0f, 0.0f, 0.0f, 0.0f);
+	SetFilterScale(state, viewInfo, unk_1486BF460);
+	return true;
+}
+
+// 141D68730
+// The inverse overwrites the first two constants. Their versions have already advanced once.
+bool RB_SetupTacScanFX(char *state, const char *viewInfo)
+{
+	SetConstant(state, 0x33, 0.0f, 0.0f, 2.0f, 10.0f);
+	SetConstant(state, 0x34, 1000000.0f, 0.01f, 0.0f, 0.0f);
+	SetFilterScale(state, viewInfo, unk_1486BF460);
+	SetInverseView(state, 0x33, viewInfo);
+	return true;
+}
+
+// 141D692A0  CODCaster keyline
+bool sub_141D692A0(char *state, const char *viewInfo)
+{
+	SetKeyline(state, 0x33, (const float *)(PostFx(viewInfo) + 0x6218));
+	SetFilterScale(state, viewInfo, unk_1486BF460);
+	return true;
+}
+
+// 141D693D0
+bool RB_SetupMotionPulseFX(char *state, const char *viewInfo)
+{
+	const float *pulse = (const float *)(PostFx(viewInfo) + 0x1DE0);
+	SetVector(state, 0x33, pulse);
+	SetConstant(state, 0x34, pulse[4], pulse[5], pulse[6], 0.0f);
+	SetVector(state, 0x35, pulse + 8);
+	return true;
+}
+
+// 141D694B0
+bool RB_SetupRadioactiveFX(char *state, const char *viewInfo)
+{
+	if (Dvar_GetBool(unk_1486BF3A8))
+	{
+		const float x = Dvar_GetFloat(unk_1486BF418);
+		const float y = Dvar_GetFloat(unk_1486BF4A8);
+		const float z = Dvar_GetFloat(unk_1486BF360);
+		SetConstant(state, 0x33, x, y, z, 0.0f);
+	}
+	else
+	{
+		const float *values = (const float *)(PostFx(viewInfo) + 0x612C);
+		SetConstant(state, 0x33, values[0], values[1], values[2], 0.0f);
+	}
+	return true;
+}
+
+// 141D69650
+bool RB_SetupRadialPulseFX(char *state, const char *viewInfo)
+{
+	const float *pulse = (const float *)(PostFx(viewInfo) + 0x1DB0);
+	SetVector(state, 0x33, pulse);
+	SetVector(state, 0x34, pulse + 4);
+	SetConstant(state, 0x35, pulse[8], pulse[9], 0.0f, 0.0f);
 	return true;
 }
