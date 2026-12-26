@@ -111,6 +111,22 @@ void YawVectors(float yaw, float *forward, float *right)
 	}
 }
 
+// 142387DE0
+int ConvexHullIntersectsAABB(const float planes[][4], unsigned int /*numPlanes*/, const float *mins, const float *maxs)
+{
+	// This copy is specialized for a six-plane frustum. The Store callers leave EDX unused.
+	for (int i = 0; i < 6; i++)
+	{
+		const float *p = planes[i];
+		const float x = p[0] >= 0.0f ? mins[0] : maxs[0];
+		const float y = p[1] >= 0.0f ? mins[1] : maxs[1];
+		const float z = p[2] >= 0.0f ? mins[2] : maxs[2];
+		if (y * p[1] + x * p[0] + z * p[2] - p[3] > 0.0f)
+			return 0;
+	}
+	return 1;
+}
+
 // 142387E90
 void MatrixIdentity33(float out[3][3])
 {
@@ -392,6 +408,33 @@ float AngleDelta(float angle1, float angle2)
 	return Normalize180(angle1 - angle2);
 }
 
+// 142389C80
+void ExpandBoundsToWidth(float *mins, float *maxs)
+{
+	const float x = maxs[0] - mins[0];
+	const float y = maxs[1] - mins[1];
+	const float width = x - y < 0.0f ? y : x;
+	const float height = maxs[2] - mins[2];
+	if (width > height)
+	{
+		const float extra = (width - height) * 0.5f;
+		mins[2] -= extra;
+		maxs[2] += extra;
+	}
+}
+
+// 142389CE0
+void AddPointToBounds(const float *point, float *mins, float *maxs)
+{
+	for (int i = 0; i < 3; i++)
+	{
+		if (mins[i] > point[i])
+			mins[i] = point[i];
+		if (point[i] > maxs[i])
+			maxs[i] = point[i];
+	}
+}
+
 // 142389D50
 void AxisCopy(const float in[3][3], float out[3][3])
 {
@@ -469,6 +512,55 @@ void QuatLerp(const float *qa, const float *qb, float frac, float *out)
 	}
 	for (int i = 0; i < 4; i++)
 		out[i] = (qb[i] - qa[i]) * frac + qa[i];
+}
+
+// 14238B2B0
+int IntersectLineSegments2D(const float *a0, const float *a1, const float *b0, const float *b1, float *point)
+{
+	for (int i = 0; i < 2; i++)
+	{
+		const bool reverseA = a1[i] - a0[i] < 0.0f;
+		const bool reverseB = b0[i] - b1[i] > 0.0f;
+		if ((reverseB ? b1[i] : b0[i]) > (reverseA ? a0[i] : a1[i]) ||
+		    (reverseA ? a1[i] : a0[i]) > (reverseB ? b0[i] : b1[i]))
+			return 0;
+	}
+
+	const float ax = a1[0] - a0[0], ay = a1[1] - a0[1];
+	const float bx = b0[0] - b1[0], by = b0[1] - b1[1];
+	const float dx = a0[0] - b0[0], dy = a0[1] - b0[1];
+	const float denominator = ay * bx - by * ax;
+	const float a = dx * by - dy * bx;
+	const float b = dy * ax - dx * ay;
+	const float lower = denominator > 0.0f ? 0.0f : denominator;
+	const float upper = denominator > 0.0f ? denominator : 0.0f;
+	if (a < lower || a > upper || b < lower || b > upper || fabsf(denominator) < 0.001f)
+		return 0;
+
+	// The original adds a signed half-unit before division, including a negative half for zero displacement.
+	for (int i = 0; i < 2; i++)
+	{
+		const float n = a * (i == 0 ? ax : ay);
+		const bool sameSign = (n > 0.0f && denominator > 0.0f) || (n < 0.0f && denominator < 0.0f);
+		const float bias = sameSign ? denominator : -denominator;
+		point[i] = (bias * 0.5f + n) / denominator + a0[i];
+	}
+	return 1;
+}
+
+// 14238B530
+bool ObbSphereIntersect(const float worldToBox[4][3], const float *halfExtents, const float *center, float radius)
+{
+	float local[3];
+	MatrixTransformVector43(center, worldToBox, local);
+	float delta[3];
+	for (int i = 0; i < 3; i++)
+	{
+		const float hi = halfExtents[i];
+		const float capped = hi < local[i] ? hi : local[i];
+		delta[i] = local[i] - (-hi > capped ? -hi : capped);
+	}
+	return radius * radius >= delta[1] * delta[1] + delta[0] * delta[0] + delta[2] * delta[2];
 }
 
 // 14238B640

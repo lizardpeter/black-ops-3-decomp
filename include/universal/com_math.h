@@ -46,3 +46,11 @@ void QuatLerp(const float *qa, const float *qb, float frac, float *out);
 
 float MatrixDeterminant(const float in[3][3]);
 void MatrixInverseDet(const float in[3][3], float determinant, float out[3][3]);
+
+int ConvexHullIntersectsAABB(const float planes[][4], unsigned int numPlanes, const float *mins, const float *maxs);
+
+void ExpandBoundsToWidth(float *mins, float *maxs);
+void AddPointToBounds(const float *point, float *mins, float *maxs);
+
+int IntersectLineSegments2D(const float *a0, const float *a1, const float *b0, const float *b1, float *point);
+bool ObbSphereIntersect(const float worldToBox[4][3], const float *halfExtents, const float *center, float radius);
