@@ -5,7 +5,8 @@ import struct
 
 import syms
 from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_XMM0, UC_X86_REG_XMM1, UC_X86_REG_XMM2
-from harness import SCRATCH
+from harness import SCRATCH, TLS_BLOCK, _MACHINES, program_write
+from unicorn.x86_const import UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9
 
 SETTINGS = SCRATCH + 0x1000
 VIEW = SCRATCH + 0x10000
@@ -327,3 +328,74 @@ CASES.append({"symbol": "?RB_SetupCatsEyeFX@@YA_NPEADPEBD@Z", "ret": "char", "in
                         "Dvar_GetSessionModeSpecificDvarInternal": lambda mu: mu.reg_read(UC_X86_REG_RCX) + 0x100},
               "observe": {"Dvar_GetBool": "q", "Dvar_GetFloat": "q", "Dvar_SetBool": "qbi", "Dvar_SetFloat": "qfi",
                           "Dvar_SetVec2": "qff", "Dvar_GetSessionModeSpecificDvarInternal": "qi"}})
+
+
+# RB_PostFxFromTable. Keep the original predicates. The drawing stand-in changes the two targets after
+# every effect, so we check both their initial values and which groups save or restore them afterwards.
+def sort_fx(mu):
+    at, count, width, comparator = [mu.reg_read(reg) for reg in (UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9)]
+    indices = struct.unpack(f"<{count}i", mu.mem_read(at, count * width))
+    _MACHINES[id(mu)].observed.append(("qsort", count, width, comparator, indices))
+    table = syms.va("unk_142ECB860")
+    ordered = sorted(indices, key=lambda i: struct.unpack("<i", mu.mem_read(table + 80 * i + 8, 4))[0])
+    mu.mem_write(at, struct.pack(f"<{count}i", *ordered))
+
+
+def apply_fx(mu):
+    at = mu.reg_read(UC_X86_REG_RDX) + 0xB0E52
+    dest, src = struct.unpack("<HH", mu.mem_read(at, 4))
+    _MACHINES[id(mu)].observed.append(("targets", dest, src))
+    program_write(mu, at, struct.pack("<HH", src + 1, dest + 2))
+
+
+def table_inputs():
+    state = random.Random(0x141D69720).randbytes(0x2400)
+    at = syms.va("unk_144F55D60")  # image memory so changes to the view are compared
+    out = []
+
+    def case(when, index, on, depth, disabled=False):
+        def setup(w):
+            w.write(TLS_BLOCK + 0x10, b"\1")
+            w.u64(TLS_BLOCK + 0x20, 0x12345678)
+            w.write(syms.va("unk_14FEB3B48"), bytes(range(1, 38)))
+            w.write(at + 0x2C0, bytes(range(20)))
+            w.write(at + 0x290, struct.pack("<4i", 10, 14, 256, 512))
+            w.write(at + 0x28C, bytes([depth]))
+            w.u64(at + 0x400, SETTINGS)
+            w.u64(at + 0x1428, VIEW)
+            w.u32(VIEW + 0x1C8, depth << 16)
+            w.write(at + 0xB24C8, bytes([on]))
+            for offset, value in ((0xB0DAC, 100), (0xB0DDC, 200), (0xB0DFE, 300 + depth), (0xB0E48, 300),
+                                  (0xB0E4A, 301), (0xB0E52, 400), (0xB0E54, 401)):
+                w.write(at + offset, struct.pack("<H", value))
+            w.u32(SETTINGS + 0x6231, disabled)
+            if on:
+                for flag in (0x1E3C, 0x1DA4, 0x1DDC, 0x1DD8, 0x1E24, 0x1E34, 0x1E38, 0x16F0, 0x171C, 0x60A8, 0x6210):
+                    w.write(SETTINGS + flag, b"\x80")
+                w.u32(SETTINGS + 0x60AC, 1)
+                w.write(SETTINGS + 0x180, struct.pack("<B7xB7xQ", 1, 1, 123))
+
+        values = {name: on for name in ("r_waterSheetingFX_allowed", "r_waterSheetingFX_enable", "r_radioactiveFX_enable",
+                  "r_heatPulseFX_enable", "r_ev_testenable", "r_uiHudFX_enable", "r_blurAndTintEnable", "r_chaserFX_enable",
+                  "r_aberrationFX_enable", "r_postFxWobble", "r_graphicContentBlur", "r_eacPathFX_enable", "r_makeDark_enable")}
+        values.update({"r_postFxIndex": index, "r_postFxUseTweaks": on, "unk_1486BF380": float(on)})
+        out.append({"args": [state, at, when], "setup": dvars(values, setup)})
+
+    for when in (0, 1, 2, 3, 4, -1):
+        for on, depth in itertools.product((0, 1), repeat=2):
+            case(when, -1, on, depth)
+            case(when, -1, on, depth, True)
+        for index in (0, 1, 10, 29, 36):
+            for on in (0, 1):
+                case(when, index, on, 1)
+    return out
+
+
+TABLE_CALLS = {"R_Set3D": "q", "sub_141D909A0": "qbf", "sub_141D90AE0": "qb", "sub_141D457F0": "qhbhb",
+               "Sys_EnterCriticalSection": "i", "Sys_LeaveCriticalSection": "i"}
+CASES.append({"symbol": "?RB_PostFxFromTable@@YAXPEADPEBDH@Z", "ret": "void", "inputs": table_inputs(),
+              "observe": {**TABLE_CALLS, "RB_PostFx": "qqib", "RB_GenericFilterFX": "qqb", "Dvar_GetInt": "q",
+                          "Dvar_GetBool": "q", "Dvar_GetFloat": "q"},
+              "fakes": {**dict.fromkeys(TABLE_CALLS, lambda mu: None), "RB_PostFx": apply_fx, "RB_GenericFilterFX": apply_fx,
+                        "Dvar_GetInt": dvar_value, "Dvar_GetBool": dvar_value, "Dvar_GetFloat": get_float,
+                        "api-ms-win-crt-utility-l1-1-0.dll!qsort": sort_fx}})

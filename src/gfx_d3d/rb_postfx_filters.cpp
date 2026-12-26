@@ -3,10 +3,13 @@
 // gfx_d3d/rb_postfx_filters.cpp. Some predicates return the setting byte as it stands, others test it for nonzero.
 
 #include <math.h>
+#include <stdlib.h>
 
 #include "gfx_d3d/rb_postfx_filters.h"
 #include "gfx_d3d/rb_backend_bodies.h"
 #include "gfx_d3d/rb_compute.h"
+#include "gfx_d3d/rb_draw3d_bodies.h"
+#include "universal/sys_critsect.h"
 #include "universal/com_math.h"
 #include "universal/dvar.h"
 
@@ -196,7 +199,14 @@ struct PostFxEntry
 {
 	const char *name;
 	int priority;
-	char fields[0x44];
+	unsigned int flags;
+	int when;
+	int settingsSize;
+	int settingsOffset;
+	const char **material;
+	unsigned char (*usingFx)(const char *viewInfo);
+	bool (*setup)(char *state, const char *viewInfo);
+	char fields[0x18];
 };
 static_assert(sizeof(PostFxEntry) == 0x50, "PostFxEntry");
 extern const PostFxEntry unk_142ECB860[37];
@@ -852,4 +862,88 @@ bool RB_SetupCatsEyeFX(char *state, const char *)
 		SetConstant(state, 0x35, 0.0f, 0.0f, 0.0f, 1.0f);
 	}
 	return true;
+}
+
+extern const dvar_t *r_postFxIndex;
+extern const dvar_t *r_postFxUseTweaks;
+extern unsigned char unk_14FEB3B48[37];
+
+// The view's two working targets can be exchanged by a filter. The first group borrows the scene target,
+// the second continues from the last result and the extra camera uses a separate copy of the scene.
+static unsigned short &PostFxTarget(const char *viewInfo, int offset)
+{
+	return *(unsigned short *)(const_cast<char *>(viewInfo) + offset);
+}
+
+// 141D69720
+void RB_PostFxFromTable(char *state, const char *viewInfo, int when)
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_D3D_CONTEXT, SCOPED_CRITSECT_NORMAL);
+	unsigned short &dest = PostFxTarget(viewInfo, 0xB0E52);
+	unsigned short &source = PostFxTarget(viewInfo, 0xB0E54);
+	const unsigned short savedDest = dest;
+	const unsigned short savedSource = source;
+	if (!PostFx(viewInfo)[0x6231])
+	{
+		if (when == 1 || when == 4)
+		{
+			if (when == 1)
+				memset(unk_14FEB3B48, 0, sizeof(unk_14FEB3B48));
+			draw3d::BeginView(state, viewInfo);
+			draw3d::SetViewRect(state, viewInfo);
+			dest = PostFxTarget(viewInfo, draw3d::VI_SCENE_TARGET);
+			source = when == 4 ? PostFxTarget(viewInfo, draw3d::VI_SCENE_COPY_TARGET) : dest;
+		}
+		else if (when == 2)
+		{
+			source = PostFxTarget(viewInfo, 0xB0DFE);
+			dest = PostFxTarget(viewInfo, source == PostFxTarget(viewInfo, 0xB0E4A) ? 0xB0E48 : 0xB0E4A);
+		}
+
+		const int forced = Dvar_GetInt(r_postFxIndex);
+		if (forced >= 0)
+		{
+			if (unk_142ECB860[forced].when == when)
+				RB_PostFx(state, viewInfo, forced, Dvar_GetBool(r_postFxUseTweaks));
+		}
+		else
+		{
+			int active[37];
+			int count = 0;
+			for (int i = 0; i < 37; ++i)
+			{
+				const PostFxEntry &fx = unk_142ECB860[i];
+				if (fx.when != when)
+					continue;
+				if ((fx.flags & 1) && !*(const int *)(*(const char *const *)(viewInfo + 0x1428) + 0x1C8))
+					continue;
+				if (fx.usingFx && fx.usingFx(viewInfo))
+					active[count++] = i;
+			}
+			if (count)
+			{
+				if (when == 4)
+					sub_141D457F0(state, PostFxTarget(viewInfo, draw3d::VI_SCENE_TARGET), RT_COLOR0,
+					              PostFxTarget(viewInfo, draw3d::VI_SCENE_COPY_TARGET), RT_COLOR0);
+				qsort(active, count, sizeof(active[0]), PFX_SortByPriority);
+				for (int i = 0; i < count; ++i)
+					RB_PostFx(state, viewInfo, active[i], false);
+			}
+		}
+
+		if (when == 3)
+		{
+			if (RB_UsingGenericFilter(viewInfo, false))
+				RB_GenericFilterFX(state, viewInfo, false);
+		}
+		else if (when == 2)
+			PostFxTarget(viewInfo, 0xB0DFE) = source;
+		else if (when == 1)
+		{
+			dest = savedDest;
+			source = savedSource;
+		}
+	}
+	ScopedCriticalSection_Destruct(&lock);
 }

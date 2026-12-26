@@ -80,3 +80,6 @@ bool RB_SetupElectrifiedFX(char *state, const char *viewInfo);
 bool RB_SetupTransportedFX(char *state, const char *viewInfo);
 bool RB_SetupWaterSheetingFX(char *state, const char *viewInfo);
 bool RB_SetupCatsEyeFX(char *state, const char *viewInfo);
+
+void RB_PostFx(char *state, const char *viewInfo, int index, bool useTweaks);
+void RB_GenericFilterFX(char *state, const char *viewInfo, bool early);
