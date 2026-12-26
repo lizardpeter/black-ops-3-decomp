@@ -19,10 +19,12 @@ struct ClientGameState
 	int controllerIndex;  // ControllerIndex_t
 	int uiContextIndex;   // UIContextIndex_t (CL_MouseEvent reads it)
 	int networkID;        // netsrc_t
-	int lastInputModel;   // UIModelIndex (a 16-bit index): 1422081C0 notifies it with lastInput
+	unsigned short lastInputModel;  // UIModelIndex
+	unsigned short pad16;
 	LastInput_t lastInput;
 	int lastInputTime;    // PC only: Sys_Milliseconds when lastInput last changed
-	int controllerTypeModel;  // UIModelIndex: 1422081C0 notifies it too
+	unsigned short controllerTypeModel;  // UIModelIndex
+	unsigned short pad22;
 };
 static_assert(sizeof(ClientGameState) == 0x24, "ClientGameState");
 
@@ -39,3 +41,5 @@ int Com_ControllerIndex_GetLocalClientNum(int controllerIndex);
 int Com_ControllerIndex_GetNetworkID(int controllerIndex);
 int Com_ControllerIndexes_GetPrimary();
 int Com_NetworkID_GetLocalClientNum(int networkID);
+void Com_LocalClient_LastInput_Set(int localClientNum, LastInput_t input, bool force);
+void Com_LocalClient_LastInput_Init();

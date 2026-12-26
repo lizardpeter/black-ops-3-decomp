@@ -14,30 +14,9 @@
 
 extern const dvar_t *r_fullscreen;
 
-#include "demo/demo_common.h"
 #include "qcommon/com_clients.h"
-#include "universal/playerstate.h"
-
-const playerState_s *CG_GetPredictedPlayerState(int localClientNum);
-extern unsigned int com_sessionModeState;  // low 4 bits (signed): the session mode
-struct SessionModeInfo
-{
-	int unknown00;  // == 1 enables IN_MouseMove's device-switch notification
-	int unknown04[5];
-};
-extern SessionModeInfo com_sessionModeInfo[];  // one per session mode
 
 int CL_MouseEvent(int localClientNum, int x, int y, int dx, int dy);
-// The second half of PS4 Com_LocalClient_LastInput_Set, after lastInput has changed: notifies the lastInput and
-// controller-type UI models and, when the switch is to or from the gamepad, updates the vehicle bindings and UI.
-void sub_1422081C0(int localClientNum, bool gamepadSwitch);
-int sub_141F01050(int localClientNum);
-void sub_141720810(int localClientNum, int mode);
-
-static inline int Com_SessionMode_GetMode()
-{
-	return (int)(com_sessionModeState << 28) >> 28;
-}
 
 // 1423BD4C0  win32/win_input.cpp
 // Once a frame from IN_Frame, while the window is active. Nothing happens while the window is moved or sized, or another
@@ -82,40 +61,7 @@ void IN_MouseMove()
 	int dx = __atomic_exchange_n(&win_rawMouseDx, 0, __ATOMIC_SEQ_CST);
 	int dy = __atomic_exchange_n(&win_rawMouseDy, 0, __ATOMIC_SEQ_CST);
 	if (dx || dy)
-	{
-		int controller = primaryLocalClient;
-		ClientGameState *device = &clientGameStates[controller];
-		if (device->lastInput != LAST_INPUT_MOUSEMOVE)
-		{
-			int now = Sys_Milliseconds();
-			if (device->lastInputTime + 200 <= now)
-			{
-				device->lastInputTime = now;
-				int previous = device->lastInput;
-				device->lastInput = LAST_INPUT_MOUSEMOVE;
-				if (previous)
-				{
-					sub_1422081C0(controller, false);
-				}
-				else
-				{
-					sub_1422081C0(controller, true);
-					if (demo.state != DEMO_STATE_PLAYING)
-					{
-						int controllerIndex = device->localClientNum == controller ? device->controllerIndex : -1;
-						int mode = 0;
-						if (Com_SessionMode_GetMode() == 2 && sub_141F01050(controllerIndex)
-						    && com_sessionModeInfo[Com_SessionMode_GetMode()].unknown00 == 1)
-						{
-							const playerState_s *ps = CG_GetPredictedPlayerState(controller);
-							mode = ps && (ps->pm_flags & 0x20000000000000ull) ? 1 : 2;
-						}
-						sub_141720810(controllerIndex, mode);
-					}
-				}
-			}
-		}
-	}
+		Com_LocalClient_LastInput_Set(primaryLocalClient, LAST_INPUT_MOUSEMOVE, false);
 	win_lastCursorPos = cursor;
 	ScreenToClient(win_hWnd, &cursor);
 	win_mouseEventResult = CL_MouseEvent(0, cursor.x, cursor.y, dx, dy);
