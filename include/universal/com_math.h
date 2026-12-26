@@ -20,3 +20,12 @@ void MatrixMultiplyEquals(const float in[3][3], float out[3][3]);
 void MatrixMultiply43(const float in1[4][3], const float in2[4][3], float out[4][3]);
 
 void AxisCopy(const float in[3][3], float out[3][3]);
+
+float LinearTrack(float tgt, float cur, float rate, float deltaTime);
+float LinearTrackAngle(float tgt, float cur, float rate, float deltaTime);
+float DiffTrackAngle(float tgt, float cur, float rate, float deltaTime);
+float GraphGetValueFromFraction(int knotCount, const float knots[][2], float fraction);
+
+void AnglesSubtract(const float *v1, const float *v2, float *out);
+float AngleNormalize360(float angle);
+float AngleDelta(float angle1, float angle2);

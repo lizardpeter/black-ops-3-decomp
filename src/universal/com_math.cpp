@@ -1,9 +1,68 @@
 // universal/com_math.cpp (matrix operations, Microsoft Store build)
 // The names are based on behaviour and the PS4 symbols (records/names.tsv).
 
+#include <math.h>
 #include <xmmintrin.h>
 
 #include "universal/com_math.h"
+
+// 142387070
+float LinearTrack(float tgt, float cur, float rate, float deltaTime)
+{
+	const float err = tgt - cur;
+	const float step = (err > 0.0f ? rate : -rate) * deltaTime;
+	if (!(fabsf(err) > 0.001f) || fabsf(step) > fabsf(err))
+		return tgt;
+	return step + cur;
+}
+
+// Keep the original loops. They preserve which direction the caller chose at exactly half a turn.
+static float NearestAngle(float tgt, float cur)
+{
+	while (tgt - cur > 180.0f)
+		tgt -= 360.0f;
+	while (tgt - cur < -180.0f)
+		tgt += 360.0f;
+	return tgt;
+}
+
+static float Normalize180(float angle)
+{
+	const float turns = angle * (1.0f / 360.0f);
+	return (turns - floorf(turns + 0.5f)) * 360.0f;
+}
+
+// 1423870F0
+float LinearTrackAngle(float tgt, float cur, float rate, float deltaTime)
+{
+	tgt = NearestAngle(tgt, cur);
+	return Normalize180(LinearTrack(tgt, cur, rate, deltaTime));
+}
+
+// 1423871A0
+float DiffTrackAngle(float tgt, float cur, float rate, float deltaTime)
+{
+	tgt = NearestAngle(tgt, cur);
+	const float err = tgt - cur;
+	const float step = err * rate * deltaTime;
+	if (fabsf(err) > 0.001f && !(fabsf(step) > fabsf(err)))
+		tgt = step + cur;
+	return Normalize180(tgt);
+}
+
+// 1423872A0
+float GraphGetValueFromFraction(int knotCount, const float knots[][2], float fraction)
+{
+	for (int i = 1; i < knotCount; i++)
+	{
+		if (knots[i][0] >= fraction)
+		{
+			const float t = (fraction - knots[i - 1][0]) / (knots[i][0] - knots[i - 1][0]);
+			return t * (knots[i][1] - knots[i - 1][1]) + knots[i - 1][1];
+		}
+	}
+	return -1.0f;
+}
 
 // 142387E90
 void MatrixIdentity33(float out[3][3])
@@ -240,6 +299,28 @@ void MatrixForViewer(const float *origin, const float (*axis)[3], float *out)
 	}
 	out[3] = out[7] = out[11] = 0.0f;
 	out[15] = 1.0f;
+}
+
+// 142389B10
+void AnglesSubtract(const float *v1, const float *v2, float *out)
+{
+	for (int i = 0; i < 3; i++)
+		out[i] = Normalize180(v1[i] - v2[i]);
+}
+
+// 142389BE0
+float AngleNormalize360(float angle)
+{
+	const float turns = angle * (1.0f / 360.0f);
+	const float degrees = (turns - floorf(turns)) * 360.0f;
+	// A small negative fraction can round to a whole turn after subtracting -1.
+	return degrees - 360.0f >= 0.0f ? degrees - 360.0f : degrees;
+}
+
+// 142389C30
+float AngleDelta(float angle1, float angle2)
+{
+	return Normalize180(angle1 - angle2);
 }
 
 // 142389D50
