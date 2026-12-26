@@ -35,6 +35,32 @@ struct XModelSubmodel
     char pad8[0x20];
 };
 
+struct XSurfaceShared
+{
+    unsigned int flags;
+};
+
+struct XModelMesh
+{
+    char pad0[0x70];
+    XSurfaceShared *shared;
+};
+
+struct GfxLodParms
+{
+    char pad0[0xC];
+    signed char profile;
+    char padD[3];
+    float distanceScale;
+    float distanceBias;
+    char pad18[4];
+    float areaScale;
+    int lodLimit;
+    float autoMinCullSize;
+    float autoLodCullFactor;
+    float autoLodThresholdFactor;
+};
+
 struct XModel
 {
     const char *name;
@@ -44,7 +70,18 @@ struct XModel
     char padC[4];
     const unsigned int *boneNames;
     const unsigned char *parentList;
-    char pad20[0xB8];
+    char pad20[0x20];
+    int numLods;
+    float areaScale;
+    float cullOutRadius;
+    float areaScales[3];
+    float cullScales[3];
+    float averageTriArea[8];
+    signed char highestShadowLod;
+    signed char highestRenderLod;
+    char pad86[2];
+    XModelMesh *meshes[8];
+    char padC8[0x10];
     XModelCollSurf *collSurfs;
     int numCollSurfs;
     unsigned int contents;
@@ -79,3 +116,13 @@ void ConvertQuatToInverseMat(const DObjAnimMat *mat, float axis[4][3]);
 int XModelGetStaticBounds(const XModel *model, const float axis[3][3], float *mins, float *maxs);
 int XModelGetNextDObjBoneIndex(const XModel *model, unsigned int name, short *index);
 int XModelGetAllChildBones(const XModel *model, short parentBone, short *children, int maxChildren, int offset);
+
+static_assert(sizeof(XModelMesh) == 0x78);
+static_assert(__builtin_offsetof(XModel, meshes) == 0x88);
+static_assert(__builtin_offsetof(GfxLodParms, autoMinCullSize) == 0x24);
+
+int XModelCalcLodForDist(const GfxLodParms *parms, float dist, float cullRadius, float scaledRadius,
+                         float areaScale, int numLods, const float *averageTriArea);
+signed char XModelSelectStreamableLod(const XModel *model, signed char desiredLod);
+signed char XModelGetLodForDist(const GfxLodParms *parms, const XModel *model, float scaledRadius, float baseDist,
+                               float scale, int flags);
