@@ -52,3 +52,9 @@ QNode *sub_141E0ACA0();
 void R_CreateRuntimeQuadTreeRecursive(const char *waterCommon, const GfxWaveWaterDiskNode *src, QNode *dest);
 void sub_141E0F0E0(QNode *node);
 void R_FreeNodeBranch(QNode *node);
+
+int r_wavewater_updateCallback(char *batch);
+int r_wavewater_grid_updateCallback(char *batch);
+int r_wavewater_draw_nodeCallback(char *batch);
+void sub_141E12E00();
+bool R_WaveWaterGetHeight(const float *point, int index, float *height);

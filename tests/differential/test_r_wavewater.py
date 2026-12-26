@@ -5,7 +5,7 @@ import struct
 
 import syms
 from harness import SCRATCH, TLS_BLOCK, _MACHINES
-from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX
+from unicorn.x86_const import UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8
 
 NODES = SCRATCH + 0x800
 GRIDS = syms.va("unk_144F55D60")
@@ -115,3 +115,64 @@ for name, args in (("?sub_141E0ACA0@@YAPEAUQNode@@XZ", []), ("?sub_141E0F0E0@@YA
     CASES.append({"symbol": name, "ret": "void" if args else "int64", **LOCKS,
                   "inputs": [{"args": args, "setup": pool_setup(n, sparse)} for n, sparse in itertools.product((1, 5, 13, 21), (0, 1))]})
 CASES.append({"symbol": "?sub_141E0E770@@YAXPEAUWaveWaterGrid@@PEBQEAU1@@Z", "ret": "void", "inputs": list(border_inputs())})
+
+
+def batch_case(size, after):
+    def setup(w):
+        w.u64(SCRATCH, SCRATCH + 0x400)
+        w.u64(SCRATCH + 0x18, SCRATCH + 0x200)
+        w.u32(SCRATCH + 0x208, size)
+        for i, offset in enumerate((0x24, 0x400)):
+            w.write(SCRATCH + offset, struct.pack("<QQ4f", 0x100000001 + i, 0x100000002 + i, 1.25, 0.125, -2.5, 16.0))
+
+    def finish(mu):
+        mu.mem_write(SCRATCH + 0x208, struct.pack("<I", after))
+
+    def first_pass(mu):
+        mu.mem_write(mu.reg_read(UC_X86_REG_R8), b"first pass")
+
+    def second_pass(mu):
+        _MACHINES[id(mu)].observed.append(("result", bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RDX), 10))))
+        finish(mu)
+    return {"args": [SCRATCH], "setup": setup,
+            "fakes": {"R_WaveWaterUpdateCmd": finish, "sub_141E0C1F0": finish, "jqFreeBatchData": lambda mu: None,
+                      "sub_141E0F8B0": first_pass, "sub_141E0FA80": second_pass}}
+
+
+def water_setup(count, root):
+    def setup(w):
+        w.u64(syms.va("unk_1486EFDA0"), SCRATCH)
+        w.u64(SCRATCH + 0x5E8, SCRATCH + 0x1000)
+        w.u32(SCRATCH + 0x5E4, count)
+        for i in range(4):
+            at = SCRATCH + 0x1000 + i * 0xC0
+            w.write(at, struct.pack("<f", i * -15.5))
+            w.u32(at + 0x88, i)
+            w.u64(at + 0x90, grid(i))
+            w.write(grid(i), b"X" * (4 * 0x48))
+            w.u64(syms.va("s_rootNodes") + 8 * i, node(i) if root else 0)
+            w.write(node(i) + 0x30, struct.pack("<6f", -1, -2, -3, 5, 6, 7))
+    return setup
+
+
+def height_case(x, y, index, root, found):
+    def sample(mu):
+        xy = bytes(mu.mem_read(mu.reg_read(UC_X86_REG_RDX), 8))
+        _MACHINES[id(mu)].observed.append(("xy", xy))
+        mu.mem_write(mu.reg_read(UC_X86_REG_R8), struct.pack("<f", 2.25))
+        return found
+    return {"args": [struct.pack("<3f", x, y, 70), index, b"X" * 4], "setup": water_setup(4, root),
+            "fakes": {"sub_141E11320": sample}}
+
+
+for name in ("update", "grid_update", "draw_node"):
+    CASES.append({"symbol": f"?r_wavewater_{name}Callback@@YAHPEAD@Z", "ret": "int",
+                  "observe": {"R_WaveWaterUpdateCmd": "q", "sub_141E0C1F0": "qqq", "jqFreeBatchData": "qq",
+                              "sub_141E0F8B0": "qq", "sub_141E0FA80": "q"},
+                  "inputs": [batch_case(size, after) for size, after in itertools.product((0, 208, 209, 0xFFFFFFFF), (0, 209))]})
+CASES += [
+    {"symbol": "?sub_141E12E00@@YAXXZ", "ret": "void",
+     "inputs": [{"args": [], "setup": water_setup(i, False)} for i in (-1, 0, 1, 2, 3, 4)]},
+    {"symbol": "?R_WaveWaterGetHeight@@YA_NPEBMHPEAM@Z", "ret": "char", "observe": {"sub_141E11320": "q"},
+     "inputs": [height_case(*args) for args in itertools.product((-2, -1, 0, 5, 6), (-3, -2, 0, 6, 7), (0, 2), (0, 1), (0, 1))]},
+]

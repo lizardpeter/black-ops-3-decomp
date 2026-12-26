@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx_d3d/r_wavewater.h"
+#include "gfx_d3d/rb_postfx.h"
 #include "universal/sys_critsect.h"
 
 // 141E0ABB0
@@ -221,4 +222,100 @@ void R_FreeNodeBranch(QNode *node)
 	--unk_1548A2C80;
 	unk_1548A2C78 = node;
 	ScopedCriticalSection_Destruct(&lock);
+}
+
+extern char unk_143112F50[];
+extern QNode *s_rootNodes[];
+void jqFreeBatchData(void *queue, void *input);
+void R_WaveWaterUpdateCmd(const char *cmd);
+void sub_141E0C1F0(QNode *node, const char *first, const char *second);
+void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result);
+void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float a, float b, float c, float d);
+bool sub_141E11320(QNode *node, const float *point, float *height);
+
+// Small jobs store the command directly in the batch. The size is read again after executing it.
+static bool ExternalInput(const char *batch)
+{
+	return *(const unsigned int *)(*(const char *const *)(batch + 0x18) + 8) > 0xD0;
+}
+
+static char *Command(char *batch)
+{
+	return ExternalInput(batch) ? *(char **)batch : batch + 0x24;
+}
+
+static void Finish(char *batch)
+{
+	if (ExternalInput(batch))
+		jqFreeBatchData(unk_143112F50, *(void **)batch);
+}
+
+// 141E12C90
+int r_wavewater_updateCallback(char *batch)
+{
+	R_WaveWaterUpdateCmd(Command(batch));
+	Finish(batch);
+	return 0;
+}
+
+// 141E12CE0
+int r_wavewater_grid_updateCallback(char *batch)
+{
+	const char *cmd = Command(batch);
+	float result[40 * 40];
+	sub_141E0F8B0(*(WaveWaterGrid *const *)cmd, *(const float *const *)(cmd + 8), result);
+	const float *params = (const float *)(cmd + 0x10);
+	sub_141E0FA80(*(WaveWaterGrid *const *)cmd, result, params[0], params[1], params[2], params[3]);
+	Finish(batch);
+	return 0;
+}
+
+// 141E12DA0
+int r_wavewater_draw_nodeCallback(char *batch)
+{
+	const char *cmd = Command(batch);
+	sub_141E0C1F0(*(QNode *const *)cmd, cmd + 8, cmd + 0x38);
+	Finish(batch);
+	return 0;
+}
+
+static char *WaterAt(int index)
+{
+	return *(char **)(unk_1486EFDA0 + 0x5E8) + index * 0xC0;
+}
+
+// 141E12E00  Reset wave generators when time jumps
+void sub_141E12E00()
+{
+	for (int i = 0; i < *(const int *)(unk_1486EFDA0 + 0x5E4); ++i)
+	{
+		const char *water = WaterAt(i);
+		for (int j = 0; j < *(const int *)(water + 0x88); ++j)
+		{
+			char *generator = *(char *const *)(water + 0x90) + j * 0x48;
+			memset(generator + 0x24, 0, 12);
+			memset(generator + 0x38, 0, 8);
+		}
+	}
+}
+
+// 141E14430
+bool R_WaveWaterGetHeight(const float *point, int index, float *height)
+{
+	QNode *root = s_rootNodes[index];
+	const float *base = (const float *)WaterAt(index);
+	if (!root)
+	{
+		*height = *base;
+		return true;
+	}
+	*height = 0.0f;
+	const float x = point[0], y = point[1];
+	if (root->mins[0] > x || root->mins[1] > y || x > root->maxs[0] || y > root->maxs[1])
+		return false;
+	const float xy[2] = {x, y};
+	if (!sub_141E11320(root, xy, height))
+		return false;
+	*height += *base;
+	return true;
 }
