@@ -18,3 +18,66 @@ static_assert(__builtin_offsetof(SndGlobals, bankUpdateStatus) == 0xBF7FC, "bank
 extern SndGlobals g_snd;
 
 const void *SND_FindRowAlias(unsigned int id);
+
+// Driver rows, with just their names and ids identified so far.
+struct SndVolumeGroup
+{
+	char pad00[0x80];
+	unsigned int id;
+	char pad84[0x18];
+};
+
+struct SndCurve
+{
+	char name[64];
+	unsigned int id;
+	char pad44[0x40];
+};
+
+struct SndPan
+{
+	char name[64];
+	unsigned int id;
+	char pad44[0x1C];
+};
+
+struct SndMaster
+{
+	char name[64];
+	unsigned int id;
+	char pad44[0x108];
+};
+
+struct SndFutz
+{
+	char name[64];
+	unsigned int id;
+	char pad44[0x40];
+};
+
+struct SndDriverGlobals
+{
+	char pad00[8];
+	unsigned int groupCount;  // +0x08
+	SndVolumeGroup *groups;
+	unsigned int curveCount;  // +0x18
+	SndCurve *curves;
+	unsigned int panCount;    // +0x28
+	SndPan *pans;
+	char pad38[0x20];
+	unsigned int masterCount; // +0x58
+	SndMaster *masters;
+	unsigned int futzCount;   // +0x68
+	SndFutz *futzes;
+};
+static_assert(__builtin_offsetof(SndDriverGlobals, futzes) == 0x70, "sound driver tables");
+
+void *SND_FindRowGroup(unsigned int id);
+void *SND_FindRowCurve(unsigned int id);
+void *SND_FindRowPan(unsigned int id);
+void *SND_FindRowDuckGroup(unsigned int id);
+void *SND_FindRowMaster(unsigned int id);
+SndMaster *SND_GetMaster(unsigned int id);
+SndFutz *SND_GetFutz(unsigned int id);
+SndCurve *SND_GetCurveById(unsigned int id);
+SndPan *sub_14265C8A0();
