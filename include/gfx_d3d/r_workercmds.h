@@ -28,7 +28,10 @@ struct GfxDrawSurfListInfo
 	char *viewInfo;
 	const unsigned long long *drawSurfs;  // +0x08
 	unsigned int drawSurfCount;     // +0x10
-	unsigned int unknown14[5];
+	unsigned int unknown14;
+	int needResolve;                // +0x18
+	int needDepthResolve;           // +0x1C
+	unsigned int unknown20[2];
 };
 static_assert(sizeof(GfxDrawSurfListInfo) == 0x28, "GfxDrawSurfListInfo");
 struct DrawLitWorkerCmd
@@ -66,7 +69,7 @@ void R_DrawLitCmd(const DrawLitWorkerCmd *cmd);      // 141D903F0
 typedef void GfxDrawCallFunction(const int *userData, char *state, const char *viewInfo, void *drawList);
 void R_DrawCall(GfxDrawCallFunction *draw, const int *userData, char *state, const char *viewInfo, void *drawList, const char *viewParms);
 void R_DepthPrepassCallback(const int *which, char *state, const char *viewInfo, void *drawList);
-void sub_141DF18A0(char *state, int one, int viewmodel, int depthRange);
+void sub_141DF18A0(char *state, int one, int viewmodel, int cameraMode);
 void R_DrawSunShadowMap(char *viewInfo, unsigned int index, char *state);
 void R_DrawSpotShadowMap(char *viewInfo, unsigned int index, char *state);
 void R_DrawSpotShadowMap_Cached(char *viewInfo, unsigned int index, char *state);
