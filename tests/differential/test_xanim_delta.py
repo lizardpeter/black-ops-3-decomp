@@ -58,7 +58,34 @@ def sample():
             yield {"args": [clip(seed, frames, True), ("f", time), OUT, OUT], "setup": init_mask}
 
 
+def motion(kind):
+    r = random.Random(0x1423FDFB0)
+    for seed in range(140):
+        buf = bytearray(clip(seed, 54 if seed % 2 else 552, True))
+        pack_into("<4B", buf, 0x24, int(seed % 3 != 0), 0, int(seed % 4 != 0), int(seed % 5 != 0))
+        time1 = ("f", r.random())
+        time2 = ("f", 1.0 if seed % 7 == 0 else r.random())
+        scale = ("f", r.uniform(-2, 2))
+        initial = bytes(32) if seed % 3 else bytes([0x3E]) * 32
+        if kind == "relative":
+            args = [bytes(buf), scale, time1, time2, initial, seed % 2]
+        elif kind == "absolute":
+            args = [bytes(buf), scale, time2, initial]
+        elif kind == "leaf":
+            # Entry 1 points back to these parts. Its fields occupy an unused range in the fixture.
+            pack_into("<H", buf, 0x42, int(seed % 5 == 0))
+            pack_into("<Q", buf, 0x50, HEAP)
+            args = [bytes(buf), 1, OUT, OUT, time1, time2]
+        else:
+            args = [bytes(buf), OUT, OUT, time2]
+        yield {"args": args, "setup": init_mask}
+
+
 CASES = [
+    {"symbol": "?XAnimCalcRelDeltaParts@@YAXPEBUXAnimParts@@MMMPEAUXAnimRotPos@@H@Z", "ret": "void", "inputs": list(motion("relative"))},
+    {"symbol": "?XAnimCalcAbsDeltaParts@@YAXPEBUXAnimParts@@MMPEAUXAnimRotPos@@@Z", "ret": "void", "inputs": list(motion("absolute"))},
+    {"symbol": "?XAnimGetRelDelta@@YAXPEBUXAnim@@HPEAM1MM@Z", "ret": "void", "inputs": list(motion("leaf"))},
+    {"symbol": "?XAnimGetAbsDelta@@YAXPEBUXAnimParts@@PEAM1M@Z", "ret": "void", "inputs": list(motion("sample"))},
     {"symbol": "?XAnim_CalcRotDeltaDuring8@@YAXPEBUXAnimDeltaPart@@MHPEAM@Z", "ret": "void", "inputs": list(during(255))},
     {"symbol": "?XAnim_CalcRotDeltaDuring16@@YAXPEBUXAnimDeltaPart@@MHPEAM@Z", "ret": "void", "inputs": list(during(555))},
     {"symbol": "?XAnim_CalcRotDelta3DDuring8@@YAXPEBUXAnimDeltaPart@@MHPEAM@Z", "ret": "void", "inputs": list(during(66))},

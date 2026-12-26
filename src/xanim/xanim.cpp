@@ -6,6 +6,7 @@
 #include "universal/q_shared.h"
 #include "xanim/dobj.h"
 #include "xanim/xanim.h"
+#include "xanim/xanim_calc.h"
 
 struct fileData_t
 {
@@ -178,6 +179,83 @@ void XAnimInitModelMap(const XModel *const *models, unsigned int numModels, XMod
         for (int j = 0; j < model->numCosmeticBones; ++j)
             MapBone(modelMap, model->boneNames[model->numBones + j], 0x8000 | index++);
     }
+}
+
+// 1423FDFB0
+void XAnimCalcRelDeltaParts(const XAnimParts *parts, float scale, float time1, float time2, XAnimRotPos *result, int quatIndex)
+{
+    if (!parts->bDelta)
+        return;
+
+    float rot[2][2], start[4], end[4];
+    XAnim_CalcDeltaForTime(parts, time1, rot[0], start);
+    XAnim_CalcDeltaForTime(parts, time2, rot[1], end);
+    if (parts->bLoop && time2 < time1)
+    {
+        const XAnimPartTrans *track = parts->deltaPart->trans;
+        if (track && track->size)
+        {
+            int last = 3 * track->size;
+            for (int i = 0; i < 3; ++i)
+            {
+                int distance;
+                if (track->smallTrans)
+                {
+                    const unsigned char *frame = (const unsigned char *)track->frames;
+                    distance = frame[last + i] - frame[i];
+                }
+                else
+                {
+                    const unsigned short *frame = (const unsigned short *)track->frames;
+                    distance = frame[last + i] - frame[i];
+                }
+                end[i] += distance * track->step[i];
+            }
+        }
+    }
+
+    result->rot[2] += (rot[1][0] * rot[0][1] - rot[1][1] * rot[0][0]) * scale;
+    result->rot[3] += (rot[0][0] * rot[1][0] + rot[1][1] * rot[0][1]) * scale;
+
+    float dx = (end[0] - start[0]) * scale;
+    float dy = (end[1] - start[1]) * scale;
+    const float z = rot[quatIndex][0], w = rot[quatIndex][1];
+    float lengthSq = w * w + z * z;
+    if (lengthSq != 0.0f)
+    {
+        float factor = 2.0f / lengthSq;
+        float zz = z * z * factor;
+        float wz = w * z * factor;
+        float x = (1.0f - zz) * dx + wz * dy;
+        dy -= dx * wz + zz * dy;
+        dx = x;
+    }
+    result->weight += scale;
+    result->trans[0] += dx;
+    result->trans[1] += dy;
+    result->trans[2] += (end[2] - start[2]) * scale;
+}
+
+// 1423FE200
+void XAnimCalcAbsDeltaParts(const XAnimParts *parts, float scale, float time, XAnimRotPos *result)
+{
+    float rot[4], pos[4];
+    if (parts->bDelta)
+        XAnim_CalcDeltaForTime(parts, time, rot + 2, pos);
+    else if (parts->bDelta3D)
+    {
+        XAnim_CalcDelta3DForTime(parts, time, rot, pos);
+        result->rot[0] += rot[0] * scale;
+        result->rot[1] += rot[1] * scale;
+    }
+    else
+        return;
+
+    result->rot[2] += rot[2] * scale;
+    result->rot[3] += rot[3] * scale;
+    result->weight += scale;
+    for (int i = 0; i < 3; ++i)
+        result->trans[i] += pos[i] * scale;
 }
 
 // 1423FE6B0
@@ -365,6 +443,41 @@ int XAnimGetCurrentDeathAnim(const XAnimTree *tree, unsigned int infoIndex)
         }
     }
     return -1;
+}
+
+// 142400D80
+void XAnimGetRelDelta(const XAnim *anims, int animIndex, float *rot, float *trans, float time1, float time2)
+{
+    const XAnimEntry &entry = anims->entries[animIndex];
+    XAnimRotPos result = {};
+    if (!entry.numAnims)
+        XAnimCalcRelDeltaParts(entry.parts, 1.0f, time1, time2, &result, 0);
+    if (result.rot[2] == 0.0f && result.rot[3] == 0.0f)
+        result.rot[3] = 1.0f;
+    rot[0] = result.rot[2];
+    rot[1] = result.rot[3];
+    for (int i = 0; i < 3; ++i)
+        trans[i] = result.trans[i];
+}
+
+// 142400E80
+void XAnimGetAbsDelta(const XAnimParts *parts, float *rot, float *trans, float time)
+{
+    XAnimRotPos result = {};
+    XAnimCalcAbsDeltaParts(parts, 1.0f, time, &result);
+    const float *q = result.rot;
+    if (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3] == 0.0f)
+    {
+        rot[0] = rot[1] = rot[2] = 0.0f;
+        rot[3] = 1.0f;
+    }
+    else
+    {
+        for (int i = 0; i < 4; ++i)
+            rot[i] = q[i];
+    }
+    for (int i = 0; i < 3; ++i)
+        trans[i] = result.trans[i];
 }
 
 // 142401230

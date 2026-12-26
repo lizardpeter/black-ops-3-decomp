@@ -19,7 +19,9 @@ struct XAnimParts
     char pad22[2];
     unsigned char bLoop;
     unsigned char bLoopSync;
-    char pad26[4];
+    unsigned char bDelta;
+    unsigned char bDelta3D;
+    char pad28[2];
     unsigned char bExtraChannel;
     char pad2B[0x29];
     float frequency;
@@ -189,3 +191,15 @@ XAnim *XAnimCreateAnimsWithValues(const char *name, int size, int paramCount, bo
 XAnimTree *XAnimCreateTree(XAnim *anims, int server);
 void XAnimFreeTree(XAnimTree *tree, int dobjHandle);
 bool XAnimGetParamValue(const XAnim *anims, int animIndex, const char *paramName, float *outValue);
+
+struct XAnimRotPos
+{
+    float rot[4];
+    float weight;
+    float trans[3];
+};
+
+void XAnimCalcRelDeltaParts(const XAnimParts *parts, float scale, float time1, float time2, XAnimRotPos *result, int quatIndex);
+void XAnimCalcAbsDeltaParts(const XAnimParts *parts, float scale, float time, XAnimRotPos *result);
+void XAnimGetRelDelta(const XAnim *anims, int animIndex, float *rot, float *trans, float time1, float time2);
+void XAnimGetAbsDelta(const XAnimParts *parts, float *rot, float *trans, float time);
