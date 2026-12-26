@@ -2,6 +2,8 @@
 #include <string.h>
 #include "lui/ui_datamodel.h"
 #include "lui/lui_cod.h"
+#include "_external/hks/hks.h"
+#include "universal/sys_thread.h"
 #include "universal/com_table_hash.h"
 #include "universal/dvar.h"
 #include "universal/sys_critsect.h"
@@ -99,7 +101,7 @@ bool UI_Model_SetBool(unsigned short nodeIndex, bool newValue)
 
 struct UIModelSubscriptionEntry
 {
-	void *luaVM;
+	lua_State *luaVM;
 	int luaFuncRef;
 	unsigned short model;
 	unsigned short next;
@@ -300,5 +302,46 @@ void UI_Model_FreeModel(unsigned short index)
 		node.nextSibling = s_firstFreeModelNode;
 		s_firstFreeModelNode = index;
 	}
+	ScopedCriticalSection_Destruct(&lock);
+}
+
+extern int dword_1486F0D98;
+extern int s_uiWeakTableRef;
+extern const dvar_t *unk_148DEE408;
+void lua_rawgeti(lua_State *vm, int table, int key);
+void lua_remove(lua_State *vm, int index);
+void Lua_CoD_LuaStateManager_Error(const char *message, lua_State *vm);
+
+// 142134AF0. Take the next link before handing control to the Lua callback.
+void UI_Model_NotifySubscriptions(unsigned short modelIndex)
+{
+	if (!modelIndex)
+		return;
+	unsigned short subscription = s_modelNodePool[modelIndex].firstSubscription;
+	if (!subscription)
+		return;
+
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_LUI, SCOPED_CRITSECT_NORMAL);
+	if (Sys_IsMainThread())
+		++dword_1486F0D98;
+	do
+	{
+		const UIModelSubscriptionEntry &entry = s_subscriptionPool[subscription];
+		if (entry.model != modelIndex)
+			break;
+		lua_State *vm = entry.luaVM;
+		lua_rawgeti(vm, -10000, s_uiWeakTableRef);
+		lua_rawgeti(vm, -1, entry.luaFuncRef);
+		lua_remove(vm, -2);
+		vm->top->v.ptr = (void *)(unsigned long long)modelIndex;
+		vm->top->t = 2;  // light userdata
+		++vm->top;
+		subscription = entry.next;
+		if (hksi_lua_pcall(vm, 1, 0, 0) && !Dvar_GetBool(unk_148DEE408))
+			Lua_CoD_LuaStateManager_Error("Failed to notify model subscription", vm);
+	} while (subscription);
+	if (Sys_IsMainThread())
+		--dword_1486F0D98;
 	ScopedCriticalSection_Destruct(&lock);
 }

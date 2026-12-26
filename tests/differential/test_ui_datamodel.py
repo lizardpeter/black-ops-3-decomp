@@ -139,3 +139,54 @@ for function in ("UI_Model_FreeModel", "UI_Model_UnsubscribeAndFreeModel"):
                   "inputs": [{"args": [i], "setup": release_tree(head, kind, value)}
                              for i in range(6) for head in (0, 1, 4)
                              for kind, value in ((3, 42), (5, OLD), (6, 0xFFFFFFFE), (6, 8))]})
+
+
+def subscriptions(index, head, main, fail, quiet, detach):
+    from harness import TLS_BLOCK, program_write
+    vm = SCRATCH + 0x8000
+    stack = SCRATCH + 0x9000
+    pool = syms.va("s_subscriptionPool")
+
+    def setup(w):
+        tree_setup(variant=head)(w)
+        w.u64(vm + 0x48, stack)
+        w.u64(TLS_BLOCK + 0x2B0, 12345)
+        w.u64(syms.va("s_mainThreadId"), 12345 if main else 99)
+        w.u32(syms.va("dword_1486F0D98"), 7)
+        w.u32(syms.va("s_uiWeakTableRef"), 125)
+        w.u64(syms.va("unk_148DEE408"), 0x200)
+        for i in range(1, 6):
+            w.u64(pool + i * 16, vm)
+        if head == 2:
+            w.write(pool + 4 * 16 + 12, struct.pack("<H", 15))
+
+    def call(mu):
+        obj = _MACHINES[id(mu)]
+        args = [mu.reg_read(r) for r in (UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9)]
+        top = struct.unpack("<Q", mu.mem_read(vm + 0x48, 8))[0]
+        data = bytes(mu.mem_read(top - 16, 16))
+        depth = bytes(mu.mem_read(syms.va("dword_1486F0D98"), 4))
+        obj.observed.append(("pcall", args[0], *(x & 0xFFFFFFFF for x in args[1:]), data, depth))
+        if detach:
+            program_write(mu, pool + head * 16 + 14, b"\0\0")
+        return fail
+
+    def error(mu):
+        obj = _MACHINES[id(mu)]
+        obj.observed.append(("error", obj.read_cstr(mu.reg_read(UC_X86_REG_RCX)), mu.reg_read(UC_X86_REG_RDX)))
+
+    def api(name, count):
+        def observe(mu):
+            args = [mu.reg_read(r) for r in (UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8)[:count]]
+            _MACHINES[id(mu)].observed.append((name, args[0], *(x & 0xFFFFFFFF for x in args[1:])))
+        return observe
+
+    return {"args": [index], "setup": setup, "fakes": {
+        **LOCKS, "lua_rawgeti": api("lookup", 3), "lua_remove": api("remove", 2),
+        "hksi_lua_pcall": call, "Dvar_GetBool": lambda mu: quiet, "Lua_CoD_LuaStateManager_Error": error}}
+
+
+CASES.append({"symbol": "?UI_Model_NotifySubscriptions@@YAXG@Z", "ret": "void",
+              "inputs": [subscriptions(i, head, main, fail, quiet, detach)
+                         for i in (0, 3) for head in (0, 1, 2, 5) for main in (0, 1)
+                         for fail, quiet in ((0, 0), (1, 0), (1, 1)) for detach in (0, 1)]})
