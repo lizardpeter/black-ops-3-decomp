@@ -322,7 +322,7 @@ class Machine:
         self.images = images
         self._ranges = [(img.base, img.base + img.size) for img in images] + [(TLS_BLOCK, TLS_BLOCK + 0x10000)]
         self._journal = {}
-        self._setup_journal = {}
+        self._setup_journal = []
         self.mu.hook_add(UC_HOOK_MEM_WRITE, self._on_write)
         self.tsc = 0
         self._hooked, self._fakes, self._observe, self._at, self.observed = set(), {}, {}, {}, []
@@ -367,10 +367,11 @@ class Machine:
         mu.reg_write(UC_X86_REG_RAX, dst)
 
     def _setup_write(self, va, data):
-        for i in range(len(data)):
-            if va + i not in self._setup_journal:
-                self._setup_journal[va + i] = bytes(self.mu.mem_read(va + i, 1))
-        self.mu.mem_write(va, data)
+        # Save one block per setup write. Replaying in reverse restores the original
+        # bytes even when a later field write overlaps an earlier structure copy.
+        if data:
+            self._setup_journal.append((va, bytes(self.mu.mem_read(va, len(data)))))
+            self.mu.mem_write(va, data)
 
     def read_cstr(self, va, limit=512):
         try:
@@ -458,7 +459,7 @@ class Machine:
         mu = self.mu
         mu.mem_write(HEAP, b"\0" * HEAP_SIZE)
         mu.mem_write(SCRATCH, b"\0" * SCRATCH_SIZE)
-        self._setup_journal = {}
+        self._setup_journal = []
         self.imports_called = []
         self.tsc = 0x100000000
         self._fakes, self._observe, self.observed = dict(fakes or {}), dict(observe or {}), []
@@ -517,10 +518,10 @@ class Machine:
             returned_str = self.read_cstr(ptr) if ptr else None  # before rollback: it may point at a written global
         for a, old in self._journal.items():
             mu.mem_write(a, old)
-        for a, old in self._setup_journal.items():
+        for a, old in reversed(self._setup_journal):
             mu.mem_write(a, old)
         self._journal = {}
-        self._setup_journal = {}
+        self._setup_journal = []
         observed, self._fakes, self._observe, self._at = self.observed, {}, {}, {}
         if fault:
             return fault, [], globals_written, observed
