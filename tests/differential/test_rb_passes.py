@@ -304,7 +304,7 @@ NVAPI = {"NvAPI_D3D_GetObjectHandleForResource": handle, "NvAPI_D3D_BeginResourc
 UPLOAD = {"?sub_141D7EC90@@YAXPEAUGfxBuffer@@PEBXI@Z": noted("sub_141D7EC90", "q", "q", "i")}
 FLUSH = {"?R_FlushConstantBuffers@@YAXPEAD@Z": on_state("R_FlushConstantBuffers")}
 
-LIT = {**without("R_SetBuffer", "R_SetShaderTexture"), "sub_141D909A0": view_time("sub_141D909A0", True), "sub_141D90AE0": view_time("sub_141D90AE0", False),
+LIT = {**without("R_SetBuffer", "R_SetShaderTexture"), "R_SetGameTime": view_time("R_SetGameTime", True), "R_SetSubpixelOffset": view_time("R_SetSubpixelOffset", False),
        "sub_141D5B530": noted("sub_141D5B530", "q", "b"), "NvAPI_D3D11_BeginUAVOverlap": noted("begin overlap", "q"),
        "NvAPI_D3D11_EndUAVOverlap": noted("end overlap", "q")}
 

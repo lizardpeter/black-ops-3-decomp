@@ -278,8 +278,8 @@ WHOLE = {
     "?sub_141D4AA40@@YAXPEAXPEBUGfxWorkerJob@@PEAD@Z": recorded, "R_DrawViewmodelShadowMaps": drawing("R_DrawViewmodelShadowMaps", 1),
     "R_DrawSunShadowMap": drawing("R_DrawSunShadowMap", 2), "R_DrawSpotShadowMap": drawing("R_DrawSpotShadowMap", 2, True),
     "R_DrawFxShadowMap": drawing("R_DrawFxShadowMap", 2), "sub_141D5C6B0": only("sub_141D5C6B0"), "RB_SSAO": only("RB_SSAO"),
-    "sub_141D4A810": on_state("sub_141D4A810", "i"), "R_Set3D": on_state("R_Set3D"), "sub_141D909A0": view_time("sub_141D909A0", True),
-    "sub_141D90AE0": view_time("sub_141D90AE0", False), "sub_141DEE880": on_state("sub_141DEE880"), "sub_141D5B530": upload_lights,
+    "sub_141D4A810": on_state("sub_141D4A810", "i"), "R_Set3D": on_state("R_Set3D"), "R_SetGameTime": view_time("R_SetGameTime", True),
+    "R_SetSubpixelOffset": view_time("R_SetSubpixelOffset", False), "sub_141DEE880": on_state("sub_141DEE880"), "sub_141D5B530": upload_lights,
     "R_GetClearColor": color, "?RB_SetTexturesForDeferred@@YAXPEADPEBDG@Z": on_state("RB_SetTexturesForDeferred", "q", "h", resizes=True),
     "?RB_SetDeferredLightingConstants@@YAXPEADPEBD@Z": on_state("RB_SetDeferredLightingConstants", "q"),
 }

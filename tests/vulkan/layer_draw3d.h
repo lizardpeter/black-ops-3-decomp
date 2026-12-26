@@ -136,8 +136,8 @@ void R_DrawEmissiveFX(const char *, const char *, char *, int) {}
 void R_DrawViewModelTrans(const char *, const char *, char *, int) {}
 void sub_141D4D750(char *state, char *, const char *) { STEP("4D750"); }
 bool R_GetClearColor(float *color) { return color[0] = color[1] = color[2] = color[3] = 1, s_threeDvars[0] != 0; }
-void sub_141D909A0(char *state, unsigned char notJittered, float time) { STEP("909A0", notJittered, (unsigned long long)time); }
-void sub_141D90AE0(char *state, unsigned char notJittered) { STEP("90AE0", notJittered); }
+void R_SetGameTime(char *state, unsigned char temporalSuperSampling, float time) { STEP("909A0", temporalSuperSampling, (unsigned long long)time); }
+void R_SetSubpixelOffset(char *state, unsigned char temporalSuperSampling) { STEP("90AE0", temporalSuperSampling); }
 void RB_DrawDepthPrepassCommandBuffer(char *state, const char *, int when) { STEP("4A1A0", (unsigned)when); }
 static void NoteLighting(char *state, char *, const char *) { STEP("5CA10"); }
 void RB_SSSBlur(char *state, char *, const char *) { STEP("6C570"); }

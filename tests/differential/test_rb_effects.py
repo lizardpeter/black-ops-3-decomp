@@ -363,8 +363,8 @@ def oit_inputs():
     return out
 
 
-BASE = {**without("R_SetBuffer", "R_SetShaderTexture"), **FLUSH, "sub_141D909A0": view_time("sub_141D909A0", True),
-        "sub_141D90AE0": view_time("sub_141D90AE0", False), "sub_141DC7F90": on_state("sub_141DC7F90"), "sub_141DEE880": on_state("sub_141DEE880"),
+BASE = {**without("R_SetBuffer", "R_SetShaderTexture"), **FLUSH, "R_SetGameTime": view_time("R_SetGameTime", True),
+        "R_SetSubpixelOffset": view_time("R_SetSubpixelOffset", False), "sub_141DC7F90": on_state("sub_141DC7F90"), "sub_141DEE880": on_state("sub_141DEE880"),
         "R_SetPixelShaderUAVs": pixel_views}
 CASES = [
     {"symbol": "?RB_FxFXAA@@YAXPEADPEBD@Z", "ret": "void", "inputs": fxaa_inputs(), "fakes": BASE},

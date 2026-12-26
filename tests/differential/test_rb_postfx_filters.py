@@ -391,7 +391,7 @@ def table_inputs():
     return out
 
 
-TABLE_CALLS = {"R_Set3D": "q", "sub_141D909A0": "qbf", "sub_141D90AE0": "qb", "sub_141D457F0": "qhbhb",
+TABLE_CALLS = {"R_Set3D": "q", "R_SetGameTime": "qbf", "R_SetSubpixelOffset": "qb", "sub_141D457F0": "qhbhb",
                "Sys_EnterCriticalSection": "i", "Sys_LeaveCriticalSection": "i"}
 CASES.append({"symbol": "?RB_PostFxFromTable@@YAXPEADPEBDH@Z", "ret": "void", "inputs": table_inputs(),
               "observe": {**TABLE_CALLS, "RB_PostFx": "qqib", "RB_GenericFilterFX": "qqb", "Dvar_GetInt": "q",

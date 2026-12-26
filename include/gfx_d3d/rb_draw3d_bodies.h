@@ -377,9 +377,9 @@ inline void BeginView(char *state, const char *viewInfo)
 	*(int *)(state + STATE_VIEWPORT_X) = 0;
 	R_Set3D(state);
 	*(int *)(state + STATE_VIEW_22F8) = 0;
-	const bool notJittered = !View<char>(viewInfo, VI_NOT_JITTERED);
-	sub_141D909A0(state, notJittered, *(const float *)(state + STATE_VIEW_TIME + 4));
-	sub_141D90AE0(state, notJittered);
+	const bool temporalSuperSampling = !View<char>(viewInfo, VI_NOT_JITTERED);
+	R_SetGameTime(state, temporalSuperSampling, *(const float *)(state + STATE_VIEW_TIME + 4));
+	R_SetSubpixelOffset(state, temporalSuperSampling);
 }
 
 inline void SetViewRect(char *state, const char *viewInfo)

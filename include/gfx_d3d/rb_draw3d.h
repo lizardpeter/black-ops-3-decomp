@@ -18,8 +18,8 @@ void R_DrawViewModelTrans(const char *viewInfo, const char *drawList, char *stat
 // Steps of a scene
 void sub_141D4D750(char *state, char *data, const char *viewInfo);
 bool R_GetClearColor(float *color);              // what to clear the view with, if it is to be
-void sub_141D909A0(char *state, unsigned char notJittered, float time);
-void sub_141D90AE0(char *state, unsigned char notJittered);
+void R_SetGameTime(char *state, unsigned char temporalSuperSampling, float time);
+void R_SetSubpixelOffset(char *state, unsigned char temporalSuperSampling);
 void RB_DrawDepthPrepassCommandBuffer(char *state, const char *viewInfo, int when);
 void RB_DeferredLighting(char *state, char *data, const char *viewInfo);
 void RB_SSSBlur(char *state, char *data, const char *viewInfo);
