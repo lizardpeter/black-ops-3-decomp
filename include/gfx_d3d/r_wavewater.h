@@ -14,7 +14,7 @@ struct WaveWaterGrid
 {
 	float height[40 * 40];
 	float lastHeight[40 * 40];
-	char unknown3200[0x640];
+	unsigned char obstruction[40 * 40];
 	WaveWaterFillSet fillSets[1024];
 	int fillSetCount;
 };
@@ -58,3 +58,4 @@ int r_wavewater_grid_updateCallback(char *batch);
 int r_wavewater_draw_nodeCallback(char *batch);
 void sub_141E12E00();
 bool R_WaveWaterGetHeight(const float *point, int index, float *height);
+bool sub_141E11320(QNode *node, const float *point, float *height);

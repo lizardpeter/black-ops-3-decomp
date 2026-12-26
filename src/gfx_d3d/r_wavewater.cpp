@@ -1,5 +1,6 @@
 // Water grids and their neighbours in the quadtree. Names from PS4 gfx_d3d/r_wavewater.cpp.
 
+#include <math.h>
 #include <string.h>
 
 #include "gfx_d3d/r_wavewater.h"
@@ -231,7 +232,6 @@ void R_WaveWaterUpdateCmd(const char *cmd);
 void sub_141E0C1F0(QNode *node, const char *first, const char *second);
 void sub_141E0F8B0(WaveWaterGrid *grid, const float *kernel, float *result);
 void sub_141E0FA80(WaveWaterGrid *grid, const float *result, float a, float b, float c, float d);
-bool sub_141E11320(QNode *node, const float *point, float *height);
 
 // Small jobs store the command directly in the batch. The size is read again after executing it.
 static bool ExternalInput(const char *batch)
@@ -318,4 +318,43 @@ bool R_WaveWaterGetHeight(const float *point, int index, float *height)
 		return false;
 	*height += *base;
 	return true;
+}
+
+static float ClampGridCoord(float x)
+{
+	x = x < 32.0f ? x : 32.0f;
+	return x < 0.0f ? 0.0f : x;
+}
+
+// 141E11320  Add the bilinear sample at each resolution, stopping at the finest available grid.
+bool sub_141E11320(QNode *node, const float *point, float *height)
+{
+	while (node->obstruction)
+	{
+		const float cell = (node->maxs[0] - node->mins[0]) * (1.0f / 32.0f);
+		float x = (point[0] - node->mins[0]) / cell;
+		float y = (point[1] - node->mins[1]) / cell;
+		const WaveWaterGrid *grid = node->grid;
+		if (grid)
+		{
+			x = ClampGridCoord(x);
+			y = ClampGridCoord(y);
+			const int col = (int)floorf(x), row = (int)floorf(y);
+			const int index = col + 4 + (row + 4) * 40;
+			const unsigned char *mask = grid->obstruction + index;
+			if (mask[0] == 127 && mask[1] == 127 && mask[40] == 127 && mask[41] == 127)
+				return false;
+
+			const float *h = grid->height + index;
+			const float tx = x - col, ty = y - row;
+			const float a = h[0] * (1.0f - tx) + h[1] * tx;
+			const float b = h[40] * (1.0f - tx) + h[41] * tx;
+			*height = (1.0f - ty) * a + ty * b + *height;
+		}
+		QNode *child = node->children[(x >= 16.0f ? 2 : 0) + (y >= 16.0f)];
+		if (!child || (!child->grid && node->grid))
+			return true;
+		node = child;
+	}
+	return false;
 }

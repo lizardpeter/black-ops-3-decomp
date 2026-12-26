@@ -176,3 +176,29 @@ CASES += [
     {"symbol": "?R_WaveWaterGetHeight@@YA_NPEBMHPEAM@Z", "ret": "char", "observe": {"sub_141E11320": "q"},
      "inputs": [height_case(*args) for args in itertools.product((-2, -1, 0, 5, 6), (-3, -2, 0, 6, 7), (0, 2), (0, 1), (0, 1))]},
 ]
+
+
+def sample_cases():
+    rng = random.Random(0x141E11320)
+    samples = [struct.pack("<1600f", *(rng.uniform(-10, 10) for _ in range(1600))) for i in range(5)]
+
+    def setup(mode):
+        def prepare(w):
+            tree(5, False)(w)
+            for i in range(5):
+                x = -16 + (32 if i > 2 else 0)
+                y = -16 + (32 if i in (2, 4) else 0)
+                size = 32 if i else 64
+                w.write(node(i) + 0x30, struct.pack("<6fi", x, y, 0, x + size, y + size, 0, int(mode != i)))
+                if mode == 5 and not i or mode == 6 and i:
+                    w.u64(node(i) + 0x28, 0)
+                mask = (b"\x7f" if mode == 7 and i or mode == 8 and not i else b"\x7f\0") * 1600
+                w.write(grid(i), samples[i])
+                w.write(grid(i) + 0x3200, mask[:1600])
+        return prepare
+
+    for x, y, mode in itertools.product((-18, -2.3, 16, 49), (-16, 15.75, 16, 47.2), range(10)):
+        yield {"args": [node(0), struct.pack("<ff", x, y), struct.pack("<f", 1.25)], "setup": setup(mode)}
+
+
+CASES.append({"symbol": "?sub_141E11320@@YA_NPEAUQNode@@PEBMPEAM@Z", "ret": "char", "inputs": list(sample_cases())})
