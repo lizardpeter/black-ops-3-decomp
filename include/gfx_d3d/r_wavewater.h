@@ -1,0 +1,39 @@
+// gfx_d3d/r_wavewater.h: the water quadtree and its simulation grids. Names from the PS4 build.
+#pragma once
+
+#include <stddef.h>
+
+struct WaveWaterFillSet
+{
+	short count;
+	short coords[3];
+	short target;
+};
+
+struct WaveWaterGrid
+{
+	float height[40 * 40];
+	float lastHeight[40 * 40];
+	char unknown3200[0x640];
+	WaveWaterFillSet fillSets[1024];
+	int fillSetCount;
+};
+static_assert(offsetof(WaveWaterGrid, fillSets) == 0x3840 && offsetof(WaveWaterGrid, fillSetCount) == 0x6040, "WaveWaterGrid");
+
+struct QNode
+{
+	QNode *children[4];
+	QNode *parent;
+	WaveWaterGrid *grid;
+	float mins[3], maxs[3];
+	int obstruction;
+};
+static_assert(sizeof(QNode) == 0x50 && offsetof(QNode, grid) == 0x28, "QNode");
+
+WaveWaterFillSet *sub_141E0ABB0(WaveWaterFillSet *set);
+QNode *GetNeighborNode(QNode *node, int dir);
+char *sub_141E0AC80(char *entry);
+void sub_141E0AED0(QNode *node, WaveWaterGrid **neighbors);
+bool sub_141E0DA30(const float *point, const float *polygon, int count);
+void R_CopyGridHeights(QNode *node);
+void R_FillInObstructionsRecursive(QNode *node);
