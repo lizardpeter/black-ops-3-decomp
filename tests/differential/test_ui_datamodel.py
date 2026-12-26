@@ -145,9 +145,9 @@ def subscriptions(index, head, main, fail, quiet, detach):
     from harness import TLS_BLOCK, program_write
     vm = SCRATCH + 0x8000
     stack = SCRATCH + 0x9000
-    pool = syms.va("s_subscriptionPool")
 
     def setup(w):
+        pool = syms.va("s_subscriptionPool")
         tree_setup(variant=head)(w)
         w.u64(vm + 0x48, stack)
         w.u64(TLS_BLOCK + 0x2B0, 12345)
@@ -168,7 +168,7 @@ def subscriptions(index, head, main, fail, quiet, detach):
         depth = bytes(mu.mem_read(syms.va("dword_1486F0D98"), 4))
         obj.observed.append(("pcall", args[0], *(x & 0xFFFFFFFF for x in args[1:]), data, depth))
         if detach:
-            program_write(mu, pool + head * 16 + 14, b"\0\0")
+            program_write(mu, syms.va("s_subscriptionPool") + head * 16 + 14, b"\0\0")
         return fail
 
     def error(mu):
@@ -190,3 +190,33 @@ CASES.append({"symbol": "?UI_Model_NotifySubscriptions@@YAXG@Z", "ret": "void",
               "inputs": [subscriptions(i, head, main, fail, quiet, detach)
                          for i in (0, 3) for head in (0, 1, 2, 5) for main in (0, 1)
                          for fail, quiet in ((0, 0), (1, 0), (1, 1)) for detach in (0, 1)]})
+
+
+def init_setup(w):
+    tree_setup()(w)
+    reset_setup(w)
+    w.u64(syms.va("unk_14310FF38"), ALLOC)
+
+
+def create_hunk(mu):
+    from unicorn.x86_const import UC_X86_REG_RSP
+    machine = _MACHINES[id(mu)]
+    buffer, size, allocator, mode = (mu.reg_read(r) for r in
+                                     (UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_R8, UC_X86_REG_R9))
+    flags, label, extra = struct.unpack("<I4xQI", mu.mem_read(mu.reg_read(UC_X86_REG_RSP) + 40, 20))
+    machine.observed.append(("hunk", buffer, size, allocator, mode, flags, machine.read_cstr(label), extra))
+    return HUNK
+
+
+def controller_key(mu):
+    from harness import program_write
+    fmt = _MACHINES[id(mu)].read_cstr(mu.reg_read(UC_X86_REG_R8))
+    key = fmt % (mu.reg_read(UC_X86_REG_R9) & 0xFFFFFFFF)
+    program_write(mu, mu.reg_read(UC_X86_REG_RCX), key + b"\0")
+    return len(key)
+
+
+CASES.append({"symbol": "?UI_Model_Init@@YAXXZ", "ret": "void", "limit": 4000000,
+              "inputs": [{"args": [], "setup": init_setup}],
+              "fakes": {**LOCKS, ALLOC: create_hunk, "Com_sprintf": controller_key,
+                        "UI_Model_NotifySubscriptions": notify}})

@@ -62,3 +62,4 @@ void sub_142134D10();
 void sub_1421355D0(unsigned short subscription);
 void UI_Model_UnsubscribeAndFreeModel(unsigned short index);
 void UI_Model_FreeModel(unsigned short index);
+void UI_Model_Init();

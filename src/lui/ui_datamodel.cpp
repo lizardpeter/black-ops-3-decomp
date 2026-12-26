@@ -9,6 +9,7 @@
 #include "universal/sys_critsect.h"
 #include "qcommon/qcommon.h"
 #include "universal/q_shared.h"
+#include "universal/q_string.h"
 
 // 142135370
 int UI_Model_GetInt(unsigned short nodeIndex)
@@ -344,4 +345,43 @@ void UI_Model_NotifySubscriptions(unsigned short modelIndex)
 	if (Sys_IsMainThread())
 		--dword_1486F0D98;
 	ScopedCriticalSection_Destruct(&lock);
+}
+
+extern unsigned short s_controllerModels[];
+extern unsigned short s_messageDialogModel;
+extern unsigned short s_messageDialogFields[6];
+extern const char *const s_messageDialogKeys[6];
+extern char s_modelStringBuffer[0xC0000];
+extern UIModelStringHunk *(*unk_14310FF38)(void *, int, int, int, int, const char *, int);
+
+// 142134D80. The Store build also creates the persistent message dialog.
+void UI_Model_Init()
+{
+	s_modelStringHunk = unk_14310FF38(s_modelStringBuffer, sizeof(s_modelStringBuffer), 5, 2, 0, "UIModelAllocator", 0);
+	for (unsigned short i = 0; i < 0x9000; ++i)
+	{
+		UIModelNode &node = s_modelNodePool[i];
+		memset(&node, 0, sizeof(node));
+		node.index = i;
+		node.nextSibling = i + 1;
+	}
+	s_modelNodePool[0x8FFF].nextSibling = 0;
+	s_firstFreeModelNode = 1;
+	sub_142134D10();
+
+	s_globalModel = UI_Model_AllocateNode(0, "global", true);
+	for (int i = 0; i < 2; ++i)
+	{
+		char key[64];
+		Com_sprintf(key, sizeof(key), "controller%d", i);
+		s_controllerModels[i] = UI_Model_AllocateNode(s_globalModel, key, true);
+	}
+
+	if (!UI_Model_GetModelFromPath(s_globalModel, "messageDialog", false, false))
+	{
+		s_messageDialogModel = UI_Model_GetModelFromPath(s_globalModel, "messageDialog", true, true);
+		for (int i = 0; i < 6; ++i)
+			s_messageDialogFields[i] = UI_Model_GetModelFromPath(s_messageDialogModel, s_messageDialogKeys[i], true, true);
+		UI_Model_SetInt(s_messageDialogFields[2], 0);
+	}
 }
