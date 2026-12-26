@@ -96,3 +96,28 @@ SndPan *sub_14265C8A0()
 			return &globals->pans[i];
 	return globals->pans;
 }
+
+// 14265CAB0
+void *SND_FindRowDuck(unsigned int id)
+{
+	return FindBankRow(id, &SndBank::ducks, &SndBank::duckCount, false);
+}
+
+// The attenuation and low-pass filter patches both use the duck row.
+// 14265CC30
+void *sub_14265CC30(unsigned int id)
+{
+	return SND_FindRowDuck(id);
+}
+
+// 14265CC40
+void *sub_14265CC40(unsigned int id)
+{
+	return SND_FindRowDuck(id);
+}
+
+// 14265CC50
+void *SND_FindRowReverb(unsigned int id)
+{
+	return FindBankRow(id, &SndBank::reverbs, &SndBank::reverbCount, false);
+}

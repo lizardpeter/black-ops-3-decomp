@@ -215,3 +215,15 @@ const SndAliasList *SND_BankAliasLookup(unsigned int id)
 	ScopedCriticalSection_Destruct(&lock);
 	return result;
 }
+
+// 142655FB0
+SndReverb *SND_GetReverb(unsigned int id)
+{
+	return FindBankRow(id, &SndBank::reverbs, &SndBank::reverbCount, true);
+}
+
+// 142656140
+SndDuck *SND_GetDuckById(unsigned int id)
+{
+	return FindBankRow(id, &SndBank::ducks, &SndBank::duckCount, true);
+}

@@ -234,3 +234,29 @@ def playback_from_bank(streamed, loaded):
 CASES.append({"symbol": "?SND_GetPlaybackTime@@YAHPEBD@Z", "ret": "int",
               "inputs": playback_inputs() + [playback_from_bank(s, l) for s in (False, True) for l in (False, True)],
               "observe": {"SND_BankAliasLookup": "i", "SND_AssetBankFindEntry": "i", "SND_AssetBankFindLoaded": "i"}})
+
+
+def effect_bank(key, inactive, last):
+    def setup(w):
+        init_banks(w)
+        for i in (1, 31):
+            if i == 31 and not last:
+                continue
+            slot = LOADS + LOAD_SIZE * i
+            bank = SCRATCH + 0x1000 * i
+            w.u64(slot, bank)
+            w.u32(slot + 0x125C, inactive if i == 1 else 0)
+            for offset, rows, stride in ((0x38, bank + 0x100, 0xA0), (0x48, bank + 0x500, 0x88)):
+                w.u32(bank + offset, 4)
+                w.u64(bank + offset + 8, rows)
+                for j, value in enumerate((7, 0, 0xFFFFFFFF, 7)):
+                    w.u32(rows + stride * j + 0x40, value)
+    return {"args": [key], "setup": setup}
+
+
+for symbol in ("?SND_GetDuckById@@YAPEAUSndDuck@@I@Z", "?SND_GetReverb@@YAPEAUSndReverb@@I@Z",
+               "?SND_FindRowDuck@@YAPEAXI@Z", "?SND_FindRowReverb@@YAPEAXI@Z",
+               "?sub_14265CC30@@YAPEAXI@Z", "?sub_14265CC40@@YAPEAXI@Z"):
+    CASES.append({"symbol": symbol, "ret": "int64", "observe": BANK_LOCK, "fakes": LOCK_FAKES, "inputs": [
+        effect_bank(key, inactive, last) for key in (0, 7, 8, 0xFFFFFFFF)
+        for inactive in (0, 1, 0x100) for last in (False, True)]})

@@ -81,3 +81,7 @@ SndMaster *SND_GetMaster(unsigned int id);
 SndFutz *SND_GetFutz(unsigned int id);
 SndCurve *SND_GetCurveById(unsigned int id);
 SndPan *sub_14265C8A0();
+void *SND_FindRowDuck(unsigned int id);
+void *SND_FindRowReverb(unsigned int id);
+void *sub_14265CC30(unsigned int id);
+void *sub_14265CC40(unsigned int id);

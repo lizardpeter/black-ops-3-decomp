@@ -1,5 +1,7 @@
-// sound/snd_bank.h: fields used for playback time, in the Store build.
+// sound/snd_bank.h: bank and asset lookups in the Store build.
 #pragma once
+
+#include "universal/sys_critsect.h"
 
 #pragma pack(push, 4)
 struct SndAssetBankEntry
@@ -57,12 +59,30 @@ struct SndAliasIndex
 	unsigned short next;
 };
 
+struct SndReverb
+{
+	char name[64];
+	unsigned int id;
+	char pad44[0x5C];
+};
+
+struct SndDuck
+{
+	char name[64];
+	unsigned int id;
+	char pad44[0x44];
+};
+
 struct SndBank
 {
 	char pad00[0x20];
 	unsigned int aliasCount;
 	SndAliasList *aliases;
 	SndAliasIndex *aliasIndex;
+	unsigned int reverbCount;  // +0x38
+	SndReverb *reverbs;
+	unsigned int duckCount;    // +0x48
+	SndDuck *ducks;
 };
 
 struct SndAssetBank
@@ -110,3 +130,33 @@ extern SndBankGlobals g_sb;
 
 const SndAliasList *SND_BankAliasLookupCache(unsigned int id);
 bool SND_AssetInUse(unsigned int assetId, const SndBankLoad *load);
+SndReverb *SND_GetReverb(unsigned int id);
+SndDuck *SND_GetDuckById(unsigned int id);
+
+// Sound patches search all banks. The runtime getters skip inactive banks.
+template <typename Row>
+static Row *FindBankRow(unsigned int id, Row *SndBank::*rows, unsigned int SndBank::*count, bool activeOnly)
+{
+	ScopedCriticalSection lock;
+	ScopedCriticalSection_Construct(&lock, CRITSECT_SOUND_BANK, SCOPED_CRITSECT_NORMAL);
+	Row *result = nullptr;
+	for (const SndBankLoad &load : g_sb.loads)
+	{
+		const SndBank *bank = load.bank;
+		if (!bank || (activeOnly && load.inactive))
+			continue;
+		for (unsigned int i = 0; i < bank->*count; ++i)
+		{
+			Row *row = &(bank->*rows)[i];
+			if (row->id == id)
+			{
+				result = row;
+				break;
+			}
+		}
+		if (result)
+			break;
+	}
+	ScopedCriticalSection_Destruct(&lock);
+	return result;
+}
