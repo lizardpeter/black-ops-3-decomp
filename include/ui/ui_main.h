@@ -2,13 +2,27 @@
 // Store build's code has the same shape; others are descriptive.
 #pragma once
 
+#include "universal/q_string.h"
+
 struct dvar_t;
 
-// ScreenPlacement (PS4 name), 0x7C bytes in the Store build; only the scale is used here.
+// ScreenPlacement (PS4 name), 0x7C bytes in the Store build. Fields also set by R_UI3D_SetupTextureWindow.
 struct ScreenPlacement
 {
 	float scaleVirtualToReal[2];
-	unsigned char rest[0x74];
+	float scaleVirtualToFull[2];
+	float scaleRealToVirtual[2];
+	float virtualViewableMin[2];     // +0x18
+	float virtualViewableMax[2];
+	unsigned char unknown28[0x10];
+	float realViewportBase[2];       // +0x38
+	float realViewportSize[2];
+	unsigned char unknown48[8];
+	float realViewableMin[2];        // +0x50
+	float realViewableMax[2];
+	unsigned char unknown60[0x10];
+	float subScreen[2];              // +0x70
+	float hudSplitscreenScale;
 };
 static_assert(sizeof(ScreenPlacement) == 0x7C, "ScreenPlacement");
 
@@ -33,8 +47,6 @@ extern int dword_15492622C;              // the live clock's offset in seconds, 
 bool Live_SystemInfo(int controllerIndex, int info, char *buffer, int bufferSize);
 // 141FB63D0: a time as text
 const char *LiveStorage_GetLocalizedTimeString(int seconds, int arg2, int arg3);
-// 1423B4C10: snprintf into dest, always terminated
-void Com_sprintf(char *dest, int size, const char *format, ...);
 // 142364110: the UI font for a scale (ui_smallFont, ui_bigFont, ... thresholds)
 Font_s *UI_GetFontHandle(float scale);
 // 141D9B8B0: the width of text in pixels (the first argument is not read)
