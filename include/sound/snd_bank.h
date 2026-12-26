@@ -31,7 +31,9 @@ struct SndAliasList
 };
 static_assert(sizeof(SndAliasList) == 0x28, "sound alias list");
 
-const SndAliasList *SND_FindAliasId(unsigned int id);
+const SndAliasList *SND_BankAliasLookup(unsigned int id);
 bool SND_AssetBankFindEntry(unsigned int id, const SndAssetBankEntry **entry, int *file);
 bool SND_AssetBankFindLoaded(unsigned int id, const SndAssetBankEntry **entry, const void **data);
 int SND_GetPlaybackTime(const char *name);
+const SndAliasList *SND_FindAlias(const char *name);
+bool SND_HasLoadingBanks();

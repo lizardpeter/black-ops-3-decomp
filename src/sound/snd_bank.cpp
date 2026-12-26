@@ -1,4 +1,5 @@
 #include "sound/snd_bank.h"
+#include "sound/snd_globals.h"
 #include "sound/snd_utils.h"
 
 // 142654910
@@ -27,7 +28,7 @@ int SND_GetPlaybackTime(const char *name)
 	const unsigned int id = SND_HashName(name);
 	if (!id)
 		return -1;
-	const SndAliasList *list = SND_FindAliasId(id);
+	const SndAliasList *list = SND_BankAliasLookup(id);
 	if (!list)
 		return -1;
 
@@ -57,4 +58,22 @@ int SND_GetPlaybackTime(const char *name)
 			longest = duration;
 	}
 	return longest;
+}
+
+// 142655E10
+const SndAliasList *SND_FindAlias(const char *name)
+{
+	if (!g_snd.init || !name || !*name)
+		return nullptr;
+	const unsigned int id = SND_HashName(name);
+	if (!g_snd.init || !id)
+		return nullptr;
+	const SndAliasList *list = SND_BankAliasLookup(id);
+	return list && list->count ? list : nullptr;
+}
+
+// 1426575F0
+bool SND_HasLoadingBanks()
+{
+	return g_snd.init && !g_snd.bankUpdateStatus;
 }

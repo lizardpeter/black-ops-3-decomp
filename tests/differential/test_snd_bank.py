@@ -35,7 +35,7 @@ def playback(assets, name=b"sound\0", present=True, head=True):
         return find
 
     return {"args": [name], "setup": setup, "fakes": {
-        "SND_FindAliasId": lambda mu: SCRATCH if present else 0,
+        "SND_BankAliasLookup": lambda mu: SCRATCH if present else 0,
         "SND_AssetBankFindEntry": lookup("streamed"), "SND_AssetBankFindLoaded": lookup("loaded")}}
 
 
@@ -54,4 +54,37 @@ def playback_inputs():
 
 
 CASES.append({"symbol": "?SND_GetPlaybackTime@@YAHPEBD@Z", "ret": "int", "inputs": playback_inputs(),
-              "observe": {"SND_FindAliasId": "i", "SND_AssetBankFindEntry": "i", "SND_AssetBankFindLoaded": "i"}})
+              "observe": {"SND_BankAliasLookup": "i", "SND_AssetBankFindEntry": "i", "SND_AssetBankFindLoaded": "i"}})
+
+
+def find_alias(name, init, count, stop_during_hash=False):
+    def setup(w):
+        w.u32(0x1433BFD84, init)
+        if count is not None:
+            w.u32(SCRATCH + 0x18, count)
+
+    fakes = {"SND_BankAliasLookup": lambda mu: SCRATCH if count is not None else 0}
+    if stop_during_hash:
+        def stop(mu):
+            mu.mem_write(0x1433BFD84, bytes(4))
+            return 1
+
+        fakes["SND_HashName"] = stop
+    return {"args": [name], "setup": setup, "fakes": fakes}
+
+
+def loading(init, status):
+    def setup(w):
+        w.u32(0x1433BFD84, init)
+        w.u32(0x14347F57C, status)
+    return {"args": [], "setup": setup}
+
+
+CASES.extend([
+    {"symbol": "?SND_FindAlias@@YAPEBUSndAliasList@@PEBD@Z", "ret": "int64",
+     "observe": {"SND_HashName": "s", "SND_BankAliasLookup": "i"},
+     "inputs": [find_alias(name, init, count) for name in (0, b"\0", b"Sound_A\0") for init in (0, 1)
+                for count in (None, 0, 1, 0x80000000)] + [find_alias(b"Sound_B\0", 1, 1, True)]},
+    {"symbol": "?SND_HasLoadingBanks@@YA_NXZ", "ret": "char",
+     "inputs": [loading(init, status) for init in (0, 1, 256, -1) for status in (0, 1, 0x100, 0xFF)]},
+])
