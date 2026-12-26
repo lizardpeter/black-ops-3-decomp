@@ -1,10 +1,118 @@
 // xanim/xanim.cpp (reconstructed)
 #include <math.h>
 #include <string.h>
+#include "qcommon/qcommon.h"
 #include "script/scr_memtree.h"
 #include "universal/q_shared.h"
 #include "xanim/dobj.h"
 #include "xanim/xanim.h"
+
+struct fileData_t
+{
+    void *data;
+    fileData_t *next;
+    unsigned char type;
+};
+
+extern char *s_hunkData;
+extern int s_hunkTotal;
+extern fileData_t *com_hunkData;
+extern char *gScrMemTreeGlob;
+
+void *DB_FindXAssetHeader(int type, const char *name, bool errorIfMissing, int waitTime);
+unsigned int SL_GetLowercaseString(const char *name, unsigned int user, int len, int type);
+unsigned int MT_AllocIndex(int size);
+void MT_FreeIndex(unsigned int index, int size);
+
+static unsigned int AnimName(const char *name)
+{
+    int len = 0;
+    while (name[len])
+        ++len;
+    return SL_GetLowercaseString(name, 0, len + 1, 13);
+}
+
+// 1423FD840
+void XAnimCreate(XAnim *anims, int animIndex, const char *name)
+{
+    XAnimParts *parts = (XAnimParts *)DB_FindXAssetHeader(3, name, true, -1);
+    XAnimEntry &entry = anims->entries[animIndex];
+    entry.type = 1;
+    entry.numAnims = 0;
+    entry.parts = parts;
+    if (anims->debugAnimNames)
+        anims->debugAnimNames[animIndex] = AnimName(name);
+}
+
+// 1423FD8D0
+void XAnimBlend(XAnim *anims, int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags)
+{
+    XAnimEntry &entry = anims->entries[animIndex];
+    entry.numAnims = num;
+    entry.blend.flags = flags;
+    entry.blend.children = children;
+    for (unsigned int i = 0; i < num; ++i)
+        anims->entries[entry.blend.children + i].parent = animIndex;
+
+    if (entry.numAnims && (entry.blend.flags & 0x10))
+    {
+        for (unsigned int i = entry.parent; i; i = anims->entries[i].parent)
+            if (anims->entries[i].numAnims && (anims->entries[i].flags & 0x10))
+                Com_Error_("", 0, ERR_SERVERDISCONNECT, "\x15" "Do not nest additives");
+    }
+    if (anims->debugAnimNames)
+        anims->debugAnimNames[animIndex] = AnimName(name);
+}
+
+// 1423FD9E0
+XAnim *XAnimCreateAnimsWithValues(const char *name, int size, int paramCount, bool makeSearchable, XAnimAlloc alloc)
+{
+    int bytes = 0x28 + size * 0x18 + paramCount * 0x14;
+    if (makeSearchable)
+        bytes += size * 12;
+    XAnim *anims = (XAnim *)alloc(bytes);
+    memset(anims, 0, bytes);
+    anims->size = size;
+    anims->paramSize = paramCount;
+    XAnimParam *params = (XAnimParam *)(anims->entries + size);
+    if (paramCount)
+        anims->params = params;
+    if (makeSearchable)
+    {
+        anims->name = AnimName(name);
+        anims->debugAnimNames = (unsigned int *)(params + paramCount);
+        anims->sortedSearchList = (XAnimSearchEntry *)(anims->debugAnimNames + size);
+    }
+
+    if ((char *)anims >= s_hunkData && (char *)anims < s_hunkData + s_hunkTotal)
+    {
+        fileData_t *file = (fileData_t *)alloc(0x11);
+        file->data = anims;
+        file->type = 1;
+        file->next = com_hunkData;
+        com_hunkData = file;
+    }
+    return anims;
+}
+
+// 1423FDB30
+XAnimTree *XAnimCreateTree(XAnim *anims, int server)
+{
+    char *pool = gScrMemTreeGlob;
+    XAnimTree *tree = (XAnimTree *)(pool + (unsigned long long)MT_AllocIndex(16) * 28);
+    tree->children = 0;
+    tree->server = server;
+    tree->anims = anims;
+    return tree;
+}
+
+// 1423FDB80
+void XAnimFreeTree(XAnimTree *tree, int dobjHandle)
+{
+    if (tree->children)
+        XAnimFreeInfo(tree, tree->children, dobjHandle < 0 ? dobjHandle : dobjHandle + 1);
+    MT_FreeIndex(((char *)tree - gScrMemTreeGlob) / 28, 16);
+}
 
 // 1423FDBE0
 int XAnimGetAnimIndex(const XAnim *anims, unsigned int name)
@@ -552,4 +660,28 @@ void XAnimCloneClientAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned i
     unsigned int index = CloneInfo(to, info, toParent, 1, true);
     for (unsigned int i = info.children; i; i = g_xAnimInfo[i].next)
         XAnimCloneClientAnimTree_r(from, to, i, index);
+}
+
+// 142404C10
+bool XAnimGetParamValue(const XAnim *anims, int animIndex, const char *paramName, float *outValue)
+{
+    while (animIndex)
+    {
+        const XAnimEntry &entry = anims->entries[animIndex];
+        if (anims->paramSize)
+        {
+            unsigned short base = entry.firstParamIxPlusOne - 1;
+            for (int i = 0; i < entry.paramCount; ++i)
+            {
+                const XAnimParam &param = anims->params[base + i];
+                if (!strncmp(param.strName, paramName, 16))
+                {
+                    *outValue = param.fValue;
+                    return false;  // Store clears AL even when it found the parameter.
+                }
+            }
+        }
+        animIndex = entry.parent;
+    }
+    return false;
 }

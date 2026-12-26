@@ -28,7 +28,8 @@ struct XAnimEntry
 {
     unsigned short type;
     unsigned short numAnims;
-    char pad4[4];
+    unsigned short firstParamIxPlusOne;
+    unsigned short paramCount;
     unsigned short parent;
     char padA[6];
     union
@@ -49,11 +50,19 @@ struct XAnimSearchEntry
     unsigned short animIndex;
 };
 
+struct XAnimParam
+{
+    char strName[16];
+    float fValue;
+};
+
 struct XAnim
 {
-    char pad0[4];
+    unsigned int name;
     int size;
-    char pad8[0x10];
+    int paramSize;
+    char padC[4];
+    XAnimParam *params;
     unsigned int *debugAnimNames;
     XAnimSearchEntry *sortedSearchList;
     XAnimEntry entries[1];
@@ -166,3 +175,11 @@ unsigned int XAnimRestart(XAnimTree *tree, unsigned int infoIndex, float goalTim
 void XAnimCloneAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned int fromIndex, unsigned int toParent);
 void XAnimCloneAnimTree(const XAnimTree *from, XAnimTree *to);
 void XAnimCloneClientAnimTree_r(const XAnimTree *from, XAnimTree *to, unsigned int fromIndex, unsigned int toParent);
+
+typedef void *(*XAnimAlloc)(unsigned long long size);
+void XAnimCreate(XAnim *anims, int animIndex, const char *name);
+void XAnimBlend(XAnim *anims, int animIndex, const char *name, unsigned int children, unsigned int num, unsigned int flags);
+XAnim *XAnimCreateAnimsWithValues(const char *name, int size, int paramCount, bool makeSearchable, XAnimAlloc alloc);
+XAnimTree *XAnimCreateTree(XAnim *anims, int server);
+void XAnimFreeTree(XAnimTree *tree, int dobjHandle);
+bool XAnimGetParamValue(const XAnim *anims, int animIndex, const char *paramName, float *outValue);
