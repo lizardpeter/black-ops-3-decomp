@@ -10,7 +10,7 @@ Every fix below is in the enhanced build only; the original exe is never changed
 the original function reconstructed and verified against the exe first (`tests/differential/`), then the enhanced
 version tested against it (`tests/enhanced/`), with the original's behaviour kept in the test as the attack, so a
 test fails if the attack stops reproducing. All of it is verified in the emulator; none of it has been run in a live
-match yet (the offline run still stops at startup on two missing sound banks).
+match yet (the game reaches the online main menu; no map has loaded, docs/content.md).
 
 | Patch | Bug | What it stops | Who could do it |
 |---|---|---|---|

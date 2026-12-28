@@ -5,9 +5,9 @@ and the enhanced build must not forge Xbox users, licensing, entitlements, or ve
 
 ## Current verified state
 
-- The original Store EXE (SHA-256 pinned in `target.toml`) launched under isolated Wine, and a GDK replacement
-  in the prefix's `system32` passed the initial Xbox runtime fatal gate without modifying the EXE.
-  Startup stalled before opening `zone/*.ff`; no menu, game load, or multiplayer join has been verified.
+- The original Store EXE (SHA-256 pinned in `target.toml`) runs under isolated Wine with the package's files beside it in the game folder
+  (docs/enhanced-build.md): the intro, the title screen and the online main menu, on Direct3D 11 and on Vulkan. Loading a map needs two
+  files we don't have (docs/content.md), so no map load or multiplayer join has been verified, and nothing has run on Windows.
 - The old patched-PE `tools/offline/package.py` experiment fails in a TLS anti-tamper callback; it is not
   the selected launch route and **must not** be reported as a working package.
 - `enhanced/offline/xgameruntime_stub.cpp` now traces at most 128 GDK query arguments and candidate caller RVAs to the debugger, never
@@ -39,7 +39,7 @@ sessions and the local Demonware service.
   payloads, framing, checksums, explicit peer selection, and no DNS or vendor infrastructure.
   **It has NOT yet been wired into BO3's engine packet send/receive and session admission. The Win32 transport initializes Winsock once per process (rather
 than leaking per-session WSAStartup references).**
-- The canonical enhanced package now bundles the verified original EXE, reconstructed enhanced DLL, offline GDK, XCurl and WinHTTP components plus source provenance. The GDK shim attempts an in-process source-linked reconstruction probe; full game-engine hooks and local matches remain unverified.
+- The canonical enhanced package now bundles the verified original EXE, reconstructed enhanced DLL, offline GDK, XCurl and WinHTTP components plus source provenance. The loader puts the enhanced functions in place of the game's at startup; local matches remain unverified.
 
 ## Build and check, without game assets
 
@@ -55,15 +55,12 @@ packets without connecting to the internet.
 
 ## Remaining critical path
 
-1. Trace which GDK `QueryApiImpl` calls precede the first FastFile open; re-run the existing
-   `tools/offline/wine_run.py` under its AF_UNIX-only seccomp sandbox with the newly built stub. Evidence must
-   come from an actual run; these source changes do not show the startup stall is solved.
-2. The GDK shim now attempts to load the packaged `recon.dll` and run a small source-linked GDK observation callback without changing the guarded Store PE. This is a first in-process enhanced boundary, **not** the game's packet, rendering, menu or frame-function integration.
+1. Load a map: the Store build's own `mp_patch.ff` and `en_mp_patch.ff` (docs/content.md).
+2. Run the package on Windows, on real hardware, with outbound traffic blocked and controlled logs.
 3. Map BO3's actual multiplayer address/message layouts and exact entrypoints, then bridge the local UDP
    transport and identity into BO3's command/session flow. Do not borrow Ghosts' absolute addresses or netadr
    layout guesses. Keep original direct game UDP isolated from third-party services.
-4. Validate Windows startup with legitimate complete assets, on real hardware, with outbound traffic blocked
-   and controlled logs. Only then claim menu success, map load, or successful local join.
+4. Only then claim a successful local join. The network steps are parked (docs/roadmap.md).
 
 The independent profile is intentionally self-asserted. It cannot be used as proof of online authentication.
 
