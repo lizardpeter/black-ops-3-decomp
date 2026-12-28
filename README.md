@@ -31,7 +31,7 @@ Both still use the original exe for everything not reconstructed yet. You need y
 | Renderer | Direct3D 11 | Direct3D 11 with flip presentation, or a [native Vulkan renderer](docs/vulkan.md), chosen in the options |
 | Latency | | [Late latch](docs/late-latch.md) on the CPU or the GPU. With Vulkan also [NVIDIA Reflex, AMD Anti-Lag 2](docs/low-latency.md) and a built-in mode |
 | Frame limit | Whole milliseconds | [Exact](docs/presentation.md), 240 by default |
-| Display | Refresh rates to 240 Hz | [To 1,000 Hz](docs/refresh-rate.md); starts at the monitor's native size and highest rate |
+| Display | Refresh rates to 240 Hz | [Any the monitor has](docs/refresh-rate.md); starts at the monitor's native size and highest rate |
 | Field of view | 65 to 120 | [60 to 120, times a scale](docs/fov.md) (1.6 by default) that is kept |
 | Sound | About 25 ms waiting for the device | [As little as the device allows](docs/sound.md) |
 | Console | Only with a mod | [On `~`](docs/console.md), with completion |

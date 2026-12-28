@@ -44,7 +44,8 @@ the native one, show no rates at all.
 
 ## Enhanced build
 
-- **P0009** (`enhanced/gfx_d3d/r_dvars.cpp`): `r_refreshRate`'s domain becomes [1, 1000], `com_maxfps`'s own ceiling.
+- **P0009** (`enhanced/gfx_d3d/r_dvars.cpp`): `r_refreshRate` has no upper limit any more. It was 1,000
+  at first, but monitors are past that, and no number is needed: the game uses the monitor's mode nearest to the setting.
   Detection, the menu and the console can set any rate the monitor reports, and `sub_141DA7A00` selects it.
 - **P0010** (`enhanced/ui/lua_cod_luacalls.cpp`): the menu lists rates from the whole mode list (still highest first,
   at most 128), so the native resolution's rates are offered.
@@ -77,6 +78,17 @@ refused detection): set it once in the menu, or with `r_refreshRate <rate>` in t
   first: on AMD with vsync on, during a loading screen, 141D46720 sleeps `1000 / r_refreshRate - 2` ms before each
   present (B0015, docs/presentation.md), which would be undefined for 0; the enhanced flip-model path drops it (P0019).
 - The comparator that never returns 0 (B0014).
+
+## Monitors above 1,000 Hz
+
+The refresh rate has no limit, but the game still draws at most 1,000 frames a second (B0173). Its clock counts whole milliseconds, and
+`Com_Frame` waits until that clock has moved, whatever `com_maxfps` says: a frame of zero milliseconds is something the engine never had. So a
+faster monitor runs at its full rate and shows some frames twice. The first start sets `com_maxfps` to 1,000 there, its highest value.
+
+To draw more, the picture has to be made again within a millisecond, with newer mouse input and without moving the game on.
+black-ops-2-decomp has that as an experiment (`com_submillisecondFrames`, its P0006), off by default and only with its fixed 5 ms movement
+steps (its P0095): without them a command of zero milliseconds reaches the movement code. BO3 needs those steps first, and a map to try
+it in (docs/roadmap.md).
 
 ## The frame rate limit (com_maxfps)
 

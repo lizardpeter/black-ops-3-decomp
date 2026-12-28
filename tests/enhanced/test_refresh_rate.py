@@ -1,6 +1,6 @@
 """P0009 and P0010: refresh rates above 240 Hz (docs/refresh-rate.md).
 
-P0009: the enhanced registration must register r_refreshRate with the domain [1, 1000] and default 60, and make every
+P0009: the enhanced registration must register r_refreshRate with the domain [1, FLT_MAX] and default 60, and make every
 other registration exactly as the original does (same calls, same order, same arguments, same globals stored); P0021
 adds r_lateLatch after them all, P0092 r_vulkan and P0103 r_lowLatency.
 
@@ -36,7 +36,7 @@ def test_refresh_rate_domain(env):
         for c in want:
             if c[0] == "Dvar_RegisterFloat" and c[1] == R_REFRESH_RATE:
                 assert c[3:6] == [f32(60.0), f32(1.0), f32(240.0)], c
-                c[5] = f32(1000.0)
+                c[5] = 0x7F7FFFFF  # FLT_MAX
         # P0021: r_lateLatch (new) is registered after them and stored in the enhanced DLL's own global
         want.append(["Dvar_RegisterInt", 0x4113CAB2, b"", 2, 0, 2, 0, b"", 0])  # P0111: 0 off, 1 CPU, 2 GPU
         want.append(["Dvar_RegisterBool", 0xB2A86D9D, b"", 0, 0, b"", 0])  # P0092: r_vulkan, off

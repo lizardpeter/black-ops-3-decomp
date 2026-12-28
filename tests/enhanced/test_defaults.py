@@ -97,8 +97,9 @@ def test_defaults_display(env):
         assert got["r_mode"] == (1920, 1080) and abs(got["r_refreshRate"] - 143.998) < 1e-4, got
         assert run(env, MODES, desktop=(1, 1), **options)["r_mode"] == (5120, 2880)
     # a monitor faster than 240 isn't held to it
-    for rate, want in ((240, 240), (239, 240), (360, 360), (540, 540)):
-        assert run(env, [(2560, 1440, (60, 1)), (2560, 1440, (rate, 1))])["com_maxfps"] == want
+    for rate, want in ((240, 240), (239, 240), (360, 360), (540, 540), (1000, 1000), (1080, 1000), (2000, 1000)):
+        got = run(env, [(2560, 1440, (60, 1)), (2560, 1440, (rate, 1))])
+        assert (got["com_maxfps"], got["r_refreshRate"]) == (want, rate), got
 
 
 def test_defaults_modern_card(env):

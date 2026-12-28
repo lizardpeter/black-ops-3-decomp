@@ -1,13 +1,15 @@
-// P0009: r_refreshRate accepts up to 1000 Hz (B0012). P0021: registers r_lateLatch (docs/late-latch.md).
+// P0009: r_refreshRate has no upper limit (B0012). P0021: registers r_lateLatch (docs/late-latch.md).
 // P0033: V-Sync is off by default (R_RegisterDvars3, at the end of this file).
 //
 // The original registers r_refreshRate with the domain [1, 240]. Dvar_SetVariant rejects anything outside a dvar's
 // domain and keeps the old value, so on a monitor faster than 240 Hz: the first-run hardware detection (141DA9620)
 // tries to set the fastest mode's rate and is refused (the default, 60, stays); choosing a faster rate in the menu or
 // the console is refused too; and the swap chain (141DA7A00) then picks the mode closest to at most 240. Display-mode
-// enumeration has no limit of its own and com_maxfps already goes to 1000, so the domain is the only cap. The enhanced
-// build allows up to 1000 Hz, com_maxfps's own ceiling; the default and everything else this function registers
+// enumeration has no limit of its own, so the domain is the only cap. The enhanced build has none: the monitor's own
+// modes decide, since the one nearest to the setting is used. The default and everything else this function registers
 // are unchanged. docs/refresh-rate.md.
+
+#include <float.h>
 
 #include "universal/dvar.h"
 #include "gfx_d3d/r_dvars.h"
@@ -53,7 +55,7 @@ void R_RegisterDvars7()
 	r_currentMonitor = Dvar_RegisterInt(0x383BE173, "", 0, 0, 8, 0x0, "", false);
 	r_monitorCount = Dvar_RegisterInt(0x69CBE7A7, "", 0, 0, 8, 0x0, "", false);
 	r_mode = Dvar_RegisterString(0x236AF761, "", "800x600", 0x10, "", false);
-	r_refreshRate = Dvar_RegisterFloat(0x3727533B, "", 60.0f, 1.0f, 1000.0f, 0x10, "", false);  // P0009: was 240
+	r_refreshRate = Dvar_RegisterFloat(0x3727533B, "", 60.0f, 1.0f, FLT_MAX, 0x10, "", false);  // P0009: was 240
 	r_sceneResolutionMultiplier = Dvar_RegisterInt(0xBB27457F, "", 100, 50, 200, 0x10, "", false);
 	r_videoMemoryMultiplier = Dvar_RegisterFloat(0x7EF0C871, "", 1.0f, 0.75f, 1.0f, 0x0, "", false);
 	dvar_EBC13010 = Dvar_RegisterFloat(0xEBC13010, "", 0.0f, 0.0f, 1.0f, 0x0, "", false);

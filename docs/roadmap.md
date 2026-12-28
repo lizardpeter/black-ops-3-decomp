@@ -30,7 +30,7 @@ nobody has looked at BO3's side yet. Single bugs to fix are in `records/bugs.tsv
 | Exact frame limiter | P0034 | BO2 P0006 |
 | Late latch: off, CPU or GPU | P0021, P0106, P0111 | BO2 P0165 |
 | NVIDIA Reflex, AMD Anti-Lag 2 and a built-in mode, with Vulkan | P0103 | BO2 P0166 |
-| Refresh rates to 1,000 Hz, and those of every mode listed | P0009, P0010 | BO2 P0028, P0034 |
+| Refresh rates without a limit, and those of every mode listed | P0009, P0010 | BO2 P0028, P0034 |
 | Monitor, focus, white level and DPI repairs | P0104 | BO2 P0029, P0031, P0034 |
 | **Renderer** | | |
 | Native Vulkan renderer, real exclusive fullscreen included | docs/vulkan.md | BO2's |
@@ -83,6 +83,7 @@ In the order that seems best. "BO2" says what exists there; most of its newer re
 |---|---|---|
 | **Late latch seen in a match** | P0165 | Nothing: it is built. Names over heads and markers are placed a frame earlier in BO2 too |
 | **Same movement at any frame rate:** fixed 5 ms steps, weapon delays, kick and gun movement | P0095, P0096, P0097 | `Pmove`, `PmoveSingle` and the command maker. To check first: what depends on the frame rate in BO3 |
+| **More than 1,000 frames a second,** for monitors above 1,000 Hz | P0006 (`com_submillisecondFrames`, an experiment) | The fixed 5 ms steps above, then pictures drawn within a millisecond (B0173, docs/refresh-rate.md) |
 | **"Connection interrupted" by time, not by commands** | P0036 | To check: whether BO3 counts commands as BO2 does |
 | **Copies of a model in one draw** | P0071, P0195 | BO3 instances some draws itself. To check: which it doesn't |
 | **Shared geometry buffers and fewer binds** | P0068, P0204, P0206, P0208, P0226 | Vulkan's draw path, once P0110's gain is measured in a map |
